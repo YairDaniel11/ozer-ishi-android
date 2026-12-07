@@ -203,6 +203,9 @@ jobs:
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon --continue
 
+      - name: Put the version in the APK file name (ozer-ishi-1.N.apk)
+        run: mv app/build/outputs/apk/debug/ozer-ishi.apk "app/build/outputs/apk/debug/ozer-ishi-$VERSION.apk"
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
