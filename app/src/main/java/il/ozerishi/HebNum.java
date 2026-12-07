@@ -63,6 +63,54 @@ final class HebNum {
         return null;
     }
 
+    // ---------- מספרי טלפון מדוברים ----------
+
+    /** רצף ספרות שהוכתב: הספרות ומספר המילים שנצרכו. */
+    static final class Digits {
+        final String digits;
+        final int words;
+
+        Digits(String d, int w) {
+            digits = d;
+            words = w;
+        }
+    }
+
+    /**
+     * רצף מספרים מהמילה i והלאה כמחרוזת ספרות: "אפס חמש אפס שלוש" -> "0503",
+     * "חמישים ושתיים" -> "52", "050-1234567" -> "0501234567". null אם המילה הראשונה אינה מספר.
+     */
+    static Digits digits(String[] w, int i) {
+        StringBuilder sb = new StringBuilder();
+        int k = i;
+        while (k < w.length) {
+            String a = w[k];
+            String clean = a.replaceAll("[\\-()]", "");
+            if (k == i) clean = clean.replaceFirst("^(ל|ב)(?=\\d)", "");
+            if (clean.matches("\\+?\\d+")) {
+                if (clean.startsWith("+") && sb.length() > 0) break;
+                sb.append(clean);
+                k++;
+                continue;
+            }
+            if (a.equals("אפס") || a.equals("ואפס") || (k == i && (a.equals("לאפס") || a.equals("באפס")))) {
+                sb.append('0');
+                k++;
+                continue;
+            }
+            Num n = parse(w, k);
+            if (n == null && a.length() > 2 && a.charAt(0) == 'ו') {
+                // "שבע ושתיים" - ספרה בודדת עם ו' החיבור
+                n = parse(new String[]{a.substring(1)}, 0);
+                if (n != null && n.words != 1) n = null;
+            }
+            if (n == null || n.value > 100) break;
+            sb.append(n.value);
+            k += n.words;
+        }
+        return sb.length() == 0 ? null : new Digits(sb.toString(), k - i);
+    }
+
     // ---------- זמנים ----------
 
     /** זמן שזוהה במשפט, והטקסט שנשאר אחרי הסרת ביטוי הזמן. */

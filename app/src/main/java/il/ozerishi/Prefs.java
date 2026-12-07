@@ -113,6 +113,51 @@ final class Prefs {
     static String recentCalls(Context c) { return sp(c).getString("recent_calls", ""); }
     static void setRecentCalls(Context c, String v) { sp(c).edit().putString("recent_calls", v).apply(); }
 
+    // ---------- כינויים ואיש קשר לחירום ----------
+
+    /** כינויים לאנשי קשר ("אמא" -> "רחל כהן"), לפי סדר ההוספה. נשמר כ"כינוי\tשם\n...". */
+    static java.util.LinkedHashMap<String, String> nicknames(Context c) {
+        java.util.LinkedHashMap<String, String> m = new java.util.LinkedHashMap<>();
+        for (String line : sp(c).getString("nicknames", "").split("\n")) {
+            int tab = line.indexOf('\t');
+            if (tab <= 0 || tab == line.length() - 1) continue;
+            m.put(line.substring(0, tab), line.substring(tab + 1));
+        }
+        return m;
+    }
+
+    /** name ריק/null = מחיקת הכינוי. כינוי קיים (גם בכתיב מעט שונה) מוחלף. */
+    static void setNickname(Context c, String nick, String name) {
+        String n = clean(nick);
+        if (n.length() == 0) return;
+        java.util.LinkedHashMap<String, String> m = nicknames(c);
+        String key = Contacts.norm(n);
+        java.util.Iterator<String> it = m.keySet().iterator();
+        while (it.hasNext()) if (Contacts.norm(it.next()).equals(key)) it.remove();
+        if (name != null && clean(name).length() > 0) m.put(n, clean(name));
+        StringBuilder sb = new StringBuilder();
+        for (java.util.Map.Entry<String, String> e : m.entrySet()) sb.append(e.getKey()).append('\t').append(e.getValue()).append('\n');
+        sp(c).edit().putString("nicknames", sb.toString()).apply();
+    }
+
+    /** השם שהכינוי מפנה אליו, או null. */
+    static String nickname(Context c, String nick) {
+        String key = Contacts.norm(nick);
+        if (key.length() == 0) return null;
+        for (java.util.Map.Entry<String, String> e : nicknames(c).entrySet()) {
+            if (Contacts.norm(e.getKey()).equals(key)) return e.getValue();
+        }
+        return null;
+    }
+
+    private static String clean(String s) {
+        return s == null ? "" : s.replace('\t', ' ').replace('\n', ' ').replaceAll("\\s+", " ").trim();
+    }
+
+    /** איש קשר לחירום: שם (או כינוי) של איש קשר, או מספר. ריק = לא הוגדר. */
+    static String emergency(Context c) { return sp(c).getString("emergency", ""); }
+    static void setEmergency(Context c, String v) { sp(c).edit().putString("emergency", clean(v)).apply(); }
+
     static boolean askedPermissions(Context c) { return sp(c).getBoolean("asked_perm", false); }
     static void setAskedPermissions(Context c) { sp(c).edit().putBoolean("asked_perm", true).apply(); }
 

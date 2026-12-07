@@ -29,14 +29,31 @@ final class Reminders {
         final int id;
         final long at;
         final String text;
+        /** חזרה: "" = חד פעמית; אחרת ימים@שעה, ראו next(). */
+        final String rule;
 
         Item(int id, long at, String text) {
+            this(id, at, text, "");
+        }
+
+        Item(int id, long at, String text, String rule) {
             this.id = id;
             this.at = at;
             this.text = text;
+            this.rule = rule == null ? "" : rule;
         }
 
+        boolean repeats() {
+            return rule.length() > 0;
+        }
+
+        /** "היום ב-08:00", ובתזכורת חוזרת: "כל יום ב-08:00 (הבאה: מחר ב-08:00)". */
         String when(Calendar now) {
+            String next = once(now);
+            return repeats() ? ruleText(rule) + " (הבאה: " + next + ")" : next;
+        }
+
+        private String once(Calendar now) {
             Calendar c = Calendar.getInstance();
             c.setTimeInMillis(at);
             String time = new SimpleDateFormat("HH:mm", Locale.ROOT).format(new Date(at));
@@ -62,10 +79,11 @@ final class Reminders {
         if (!f.isFile()) return out;
         try {
             for (String line : Files.readUtf8(f).split("\n")) {
-                String[] p = line.split("\t", 3);
+                // id \t זמן \t טקסט [\t חזרה] - שורות ישנות בלי חזרה עדיין נקראות
+                String[] p = line.split("\t", 4);
                 if (p.length < 3) continue;
                 try {
-                    out.add(new Item(Integer.parseInt(p[0]), Long.parseLong(p[1]), p[2]));
+                    out.add(new Item(Integer.parseInt(p[0]), Long.parseLong(p[1]), p[2].trim(), p.length > 3 ? p[3].trim() : ""));
                 } catch (NumberFormatException ignored) {
                 }
             }
@@ -76,15 +94,24 @@ final class Reminders {
 
     private static void save(Context c, List<Item> items) throws java.io.IOException {
         StringBuilder sb = new StringBuilder();
-        for (Item i : items) sb.append(i.id).append('\t').append(i.at).append('\t').append(i.text).append('\n');
+        for (Item i : items) {
+            sb.append(i.id).append('\t').append(i.at).append('\t').append(i.text);
+            if (i.repeats()) sb.append('\t').append(i.rule);
+            sb.append('\n');
+        }
         Files.writeUtf8(file(c), sb.toString(), false);
     }
 
     static synchronized Item add(Context c, long at, String text) throws java.io.IOException {
+        return add(c, at, text, "");
+    }
+
+    /** rule = "" לתזכורת חד פעמית, או כלל חזרה (ראו next). */
+    static synchronized Item add(Context c, long at, String text, String rule) throws java.io.IOException {
         List<Item> items = all(c);
         int id = 1;
         for (Item i : items) id = Math.max(id, i.id + 1);
-        Item it = new Item(id, at, text.replace('\n', ' ').replace('\t', ' ').trim());
+        Item it = new Item(id, at, text.replace('\n', ' ').replace('\t', ' ').trim(), rule);
         items.add(it);
         save(c, items);
         schedule(c, it);
@@ -131,9 +158,166 @@ final class Reminders {
         ((AlarmManager) c.getSystemService(Context.ALARM_SERVICE)).cancel(pending(c, it));
     }
 
-    /** אחרי הפעלה מחדש של המכשיר - תזמון מחדש של כל התזכורות. */
-    static void rescheduleAll(Context c) {
-        for (Item i : all(c)) schedule(c, i);
+    /** אחרי הפעלה מחדש של המכשיר - תזמון מחדש של כל התזכורות (חוזרת שהוחמצה - למועד הבא שלה). */
+    static synchronized void rescheduleAll(Context c) {
+        long now = System.currentTimeMillis();
+        for (Item i : all(c)) {
+            if (i.repeats() && i.at < now - 60000) {
+                long n = next(c, i.rule, now);
+                if (n > 0) {
+                    advance(c, i, n);
+                    continue;
+                }
+            }
+            schedule(c, i);
+        }
+    }
+
+    /** תזכורת חוזרת: עוברת למועד הבא (אותו מזהה). */
+    private static synchronized void advance(Context c, Item it, long at) {
+        List<Item> items = all(c);
+        Item moved = new Item(it.id, at, it.text, it.rule);
+        for (int k = 0; k < items.size(); k++) if (items.get(k).id == it.id) items.set(k, moved);
+        try {
+            save(c, items);
+        } catch (java.io.IOException ignored) {
+        }
+        schedule(c, moved);
+    }
+
+    private static synchronized Item find(Context c, int id) {
+        for (Item i : all(c)) if (i.id == id) return i;
+        return null;
+    }
+
+    /** אחרי שהתזכורת הופעלה: חד פעמית נמחקת, חוזרת מתוזמנת למועד הבא. */
+    static synchronized void fired(Context c, int id) {
+        Item it = find(c, id);
+        if (it != null && it.repeats()) {
+            long n = next(c, it.rule, Math.max(System.currentTimeMillis(), it.at) + 60000);
+            if (n > 0) {
+                advance(c, it, n);
+                return;
+            }
+        }
+        remove(c, id);
+    }
+
+    // ---------- חזרה וזמני היום ----------
+
+    /** "זמן" מיוחד: הדלקת נרות = שקיעה פחות הדקות שבהגדרות (משמש רק ביום שישי). */
+    static final int CANDLES = 99;
+
+    /** שמות הזמנים לתזכורות (לפי האינדקסים של Zmanim.NAMES). */
+    static String zmanName(int idx) {
+        if (idx == CANDLES) return "הדלקת נרות";
+        String[] n = {"עלות השחר", "עלות השחר (72 דקות)", "הנץ", "סוף זמן קריאת שמע (מג\"א)", "סוף זמן קריאת שמע",
+                "סוף זמן תפילה (מג\"א)", "סוף זמן תפילה", "חצות היום", "מנחה גדולה", "מנחה קטנה", "פלג המנחה",
+                "השקיעה", "צאת הכוכבים", "צאת הכוכבים לר\"ת"};
+        return idx >= 0 && idx < n.length ? n[idx] : "?";
+    }
+
+    /** הזמן ביום הנתון בדקות מחצות לפי העיר שבהגדרות, או null. */
+    static Integer zmanMinutes(Context c, Calendar day, int idx) {
+        Zmanim.City city = Zmanim.city(Prefs.city(c));
+        int[] z = Zmanim.of(day, city);
+        if (z == null) return null;
+        if (idx == CANDLES) return z[Zmanim.SHKIA] - Zmanim.candleMinutes(city, Prefs.candles(c));
+        if (idx < 0 || idx >= z.length) return null;
+        return z[idx];
+    }
+
+    /** מועד ביום day לפי "HH:MM" או "z<אינדקס><+/-דקות>". -1 אם אי אפשר. */
+    static long timeOn(Context c, Calendar day, String time) {
+        int minutes;
+        try {
+            if (time.startsWith("z")) {
+                int sign = Math.max(time.indexOf('+'), time.indexOf('-'));
+                if (sign < 0) return -1;
+                int idx = Integer.parseInt(time.substring(1, sign));
+                int off = Integer.parseInt(time.substring(sign + 1));
+                if (time.charAt(sign) == '-') off = -off;
+                Integer z = zmanMinutes(c, day, idx);
+                if (z == null) return -1;
+                minutes = z + off;
+            } else {
+                String[] p = time.split(":");
+                minutes = Integer.parseInt(p[0]) * 60 + Integer.parseInt(p[1]);
+            }
+        } catch (RuntimeException e) {
+            return -1;
+        }
+        Calendar x = (Calendar) day.clone();
+        x.set(Calendar.HOUR_OF_DAY, 0);
+        x.set(Calendar.MINUTE, 0);
+        x.set(Calendar.SECOND, 0);
+        x.set(Calendar.MILLISECOND, 0);
+        int dayShift = minutes >= 0 ? minutes / 1440 : -((-minutes + 1439) / 1440);
+        minutes -= dayShift * 1440;
+        x.add(Calendar.DAY_OF_MONTH, dayShift);
+        // שעה ודקה בשדות (ולא הוספת דקות) - כדי שביום המעבר לשעון קיץ הזמן לא יזוז בשעה
+        x.set(Calendar.HOUR_OF_DAY, minutes / 60);
+        x.set(Calendar.MINUTE, minutes % 60);
+        return x.getTimeInMillis();
+    }
+
+    /**
+     * המועד הבא אחרי after לפי כלל: "D@08:00" כל יום, "W6@z99-10" כל יום שישי 10 דקות לפני הדלקת נרות,
+     * "W7@z12+0" כל שבת בצאת הכוכבים. הימים לפי Calendar.DAY_OF_WEEK (1=ראשון ... 7=שבת). -1 אם אין.
+     */
+    static long next(Context c, String rule, long after) {
+        int at = rule.indexOf('@');
+        if (at < 0) return -1;
+        String days = rule.substring(0, at), time = rule.substring(at + 1);
+        Calendar d = Calendar.getInstance();
+        d.setTimeInMillis(after);
+        d.set(Calendar.HOUR_OF_DAY, 0);
+        d.set(Calendar.MINUTE, 0);
+        d.set(Calendar.SECOND, 0);
+        d.set(Calendar.MILLISECOND, 0);
+        for (int k = 0; k < 9; k++) {
+            int dow = d.get(Calendar.DAY_OF_WEEK);
+            if (days.equals("D") || (days.startsWith("W") && days.indexOf((char) ('0' + dow), 1) > 0)) {
+                long t = timeOn(c, d, time);
+                if (t > after) return t;
+            }
+            d.add(Calendar.DAY_OF_MONTH, 1);
+        }
+        return -1;
+    }
+
+    private static final String[] DAY_NAMES = {"", "ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"};
+
+    /** תיאור הכלל: "כל יום ב-08:00", "כל ערב שבת, 10 דקות לפני הדלקת נרות". */
+    static String ruleText(String rule) {
+        int at = rule.indexOf('@');
+        if (at < 0) return rule;
+        String days = rule.substring(0, at), time = rule.substring(at + 1);
+        String d;
+        if (days.equals("D")) d = "כל יום";
+        else if (days.equals("W6") && time.startsWith("z" + CANDLES)) d = "כל ערב שבת";
+        else if (days.equals("W7")) d = "כל שבת";
+        else if (days.length() == 2 && days.charAt(1) >= '1' && days.charAt(1) <= '7') d = "כל יום " + DAY_NAMES[days.charAt(1) - '0'];
+        else d = "כל שבוע";
+        if (!time.startsWith("z")) return d + " ב-" + time;
+        int sign = Math.max(time.indexOf('+'), time.indexOf('-'));
+        if (sign < 0) return d;
+        int idx, off;
+        try {
+            idx = Integer.parseInt(time.substring(1, sign));
+            off = Integer.parseInt(time.substring(sign + 1));
+        } catch (NumberFormatException e) {
+            return d;
+        }
+        return d + ", " + offsetText(off, time.charAt(sign) == '-') + zmanName(idx);
+    }
+
+    /** "10 דקות לפני " / "רבע שעה אחרי " / "בזמן ". */
+    static String offsetText(int minutes, boolean before) {
+        if (minutes == 0) return "בזמן ";
+        String len = minutes == 1 ? "דקה" : minutes == 15 ? "רבע שעה" : minutes == 30 ? "חצי שעה" : minutes == 60 ? "שעה"
+                : minutes % 60 == 0 ? (minutes / 60) + " שעות" : minutes + " דקות";
+        return len + (before ? " לפני " : " אחרי ");
     }
 
     /** מקבל את ההתראה: מסיר מהרשימה, מציג התראה ופותח את האפליקציה שתקריא את התזכורת. */
@@ -150,7 +334,7 @@ final class Reminders {
             int id = intent.getIntExtra("id", 0);
             String text = intent.getStringExtra(EXTRA_TEXT);
             if (text == null) text = "";
-            remove(c, id);
+            fired(c, id); // חד פעמית נמחקת, חוזרת עוברת למועד הבא
             Files.initLog(c);
             Files.log("תזכורת: " + text);
             notify(c, id, text);
