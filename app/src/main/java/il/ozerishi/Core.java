@@ -81,7 +81,8 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
 
     private final Runnable releaseModel = new Runnable() {
         @Override public void run() {
-            if (started > 0) return;
+            // "פעולה ברקע" פעילה: כל הטעם שלה הוא שהמודל יישאר טעון
+            if (started > 0 || Prefs.background(app)) return;
             if (recognizer.isBusy() || recognizer.isRecording()) {
                 // עדיין עובד (למשל תמלול) - בודקים שוב בעוד דקה
                 main.postDelayed(this, 60 * 1000L);
