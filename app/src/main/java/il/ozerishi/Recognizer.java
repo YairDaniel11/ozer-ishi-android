@@ -51,6 +51,8 @@ final class Recognizer {
     private volatile boolean recording;
     private volatile boolean loaded;
     private volatile boolean busy;
+    /** תיקיית המודל מהטעינה האחרונה - כדי לטעון מחדש אחרי שחרור מהזיכרון. */
+    private volatile File modelDir;
 
     Recognizer(Listener l) {
         listener = l;
@@ -62,32 +64,74 @@ final class Recognizer {
 
     /** טעינת המודל ברקע (כ-30 שניות ב-Qin, ולכן כבר בפתיחת האפליקציה). */
     void load(final File dir) {
+        modelDir = dir;
+        worker.execute(new Runnable() {
+            @Override public void run() { loadNow(); }
+        });
+    }
+
+    /** טעינה מחדש אחרי release (אם המודל כבר נטען פעם אחת). מחזיר false אם אין מה לטעון. */
+    boolean reload() {
+        File d = modelDir;
+        if (d == null) return false;
+        if (!loaded) load(d);
+        return true;
+    }
+
+    /** האם המודל שוחרר מהזיכרון (נטען בעבר ואינו טעון כרגע). */
+    boolean isReleased() { return modelDir != null && !loaded; }
+
+    /** רק בתהליכון העבודה. כל הטעינות והשחרורים עוברים בו, ולכן אין ביניהם מרוץ. */
+    private boolean loadNow() {
+        if (loaded) return true;
+        File dir = modelDir;
+        if (dir == null) return false;
+        listener.onState(State.LOADING);
+        try {
+            tokens = Tokens.load(new File(dir, "tokens.txt"));
+        } catch (Throwable t) {
+            listener.onError("קובץ המילים של מודל ההכתבה פגום: " + t.getMessage());
+            return false;
+        }
+        long t0 = System.currentTimeMillis();
+        long h;
+        try {
+            h = Native.asrLoad(dir.getAbsolutePath(), 2);
+        } catch (Throwable t) {
+            listener.onError("טעינת מנוע ההכתבה נכשלה: " + t);
+            return false;
+        }
+        if (h == 0) {
+            listener.onError("טעינת מודל ההכתבה נכשלה: " + Native.asrError());
+            return false;
+        }
+        handle = h;
+        loaded = true;
+        Files.log("מודל ההכתבה נטען ב-" + (System.currentTimeMillis() - t0) + "ms");
+        listener.onState(State.READY);
+        return true;
+    }
+
+    /**
+     * משחרר את המודל מהזיכרון (כ-100MB) כשהאפליקציה ברקע זמן רב. רץ בתהליכון העבודה,
+     * אחרי כל הקלטה/תמלול שכבר בתור; אם בינתיים התחילה הקלטה - לא משחרר.
+     * הטעינה הבאה (reload, או לחיצה על המיקרופון) טוענת מחדש.
+     */
+    void release() {
         worker.execute(new Runnable() {
             @Override public void run() {
-                if (loaded) return;
-                listener.onState(State.LOADING);
+                if (!loaded || busy || recording) return;
+                long h = handle;
+                loaded = false;
+                handle = 0;
+                tokens = null;
                 try {
-                    tokens = Tokens.load(new File(dir, "tokens.txt"));
+                    Native.asrFree(h);
                 } catch (Throwable t) {
-                    listener.onError("קובץ המילים של מודל ההכתבה פגום: " + t.getMessage());
-                    return;
+                    Files.log("שחרור מודל ההכתבה נכשל: " + t);
                 }
-                long t0 = System.currentTimeMillis();
-                long h;
-                try {
-                    h = Native.asrLoad(dir.getAbsolutePath(), 2);
-                } catch (Throwable t) {
-                    listener.onError("טעינת מנוע ההכתבה נכשלה: " + t);
-                    return;
-                }
-                if (h == 0) {
-                    listener.onError("טעינת מודל ההכתבה נכשלה: " + Native.asrError());
-                    return;
-                }
-                handle = h;
-                loaded = true;
-                Files.log("מודל ההכתבה נטען ב-" + (System.currentTimeMillis() - t0) + "ms");
-                listener.onState(State.READY);
+                Files.log("מודל ההכתבה שוחרר מהזיכרון (האפליקציה ברקע)");
+                listener.onState(State.IDLE);
             }
         });
     }
@@ -114,7 +158,8 @@ final class Recognizer {
         worker.execute(new Runnable() {
             @Override public void run() {
                 try {
-                    if (!loaded) { listener.onError("מודל ההכתבה לא נטען"); return; }
+                    // אחרי שחרור מהזיכרון - טוענים מחדש כאן (לא אמור לקרות: המסך מוודא טעינה קודם)
+                    if (!loaded && !loadNow()) { listener.onError("מודל ההכתבה לא נטען"); return; }
                     int[] sr = {0};
                     short[] pcm = Wav.read16(wav, sr);
                     if (pcm == null || sr[0] != SR) { listener.onError(wav.getName() + " חייב להיות WAV מונו 16kHz"); return; }
@@ -134,7 +179,7 @@ final class Recognizer {
 
     private void listen(boolean beep) {
         try {
-            if (!loaded) { listener.onError("מודל ההכתבה עדיין לא מוכן"); return; }
+            if (!loaded && !loadNow()) { listener.onError("מודל ההכתבה עדיין לא מוכן"); return; }
             if (!recording) return;
             if (!Native.asrReset(handle)) { listener.onError("שגיאה במודל ההכתבה: " + Native.asrError()); return; }
             int min = AudioRecord.getMinBufferSize(SR, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
@@ -232,13 +277,39 @@ final class Recognizer {
         return Math.sqrt(s / n);
     }
 
+    /**
+     * כשה-encoder באמצע חלון (כשנייה ב-Qin) מצטברים בתור כמה קטעים של 0.1 שניה.
+     * מאחדים אותם לקריאה אחת (עד 2 שניות): פחות מעברי JNI ועדכון תצוגה אחד במקום כמה.
+     * END לא מאוחד - הוא נשאר בתור לסיבוב הבא. צרכן יחיד, ולכן peek/poll עקביים.
+     */
+    private static short[] batch(LinkedBlockingQueue<short[]> q, short[] first) {
+        if (first == END) return first;
+        short[] next = q.peek();
+        if (next == null || next == END) return first;
+        List<short[]> parts = new ArrayList<>();
+        parts.add(first);
+        int total = first.length;
+        while (total < SR * 2 && (next = q.peek()) != null && next != END) {
+            q.poll();
+            parts.add(next);
+            total += next.length;
+        }
+        short[] out = new short[total];
+        int pos = 0;
+        for (short[] p : parts) {
+            System.arraycopy(p, 0, out, pos, p.length);
+            pos += p.length;
+        }
+        return out;
+    }
+
     private void process(LinkedBlockingQueue<short[]> q) {
         int shown = -1;
         long samples = 0;
         boolean stopped = false;
         try {
             while (true) {
-                short[] pcm = q.take();
+                short[] pcm = batch(q, q.take());
                 boolean fin = pcm == END;
                 samples += pcm.length;
                 if (fin && !stopped) {
@@ -249,10 +320,14 @@ final class Recognizer {
                     listener.onError("שגיאה בזיהוי: " + Native.asrError());
                     return;
                 }
-                int[] t = Native.asrTokens(handle);
-                if (t.length != shown) {
-                    shown = t.length;
-                    listener.onPartial(tokens.text(t));
+                // תמלול חלקי חי: הטוקנים מתווספים חלון-חלון (פענוח חמדני), ולכן רק כשהמספר השתנה
+                // בונים טקסט ושולחים למסך. בסוף (fin) לא צריך - onFinal מגיע מיד אחר כך.
+                if (!fin) {
+                    int[] t = Native.asrTokens(handle);
+                    if (t.length != shown) {
+                        shown = t.length;
+                        listener.onPartial(tokens.text(t));
+                    }
                 }
                 if (fin) break;
             }

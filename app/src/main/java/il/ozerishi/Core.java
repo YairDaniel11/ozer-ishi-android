@@ -56,6 +56,8 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
     private Screen view;
     private String status = "";
     private Recognizer.State state = Recognizer.State.IDLE;
+    /** התמלול החלקי האחרון של ההכתבה הנוכחית (תהליכון ראשי). */
+    private String partial = "";
     private boolean booted;
     private final List<Runnable> onReady = new ArrayList<>();
 
@@ -67,6 +69,59 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         speaker.setListener(this);
         speaker.setRate(Prefs.RATES[Prefs.rate(c)]);
         if (Prefs.openMode(c) == Prefs.OPEN_CONTINUE) load();
+        trackForeground(c);
+    }
+
+    // ---------- שחרור מודל ההכתבה ברקע ----------
+
+    /** אחרי כמה זמן ברקע (בלי הקלטה/עיבוד) משחררים את מודל ההכתבה (כ-100MB). הטעינה מחדש כ-35 שניות ב-Qin. */
+    static final long RELEASE_AFTER_MS = 10 * 60 * 1000L;
+    /** כמה מסכים של האפליקציה פתוחים (onStart בלי onStop). 0 = האפליקציה ברקע. */
+    private int started;
+
+    private final Runnable releaseModel = new Runnable() {
+        @Override public void run() {
+            if (started > 0) return;
+            if (recognizer.isBusy() || recognizer.isRecording()) {
+                // עדיין עובד (למשל תמלול) - בודקים שוב בעוד דקה
+                main.postDelayed(this, 60 * 1000L);
+                return;
+            }
+            if (recognizer.isLoaded()) recognizer.release();
+        }
+    };
+
+    /** כל המסכים (גם ההגדרות) נספרים דרך callbacks של Application, בלי לגעת בכל Activity. */
+    private void trackForeground(Context c) {
+        if (!(c instanceof android.app.Application)) return;
+        ((android.app.Application) c).registerActivityLifecycleCallbacks(new android.app.Application.ActivityLifecycleCallbacks() {
+            @Override public void onActivityStarted(android.app.Activity a) {
+                started++;
+                main.removeCallbacks(releaseModel);
+                ensureLoaded();
+            }
+
+            @Override public void onActivityStopped(android.app.Activity a) {
+                if (started > 0) started--;
+                if (started == 0) scheduleRelease();
+            }
+
+            @Override public void onActivityCreated(android.app.Activity a, android.os.Bundle b) { }
+            @Override public void onActivityResumed(android.app.Activity a) { }
+            @Override public void onActivityPaused(android.app.Activity a) { }
+            @Override public void onActivitySaveInstanceState(android.app.Activity a, android.os.Bundle b) { }
+            @Override public void onActivityDestroyed(android.app.Activity a) { }
+        });
+    }
+
+    private void scheduleRelease() {
+        main.removeCallbacks(releaseModel);
+        main.postDelayed(releaseModel, RELEASE_AFTER_MS);
+    }
+
+    /** אם המודל שוחרר - טוען אותו מחדש ברקע (עם הודעת הטעינה הרגילה). בטוח לקרוא שוב ושוב. */
+    void ensureLoaded() {
+        if (recognizer.isReleased()) recognizer.reload();
     }
 
     // ---------- שמירת השיחה (כדי להמשיך אותה בפתיחה הבאה) ----------
@@ -174,6 +229,10 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         view = v;
         v.onStatus(status);
         v.onRecognizerState(state);
+        // מסך שנבנה מחדש באמצע הכתבה - מציגים מיד את התמלול החלקי שכבר יש
+        if (partial.length() > 0 && (state == Recognizer.State.LISTENING || state == Recognizer.State.PROCESSING)) {
+            v.onPartial(partial);
+        }
     }
 
     void detach(Screen v) {
@@ -324,12 +383,15 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         main.post(new Runnable() {
             @Override public void run() {
                 state = s;
+                if (s == Recognizer.State.LISTENING) partial = "";
                 if (s == Recognizer.State.LOADING) {
                     status = "טוען את מודל ההכתבה...";
                     if (view != null) view.onStatus(status);
                 } else if (s == Recognizer.State.READY) {
                     status = "";
                     if (view != null) view.onStatus(status);
+                    // נטען כשהאפליקציה ברקע - ישוחרר שוב אם לא יחזרו אליה
+                    if (started == 0) scheduleRelease();
                     List<Runnable> run = new ArrayList<>(onReady);
                     onReady.clear();
                     for (Runnable r : run) r.run();
@@ -341,14 +403,20 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
 
     @Override public void onPartial(final String text) {
         main.post(new Runnable() {
-            @Override public void run() { if (view != null) view.onPartial(text); }
+            @Override public void run() {
+                partial = text;
+                if (view != null) view.onPartial(text);
+            }
         });
     }
 
     @Override public void onFinal(final String text) {
         Files.log("זוהה: \"" + text + "\"");
         main.post(new Runnable() {
-            @Override public void run() { if (view != null) view.onFinal(text); }
+            @Override public void run() {
+                partial = "";
+                if (view != null) view.onFinal(text);
+            }
         });
     }
 

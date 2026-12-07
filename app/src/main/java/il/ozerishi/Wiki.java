@@ -44,7 +44,24 @@ final class Wiki {
         return new ArrayList<>(names);
     }
 
-    synchronized void rescan(Context c) {
+    /**
+     * סריקה מלאה של האחסון (איטית), עדכון המטמון והחלפת הרשימה.
+     * הסריקה עצמה מחוץ לנעילה, כך שחיפושים בקבצים הקיימים ממשיכים בינתיים.
+     */
+    void rescan(Context c) {
+        swap(fullScan(c));
+    }
+
+    private static List<File> fullScan(Context c) {
+        long t0 = System.currentTimeMillis();
+        List<File> files = Files.findZims(c);
+        Collections.sort(files);
+        Files.saveZimCache(c, files);
+        Files.log("סריקת ZIM: " + files.size() + " קבצים ב-" + (System.currentTimeMillis() - t0) + "ms");
+        return files;
+    }
+
+    private synchronized void swap(List<File> files) {
         for (ZimFile z : books) {
             try {
                 z.close();
@@ -53,15 +70,39 @@ final class Wiki {
         }
         books.clear();
         names.clear();
-        scanned = false;
-        scan(c);
+        scanned = true;
+        open(files);
     }
 
+    /**
+     * בפעם הראשונה: הרשימה מהמטמון (מהיר). סריקה מלאה רק כשצריך - בלי מטמון (סינכרונית, פעם ראשונה בלבד),
+     * או ברקע אם קובץ מהמטמון חסר/השתנה או שלא נמצאו קבצים בכלל (אולי הועתקו מאז).
+     * סריקה יזומה: rescan (מההגדרות, ואחרי אישור הרשאת אחסון).
+     */
     private void scan(Context c) {
         if (scanned) return;
         scanned = true;
-        List<File> files = Files.findZims(c);
+        boolean[] stale = {false};
+        List<File> files = Files.cachedZims(c, stale);
+        if (files == null) {
+            files = fullScan(c);
+        } else if (stale[0] || files.isEmpty()) {
+            final Context app = c.getApplicationContext();
+            new Thread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        rescan(app);
+                    } catch (Throwable t) {
+                        Files.log("סריקת ZIM ברקע נכשלה: " + t);
+                    }
+                }
+            }, "zim-rescan").start();
+        }
         Collections.sort(files);
+        open(files);
+    }
+
+    private void open(List<File> files) {
         for (File f : files) {
             try {
                 ZimFile z = SplitSource.isFirstPart(f.getName()) ? ZimFile.openSplit(f) : new ZimFile(f);
