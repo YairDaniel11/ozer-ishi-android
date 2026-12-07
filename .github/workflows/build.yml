@@ -100,8 +100,37 @@ jobs:
           path: ort-out
           retention-days: 3
 
+  # בדיקות יחידה ב-JVM (app/src/test) - בלי ORT, בלי NDK ובלי מודל ההכתבה (-PnoNative מבטל את CMake).
+  # רצות במקביל ל-ort; כישלון עוצר את בניית ה-APK ואת ה-Release.
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Run unit tests
+        run: gradle testDebugUnitTest -PnoNative --no-daemon
+
+      - name: Upload test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-report
+          path: app/build/reports/tests/testDebugUnitTest
+          retention-days: 7
+
   app:
-    needs: ort
+    needs: [ort, test]
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
