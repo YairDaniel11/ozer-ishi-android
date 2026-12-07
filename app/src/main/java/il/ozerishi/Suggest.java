@@ -1,0 +1,102 @@
+package il.ozerishi;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * "לא הבנתי" חכם יותר: 2-3 בקשות מוכרות שדומות למה שנאמר.
+ * דמיון פשוט: מילים משותפות (אחרי הורדת ו/ה/ב/ל/ש/מ בתחילת מילה) ושגיאה של אות אחת.
+ * כל בקשה ברשימה בטוחה ללחיצה: שאלה, או בקשה שעונה בשאלת המשך (למשל "תזכיר לי" שואל מתי).
+ */
+final class Suggest {
+    private Suggest() { }
+
+    /** {הבקשה שתישלח, מילים נוספות שמתאימות לה}. */
+    static final String[][] KNOWN = {
+            {"מה השעה", "שעה עכשיו זמן"},
+            {"מה התאריך העברי", "תאריך היום יום עברי לועזי חודש"},
+            {"מה פרשת השבוע", "פרשה שבת קריאה תורה"},
+            {"זמני היום", "זמנים הלכה תפילה שחרית מנחה ערבית"},
+            {"מתי השקיעה", "שקיעה שמש ערב"},
+            {"סוף זמן קריאת שמע", "שמע קריאת זמן סוף"},
+            {"מתי הדלקת נרות", "נרות שבת כניסת הדלקה"},
+            {"מתי יוצאת שבת", "יציאת צאת מוצאי שבת"},
+            {"מתי ראש חודש", "חודש ראש"},
+            {"כמה ימים לפסח", "חג חגים מועד פורים חנוכה סוכות שבועות ימים"},
+            {"ספירת העומר", "עומר ספירה"},
+            {"מה הדף היומי", "דף גמרא תלמוד שיעור לימוד"},
+            {"תהילים יומי", "תהילים פרק מזמור"},
+            {"בוקר טוב", "סיכום יומי היום בוקר"},
+            {"כמה סוללה", "סוללה בטריה טעינה"},
+            {"מי התקשר", "שיחות שיחה התקשרו"},
+            {"שיחות שלא נענו", "פספסתי שיחה נענו"},
+            {"יש לי הודעות חדשות", "הודעות הודעה סמס"},
+            {"מה יש לי היום", "יומן פגישות אירועים לוח"},
+            {"מה התזכורות", "תזכורות תזכורת"},
+            {"תזכיר לי", "תזכיר להזכיר תזכורת"},
+            {"תעיר אותי", "שעון מעורר להעיר השכמה"},
+            {"טיימר", "טיימר דקות"},
+            {"מה רשמתי", "פתקים פתק רשמתי"},
+            {"הצג את רשימת הקניות", "קניות רשימה סופר"},
+            {"איפה אני", "מיקום מקום עיר"},
+            {"כמה זה 5 מייל בקילומטרים", "המרה יחידות מייל קילומטר ליטר גרם מעלות"},
+            {"מה התאריך העברי של 5 במרץ", "המרת תאריך לועזי עברי"},
+            {"הדלק פנס", "פנס אור"},
+            {"מצב שקט", "שקט השתק צלצול רטט"},
+            {"כמה מקום פנוי", "מקום אחסון זיכרון"},
+            {"עזרה", "עזרה אפשר יודע"},
+    };
+
+    private static String stem(String w) {
+        String s = w;
+        while (s.length() > 3 && "והבלשמ".indexOf(s.charAt(0)) >= 0) s = s.substring(1);
+        return s.replace('ך', 'כ').replace('ם', 'מ').replace('ן', 'נ').replace('ף', 'פ').replace('ץ', 'צ');
+    }
+
+    private static final Set<String> STOP = new HashSet<>(java.util.Arrays.asList(
+            "את", "של", "על", "מה", "לי", "אני", "זה", "יש", "אם", "גם", "רק", "עם", "בבקשה", "תגיד", "אותי", "לו", "לה", "כמה", "מי"));
+
+    private static List<String> words(String s) {
+        List<String> out = new ArrayList<>();
+        for (String w : s.split("\\s+")) {
+            if (w.length() < 2 || STOP.contains(w)) continue;
+            out.add(stem(w));
+        }
+        return out;
+    }
+
+    /** דמיון בין 0 ל-1: כמה ממילות המשתמש נמצאות בבקשה המוכרת. */
+    static double score(List<String> q, String known) {
+        if (q.isEmpty()) return 0;
+        List<String> k = words(known);
+        double sum = 0;
+        for (String a : q) {
+            double best = 0;
+            for (String b : k) {
+                if (a.equals(b)) best = 1;
+                else if (a.length() >= 3 && b.length() >= 3 && (a.startsWith(b) || b.startsWith(a))) best = Math.max(best, 0.7);
+                else if (a.length() >= 3 && Contacts.editDistance(a, b) <= 1) best = Math.max(best, 0.6);
+            }
+            sum += best;
+        }
+        return sum / q.size();
+    }
+
+    /** עד max בקשות דומות (הטובות קודם), רק מעל סף. */
+    static List<String> closest(String t, int max) {
+        List<String> q = words(t);
+        final List<String> out = new ArrayList<>();
+        final List<Double> scores = new ArrayList<>();
+        for (String[] e : KNOWN) {
+            double s = score(q, e[0] + " " + e[1]);
+            if (s < 0.3) continue;
+            int pos = 0;
+            while (pos < scores.size() && scores.get(pos) >= s) pos++;
+            scores.add(pos, s);
+            out.add(pos, e[0]);
+        }
+        return out.size() > max ? new ArrayList<>(out.subList(0, max)) : out;
+    }
+}

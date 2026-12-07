@@ -158,6 +158,20 @@ public class SettingsActivity extends Activity {
             @Override public void set(boolean v) { Prefs.setAutoCall(SettingsActivity.this, v); }
         });
 
+        list.addView(ui.section("אנשי קשר"));
+        nicknamesRow();
+        String em = Prefs.emergency(this);
+        row("איש קשר לחירום", em.length() > 0 ? em + " (\"חירום\" מכין לו SMS עם המיקום)" : "לא הוגדר - לחיצה להגדרה", new Runnable() {
+            @Override public void run() {
+                ui.input("איש קשר לחירום: שם, כינוי או מספר", Prefs.emergency(SettingsActivity.this), new Ui.OnText() {
+                    @Override public void onText(String s) {
+                        Prefs.setEmergency(SettingsActivity.this, s);
+                        render();
+                    }
+                });
+            }
+        });
+
         list.addView(ui.section("זמני היום"));
         choiceRow("עיר", Zmanim.cityNames(), Prefs.city(this), new Ui.OnChoose() {
             @Override public void onChoose(int i) { Prefs.setCity(SettingsActivity.this, i); render(); }
@@ -334,6 +348,48 @@ public class SettingsActivity extends Activity {
             dots.addView(d, p);
         }
         r.addView(dots);
+    }
+
+    /** כינויים לאנשי קשר: "אמא" -> "רחל כהן". לחיצה: הוספה, או מחיקה של כינוי קיים. */
+    private void nicknamesRow() {
+        final java.util.LinkedHashMap<String, String> m = Prefs.nicknames(this);
+        StringBuilder sum = new StringBuilder();
+        for (java.util.Map.Entry<String, String> e : m.entrySet()) {
+            if (sum.length() > 0) sum.append(" · ");
+            sum.append(e.getKey()).append(" = ").append(e.getValue());
+        }
+        row("כינויים", m.isEmpty() ? "למשל \"אמא\" = רחל כהן. לחיצה להוספה" : sum.toString(), new Runnable() {
+            @Override public void run() {
+                final java.util.List<String> keys = new java.util.ArrayList<>(m.keySet());
+                String[] items = new String[keys.size() + 1];
+                items[0] = "+ כינוי חדש";
+                for (int i = 0; i < keys.size(); i++) items[i + 1] = keys.get(i) + " = " + m.get(keys.get(i)) + "  (לחיצה = מחיקה)";
+                ui.choose("כינויים", items, -1, new Ui.OnChoose() {
+                    @Override public void onChoose(int i) {
+                        if (i == 0) addNickname();
+                        else {
+                            Prefs.setNickname(SettingsActivity.this, keys.get(i - 1), null);
+                            render();
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    private void addNickname() {
+        ui.input("הכינוי (למשל: אמא)", "", new Ui.OnText() {
+            @Override public void onText(final String nick) {
+                if (nick.length() == 0) return;
+                ui.input("השם של איש הקשר בטלפון", "", new Ui.OnText() {
+                    @Override public void onText(String name) {
+                        if (name.length() == 0) return;
+                        Prefs.setNickname(SettingsActivity.this, nick, name);
+                        render();
+                    }
+                });
+            }
+        });
     }
 
     private interface Toggle {
