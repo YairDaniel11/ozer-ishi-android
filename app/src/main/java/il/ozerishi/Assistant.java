@@ -33,7 +33,16 @@ final class Assistant extends AssistantTools {
             r.speech = lastReply.speech;
             return r;
         }
+        // הכתבה/רשימה שנשכחה פתוחה (10 דקות בלי דיבור): נשמרת ונסגרת, והבקשה מטופלת כרגיל
+        String closed = null;
+        if (listItems != null && System.currentTimeMillis() - listAt > 10 * 60 * 1000L) {
+            String kind = dictMode ? "ההכתבה" : "הרשימה";
+            Reply saved = dictMode ? dictFinish() : listFinish();
+            closed = "(" + kind + " הקודמת נסגרה אחרי 10 דקות בלי דיבור" + (saved.error ? "" : " ונשמרה") + ".)";
+            Files.log("מצב רשימה/הכתבה נסגר אוטומטית: " + saved.title);
+        }
         Reply r = handleInner(raw, t);
+        if (closed != null) r.text = closed + "\n\n" + r.text;
         boolean auto = false;
         for (Action a : r.actions) if (a.label == null) auto = true;
         if (!auto && !r.error) lastReply = r;
@@ -42,7 +51,18 @@ final class Assistant extends AssistantTools {
 
     Reply handleInner(String raw, String t) {
         if (t.length() == 0) return new Reply("לא שמעתי כלום. נסה שוב.");
-        if (listItems != null) return listStep(raw, t);
+        if (listItems != null) {
+            listAt = System.currentTimeMillis();
+            return listStep(raw, t);
+        }
+        if (t.matches("^(המשך|תמשיך|להמשיך|נמשיך)( את)? (ה)?הכתבה( האחרונה| הקודמת)?$")) return dictContinue();
+        // מזג אוויר דורש אינטרנט
+        if (t.matches(".*(מזג|תחזית|ירד גשם|יהיה גשם|יורד גשם|כמה מעלות בחוץ|כמה מעלות היום|חם היום|קר היום|יהיה חם|יהיה קר).*")
+                && !t.matches(".*(צלזיוס|פרנהייט|פרנהיט).*")) {
+            Reply r = new Reply("את מזג האוויר אני לא יודע: הוא דורש חיבור לאינטרנט, ואני עובד בלי אינטרנט.");
+            r.title = "מזג האוויר";
+            return r;
+        }
 
         Reply confirm = handlePending(t);
         if (confirm != null) return confirm;

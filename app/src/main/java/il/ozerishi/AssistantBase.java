@@ -101,6 +101,10 @@ abstract class AssistantBase {
     boolean listShop;
     /** מצב הכתבה: הטקסט נכתב ברצף (listItems = הקטעים), נשמר לקובץ ב"עצור הכתבה". */
     boolean dictMode;
+    /** "המשך הכתבה": הקובץ שאליו נשמור (null = קובץ חדש). */
+    java.io.File dictFile;
+    /** מתי נאמר הפריט האחרון במצב רשימה/הכתבה (אחרי 10 דקות שקט - נשמר ונסגר לבד). */
+    long listAt;
 
     /** תוכן לוח ההעתקה - MainActivity מעדכן לפני כל בקשה (קריאה מהלוח אפשרית רק בתהליכון הראשי). */
     static volatile String clip;
@@ -224,11 +228,13 @@ abstract class AssistantBase {
         String nb = "(?<![א-ת])", na = "(?![א-ת])";
         s = s.replaceAll(nb + "(פסקה חדשה|פיסקה חדשה)" + na, "\n\n");
         s = s.replaceAll(nb + "(רד שורה|תרד שורה|ירד שורה|רדי שורה|לרדת שורה|שורה חדשה|ירידת שורה)" + na, "\n");
-        s = s.replaceAll(nb + "(סימן שאלה)" + na, "?");
-        s = s.replaceAll(nb + "(סימן קריאה)" + na, "!");
-        s = s.replaceAll(nb + "(נקודתיים)" + na, ":");
-        s = s.replaceAll(nb + "(נקודה|נקודה סופית)" + na, ".");
-        s = s.replaceAll(nb + "(פסיק)" + na, ",");
+        // המזהה מוסיף לפעמים פיסוק משלו סביב המילה ("מהגדר. פסיק", "למעלה, נקודה") - הסימן שנאמר מחליף אותו
+        String asr = "[,.?!:;]*[ \\t]*", after = "[,.;]?";
+        s = s.replaceAll(asr + nb + "(סימן שאלה)" + na + after, "?");
+        s = s.replaceAll(asr + nb + "(סימן קריאה)" + na + after, "!");
+        s = s.replaceAll(asr + nb + "(נקודתיים)" + na + after, ":");
+        s = s.replaceAll(asr + nb + "(נקודה|נקודה סופית)" + na + after, ".");
+        s = s.replaceAll(asr + nb + "(פסיק)" + na + after, ",");
         s = s.replaceAll("[ \t]+([,.?!:])", "$1");          // בלי רווח לפני סימן
         s = s.replaceAll("([,.?!:])(?=[^\\s,.?!:])", "$1 ");  // רווח אחרי סימן
         s = s.replaceAll("[ \t]*\n[ \t]*", "\n");

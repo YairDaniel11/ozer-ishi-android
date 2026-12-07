@@ -450,6 +450,22 @@ public class MainActivity extends Activity implements Core.Screen {
         return first;
     }
 
+    /** תשובה חדשה: אם היא גבוהה מהמסך - מראים את תחילתה; אחרת גוללים לסוף כרגיל. */
+    private void scrollToNewReply() {
+        feedScroll.postDelayed(new Runnable() {
+            @Override public void run() {
+                View last = feed.getChildAt(feed.getChildCount() - 1);
+                if (last != null && lastReplyTall()) feedScroll.scrollTo(0, Math.max(0, last.getTop() - ui.dp(8)));
+                else feedScroll.scrollTo(0, feed.getBottom());
+            }
+        }, 60); // אחרי שהכרטיס נמדד
+    }
+
+    private boolean lastReplyTall() {
+        View last = feed.getChildAt(feed.getChildCount() - 1);
+        return last != null && feedScroll.getHeight() > 0 && last.getHeight() > feedScroll.getHeight() - ui.dp(24);
+    }
+
     private void scrollToEnd() {
         feedScroll.post(new Runnable() {
             @Override public void run() { feedScroll.scrollTo(0, feed.getBottom()); }
@@ -503,7 +519,8 @@ public class MainActivity extends Activity implements Core.Screen {
     @Override public void onReply(Assistant.Reply r) {
         final View first = r.append ? appendToLast(r) : addReply(r, true);
         updateEmpty();
-        if (!r.append) scrollToEnd();
+        onStatus(core.status()); // מציג/מסתיר את שורת "מצב הכתבה פעיל"
+        if (!r.append) scrollToNewReply();
         // פעולות בלי תווית מתבצעות מיד (חיוג אחרי אישור, שעון מעורר, טיימר...)
         for (Assistant.Action a : r.actions) {
             if (a.label == null) perform(a);
@@ -516,13 +533,14 @@ public class MainActivity extends Activity implements Core.Screen {
             listenAgain();
         }
         // מיקוד: לפעולה הראשונה (המשך / התקשר / בחירה), אחרת חזרה למיקרופון או לשדה
-        feed.post(new Runnable() {
+        feed.postDelayed(new Runnable() {
             @Override public void run() {
-                if (first != null) first.requestFocus();
+                // בתשובה ארוכה (למשל "עזרה") לא ממקדים כפתור שבתחתיתה - זה היה גולל לסוף
+                if (first != null && !lastReplyTall()) first.requestFocus();
                 else if (voiceInput || !showKeyUi()) mic.requestFocus();
                 else input.requestFocus();
             }
-        });
+        }, 90);
     }
 
     /** מחזיר true אם ההקראה התחילה. */
@@ -906,10 +924,13 @@ public class MainActivity extends Activity implements Core.Screen {
     private void setTimer(String arg) {
         int bar = arg.indexOf('|');
         int sec = Integer.parseInt(arg.substring(0, bar));
-        Intent i = new Intent(android.provider.AlarmClock.ACTION_SET_TIMER)
-                .putExtra(android.provider.AlarmClock.EXTRA_LENGTH, sec)
-                .putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, true);
-        if (!startSafe(i)) fallbackReminder(System.currentTimeMillis() + sec * 1000L, "הטיימר הסתיים");
+        // טיימר משלנו (כמו תזכורת), ולא של אפליקציית השעון: ב-Qin הצפצוף שלה בסיום לא נעצר בשום מקש.
+        // בסיום - התראה אחת והעוזר אומר "הטיימר הסתיים"; אפשר לבטל ב"מה התזכורות".
+        try {
+            Reminders.add(this, System.currentTimeMillis() + sec * 1000L, "הטיימר הסתיים");
+        } catch (Throwable t) {
+            flash("לא הצלחתי להפעיל טיימר: " + t.getMessage());
+        }
     }
 
     private boolean startSafe(Intent i) {
@@ -1069,6 +1090,11 @@ public class MainActivity extends Activity implements Core.Screen {
 
     @Override public void onStatus(String s) {
         if (recState == Recognizer.State.LISTENING || recState == Recognizer.State.PROCESSING) return;
+        // תזכורת קבועה שאנחנו במצב הכתבה/רשימה, ואיך יוצאים ממנו
+        if ((s == null || s.length() == 0) && core.assistant.inList()) {
+            s = core.assistant.inDict() ? "מצב הכתבה פעיל · \"עצור הכתבה\" או חזור = שמירה ויציאה"
+                    : "מצב רשימה פעיל · \"סיים\" או חזור = שמירה ויציאה";
+        }
         status.setText(s);
         status.setVisibility(s == null || s.length() == 0 ? View.GONE : View.VISIBLE);
     }
@@ -1148,6 +1174,12 @@ public class MainActivity extends Activity implements Core.Screen {
                     return true;
                 }
                 if (e.getRepeatCount() > 0) {
+                    swallowUp = code;
+                    return true;
+                }
+                // במצב הכתבה/רשימה - "חזור" שומר ויוצא מהמצב (שלא יהיה אפשר "להיתקע" בו)
+                if (core.assistant.inList()) {
+                    submit(core.assistant.inDict() ? "עצור הכתבה" : "סיים", false);
                     swallowUp = code;
                     return true;
                 }

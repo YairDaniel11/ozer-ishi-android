@@ -50,8 +50,10 @@ final class Units {
             new Unit("כוס", VOL, 0.24, "כוס", "כוסות"),
             new Unit("כף", VOL, 0.015, "כף", "כפות"),
             new Unit("כפית", VOL, 0.005, "כפית", "כפיות"),
-            new Unit("צלזיוס", TEMP, 0, "צלזיוס", "מעלות צלזיוס"),
-            new Unit("פרנהייט", TEMP, 1, "פרנהייט", "פרנהיט", "מעלות פרנהייט", "מעלות פרנהיט"),
+            // גם כתיבים שהמזהה הקולי מוציא ("פרנייט", "צלזיס")
+            new Unit("צלזיוס", TEMP, 0, "צלזיוס", "צלזיס", "צלסיוס", "צלציוס", "מעלות צלזיוס"),
+            new Unit("פרנהייט", TEMP, 1, "פרנהייט", "פרנהיט", "פרנייט", "פרנהט", "פרנהייט", "פרנהיייט",
+                    "מעלות פרנהייט", "מעלות פרנהיט", "מעלות פרנייט"),
             new Unit("קלווין", TEMP, 2, "קלווין", "קלוין"),
     };
 
@@ -115,7 +117,8 @@ final class Units {
     static final String KITCHEN = "kitchen";
 
     static String[] convert(String t) {
-        String s = t.replaceAll("\\s+", " ").trim();
+        String s = t.replaceAll("\\s+", " ").trim()
+                .replaceAll("(^| )(ב|ל)?צל (זיוס|סיוס|זיס)( |$)", "$1$2צלזיוס$4");
         String[] w = s.split(" ");
         List<Hit> hits = new ArrayList<>();
         for (int i = 0; i < w.length; i++) {
@@ -126,7 +129,9 @@ final class Units {
             }
         }
         if (hits.size() < 2) return null;
-        boolean ask = s.matches("^(כמה|המר|תמיר|תמירי|המירי|המרה|כמה זה|מה זה|תחשב|חשב)( .*)?$") || s.matches("^-?\\d.*");
+        // גם "שלושים מעלות פרנהייט בצלזיוס" - מתחיל במספר במילים
+        boolean ask = s.matches("^(כמה|המר|תמיר|תמירי|המירי|המרה|כמה זה|מה זה|תחשב|חשב)( .*)?$") || s.matches("^-?\\d.*")
+                || HebNum.parse(w, 0) != null;
         if (!ask) return null;
         // כמות: המספר שלפני אחת היחידות
         Hit from = null, to = null;

@@ -109,6 +109,14 @@ public class HebNumTest {
     }
 
     @Test
+    public void hyphenatedHour() {
+        // "תזכיר לי לקחת כדור כל יום ב-12" - המזהה כותב "ב-12"
+        HebNum.When w = HebNum.parseWhen("לקחת כדור ב-12", now(), true);
+        assertTime(at(2026, 12, 7, 12, 0), w);
+        assertEquals("לקחת כדור", w.rest);
+    }
+
+    @Test
     public void tomorrowWithoutTimeIsNineAm() {
         HebNum.When w = HebNum.parseWhen("מחר להתקשר לאמא", now());
         assertTime(at(2026, 12, 8, 9, 0), w);

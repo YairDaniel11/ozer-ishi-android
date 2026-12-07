@@ -133,6 +133,8 @@ final class HebNum {
 
     /** glued = לקבל "בשש" גם בלי "מחר"/חלק יום (בשעון מעורר ברור שזו שעה). */
     static When parseWhen(String text, Calendar now, boolean glued) {
+        // המזהה כותב "ב-12" / "ב-8:30": מפרידים את הב' כמו "ב 12"
+        text = text.replaceAll("(^|\\s)ב-(?=\\d)", "$1ב ");
         String[] w = text.trim().split("\\s+");
         for (int i = 0; i < w.length; i++) {
             if (w[i].equals("בעוד") || w[i].equals("עוד")) {

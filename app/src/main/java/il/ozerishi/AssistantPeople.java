@@ -51,11 +51,13 @@ abstract class AssistantPeople extends AssistantBase {
             return r;
         }
         String len = minutes < 60 ? minutes + " דקות" : minutes % 60 == 0 ? (minutes / 60) + " שעות" : (minutes / 60) + " שעות ו-" + (minutes % 60) + " דקות";
-        if (minutes == 1) len = "דקה";
+        if (minutes == 1) len = "דקה אחת";
         if (minutes == 60) len = "שעה";
-        Reply r = new Reply("טיימר: " + len);
-        r.speech = "מפעיל טיימר ל" + len;
+        Reply r = new Reply("הטיימר הופעל ל" + len + ". כשהזמן ייגמר תופיע התראה, והעוזר יגיד שהטיימר הסתיים.");
+        r.title = "טיימר: " + len;
+        r.speech = "הפעלתי טיימר ל" + len + ".";
         r.act(Action.Kind.TIMER, null, (minutes * 60) + "|");
+        r.act(Action.Kind.ASK, "התזכורות והטיימרים", "מה התזכורות");
         return r;
     }
 

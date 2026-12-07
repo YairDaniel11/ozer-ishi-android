@@ -279,6 +279,23 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         else onReady.add(r);
     }
 
+    /**
+     * אחוזים בזמן טעינת מודל ההכתבה. ONNX Runtime לא מדווח התקדמות, ולכן זו הערכה
+     * לפי משך הטעינה הקודמת (נשמר בסיום כל טעינה), עד 99% עד שהטעינה באמת מסתיימת.
+     */
+    private long loadStart;
+    private final Runnable loadTick = new Runnable() {
+        @Override public void run() {
+            if (loadStart == 0) return;
+            long expected = Math.max(5000, Prefs.asrLoadMs(app));
+            long el = android.os.SystemClock.uptimeMillis() - loadStart;
+            int pct = (int) Math.min(99, el * 100 / expected);
+            status = "טוען את מודל ההכתבה... " + pct + "%";
+            if (view != null) view.onStatus(status);
+            main.postDelayed(this, 700);
+        }
+    };
+
     private void setStatus(final String s) {
         main.post(new Runnable() {
             @Override public void run() {
@@ -386,9 +403,13 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
                 state = s;
                 if (s == Recognizer.State.LISTENING) partial = "";
                 if (s == Recognizer.State.LOADING) {
-                    status = "טוען את מודל ההכתבה...";
-                    if (view != null) view.onStatus(status);
+                    loadStart = android.os.SystemClock.uptimeMillis();
+                    main.removeCallbacks(loadTick);
+                    loadTick.run();
                 } else if (s == Recognizer.State.READY) {
+                    main.removeCallbacks(loadTick);
+                    if (loadStart > 0) Prefs.setAsrLoadMs(app, android.os.SystemClock.uptimeMillis() - loadStart);
+                    loadStart = 0;
                     status = "";
                     if (view != null) view.onStatus(status);
                     // נטען כשהאפליקציה ברקע - ישוחרר שוב אם לא יחזרו אליה
@@ -426,6 +447,8 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         main.post(new Runnable() {
             @Override public void run() {
                 if (!recognizer.isLoaded()) {
+                    main.removeCallbacks(loadTick);
+                    loadStart = 0;
                     status = message;
                     if (view != null) view.onStatus(status);
                 }

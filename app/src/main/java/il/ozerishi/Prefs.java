@@ -213,6 +213,9 @@ final class Prefs {
     /** עדכון גרסה: בדיקה אוטומטית כשיש רשת. */
     static boolean autoUpdate(Context c) { return sp(c).getBoolean("auto_update", true); }
     static void setAutoUpdate(Context c, boolean v) { sp(c).edit().putBoolean("auto_update", v).apply(); }
+    /** כמה זמן לקחה טעינת מודל ההכתבה בפעם הקודמת (להערכת אחוזים בזמן הטעינה). */
+    static long asrLoadMs(Context c) { return sp(c).getLong("asr_load_ms", 35000); }
+    static void setAsrLoadMs(Context c, long v) { sp(c).edit().putLong("asr_load_ms", v).apply(); }
     static long lastUpdateCheck(Context c) { return sp(c).getLong("update_check", 0); }
     static void setLastUpdateCheck(Context c, long t) { sp(c).edit().putLong("update_check", t).apply(); }
     static String postponedTag(Context c) { return sp(c).getString("update_later_tag", ""); }

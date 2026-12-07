@@ -37,12 +37,16 @@ abstract class AssistantTools extends AssistantPhone {
         listItems = new ArrayList<>();
         dictMode = dict;
         listShop = shopping;
+        dictFile = null;
+        listAt = System.currentTimeMillis();
         if (dict) {
             listTitle = null;
             Reply r = new Reply("דבר, ואני כותב. אפשר לומר \"פסיק\", \"נקודה\", \"סימן שאלה\", \"רד שורה\".\n"
                     + "\"מחק מילה\" - מוחק את המילה האחרונה, \"מחק את האחרון\" - את הקטע האחרון. \"עצור הכתבה\" - שומר לקובץ. \"בטל הכתבה\" - בלי לשמור.");
             r.title = "הכתבה";
             r.speech = "מצב הכתבה. דבר.";
+            r.act(Action.Kind.ASK, "עצור ושמור", "עצור הכתבה");
+            r.act(Action.Kind.ASK, "בטל הכתבה", "בטל הכתבה");
             return r;
         }
         listTitle = title == null || title.trim().length() == 0 ? null : title.trim();
@@ -50,6 +54,8 @@ abstract class AssistantTools extends AssistantPhone {
                 + "\"מחק את האחרון\" - מוחק שורה. \"סיים\" - שומר" + (shopping ? " ברשימת הקניות" : " כפתק") + ". \"בטל רשימה\" - בלי לשמור.");
         r.title = listCardTitle();
         r.speech = "מצב רשימה. אמור את הפריט הראשון.";
+        r.act(Action.Kind.ASK, "סיים ושמור", "סיים");
+        r.act(Action.Kind.ASK, "בטל רשימה", "בטל רשימה");
         return r;
     }
 
@@ -100,6 +106,7 @@ abstract class AssistantTools extends AssistantPhone {
         if (t.matches("^(בטל הכתבה|בטל את ההכתבה|תבטל את ההכתבה|מחק את ההכתבה|צא בלי לשמור)$")) {
             listItems = null;
             dictMode = false;
+            dictFile = null;
             Reply r = new Reply("ההכתבה בוטלה ולא נשמרה.");
             r.title = "הכתבה";
             return r;
@@ -119,10 +126,19 @@ abstract class AssistantTools extends AssistantPhone {
             if (rest.trim().length() > 0) parts.add(rest);
             return listLine("✗ נמחקה המילה: " + word, "נמחק");
         }
-        // מילה בודדת לסיום ("עצור", "סיים", "זהו") - רק כשזה כל מה שנאמר בקטע
-        boolean stop = t.matches("^(עצור|תעצור|עצרי|סיים|תסיים|סיימתי|זהו|סטופ|סוף|שמור|תשמור|הפסק|תפסיק)$");
-        // "עצור הכתבה" - גם בסוף קטע ("... וזהו עצור הכתבה"), וגם כשהמזהה כותב "הקתבה"/"כתבה"/"את ההכתבה"
-        Matcher m = Pattern.compile("^(.*?)[\\s,.]*(עצור|תעצור|עצרי|סיים|תסיים|סיום|סוף|הפסק|תפסיק|שמור|תשמור)( את)? (ה)?(הכתבה|הקתבה|כתבה|הכתבות)[.!?]*$",
+        // "הכתבה" / "הכתבה חדשה" בתוך הכתבה: שומרים את הנוכחית ומתחילים חדשה
+        if (t.matches("^(הכתבה חדשה|הכתבה|התחל הכתבה חדשה|מצב הכתבה)$")) {
+            Reply saved = dictFinish();
+            Reply r = listStart(false, null, true);
+            if (saved.title != null && saved.title.startsWith("ההכתבה נשמרה")) r.text = "הקודמת: " + saved.title + ".\n\n" + r.text;
+            return r;
+        }
+        // מילה בודדת לסיום ("עצור", "סיים", "זהו", "צא") - רק כשזה כל מה שנאמר בקטע
+        boolean stop = t.matches("^(עצור|תעצור|עצרי|סיים|תסיים|סיימתי|זהו|סטופ|סוף|שמור|תשמור|הפסק|תפסיק|צא|יציאה|תצא"
+                + "|צא מהכתבה|צא ממצב הכתבה|יציאה מהכתבה|עצור עצור)$");
+        // "עצור הכתבה" - גם בסוף קטע ("... וזהו עצור הכתבה"), גם עם פסיק שהמזהה מוסיף ("עצור, הכתבה"),
+        // וגם כשהוא כותב "הקתבה"/"כתבה"/"את ההכתבה"
+        Matcher m = Pattern.compile("^(.*?)[\\s,.!?]*(עצור|תעצור|עצרי|סיים|תסיים|סיום|סוף|הפסק|תפסיק|שמור|תשמור)[\\s,.!?]+(את[\\s,.!?]+)?(ה)?(הכתבה|הקתבה|כתבה|הכתבות)[\\s.!?]*$",
                 Pattern.DOTALL).matcher(raw.trim());
         if (!stop) stop = m.find();
         else m = null;
@@ -142,8 +158,10 @@ abstract class AssistantTools extends AssistantPhone {
 
     Reply dictFinish() {
         List<String> parts = listItems;
+        java.io.File target = dictFile; // "המשך הכתבה": שומרים לאותו קובץ
         listItems = null;
         dictMode = false;
+        dictFile = null;
         String text = parts == null ? "" : dictText(parts).trim();
         if (text.length() == 0) {
             Reply r = new Reply("לא הוכתב כלום - לא נשמר קובץ.");
@@ -152,11 +170,15 @@ abstract class AssistantTools extends AssistantPhone {
         }
         java.io.File f;
         try {
-            java.io.File dir = new java.io.File(Files.dataDir(ctx), "הכתבות");
-            dir.mkdirs();
-            String name = "הכתבה " + new java.text.SimpleDateFormat("yyyy-MM-dd HH-mm", java.util.Locale.ROOT).format(new java.util.Date());
-            f = new java.io.File(dir, name + ".txt");
-            for (int i = 2; f.exists(); i++) f = new java.io.File(dir, name + " (" + i + ").txt");
+            if (target != null) {
+                f = target;
+            } else {
+                java.io.File dir = dictDir();
+                dir.mkdirs();
+                String name = "הכתבה " + new java.text.SimpleDateFormat("yyyy-MM-dd HH-mm", java.util.Locale.ROOT).format(new java.util.Date());
+                f = new java.io.File(dir, name + ".txt");
+                for (int i = 2; f.exists(); i++) f = new java.io.File(dir, name + " (" + i + ").txt");
+            }
             Files.writeUtf8(f, text + "\n", false);
         } catch (Throwable e) {
             return fail("השמירה נכשלה: " + e.getMessage());
@@ -171,6 +193,36 @@ abstract class AssistantTools extends AssistantPhone {
         share.putExtra(android.content.Intent.EXTRA_TEXT, text.length() > 20000 ? text.substring(0, 20000) : text);
         r.act(Action.Kind.INTENT, "שתף / שלח", uri(share));
         r.text = text + "\n\n(נשמר ב: " + f.getAbsolutePath() + ")";
+        return r;
+    }
+
+    java.io.File dictDir() {
+        return new java.io.File(Files.dataDir(ctx), "הכתבות");
+    }
+
+    /** "המשך הכתבה": פותח מחדש את ההכתבה האחרונה שנשמרה, וממשיך לכתוב לאותו קובץ. */
+    Reply dictContinue() {
+        java.io.File[] all = dictDir().listFiles();
+        java.io.File last = null;
+        if (all != null) {
+            for (java.io.File f : all) {
+                if (f.getName().endsWith(".txt") && (last == null || f.lastModified() > last.lastModified())) last = f;
+            }
+        }
+        if (last == null) return listStart(false, null, true);
+        String old;
+        try {
+            old = Files.readUtf8(last).replaceAll("\\s+$", "");
+        } catch (java.io.IOException e) {
+            return fail("לא הצלחתי לפתוח את ההכתבה הקודמת: " + e.getMessage());
+        }
+        Reply r = listStart(false, null, true);
+        dictFile = last;
+        if (old.length() > 0) listItems.add(old);
+        String tail = old.length() > 300 ? "..." + old.substring(old.length() - 300) : old;
+        r.title = "המשך הכתבה";
+        r.text = "ממשיך את: " + last.getName().replaceAll("\\.txt$", "") + "\n" + tail + "\n\n" + r.text;
+        r.speech = "ממשיך את ההכתבה הקודמת. דבר.";
         return r;
     }
 
@@ -237,7 +289,7 @@ abstract class AssistantTools extends AssistantPhone {
                 + "• אנציקלופדיה: \"מי היה הרמב\"ם\", \"מה זה פוטוסינתזה\" ואז \"המשך\"\n"
                 + "• מחשבון: \"כמה זה 7 כפול 8\", \"15 אחוז מ-240\"\n"
                 + "• רשימה ארוכה: \"רשימה חדשה\" - כל משפט נכנס כשורה, \"סיים\" שומר כפתק\n"
-                + "• טקסט ארוך: \"הכתבה\" - כותב כל מה שאומרים (\"פסיק\", \"נקודה\", \"רד שורה\"), \"עצור הכתבה\" שומר לקובץ\n"
+                + "• טקסט ארוך: \"הכתבה\" - כותב כל מה שאומרים (\"פסיק\", \"נקודה\", \"רד שורה\"), \"עצור הכתבה\" שומר לקובץ, \"המשך הכתבה\" ממשיך את האחרונה\n"
                 + "• טלפון: \"כמה סוללה\", \"הדלק פנס\", \"מצב שקט\", \"הגבר את הקול\", \"הדלק WiFi\", \"כמה מקום פנוי\", \"פתח את הרדיו\"\n"
                 + "• שיחות והודעות: \"מי התקשר\", \"שיחות שלא נענו\", \"תחזור אליו\", \"יש לי הודעות חדשות\", \"מה כתב לי משה\", \"תענה לו ש...\"\n"
                 + "• יומן ואנשי קשר: \"תוסיף ליומן חתונה ביום שלישי בשמונה\", \"שמור את המספר 0501234567 בשם יוסי\"\n"
