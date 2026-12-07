@@ -352,7 +352,7 @@ final class Ui {
     }
 
     /** הודעה עם כפתור סגירה (למשל אודות). */
-    Dialog message(String title, String body) {
+    Dialog message(String title, CharSequence body) {
         return message(title, body, false);
     }
 
@@ -360,7 +360,7 @@ final class Ui {
      * fromTop: טקסט ארוך (למשל הסבר ועזרה) - המיקוד על הגלילה ולא על "סגירה", כדי שהתצוגה תתחיל מלמעלה
      * ומקשי החצים יגללו (בסוף הטקסט - חץ למטה מגיע לכפתור).
      */
-    Dialog message(String title, String body, boolean fromTop) {
+    Dialog message(String title, CharSequence body, boolean fromTop) {
         LinearLayout inner = column();
         TextView t = text(body, 15, onSurfaceVariant, false);
         t.setPadding(dp(16), 0, dp(16), dp(12));

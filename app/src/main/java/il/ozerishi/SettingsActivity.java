@@ -74,12 +74,35 @@ public class SettingsActivity extends Activity {
         top.addView(title, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         root.addView(top);
 
-        ScrollView sv = new ScrollView(this);
+        final int keepY = scroller != null ? scroller.getScrollY() : 0;
+        final ScrollView sv = new ScrollView(this);
         list = ui.column();
         list.setPadding(0, 0, 0, ui.dp(24));
         sv.addView(list);
         root.addView(sv, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         firstRow = null;
+
+        // השימושיים ביותר - בראש, כדי שלא יהיה צריך לדפדף עד הסוף
+        list.addView(ui.section("שיחה ואנשי קשר"));
+        row("ניקוי השיחה", "מוחק את הבקשות והתשובות שעל המסך", new Runnable() {
+            @Override public void run() {
+                Core.get(SettingsActivity.this).clearHistory();
+                ui.message("ניקוי השיחה", "השיחה נוקתה. היא תיעלם כשתחזור למסך הראשי.");
+            }
+        });
+        nicknamesRow();
+        String em = Prefs.emergency(this);
+        row("איש קשר לחירום", em.length() > 0 ? em + " (\"חירום\" מכין לו SMS עם המיקום)" : "לא הוגדר - לחיצה להגדרה", new Runnable() {
+            @Override public void run() {
+                contactName("איש קשר לחירום", new Ui.OnText() {
+                    @Override public void onText(String s) {
+                        Prefs.setEmergency(SettingsActivity.this, s);
+                        render();
+                    }
+                });
+            }
+        });
+
 
         list.addView(ui.section("מראה"));
         paletteRow();
@@ -110,12 +133,7 @@ public class SettingsActivity extends Activity {
             @Override public void onChoose(int i) {
                 Prefs.setShortcutKey(SettingsActivity.this, i);
                 render();
-                if (i != 0 && !Keys.running()) {
-                    android.widget.Toast.makeText(SettingsActivity.this, "כדי שזה יעבוד צריך להפעיל את \"עוזר אישי\" בהגדרות הנגישות", android.widget.Toast.LENGTH_LONG).show();
-                    try {
-                        startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
-                    } catch (Throwable ignored) { }
-                }
+                if (i != 0 && !Keys.running()) shortcutHelp();
             }
         });
 
@@ -156,20 +174,6 @@ public class SettingsActivity extends Activity {
         });
         toggleRow("חיוג מיד כשנמצא איש קשר אחד (בלי אישור)", Prefs.autoCall(this), new Toggle() {
             @Override public void set(boolean v) { Prefs.setAutoCall(SettingsActivity.this, v); }
-        });
-
-        list.addView(ui.section("אנשי קשר"));
-        nicknamesRow();
-        String em = Prefs.emergency(this);
-        row("איש קשר לחירום", em.length() > 0 ? em + " (\"חירום\" מכין לו SMS עם המיקום)" : "לא הוגדר - לחיצה להגדרה", new Runnable() {
-            @Override public void run() {
-                ui.input("איש קשר לחירום: שם, כינוי או מספר", Prefs.emergency(SettingsActivity.this), new Ui.OnText() {
-                    @Override public void onText(String s) {
-                        Prefs.setEmergency(SettingsActivity.this, s);
-                        render();
-                    }
-                });
-            }
         });
 
         list.addView(ui.section("זמני היום"));
@@ -248,14 +252,8 @@ public class SettingsActivity extends Activity {
         row("שליחת יומן תקלות", "שולח את log.txt דרך תפריט השיתוף", new Runnable() {
             @Override public void run() { shareLog(); }
         });
-        row("ניקוי השיחה", "מוחק את הבקשות והתשובות שעל המסך", new Runnable() {
-            @Override public void run() {
-                Core.get(SettingsActivity.this).clearHistory();
-                ui.message("ניקוי השיחה", "השיחה נוקתה. היא תיעלם כשתחזור למסך הראשי.");
-            }
-        });
         row("אודות", versionName(), new Runnable() {
-            @Override public void run() { ui.message("עוזר אישי", about()); }
+            @Override public void run() { ui.message("עוזר אישי", about(), true); }
         });
         row(Guide.TITLE, "מה העוזר יודע לעשות - הסבר פשוט עם דוגמאות", new Runnable() {
             @Override public void run() { ui.message(Guide.TITLE, Guide.TEXT, true); }
@@ -268,9 +266,18 @@ public class SettingsActivity extends Activity {
         });
 
         setContentView(root);
-        View target = focusedIndex >= 0 && focusedIndex < list.getChildCount() ? list.getChildAt(focusedIndex) : firstRow;
-        if (target != null) target.requestFocus();
+        scroller = sv;
+        final View target = focusedIndex >= 0 && focusedIndex < list.getChildCount() ? list.getChildAt(focusedIndex) : firstRow;
+        // אחרי שינוי הגדרה המסך נבנה מחדש: חוזרים לאותו מיקום גלילה ורק אז ממקדים (אחרת המסך "קופץ")
+        sv.post(new Runnable() {
+            @Override public void run() {
+                sv.scrollTo(0, keepY);
+                if (target != null) target.requestFocus();
+            }
+        });
     }
+
+    private ScrollView scroller;
 
     private TextView zimValue;
 
@@ -384,7 +391,7 @@ public class SettingsActivity extends Activity {
         ui.input("הכינוי (למשל: אמא)", "", new Ui.OnText() {
             @Override public void onText(final String nick) {
                 if (nick.length() == 0) return;
-                ui.input("השם של איש הקשר בטלפון", "", new Ui.OnText() {
+                contactName("למי הכינוי \"" + nick + "\"?", new Ui.OnText() {
                     @Override public void onText(String name) {
                         if (name.length() == 0) return;
                         Prefs.setNickname(SettingsActivity.this, nick, name);
@@ -393,6 +400,60 @@ public class SettingsActivity extends Activity {
                 });
             }
         });
+    }
+
+    // ---------- בחירת איש קשר מרשימת אנשי הקשר (במקום להקליד שם ארוך / באנגלית) ----------
+
+    private static final int PICK_CONTACT = 7;
+    private Ui.OnText picked;
+
+    /** בחירה: מאנשי הקשר של הטלפון, או הקלדת שם. */
+    private void contactName(final String title, final Ui.OnText cb) {
+        final Intent pick = new Intent(Intent.ACTION_PICK, android.provider.ContactsContract.Contacts.CONTENT_URI);
+        if (pick.resolveActivity(getPackageManager()) == null) {
+            ui.input("השם של איש הקשר בטלפון", "", cb);
+            return;
+        }
+        ui.choose(title, new String[]{"בחירה מאנשי הקשר", "הקלדת שם"}, 0, new Ui.OnChoose() {
+            @Override public void onChoose(int i) {
+                if (i == 1) {
+                    ui.input("השם של איש הקשר בטלפון", "", cb);
+                    return;
+                }
+                picked = cb;
+                try {
+                    startActivityForResult(pick, PICK_CONTACT);
+                } catch (Throwable t) {
+                    picked = null;
+                    ui.input("השם של איש הקשר בטלפון", "", cb);
+                }
+            }
+        });
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != PICK_CONTACT) return;
+        Ui.OnText cb = picked;
+        picked = null;
+        if (cb == null || res != RESULT_OK || data == null || data.getData() == null) return;
+        String name = null;
+        android.database.Cursor c = null;
+        try {
+            c = getContentResolver().query(data.getData(),
+                    new String[]{android.provider.ContactsContract.Contacts.DISPLAY_NAME}, null, null, null);
+            if (c != null && c.moveToFirst()) name = c.getString(0);
+        } catch (Throwable t) {
+            Files.log("בחירת איש קשר: " + t);
+        } finally {
+            if (c != null) c.close();
+        }
+        if (name == null || name.trim().length() == 0) {
+            ui.message("איש קשר", "לא הצלחתי לקרוא את השם של איש הקשר שנבחר. אפשר להקליד אותו.");
+            return;
+        }
+        cb.onText(name.trim());
     }
 
     private interface Toggle {
@@ -526,8 +587,46 @@ public class SettingsActivity extends Activity {
                 + "חיצים - מעבר בין הכפתורים. הכפתור המסומן מוקף במסגרת.";
     }
 
-    private String about() {
-        return versionName() + "\n\nעוזר קולי בעברית שעובד בלי אינטרנט: הכתבה, אנשי קשר, אנציקלופדיה, תזכורות, פתקים ולוח שנה.\n\n"
+    /**
+     * קיצור מכל מקום דורש שירות נגישות. בחלק מהמכשירים (למשל Qin) אין מסך נגישות בהגדרות -
+     * אז אפשר להפעיל דרך מחשב, ובינתיים יש את הסמל בשורת ההתראות.
+     */
+    private void shortcutHelp() {
+        final Intent acc = new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS);
+        boolean hasScreen = acc.resolveActivity(getPackageManager()) != null;
+        String body = "כדי שהלחיצה הארוכה תעבוד מכל מקום בטלפון, צריך להפעיל את \"עוזר אישי\" בהגדרות הנגישות של הטלפון.\n\n"
+                + "בתוך העוזר עצמו זה לא נחוץ: שם ✱ תמיד מתחיל להקשיב.\n\n"
+                + "אם אין במכשיר מסך נגישות (יש מכשירים כאלה, למשל Qin), אפשר להפעיל את השירות דרך מחשב עם adb:\n"
+                + "adb shell settings put secure enabled_accessibility_services il.ozerishi/il.ozerishi.Keys\n"
+                + "adb shell settings put secure accessibility_enabled 1\n\n"
+                + "בלי זה אפשר להשתמש בסמל שבשורת ההתראות (\"פעולה ברקע\" למעלה) - לחיצה עליו פותחת הקשבה.";
+        if (!hasScreen) {
+            ui.message("קיצור מקש", body, true);
+            return;
+        }
+        ui.confirm("קיצור מקש", body, "פתח את הגדרות הנגישות", "סגירה", new Runnable() {
+            @Override public void run() {
+                try {
+                    startActivity(acc);
+                } catch (Throwable t) {
+                    ui.message("קיצור מקש", "לא ניתן לפתוח את הגדרות הנגישות במכשיר הזה.");
+                }
+            }
+        }, null);
+    }
+
+    /** אודות: מספר הגרסה מודגש ובגדול בראש. */
+    private CharSequence about() {
+        String ver = versionName();
+        android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(ver);
+        sb.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, ver.length(), 0);
+        sb.setSpan(new android.text.style.RelativeSizeSpan(1.3f), 0, ver.length(), 0);
+        sb.setSpan(new android.text.style.ForegroundColorSpan(ui.primary), 0, ver.length(), 0);
+        return sb.append(aboutBody());
+    }
+
+    private String aboutBody() {
+        return "\n\nעוזר קולי בעברית שעובד בלי אינטרנט: הכתבה, אנשי קשר, אנציקלופדיה, תזכורות, פתקים ולוח שנה.\n\n"
                 + "קרדיטים:\n"
                 + "• מודל ההכתבה: ivrit.ai - zipformer2-66m-streaming-he, ברישיון CC-BY-4.0.\n"
                 + "• ONNX Runtime (Microsoft) - רישיון MIT.\n"

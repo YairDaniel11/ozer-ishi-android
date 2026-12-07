@@ -199,8 +199,14 @@ final class Prefs {
     static void setBackground(Context c, boolean v) { sp(c).edit().putBoolean("background", v).apply(); }
 
     /** קיצור מקש מכל מקום (לחיצה ארוכה) - דרך שירות הנגישות. */
-    static final String[] KEY_NAMES = {"כבוי", "הגברת עוצמה", "הנמכת עוצמה"};
-    static final int[] KEY_CODES = {0, android.view.KeyEvent.KEYCODE_VOLUME_UP, android.view.KeyEvent.KEYCODE_VOLUME_DOWN};
+    static final String[] KEY_NAMES = {"כבוי", "הגברת עוצמה", "הנמכת עוצמה", "✱", "#",
+            "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"};
+    static final int[] KEY_CODES = {0, android.view.KeyEvent.KEYCODE_VOLUME_UP, android.view.KeyEvent.KEYCODE_VOLUME_DOWN,
+            android.view.KeyEvent.KEYCODE_STAR, android.view.KeyEvent.KEYCODE_POUND,
+            android.view.KeyEvent.KEYCODE_0, android.view.KeyEvent.KEYCODE_1, android.view.KeyEvent.KEYCODE_2,
+            android.view.KeyEvent.KEYCODE_3, android.view.KeyEvent.KEYCODE_4, android.view.KeyEvent.KEYCODE_5,
+            android.view.KeyEvent.KEYCODE_6, android.view.KeyEvent.KEYCODE_7, android.view.KeyEvent.KEYCODE_8,
+            android.view.KeyEvent.KEYCODE_9};
     static int shortcutKey(Context c) { return Math.min(sp(c).getInt("shortcut_key", 0), KEY_CODES.length - 1); }
     static void setShortcutKey(Context c, int v) { sp(c).edit().putInt("shortcut_key", v).apply(); }
 

@@ -64,6 +64,13 @@ abstract class AssistantBase {
             return title != null ? title + ". " + text : text;
         }
 
+        /** לכפתור "הקרא": גם כשההקראה האוטומטית ריקה בכוונה (שורות רשימה/הכתבה). */
+        String readText() {
+            String s = speakText();
+            if (s != null && s.trim().length() > 0) return s;
+            return title != null ? title + ". " + text : text;
+        }
+
         Reply act(Action.Kind k, String label, String arg) {
             actions.add(new Action(k, label, arg));
             return this;

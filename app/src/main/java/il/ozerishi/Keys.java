@@ -12,7 +12,7 @@ import android.view.accessibility.AccessibilityEvent;
 
 /**
  * קיצור מקש מכל מקום בטלפון (שירות נגישות שמסנן מקשים, אנדרואיד 4.3+):
- * לחיצה ארוכה על מקש עוצמה -> העוזר נפתח ומקשיב.
+ * לחיצה ארוכה על מקש עוצמה, ✱, # או ספרה (לבחירה בהגדרות) -> העוזר נפתח ומקשיב.
  * לחיצה קצרה עדיין משנה את העוצמה (אנחנו משנים אותה בעצמנו, כי את המקש המקורי כבר "בלענו").
  * באנדרואיד 9+ אותו שירות יודע גם לצלם מסך.
  */
@@ -64,6 +64,7 @@ public class Keys extends AccessibilityService {
     @Override protected boolean onKeyEvent(KeyEvent e) {
         int key = Prefs.KEY_CODES[Prefs.shortcutKey(this)];
         if (key == 0 || e.getKeyCode() != key) return false;
+        if (key != KeyEvent.KEYCODE_VOLUME_UP && key != KeyEvent.KEYCODE_VOLUME_DOWN) return keypad(e, key);
         if (e.getAction() == KeyEvent.ACTION_DOWN) {
             if (e.getRepeatCount() == 0) {
                 downKey = key;
@@ -87,6 +88,32 @@ public class Keys extends AccessibilityService {
             return true;
         }
         return true;
+    }
+
+    /**
+     * ✱ / # / ספרה: את הלחיצה הקצרה אי אפשר "להחזיר" לאפליקציה שמתחת (שירות נגישות לא מזריק מקשים),
+     * ולכן לא בולעים אותה: הלחיצה עוברת כרגיל, ורק כשהמקש מוחזק (חזרה ראשונה, ~חצי שנייה) -
+     * העוזר נפתח, והחזרות הבאות נבלעות כדי שהאפליקציה שמתחת לא תפעיל לחיצה ארוכה משלה.
+     */
+    private boolean keypad(KeyEvent e, int key) {
+        if (MainActivity.foreground) return false;
+        if (e.getAction() == KeyEvent.ACTION_DOWN) {
+            if (e.getRepeatCount() == 0) {
+                downKey = key;
+                fired = false;
+                return false;
+            }
+            if (downKey == key && !fired) {
+                fired = true;
+                h.post(longPress);
+            }
+            return fired;
+        }
+        if (e.getAction() == KeyEvent.ACTION_UP) {
+            downKey = -1;
+            fired = false;
+        }
+        return false;
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent event) { }

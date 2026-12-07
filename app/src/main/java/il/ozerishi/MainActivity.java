@@ -53,6 +53,10 @@ public class MainActivity extends Activity implements Core.Screen {
     private boolean voiceInput;
     /** להתחיל להקשיב כשההקראה תסתיים (אחרי שאלת כן/לא). */
     private boolean listenAfterSpeech;
+    /** מתי נלחץ "חזור" במסך הפתיחה (לחיצה שנייה תוך 2.5 שניות יוצאת). */
+    private long backAt;
+    /** הקשבה חוזרת שמחכה שהמזהה יסיים את הסבב הקודם. */
+    private boolean listenWhenIdle;
     private int swallowUp = -1;
     private Recognizer.State recState = Recognizer.State.IDLE;
 
@@ -98,9 +102,19 @@ public class MainActivity extends Activity implements Core.Screen {
         handleIntent(intent);
     }
 
+    /** המסך הראשי מוצג (קיצור המקש הגלובלי לא פועל כשכבר נמצאים בעוזר - שם ✱ מקשיב). */
+    static volatile boolean foreground;
+
+    @Override
+    protected void onPause() {
+        foreground = false;
+        super.onPause();
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
+        foreground = true;
         Guard.stopRinging(this); // "מצא את הטלפון": פתיחת העוזר עוצרת את הצלצול
         if (shownClearGen < 0) {
             shownClearGen = core.clearGen;
@@ -254,20 +268,31 @@ public class MainActivity extends Activity implements Core.Screen {
     private View buildEmpty() {
         LinearLayout box = ui.column();
         box.setGravity(Gravity.CENTER_HORIZONTAL);
-        box.setPadding(ui.dp(8), ui.dp(28), ui.dp(8), ui.dp(8));
+        boolean small = Prefs.compactBar(this) || getResources().getDisplayMetrics().heightPixels
+                / getResources().getDisplayMetrics().density < 560;
+        box.setPadding(ui.dp(8), ui.dp(small ? 8 : 16), ui.dp(8), ui.dp(8));
         ImageView logo = new ImageView(this);
-        logo.setImageResource(R.mipmap.ic_launcher);
-        box.addView(logo, Ui.lp(ui.dp(72), ui.dp(72)));
+        // הסמל ברזולוציה הגבוהה ביותר, מוקטן - אחרת במסכי צפיפות נמוכה הוא מוגדל ויוצא מטושטש
+        android.graphics.drawable.Drawable sharp = null;
+        try {
+            sharp = getResources().getDrawableForDensity(R.mipmap.ic_launcher, 640);
+        } catch (Throwable ignored) {
+        }
+        if (sharp != null) logo.setImageDrawable(sharp);
+        else logo.setImageResource(R.mipmap.ic_launcher);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        int logoDp = small ? 48 : 64;
+        box.addView(logo, Ui.lp(ui.dp(logoDp), ui.dp(logoDp)));
         TextView hello = ui.text("שלום! במה אפשר לעזור?", 24, ui.onSurface, true);
         hello.setGravity(Gravity.CENTER);
-        hello.setPadding(0, ui.dp(16), 0, ui.dp(4));
+        hello.setPadding(0, ui.dp(small ? 4 : 10), 0, ui.dp(2));
         box.addView(hello, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         TextView sub = ui.text("אפשר לדבר או להקליד. הכול עובד בלי אינטרנט.", 15, ui.onSurfaceVariant, false);
         sub.setGravity(Gravity.CENTER);
         box.addView(sub, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         TextView label = ui.text("לדוגמה", 13, ui.primary, true);
-        label.setPadding(ui.dp(4), ui.dp(26), ui.dp(4), ui.dp(8));
+        label.setPadding(ui.dp(4), ui.dp(small ? 8 : 16), ui.dp(4), ui.dp(6));
         box.addView(label, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         ChipFlowLayout chips = new ChipFlowLayout(this);
         for (final String ex : Assistant.EXAMPLES) {
@@ -411,8 +436,13 @@ public class MainActivity extends Activity implements Core.Screen {
             TextView speak = ui.chip("הקרא");
             speak.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
-                    if (core.speaker.isSpeaking()) core.speaker.stop();
-                    else speak(r.speakText());
+                    if (core.speaker.isSpeaking()) {
+                        core.speaker.stop();
+                        return;
+                    }
+                    boolean ok = speak(r.readText());
+                    Files.log("כפתור הקרא: " + (ok ? "ההקראה התחילה" : core.speaker.available() ? "לא התחילה (טקסט ריק?)" : "אין מנוע הקראה"));
+                    if (!ok) flash(core.speaker.available() ? "אין מה להקריא." : "אין מנוע הקראה פעיל במכשיר.");
                 }
             });
             actions.addView(speak);
@@ -440,6 +470,7 @@ public class MainActivity extends Activity implements Core.Screen {
     private void submit(String text, boolean byVoice) {
         if (text == null || text.trim().length() == 0) return;
         listenAfterSpeech = false; // בקשה חדשה - לא להקשיב לבד כשההקראה נעצרת
+        listenWhenIdle = false;
         core.speaker.stop();
         voiceInput = byVoice;
         input.setText("");
@@ -482,7 +513,7 @@ public class MainActivity extends Activity implements Core.Screen {
         boolean spoke = Prefs.output(this) != Prefs.OUT_SHOW && speak(r.speakText());
         if (listenAfterSpeech && !spoke) {
             listenAfterSpeech = false;
-            if (!core.recognizer.isRecording()) toggleMic();
+            listenAgain();
         }
         // מיקוד: לפעולה הראשונה (המשך / התקשר / בחירה), אחרת חזרה למיקרופון או לשדה
         feed.post(new Runnable() {
@@ -932,6 +963,7 @@ public class MainActivity extends Activity implements Core.Screen {
 
     private void toggleMic() {
         listenAfterSpeech = false; // לחיצה ידנית גוברת על ההאזנה האוטומטית
+        listenWhenIdle = false;
         if (Capture.isRecording()) {
             stopMemo(); // בזמן הקלטה קולית המיקרופון / ✱ עוצרים אותה
             return;
@@ -964,12 +996,21 @@ public class MainActivity extends Activity implements Core.Screen {
         }
         core.speaker.stop();
         input.setText("");
-        rec.setPause(Prefs.PAUSES[Prefs.pause(this)]);
+        // בהכתבה - תמיד ההפסקה הארוכה: עוצרים לחשוב באמצע משפט, וזה לא אמור לחתוך
+        rec.setPause(core.assistant.inDict() ? Prefs.PAUSES[Prefs.PAUSES.length - 1] : Prefs.PAUSES[Prefs.pause(this)]);
         rec.start(Prefs.beep(this));
     }
 
     @Override public void onRecognizerState(Recognizer.State s) {
         recState = s;
+        if (s == Recognizer.State.IDLE && listenWhenIdle) {
+            listenWhenIdle = false;
+            feed.post(new Runnable() {
+                @Override public void run() {
+                    if (core.assistant.wantsListen() && !core.recognizer.isRecording()) toggleMic();
+                }
+            });
+        }
         boolean listening = s == Recognizer.State.LISTENING;
         boolean processing = s == Recognizer.State.PROCESSING;
         mic.setImageResource(listening || Capture.isRecording() ? R.drawable.ic_stop : R.drawable.ic_mic);
@@ -1037,8 +1078,22 @@ public class MainActivity extends Activity implements Core.Screen {
         if (listenAfterSpeech) {
             listenAfterSpeech = false;
             // רק אם עדיין מחכים לתשובה (ולא, למשל, המשתמש כבר לחץ אישור)
-            if (core.assistant.wantsListen() && !core.recognizer.isRecording()) toggleMic();
+            if (core.assistant.wantsListen()) listenAgain();
         }
+    }
+
+    /**
+     * הקשבה חוזרת אוטומטית (מצב רשימה/הכתבה, שאלת אישור). התשובה מגיעה לפעמים כשהמזהה עוד מסיים
+     * את הסבב הקודם (busy) - אז toggleMic היה מתעלם בשקט וההכתבה נעצרת. מחכים ל-IDLE.
+     */
+    private void listenAgain() {
+        Recognizer rec = core.recognizer;
+        if (rec.isRecording()) return;
+        if (rec.isBusy()) {
+            listenWhenIdle = true;
+            return;
+        }
+        toggleMic();
     }
 
     // ---------- מקשים ----------
@@ -1089,6 +1144,27 @@ public class MainActivity extends Activity implements Core.Screen {
             case KeyEvent.KEYCODE_BACK:
                 if (core.recognizer.isRecording()) {
                     core.recognizer.stop();
+                    swallowUp = code;
+                    return true;
+                }
+                if (e.getRepeatCount() > 0) {
+                    swallowUp = code;
+                    return true;
+                }
+                // יש שיחה על המסך - חזרה למסך הפתיחה עם ההצעות (שיחה חדשה)
+                if (feed.getChildCount() > 1) {
+                    core.speaker.stop();
+                    core.clearHistory();
+                    rebuildFeed();
+                    backAt = 0;
+                    swallowUp = code;
+                    return true;
+                }
+                // במסך הפתיחה - יציאה רק בלחיצה שנייה
+                long now = android.os.SystemClock.uptimeMillis();
+                if (now - backAt > 2500) {
+                    backAt = now;
+                    flash("לחץ שוב על חזור כדי לצאת");
                     swallowUp = code;
                     return true;
                 }

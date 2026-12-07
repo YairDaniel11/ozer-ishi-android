@@ -29,6 +29,10 @@ abstract class AssistantTools extends AssistantPhone {
         return listItems != null;
     }
 
+    boolean inDict() {
+        return listItems != null && dictMode;
+    }
+
     Reply listStart(boolean shopping, String title, boolean dict) {
         listItems = new ArrayList<>();
         dictMode = dict;
@@ -36,7 +40,7 @@ abstract class AssistantTools extends AssistantPhone {
         if (dict) {
             listTitle = null;
             Reply r = new Reply("דבר, ואני כותב. אפשר לומר \"פסיק\", \"נקודה\", \"סימן שאלה\", \"רד שורה\".\n"
-                    + "\"מחק את האחרון\" - מוחק את הקטע האחרון. \"עצור הכתבה\" - שומר לקובץ. \"בטל הכתבה\" - בלי לשמור.");
+                    + "\"מחק מילה\" - מוחק את המילה האחרונה, \"מחק את האחרון\" - את הקטע האחרון. \"עצור הכתבה\" - שומר לקובץ. \"בטל הכתבה\" - בלי לשמור.");
             r.title = "הכתבה";
             r.speech = "מצב הכתבה. דבר.";
             return r;
@@ -105,10 +109,24 @@ abstract class AssistantTools extends AssistantPhone {
             String gone = parts.remove(parts.size() - 1);
             return listLine("✗ נמחק: " + gone, "נמחק");
         }
-        // "עצור הכתבה" - גם בסוף קטע ("... וזהו עצור הכתבה")
-        Matcher m = Pattern.compile("^(.*?)[\\s,.]*(עצור|תעצור|עצרי|סיים|תסיים|סיום|סוף|הפסק|תפסיק|שמור|תשמור)( את)? (ה)?הכתבה[.!?]*$",
+        // "מחק מילה" - המילה האחרונה בלבד
+        if (t.matches("^(מחק|תמחק|הסר|תסיר)( את)? (ה)?מילה( האחרונה| אחרונה)?$")) {
+            if (parts.isEmpty()) return listLine("(עוד לא נכתב כלום)", "");
+            String last = parts.remove(parts.size() - 1).replaceAll("\\s+$", "");
+            int cut = Math.max(last.lastIndexOf(' '), last.lastIndexOf('\n'));
+            String word = cut < 0 ? last : last.substring(cut + 1);
+            String rest = cut < 0 ? "" : last.substring(0, cut);
+            if (rest.trim().length() > 0) parts.add(rest);
+            return listLine("✗ נמחקה המילה: " + word, "נמחק");
+        }
+        // מילה בודדת לסיום ("עצור", "סיים", "זהו") - רק כשזה כל מה שנאמר בקטע
+        boolean stop = t.matches("^(עצור|תעצור|עצרי|סיים|תסיים|סיימתי|זהו|סטופ|סוף|שמור|תשמור|הפסק|תפסיק)$");
+        // "עצור הכתבה" - גם בסוף קטע ("... וזהו עצור הכתבה"), וגם כשהמזהה כותב "הקתבה"/"כתבה"/"את ההכתבה"
+        Matcher m = Pattern.compile("^(.*?)[\\s,.]*(עצור|תעצור|עצרי|סיים|תסיים|סיום|סוף|הפסק|תפסיק|שמור|תשמור)( את)? (ה)?(הכתבה|הקתבה|כתבה|הכתבות)[.!?]*$",
                 Pattern.DOTALL).matcher(raw.trim());
-        boolean stop = m.find();
+        if (!stop) stop = m.find();
+        else m = null;
+        if (stop && m == null) return dictFinish();
         String text = spoken(stop ? m.group(1) : raw);
         Reply r = null;
         if (text.length() > 0) {
