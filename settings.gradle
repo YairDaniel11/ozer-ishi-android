@@ -1,0 +1,2 @@
+rootProject.name = "ozer-ishi"
+include ':app'

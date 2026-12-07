@@ -1,0 +1,183 @@
+package il.ozerishi;
+
+import android.content.Context;
+
+import il.ozerishi.zim.HebText;
+import il.ozerishi.zim.SplitSource;
+import il.ozerishi.zim.ZimFile;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * חיפוש ערכים בקבצי ZIM (ויקיפדיה, המכלול וכו') והפיכתם לפסקאות טקסט להקראה.
+ * הקבצים נפתחים פעם אחת ונשארים פתוחים (פתיחה זולה; המטמון של ZimFile מוגבל).
+ */
+final class Wiki {
+    static final class Article {
+        final String title;
+        final String source;
+        final List<String> paragraphs;
+
+        Article(String t, String s, List<String> p) {
+            title = t;
+            source = s;
+            paragraphs = p;
+        }
+    }
+
+    private final List<ZimFile> books = new ArrayList<>();
+    private final List<String> names = new ArrayList<>();
+    private boolean scanned;
+
+    synchronized int count(Context c) {
+        scan(c);
+        return books.size();
+    }
+
+    synchronized List<String> names(Context c) {
+        scan(c);
+        return new ArrayList<>(names);
+    }
+
+    synchronized void rescan(Context c) {
+        for (ZimFile z : books) {
+            try {
+                z.close();
+            } catch (Exception ignored) {
+            }
+        }
+        books.clear();
+        names.clear();
+        scanned = false;
+        scan(c);
+    }
+
+    private void scan(Context c) {
+        if (scanned) return;
+        scanned = true;
+        List<File> files = Files.findZims(c);
+        Collections.sort(files);
+        for (File f : files) {
+            try {
+                ZimFile z = SplitSource.isFirstPart(f.getName()) ? ZimFile.openSplit(f) : new ZimFile(f);
+                books.add(z);
+                String title = z.metadata("Title");
+                names.add(title != null && title.length() > 0 ? title : f.getName().replaceAll("\\.zim(aa)?$", ""));
+                Files.log("ZIM: " + f.getAbsolutePath());
+            } catch (Throwable t) {
+                Files.log("לא ניתן לפתוח " + f.getName() + ": " + t.getMessage());
+            }
+        }
+    }
+
+    /** מחפש ערך לפי שם. מחזיר null אם לא נמצא. */
+    synchronized Article lookup(Context c, String query) {
+        scan(c);
+        String q = query.trim();
+        if (q.length() == 0) return null;
+        List<String> tries = new ArrayList<>();
+        tries.add(q);
+        // "הרמב"ם" -> "רמב"ם", "הכותל" -> "כותל"
+        if (q.length() > 3 && q.charAt(0) == 'ה') tries.add(q.substring(1));
+        for (String t : tries) {
+            for (int i = 0; i < books.size(); i++) {
+                try {
+                    Article a = exact(books.get(i), names.get(i), t);
+                    if (a != null) return a;
+                } catch (Throwable e) {
+                    Files.log("שגיאה בקריאת ZIM: " + e);
+                }
+            }
+        }
+        // התאמה חכמה (אותיות סופיות, אותיות שימוש, ראשי תיבות) - ההצעה הראשונה שמתחילה בשאילתה
+        for (String t : tries) {
+            for (int i = 0; i < books.size(); i++) {
+                try {
+                    ZimFile z = books.get(i);
+                    for (ZimFile.Entry e : z.suggest(t, 4)) {
+                        if (!close(ZimFile.displayTitle(e), t)) continue;
+                        Article a = read(z, names.get(i), e);
+                        if (a != null) return a;
+                    }
+                } catch (Throwable e) {
+                    Files.log("שגיאה בחיפוש ZIM: " + e);
+                }
+            }
+        }
+        return null;
+    }
+
+    /** הכותרת קרובה מספיק לשאילתה (לא ערך אחר שרק מתחיל באותן אותיות). */
+    private static boolean close(String title, String q) {
+        String a = HebText.fold(title), b = HebText.fold(q);
+        int paren = a.indexOf(" (");
+        if (paren > 0) a = a.substring(0, paren);
+        return a.equals(b) || a.length() <= b.length() + 2;
+    }
+
+    private static Article exact(ZimFile z, String source, String q) throws java.io.IOException {
+        String url = q.replace(' ', '_');
+        ZimFile.Entry e = z.find(z.contentNs, url);
+        if (e == null && !z.newScheme) e = z.find('A', url);
+        if (e == null) return null;
+        return read(z, source, e);
+    }
+
+    private static Article read(ZimFile z, String source, ZimFile.Entry e) throws java.io.IOException {
+        ZimFile.Entry t = z.resolve(e);
+        if (t == null || t.mime == null || !t.mime.startsWith("text/html")) return null;
+        String html = new String(z.content(t), ZimFile.UTF8);
+        List<String> paras = paragraphs(html);
+        if (paras.isEmpty()) return null;
+        return new Article(ZimFile.displayTitle(t), source, paras);
+    }
+
+    // ---------- HTML -> פסקאות ----------
+
+    private static final Pattern P = Pattern.compile("(?is)<p[^>]*>(.*?)</p>");
+    private static final Pattern DROP = Pattern.compile(
+            "(?is)<(script|style|sup|table|figure)[^>]*>.*?</\\1>|<span[^>]*class=\"[^\"]*(mwe-math|reference)[^\"]*\"[^>]*>.*?</span>");
+    private static final Pattern TAGS = Pattern.compile("(?s)<[^>]*>");
+    private static final Pattern REFS = Pattern.compile("\\[(\\d+|דרוש מקור|הערה \\d+|[a-z])\\]");
+    private static final Pattern SPACES = Pattern.compile("\\s+");
+    private static final Pattern ENTITY = Pattern.compile("&#(x?)([0-9a-fA-F]+);");
+
+    static List<String> paragraphs(String html) {
+        List<String> out = new ArrayList<>();
+        Matcher m = P.matcher(html);
+        while (m.find() && out.size() < 40) {
+            String t = DROP.matcher(m.group(1)).replaceAll(" ");
+            t = TAGS.matcher(t).replaceAll("");
+            t = entities(t);
+            t = REFS.matcher(t).replaceAll("");
+            t = SPACES.matcher(t).replaceAll(" ").trim();
+            t = t.replace(" ,", ",").replace(" .", ".").replace("( ", "(").replace(" )", ")");
+            if (t.length() >= 25) out.add(t);
+        }
+        return out;
+    }
+
+    private static String entities(String s) {
+        s = s.replace("&nbsp;", " ").replace("&quot;", "\"").replace("&lt;", "<").replace("&gt;", ">")
+                .replace("&#39;", "'").replace("&rlm;", "").replace("&lrm;", "");
+        Matcher m = ENTITY.matcher(s);
+        StringBuffer sb = new StringBuffer();
+        while (m.find()) {
+            String rep;
+            try {
+                int cp = Integer.parseInt(m.group(2), m.group(1).length() > 0 ? 16 : 10);
+                rep = new String(Character.toChars(cp));
+            } catch (RuntimeException e) {
+                rep = "";
+            }
+            m.appendReplacement(sb, Matcher.quoteReplacement(rep));
+        }
+        m.appendTail(sb);
+        return sb.toString().replace("&amp;", "&");
+    }
+}

@@ -1,0 +1,185 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  # ONNX Runtime נבנה מקוד מקור: החבילות המוכנות דורשות API 21 ומעלה.
+  # המאגר microsoft/onnxruntime לא זמין יותר ב-GitHub; משתמשים בעותק (fork) של intel עם אותו קוד.
+  ORT_REPO: https://github.com/intel/onnxruntime.git
+  ORT_VERSION: v1.16.0
+  NDK_VERSION: 25.2.9519653   # NDK r25c - האחרון שתומך ב-API 19
+  ASR_REV: ee769a2a13b887f91572eec349458bfb0fe79e7a   # גרסה קבועה של מודל ההכתבה ב-Hugging Face
+
+jobs:
+  # בניית ORT לכל ארכיטקטורה במקביל:
+  #  armeabi-v7a / API 19 - המכשיר (Qin 1S+)
+  #  x86_64 / API 21      - בדיקה במחשב ב"גשר" (ארכיטקטורות 64 ביט מתחילות ב-API 21)
+  ort:
+    runs-on: ubuntu-22.04
+    strategy:
+      matrix:
+        include:
+          - abi: armeabi-v7a
+            api: 19
+          - abi: x86_64
+            api: 21
+    steps:
+      - name: Install NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;${NDK_VERSION}" > /dev/null
+          echo "NDK_HOME=$ANDROID_HOME/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+
+      # בניית ORT לוקחת כ-20 דקות, לכן שומרים במטמון. לשינוי דגלי הבנייה - להעלות את v1 בסוף המפתח.
+      - name: Restore ONNX Runtime from cache
+        id: ort-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ort-out
+          key: ort-${{ env.ORT_VERSION }}-${{ matrix.abi }}-api${{ matrix.api }}-ndk${{ env.NDK_VERSION }}-v1
+
+      - name: Build ONNX Runtime
+        if: steps.ort-cache.outputs.cache-hit != 'true'
+        env:
+          ABI: ${{ matrix.abi }}
+          API: ${{ matrix.api }}
+        run: |
+          python3 -m pip install --quiet "cmake>=3.26,<3.30" ninja
+          # בלי submodules: התלויות יורדות דרך cmake/deps.txt (FetchContent)
+          git clone --depth 1 --branch "$ORT_VERSION" "$ORT_REPO" ort-src
+          # הארכיון של Eigen ב-GitLab השתנה ולא עובר בדיקת SHA1 שב-deps.txt, לכן מורידים ישירות
+          git clone --depth 1 --branch 3.4 https://gitlab.com/libeigen/eigen.git eigen-src
+          EIGEN_DIR="$PWD/eigen-src"
+          cd ort-src
+          python3 tools/ci_build/build.py \
+            --build_dir ../ort-build \
+            --config MinSizeRel \
+            --android \
+            --android_sdk_path "$ANDROID_HOME" \
+            --android_ndk_path "$NDK_HOME" \
+            --android_abi "$ABI" \
+            --android_api "$API" \
+            --build_shared_lib \
+            --skip_tests \
+            --skip_submodule_sync \
+            --parallel \
+            --compile_no_warning_as_error \
+            --cmake_generator Ninja \
+            --cmake_extra_defines "FETCHCONTENT_SOURCE_DIR_EIGEN=$EIGEN_DIR"
+          cd ..
+          mkdir -p "ort-out/lib/$ABI" ort-out/include
+          cp ort-build/MinSizeRel/libonnxruntime.so "ort-out/lib/$ABI/"
+          cp ort-src/include/onnxruntime/core/session/*.h ort-out/include/
+          "$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded "ort-out/lib/$ABI/libonnxruntime.so"
+          rm -rf ort-src ort-build eigen-src
+
+      # שומרים במטמון מיד אחרי הבנייה, גם אם שלב מאוחר יותר ייכשל
+      - name: Save ONNX Runtime to cache
+        if: steps.ort-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ort-out
+          key: ${{ steps.ort-cache.outputs.cache-primary-key }}
+
+      - name: Show ORT library info
+        run: |
+          ls -la "ort-out/lib/${{ matrix.abi }}"
+          "$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -d "ort-out/lib/${{ matrix.abi }}/libonnxruntime.so" | grep -E "NEEDED|SONAME" || true
+
+      - name: Upload ORT
+        uses: actions/upload-artifact@v4
+        with:
+          name: ort-${{ matrix.abi }}
+          path: ort-out
+          retention-days: 3
+
+  app:
+    needs: ort
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install NDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;${NDK_VERSION}" > /dev/null
+
+      # מאחד את ORT של כל הארכיטקטורות: include/ + lib/<abi>/
+      - name: Download ORT
+        uses: actions/download-artifact@v4
+        with:
+          pattern: ort-*
+          merge-multiple: true
+          path: app/src/main/cpp/ort
+
+      - name: Show ORT in app
+        run: find app/src/main/cpp/ort -name "*.so" -exec ls -la {} \;
+
+      # מודל ההכתבה (ivrit-ai/zipformer2-66m-streaming-he, CC-BY-4.0) נארז בתוך ה-APK.
+      # מורידים מגרסה קבועה ב-Hugging Face ובודקים SHA256.
+      - name: Restore ASR model from cache
+        id: asr-cache
+        uses: actions/cache@v4
+        with:
+          path: app/src/main/assets/asr
+          key: asr-${{ env.ASR_REV }}-v1
+
+      - name: Download ASR model
+        if: steps.asr-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p app/src/main/assets/asr
+          cd app/src/main/assets/asr
+          BASE="https://huggingface.co/ivrit-ai/zipformer2-66m-streaming-he/resolve/${ASR_REV}/sherpa-onnx"
+          for f in encoder.int8.onnx decoder.int8.onnx joiner.int8.onnx tokens.txt; do
+            curl -fsSL --retry 3 -o "$f" "$BASE/$f"
+          done
+          cat > SHA256SUMS <<'SUMS'
+          6c6febcb74a09435315a1d872a6539f6e7fc2c333533f14c74edc0e85c49ffcd  encoder.int8.onnx
+          feb03e7c8aa761593a9284a6fa1e91259be3702de75f630062256c1a59c5a906  decoder.int8.onnx
+          1d2c6d8e6dabc5eb52de52e95718e9bdfbffbfe7ead3808fb5ffd74e83bd9cae  joiner.int8.onnx
+          e4ebb5e72a6aeef47437a55fa2308ebbedb7c51c557de7a89bf965c23ea9af4a  tokens.txt
+          SUMS
+          sed -i 's/^ *//' SHA256SUMS
+          sha256sum -c SHA256SUMS
+          rm SHA256SUMS
+          ls -la
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Bump versionCode to run number
+        run: |
+          sed -i "s/versionCode [0-9]*/versionCode ${{ github.run_number }}/" app/build.gradle
+
+      - name: Build debug APK
+        run: gradle assembleDebug --no-daemon --continue
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ozer-ishi
+          path: app/build/outputs/apk/debug/*.apk
+
+      - name: Publish to GitHub Release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="build-${{ github.run_number }}"
+          gh release create "$TAG" app/build/outputs/apk/debug/*.apk \
+            --title "Build ${{ github.run_number }}" \
+            --notes "עוזר אישי - עוזר קולי בעברית, אופליין. מינימום אנדרואיד 4.4. כולל את מודל ההכתבה, armeabi-v7a (מכשיר) ו-x86_64 (בדיקה ב'גשר')." \
+            --latest

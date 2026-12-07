@@ -1,0 +1,175 @@
+package il.ozerishi;
+
+import android.content.Context;
+import android.media.AudioManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * הקראה דרך מנוע ההקראה של המערכת ("אהרון" כשהוא מוגדר כברירת מחדל).
+ * הטקסט מחולק למשפטים כדי שעצירה תהיה מיידית; מיקוד שמע מנמיך מוזיקה בזמן הדיבור.
+ */
+final class Speaker {
+    interface Listener {
+        /** נקרא בתהליכון הראשי כשההקראה הסתיימה או נעצרה. */
+        void onSpeechDone();
+    }
+
+    private final Context ctx;
+    private final AudioManager audio;
+    private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+    private TextToSpeech tts;
+    private volatile boolean ready;
+    private volatile boolean speaking;
+    private String pending;
+    private int gen;
+    private Listener listener;
+    private float rate = 1f;
+
+    private final AudioManager.OnAudioFocusChangeListener focus = new AudioManager.OnAudioFocusChangeListener() {
+        @Override public void onAudioFocusChange(int change) {
+            if (change == AudioManager.AUDIOFOCUS_LOSS) stop();
+        }
+    };
+
+    Speaker(Context c) {
+        ctx = c.getApplicationContext();
+        audio = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+        tts = new TextToSpeech(ctx, new TextToSpeech.OnInitListener() {
+            @Override public void onInit(int status) { onReady(status); }
+        });
+    }
+
+    void setListener(Listener l) { listener = l; }
+
+    void setRate(float r) {
+        rate = r;
+        if (ready) tts.setSpeechRate(r);
+    }
+
+    boolean isSpeaking() { return speaking; }
+
+    private void onReady(int status) {
+        if (status != TextToSpeech.SUCCESS) {
+            Files.log("מנוע ההקראה לא נטען (קוד " + status + ")");
+            return;
+        }
+        int lang = tts.setLanguage(new Locale("he", "IL"));
+        Files.log("מנוע הקראה: " + tts.getDefaultEngine() + ", עברית: " + langName(lang));
+        tts.setSpeechRate(rate);
+        tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+            @Override public void onStart(String id) { }
+            @Override public void onDone(String id) { finished(id); }
+            @Override public void onError(String id) { finished(id); }
+        });
+        ready = true;
+        main.post(new Runnable() {
+            @Override public void run() {
+                if (pending != null) {
+                    String p = pending;
+                    pending = null;
+                    speak(p);
+                }
+            }
+        });
+    }
+
+    private static String langName(int r) {
+        switch (r) {
+            case TextToSpeech.LANG_MISSING_DATA: return "חסרים נתונים";
+            case TextToSpeech.LANG_NOT_SUPPORTED: return "לא נתמכת";
+            default: return "נתמכת";
+        }
+    }
+
+    /** מקריא את הטקסט (מחליף הקראה קודמת). נקרא מהתהליכון הראשי. */
+    void speak(String text) {
+        if (text == null || text.trim().length() == 0) return;
+        if (!ready) {
+            pending = text;
+            return;
+        }
+        tts.stop();
+        final int my = ++gen;
+        List<String> parts = sentences(text);
+        speaking = true;
+        audio.requestAudioFocus(focus, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK);
+        for (int i = 0; i < parts.size(); i++) {
+            String id = my + ":" + (i == parts.size() - 1 ? "last" : String.valueOf(i));
+            say(parts.get(i), id);
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void say(String s, String id) {
+        if (Build.VERSION.SDK_INT >= 21) {
+            Bundle b = new Bundle();
+            tts.speak(s, TextToSpeech.QUEUE_ADD, b, id);
+        } else {
+            HashMap<String, String> p = new HashMap<>();
+            p.put(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, id);
+            tts.speak(s, TextToSpeech.QUEUE_ADD, p);
+        }
+    }
+
+    private void finished(final String id) {
+        main.post(new Runnable() {
+            @Override public void run() {
+                if (!id.equals(gen + ":last")) return;
+                done();
+            }
+        });
+    }
+
+    private void done() {
+        if (!speaking) return;
+        speaking = false;
+        audio.abandonAudioFocus(focus);
+        if (listener != null) listener.onSpeechDone();
+    }
+
+    /** עוצר מיד. נקרא מהתהליכון הראשי. */
+    void stop() {
+        pending = null;
+        gen++;
+        if (ready) tts.stop();
+        done();
+    }
+
+    void shutdown() {
+        stop();
+        tts.shutdown();
+    }
+
+    /** חלוקה למשפטים: נקודה/שאלה/קריאה/שורה חדשה; משפט ארוך מאוד מחולק בפסיקים. */
+    static List<String> sentences(String text) {
+        List<String> out = new ArrayList<>();
+        StringBuilder cur = new StringBuilder();
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '\n') {
+                flush(out, cur);
+                continue;
+            }
+            cur.append(c);
+            boolean end = c == '.' || c == '?' || c == '!' || c == ':' || c == ';';
+            if (end && (i + 1 >= text.length() || Character.isWhitespace(text.charAt(i + 1)))) flush(out, cur);
+            else if (c == ',' && cur.length() > 180) flush(out, cur);
+        }
+        flush(out, cur);
+        return out;
+    }
+
+    private static void flush(List<String> out, StringBuilder cur) {
+        String s = cur.toString().trim();
+        if (s.length() > 0) out.add(s);
+        cur.setLength(0);
+    }
+}

@@ -1,0 +1,237 @@
+package il.ozerishi;
+
+import java.util.Calendar;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** מספרים וזמנים בעברית מדוברת: "עשרים וחמש", "רבע שעה", "בשעה שמונה וחצי בערב", "מחר ב-7:30". */
+final class HebNum {
+    private HebNum() {}
+
+    private static final Map<String, Integer> UNITS = new HashMap<>();
+    private static final Map<String, Integer> TENS = new HashMap<>();
+
+    static {
+        String[][] u = {
+                {"1", "אחד", "אחת"}, {"2", "שניים", "שתיים", "שני", "שתי", "שנים", "שתים"},
+                {"3", "שלוש", "שלושה", "שלושת"}, {"4", "ארבע", "ארבעה", "ארבעת"},
+                {"5", "חמש", "חמישה", "חמשת"}, {"6", "שש", "שישה", "ששת"},
+                {"7", "שבע", "שבעה", "שבעת"}, {"8", "שמונה", "שמונת"},
+                {"9", "תשע", "תשעה", "תשעת"}, {"10", "עשר", "עשרה", "עשרת"}};
+        for (String[] row : u) for (int i = 1; i < row.length; i++) UNITS.put(row[i], Integer.parseInt(row[0]));
+        String[][] t = {{"20", "עשרים"}, {"30", "שלושים"}, {"40", "ארבעים"}, {"50", "חמישים"},
+                {"60", "שישים"}, {"70", "שבעים"}, {"80", "שמונים"}, {"90", "תשעים"}, {"100", "מאה"}};
+        for (String[] row : t) TENS.put(row[1], Integer.parseInt(row[0]));
+    }
+
+    /** תוצאת פענוח: ערך ומספר המילים שנצרכו. */
+    static final class Num {
+        final int value;
+        final int words;
+
+        Num(int v, int w) {
+            value = v;
+            words = w;
+        }
+    }
+
+    private static String stripVav(String w) {
+        return w.length() > 1 && w.charAt(0) == 'ו' && !UNITS.containsKey(w) && !TENS.containsKey(w) ? w.substring(1) : w;
+    }
+
+    /** מספר שמתחיל במילה i (ספרות או מילים), או null. */
+    static Num parse(String[] w, int i) {
+        if (i >= w.length) return null;
+        String a = w[i];
+        if (a.matches("\\d{1,4}")) return new Num(Integer.parseInt(a), 1);
+        Integer t = TENS.get(a);
+        if (t != null) {
+            if (i + 1 < w.length) {
+                Integer u = UNITS.get(stripVav(w[i + 1]));
+                if (u != null && u < 10 && w[i + 1].charAt(0) == 'ו') return new Num(t + u, 2);
+            }
+            return new Num(t, 1);
+        }
+        Integer u = UNITS.get(a);
+        if (u != null) {
+            // אחת עשרה, שנים עשר...
+            if (u < 10 && i + 1 < w.length && (w[i + 1].equals("עשרה") || w[i + 1].equals("עשר"))) return new Num(u + 10, 2);
+            return new Num(u, 1);
+        }
+        return null;
+    }
+
+    // ---------- זמנים ----------
+
+    /** זמן שזוהה במשפט, והטקסט שנשאר אחרי הסרת ביטוי הזמן. */
+    static final class When {
+        final Calendar at;
+        final String rest;
+
+        When(Calendar at, String rest) {
+            this.at = at;
+            this.rest = rest;
+        }
+    }
+
+    private static final Pattern CLOCK = Pattern.compile("(\\d{1,2})[:.](\\d{2})");
+
+    /** מזהה "בעוד ..." או "(מחר) בשעה ..." . now = הזמן הנוכחי. null אם לא נמצא זמן. */
+    static When parseWhen(String text, Calendar now) {
+        String[] w = text.trim().split("\\s+");
+        for (int i = 0; i < w.length; i++) {
+            if (w[i].equals("בעוד") || w[i].equals("עוד")) {
+                int[] used = {0};
+                int minutes = duration(w, i + 1, used);
+                if (minutes > 0) {
+                    Calendar c = (Calendar) now.clone();
+                    c.add(Calendar.MINUTE, minutes);
+                    return new When(c, join(w, i, i + 1 + used[0]));
+                }
+            }
+        }
+        for (int i = 0; i < w.length; i++) {
+            boolean tomorrow = false;
+            int start = i;
+            int j = i;
+            if (w[j].equals("מחר")) {
+                tomorrow = true;
+                j++;
+            }
+            if (j >= w.length) continue;
+            String word = w[j];
+            int hour = -1, minute = 0, end;
+            Matcher m = CLOCK.matcher(word);
+            if ((word.equals("בשעה") || word.equals("שעה") || word.equals("ב")) && j + 1 < w.length) {
+                Matcher m2 = CLOCK.matcher(w[j + 1]);
+                if (m2.find()) {
+                    hour = Integer.parseInt(m2.group(1));
+                    minute = Integer.parseInt(m2.group(2));
+                    end = j + 2;
+                } else {
+                    Num n = parse(w, j + 1);
+                    if (n == null) continue;
+                    hour = n.value;
+                    end = j + 1 + n.words;
+                    if (end < w.length) {
+                        String f = w[end];
+                        if (f.equals("וחצי")) { minute = 30; end++; }
+                        else if (f.equals("ורבע")) { minute = 15; end++; }
+                        else if (f.startsWith("ו")) {
+                            Num mm = parse(new String[]{f.substring(1)}, 0);
+                            if (mm != null) {
+                                String[] tmp = w.clone();
+                                tmp[end] = f.substring(1);
+                                Num full = parse(tmp, end);
+                                minute = full.value;
+                                end += full.words;
+                                if (end < w.length && (w[end].equals("דקות") || w[end].equals("דקה"))) end++;
+                            }
+                        }
+                    }
+                }
+            } else if (m.find() && (word.startsWith("ב") || tomorrow) && m.start() <= 2) {
+                hour = Integer.parseInt(m.group(1));
+                minute = Integer.parseInt(m.group(2));
+                end = j + 1;
+            } else {
+                if (tomorrow) {
+                    // "מחר" בלי שעה - תשע בבוקר
+                    Calendar c = (Calendar) now.clone();
+                    c.add(Calendar.DAY_OF_MONTH, 1);
+                    c.set(Calendar.HOUR_OF_DAY, 9);
+                    c.set(Calendar.MINUTE, 0);
+                    c.set(Calendar.SECOND, 0);
+                    return new When(c, join(w, start, start + 1));
+                }
+                continue;
+            }
+            if (hour < 0 || hour > 23 || minute > 59) continue;
+            int pm = dayPart(w, end);
+            if (pm != 0) end++;
+            if (end < w.length && w[end].equals("אחרי") && end + 1 < w.length && w[end + 1].equals("הצהריים")) {
+                pm = 1;
+                end += 2;
+            }
+            Calendar c = (Calendar) now.clone();
+            c.set(Calendar.SECOND, 0);
+            c.set(Calendar.MILLISECOND, 0);
+            if (tomorrow) c.add(Calendar.DAY_OF_MONTH, 1);
+            int h = hour;
+            if (pm > 0 && h < 12) h += 12;
+            if (pm < 0 && h == 12) h = 0;
+            c.set(Calendar.HOUR_OF_DAY, h);
+            c.set(Calendar.MINUTE, minute);
+            if (!tomorrow && c.before(now)) {
+                // "בשעה 5" כשכבר 9 בבוקר -> 17:00; אחרת מחר
+                if (pm == 0 && h < 12) {
+                    c.add(Calendar.HOUR_OF_DAY, 12);
+                    if (c.before(now)) c.add(Calendar.HOUR_OF_DAY, 12);
+                } else {
+                    c.add(Calendar.DAY_OF_MONTH, 1);
+                }
+            }
+            return new When(c, join(w, start, end));
+        }
+        return null;
+    }
+
+    /** 1 = אחה"צ/ערב/לילה, -1 = בוקר, 0 = לא צוין. */
+    private static int dayPart(String[] w, int i) {
+        if (i >= w.length) return 0;
+        String s = w[i];
+        if (s.equals("בערב") || s.equals("בלילה") || s.equals("בצהריים") || s.equals("אחה\"צ")) return 1;
+        if (s.equals("בבוקר")) return -1;
+        return 0;
+    }
+
+    /** משך בדקות מהמילה i: "10 דקות", "שעתיים", "רבע שעה", "שעה וחצי", "דקה". 0 אם לא זוהה. */
+    static int duration(String[] w, int i, int[] used) {
+        if (i >= w.length) return 0;
+        String a = w[i];
+        switch (a) {
+            case "דקה": used[0] = 1; return 1;
+            case "שעתיים": used[0] = 1; return 120;
+            case "רבע": if (i + 1 < w.length && w[i + 1].equals("שעה")) { used[0] = 2; return 15; } return 0;
+            case "חצי": if (i + 1 < w.length && w[i + 1].equals("שעה")) { used[0] = 2; return 30; } return 0;
+            case "שעה": {
+                if (i + 1 < w.length && w[i + 1].equals("וחצי")) { used[0] = 2; return 90; }
+                if (i + 1 < w.length && w[i + 1].equals("ורבע")) { used[0] = 2; return 75; }
+                used[0] = 1;
+                return 60;
+            }
+            case "יום": used[0] = 1; return 24 * 60;
+            case "יומיים": used[0] = 1; return 48 * 60;
+            default: break;
+        }
+        Num n = parse(w, i);
+        if (n == null || i + n.words >= w.length) return 0;
+        String unit = w[i + n.words];
+        int mult;
+        if (unit.startsWith("דק")) mult = 1;
+        else if (unit.startsWith("שע")) mult = 60;
+        else if (unit.equals("ימים") || unit.equals("יום")) mult = 24 * 60;
+        else if (unit.startsWith("שני")) mult = 0; // שניות - לא נתמך
+        else return 0;
+        used[0] = n.words + 1;
+        int total = n.value * mult;
+        // "שעתיים וחצי", "3 שעות וחצי"
+        if (mult == 60 && i + used[0] < w.length && w[i + used[0]].equals("וחצי")) {
+            total += 30;
+            used[0]++;
+        }
+        return total;
+    }
+
+    private static String join(String[] w, int cutFrom, int cutTo) {
+        StringBuilder sb = new StringBuilder();
+        for (int k = 0; k < w.length; k++) {
+            if (k >= cutFrom && k < cutTo) continue;
+            if (sb.length() > 0) sb.append(' ');
+            sb.append(w[k]);
+        }
+        return sb.toString();
+    }
+}

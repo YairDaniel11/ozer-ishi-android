@@ -1,0 +1,30 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+# עוזר אישי
+
+עוזר קולי בעברית, אופליין לגמרי, לאנדרואיד 4.4 ומעלה (Java, minSdk 19, בלי AndroidX). מכשיר יעד: Xiaomi/Duoqin Qin 1S+ (מקשים, 2 ליבות, 512MB RAM). קלט בהקלדה או בהכתבה, תשובה מוצגת ו/או מוקראת לפי בחירת המשתמש. כל התקשורת עם המשתמש - בעברית בלבד.
+
+## בנייה והרצה
+- רק ב-GitHub Actions (`.github/workflows/build.yml`). לא לבנות מקומית ולא להוריד SDK/NDK. אין בדיקות אוטומטיות.
+- כל push ל-main מפעיל בנייה ומפרסם Release בשם `build-<run_number>` (`versionCode` מוחלף במספר הריצה). לעקוב לבד: `gh run list -L 1`, `gh run view <id> --log-failed`. הרשת (NetFree) מנתקת לפעמים - לנסות שוב.
+- job `ort`: בונה ONNX Runtime 1.16.0 מקוד מקור (fork של intel, NDK r25c, Eigen מ-GitLab) ל-armeabi-v7a/API 19 (מכשיר) ול-x86_64/API 21 ("גשר" במחשב); נשמר במטמון. זהה למאגר "הקריין 4.4" - שם מתועדות כל המלכודות.
+- job `app`: מוריד את מודל ההכתבה מ-Hugging Face (גרסה קבועה `ASR_REV`, בדיקת SHA256, מטמון) אל `app/src/main/assets/asr/`, ובונה עם `gradle assembleDebug`. המודל לא נשמר במאגר (72MB).
+- `ndkVersion` חייב להתאים ל-NDK שבנה את ORT (25.2.9519653). לפני push של C++ - לבדוק מול `onnxruntime_c_api.h` של v1.16.0.
+- בדיקה במחשב: "גשר" (`gesher-app.cmd install|launch`); באנדרואיד חדש תיקיית העבודה היא `%LOCALAPPDATA%\Gesher\data\media\0\Android\data\il.ozerishi\files\`. קובץ `autotest.txt` שם (שורה לכל בקשה, `@wav` = תמלול `test.wav`) מריץ בקשות בפתיחה ורושם את התשובות ב-`log.txt`.
+
+## ארכיטקטורה
+- `MainActivity` - מסך שיחה שנבנה בקוד (בלי XML): פס עליון, רצף תשובות (כרטיסים עם פעולות), שורת כתיבה עם מיקרופון. מחבר בין הרכיבים; כל ההבנה ב-`Assistant`, כל העיצוב ב-`Ui`.
+- `Assistant` - הבנת בקשות בכללים (regex, בלי מודל שפה) -> `Reply` (כותרת, טקסט, טקסט להקראה, פעולות, בחירות). שומר הקשר: ערך פתוח ל"המשך", חיוג שמחכה לאישור, איש הקשר האחרון. רץ בתהליכון רקע.
+- מקורות: `Contacts` (התאמה מקורבת של שמות), `Wiki` + `zim/` (קורא ZIM מהמאגר "קורא ZIM": חיפוש ערך והפיכת HTML לפסקאות), `Notes` (`Ozer/notes.txt`), `Reminders` (AlarmManager + `Receiver` שמתזמן מחדש אחרי הפעלה), `PhoneCalendar` (CalendarContract), `HebDate` (תאריך עברי - האלגוריתם נבדק מול תאריכים ידועים), `HebNum` (מספרים וזמנים מדוברים).
+- קול: `Recognizer` (מיקרופון 16kHz -> `asr_jni.cpp`, עצירה אוטומטית לפי שקט), `Speaker` (TextToSpeech של המערכת = "אהרון"; חלוקה למשפטים, מיקוד שמע).
+- `ModelInstaller` - מחלץ את המודל מ-assets ל-`files/asr` בהפעלה הראשונה (ושוב רק אם גודל הקבצים הארוזים השתנה). ה-assets לא דחוסים (`noCompress`).
+- `Ui` - מערכת עיצוב בסגנון Material 3: 6 ערכות צבע שנגזרות מצבע בסיס, מצב בהיר/כהה/מערכת, רקעים עם מצבי לחיצה ומיקוד (טבעת עבה למקשים), דיאלוגים משלנו (AlertDialog ב-4.4 לא מקבל עיצוב). השיטה לקוחה מ"מניינים קרובים", אבל הכול נבנה בקוד במקום קובץ XML לכל צבע.
+- `Files` - תיקיית עבודה `/sdcard/Ozer` (או התיקייה הפרטית באנדרואיד חדש), לוג `log.txt`, תיקיות לחיפוש קבצי ZIM.
+
+## מלכודות
+- מתחת ל-API 23: `Native` טוען `onnxruntime` לפני `ozer`.
+- `nextFocusLeft/Right` פיזיים ולא מתהפכים ב-RTL - לשרשר ידנית.
+- `setBackgroundResource`/`setBackgroundDrawable` מאפסים padding - להגדיר אחרי.
+- רישיונות: מודל ההכתבה ivrit-ai/zipformer2-66m-streaming-he - CC-BY-4.0 (לציין במסך אודות). "אהרון" - רק דרך API ההקראה של המערכת.

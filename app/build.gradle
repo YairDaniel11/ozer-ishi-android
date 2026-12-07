@@ -1,0 +1,77 @@
+apply plugin: 'com.android.application'
+
+android {
+    namespace 'il.ozerishi'
+    compileSdk 34
+    // NDK r25c - האחרון שתומך ב-API 19 (חייב להתאים ל-NDK שבנה את ONNX Runtime ב-CI)
+    ndkVersion '25.2.9519653'
+
+    defaultConfig {
+        applicationId "il.ozerishi"
+        minSdk 19
+        targetSdk 34
+        versionCode 1
+        versionName "0.1"
+
+        ndk {
+            // armeabi-v7a למכשיר; x86_64 לבדיקה במחשב ("גשר")
+            abiFilters 'armeabi-v7a', 'x86_64'
+        }
+        externalNativeBuild {
+            cmake {
+                arguments '-DANDROID_STL=c++_static'
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path 'src/main/cpp/CMakeLists.txt'
+        }
+    }
+
+    // מפתח חתימה קבוע (גם ל-debug) כדי שעדכונים יותקנו מעל הגרסה הקודמת
+    signingConfigs {
+        debug {
+            storeFile file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    // מודל ההכתבה נשמר לא דחוס ב-APK: כך אפשר לדעת את גודלו מראש (התקדמות וחתימת גרסה)
+    androidResources {
+        noCompress 'onnx', 'txt'
+    }
+
+    packaging {
+        resources {
+            excludes += ['META-INF/versions/**', 'META-INF/LICENSE*', 'META-INF/NOTICE*', 'META-INF/DEPENDENCIES']
+        }
+    }
+
+    applicationVariants.all { variant ->
+        variant.outputs.all { output ->
+            outputFileName = "${rootProject.name}.apk"
+        }
+    }
+}
+
+dependencies {
+    // פענוח ZIM: zstd (נייטיב, עם גיבוי Java טהור) ו-xz
+    implementation 'com.github.luben:zstd-jni:1.5.5-6@aar'
+    implementation 'io.airlift:aircompressor:0.27'
+    implementation 'org.tukaani:xz:1.9'
+}
