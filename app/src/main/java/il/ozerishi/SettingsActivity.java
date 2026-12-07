@@ -257,6 +257,9 @@ public class SettingsActivity extends Activity {
         row("אודות", versionName(), new Runnable() {
             @Override public void run() { ui.message("עוזר אישי", about()); }
         });
+        row(Guide.TITLE, "מה העוזר יודע לעשות - הסבר פשוט עם דוגמאות", new Runnable() {
+            @Override public void run() { ui.message(Guide.TITLE, Guide.TEXT, true); }
+        });
         row("עדכון גרסה", "בדיקה אם יש גרסה חדשה והתקנה (דורש רשת)", new Runnable() {
             @Override public void run() { Updater.manualCheck(SettingsActivity.this, ui); }
         });

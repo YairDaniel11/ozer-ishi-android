@@ -202,19 +202,42 @@ final class Wiki {
     private static final Pattern SPACES = Pattern.compile("\\s+");
     private static final Pattern ENTITY = Pattern.compile("&#(x?)([0-9a-fA-F]+);");
 
+    // מילונים (ויקימילון): ההגדרות ברשימה ממוספרת ולא בפסקאות
+    private static final Pattern OL = Pattern.compile("(?is)<ol[^>]*>(.*?)</ol>");
+    private static final Pattern SUBLIST = Pattern.compile("(?is)<(ul|dl|ol)[^>]*>.*?</\\1>");
+    private static final Pattern LI = Pattern.compile("(?is)<li[^>]*>(.*?)(?=<li[\\s>]|$)");
+
     static List<String> paragraphs(String html) {
         List<String> out = new ArrayList<>();
         Matcher m = P.matcher(html);
         while (m.find() && out.size() < 40) {
-            String t = DROP.matcher(m.group(1)).replaceAll(" ");
-            t = TAGS.matcher(t).replaceAll("");
-            t = entities(t);
-            t = REFS.matcher(t).replaceAll("");
-            t = SPACES.matcher(t).replaceAll(" ").trim();
-            t = t.replace(" ,", ",").replace(" .", ".").replace("( ", "(").replace(" )", ")");
+            String t = clean(m.group(1));
             if (t.length() >= 25) out.add(t);
         }
+        if (!out.isEmpty()) return out;
+        // אין פסקאות - ההגדרות מהרשימות הממוספרות (בלי דוגמאות ותתי-רשימות)
+        Matcher o = OL.matcher(html);
+        while (o.find() && out.size() < 40) {
+            List<String> items = new ArrayList<>();
+            Matcher li = LI.matcher(SUBLIST.matcher(o.group(1)).replaceAll(" "));
+            while (li.find()) {
+                String t = clean(li.group(1));
+                if (t.length() >= 2) items.add(t);
+            }
+            for (int i = 0; i < items.size() && out.size() < 40; i++) {
+                out.add(items.size() > 1 ? (i + 1) + ". " + items.get(i) : items.get(i));
+            }
+        }
         return out;
+    }
+
+    private static String clean(String s) {
+        String t = DROP.matcher(s).replaceAll(" ");
+        t = TAGS.matcher(t).replaceAll("");
+        t = entities(t);
+        t = REFS.matcher(t).replaceAll("");
+        t = SPACES.matcher(t).replaceAll(" ").trim();
+        return t.replace(" ,", ",").replace(" .", ".").replace("( ", "(").replace(" )", ")");
     }
 
     private static String entities(String s) {

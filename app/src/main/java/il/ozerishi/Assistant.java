@@ -61,7 +61,13 @@ final class Assistant extends AssistantTools {
                 && (m.group(1) != null || m.group(2) != null || !m.group(3).equals("רשימה") || m.group(4) == null && m.group(6) == null)) {
             return listStart(m.group(3).contains("קניות"), m.group(6), false);
         }
-        if (t.matches("^(עזרה|מה אתה יודע( לעשות)?|מה אפשר( לעשות)?|איך משתמשים|תעזור לי)$")) return help();
+        if (t.matches("^(עזרה|מה אפשר( לעשות)?|איך משתמשים)$")) return help();
+        // היכרות: "מי אתה", "מה היכולות שלך", "איך אתה יכול לעזור לי"
+        if (t.matches("^(מי אתה|מה אתה|ספר( לי)? על עצמך|תציג את עצמך|הצג את עצמך|מה שמך|איך קוראים לך"
+                + "|מה (ה)?יכולות שלך|מה היכולות|אילו יכולות יש לך|מה אתה יודע( לעשות)?|מה אתה יכול( לעשות)?"
+                + "|(איך|במה) (אתה )?(יכול|תוכל) לעזור( לי)?|במה תוכל לעזור( לי)?|תעזור לי|מה השימושים שלך)$")) {
+            return intro();
+        }
         if (t.matches("^(המשך|תמשיך|עוד|הלאה|ועוד|המשך לקרוא|תמשיך לקרוא)$")) return more();
         Reply ext = extra(t, raw);
         if (ext != null) return ext;

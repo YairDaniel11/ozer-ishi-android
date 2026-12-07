@@ -353,12 +353,24 @@ final class Ui {
 
     /** הודעה עם כפתור סגירה (למשל אודות). */
     Dialog message(String title, String body) {
+        return message(title, body, false);
+    }
+
+    /**
+     * fromTop: טקסט ארוך (למשל הסבר ועזרה) - המיקוד על הגלילה ולא על "סגירה", כדי שהתצוגה תתחיל מלמעלה
+     * ומקשי החצים יגללו (בסוף הטקסט - חץ למטה מגיע לכפתור).
+     */
+    Dialog message(String title, String body, boolean fromTop) {
         LinearLayout inner = column();
         TextView t = text(body, 15, onSurfaceVariant, false);
         t.setPadding(dp(16), 0, dp(16), dp(12));
         inner.addView(t);
-        ScrollView sv = new ScrollView(ctx);
+        final ScrollView sv = new ScrollView(ctx);
         sv.addView(inner);
+        if (fromTop) {
+            sv.setFocusable(true);
+            sv.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+        }
         final Dialog d = base(title, sv);
         TextView ok = filled("סגירה");
         ok.setOnClickListener(new View.OnClickListener() {
@@ -369,7 +381,14 @@ final class Ui {
         wrap.addView(ok, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END));
         inner.addView(wrap);
         d.show();
-        ok.requestFocus();
+        if (fromTop) {
+            sv.requestFocus();
+            sv.post(new Runnable() {
+                @Override public void run() { sv.scrollTo(0, 0); }
+            });
+        } else {
+            ok.requestFocus();
+        }
         return d;
     }
 
