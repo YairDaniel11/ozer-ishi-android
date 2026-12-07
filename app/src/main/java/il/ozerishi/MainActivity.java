@@ -883,6 +883,17 @@ public class MainActivity extends Activity implements Core.Screen {
             return;
         }
         if (rec.isBusy()) return;
+        if (rec.isReleased()) {
+            // המודל שוחרר כשהאפליקציה הייתה ברקע: טוענים מחדש, ומתחילים להקשיב כשיהיה מוכן
+            core.ensureLoaded();
+            flash("טוען את מודל ההכתבה... ההקשבה תתחיל כשיהיה מוכן");
+            core.whenReady(new Runnable() {
+                @Override public void run() {
+                    if (!isFinishing() && !core.recognizer.isRecording() && !core.recognizer.isBusy()) toggleMic();
+                }
+            });
+            return;
+        }
         if (!rec.isLoaded()) {
             String s = core.status();
             flash(s.length() > 0 ? s : "מודל ההכתבה עוד נטען...");
@@ -918,6 +929,8 @@ public class MainActivity extends Activity implements Core.Screen {
             mic.clearAnimation();
             input.setHint(processing ? "מעבד..." : "הקלד שאלה או לחץ על המיקרופון");
         }
+        // תמלול חלקי מוצג בצבע מעומעם עד שמגיע הטקסט הסופי
+        input.setTextColor(listening || processing ? ui.onSurfaceVariant : ui.onSurface);
         if (listening || processing) {
             status.setText(listening ? "מקשיב..." : "מעבד את הדיבור...");
             status.setVisibility(View.VISIBLE);
@@ -926,12 +939,15 @@ public class MainActivity extends Activity implements Core.Screen {
         }
     }
 
+    /** תמלול חלקי חי בזמן הדיבור (מתחלף בטקסט הסופי ב-onFinal). */
     @Override public void onPartial(String text) {
+        if (text.equals(input.getText().toString())) return;
         input.setText(text);
         input.setSelection(input.length());
     }
 
     @Override public void onFinal(String text) {
+        input.setTextColor(ui.onSurface);
         if (text.trim().length() == 0) {
             input.setText("");
             flash("לא נשמע דיבור. אפשר לנסות שוב.");

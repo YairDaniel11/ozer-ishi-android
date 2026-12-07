@@ -63,6 +63,62 @@ final class Files {
         return out;
     }
 
+    // ---------- מטמון רשימת קובצי ה-ZIM ----------
+    // סריקת כל האחסון איטית (כרטיס זיכרון גדול ב-Qin), ולכן שומרים את מה שנמצא:
+    // שורה לכל קובץ "נתיב<TAB>גודל<TAB>זמן שינוי", בתיקייה הפרטית.
+
+    private static File zimCacheFile(Context c) {
+        return new File(c.getFilesDir(), "zims.txt");
+    }
+
+    /**
+     * הקבצים מהמטמון שעדיין קיימים באותו גודל ובאותו זמן שינוי, או null אם אין מטמון.
+     * stale[0] = true אם קובץ כלשהו חסר או השתנה (אז כדאי לסרוק מחדש).
+     */
+    static List<File> cachedZims(Context c, boolean[] stale) {
+        File f = zimCacheFile(c);
+        if (!f.isFile()) return null;
+        String s;
+        try {
+            s = readUtf8(f);
+        } catch (IOException e) {
+            return null;
+        }
+        List<File> out = new ArrayList<>();
+        for (String line : s.split("\n")) {
+            String[] p = line.replace("\r", "").split("\t");
+            if (p.length != 3) continue;
+            File z = new File(p[0]);
+            boolean same;
+            try {
+                same = z.isFile() && z.length() == Long.parseLong(p[1]) && z.lastModified() == Long.parseLong(p[2]);
+            } catch (NumberFormatException e) {
+                same = false;
+            }
+            if (same) out.add(z);
+            else stale[0] = true;
+        }
+        return out;
+    }
+
+    static void saveZimCache(Context c, List<File> files) {
+        StringBuilder sb = new StringBuilder();
+        for (File z : files) {
+            sb.append(z.getAbsolutePath()).append('\t').append(z.length()).append('\t').append(z.lastModified()).append('\n');
+        }
+        try {
+            File tmp = new File(c.getFilesDir(), "zims.tmp");
+            writeUtf8(tmp, sb.toString(), false);
+            File dst = zimCacheFile(c);
+            if (!tmp.renameTo(dst)) {
+                dst.delete();
+                tmp.renameTo(dst);
+            }
+        } catch (IOException e) {
+            log("שמירת רשימת קובצי ZIM נכשלה: " + e);
+        }
+    }
+
     private static void walk(File dir, int depth, List<File> out, java.util.Set<String> seen) {
         File[] list = dir.listFiles();
         if (list == null) return;
