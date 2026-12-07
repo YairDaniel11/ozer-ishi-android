@@ -1,0 +1,539 @@
+package il.ozerishi;
+
+import android.content.Context;
+
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.List;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** סיכום יומי, דף יומי, תאריכים, כינויים, חירום, עזרה, מצב רשימה והכתבה. */
+abstract class AssistantTools extends AssistantPhone {
+
+    AssistantTools(Context c) {
+        super(c);
+    }
+
+
+    // ---------- מצב רשימה ----------
+
+    /** האם להקשיב שוב לבד אחרי תשובה (שאלת אישור, או מצב רשימה). */
+    boolean wantsListen() {
+        return hasPending() || listItems != null;
+    }
+
+    boolean inList() {
+        return listItems != null;
+    }
+
+    Reply listStart(boolean shopping, String title, boolean dict) {
+        listItems = new ArrayList<>();
+        dictMode = dict;
+        listShop = shopping;
+        if (dict) {
+            listTitle = null;
+            Reply r = new Reply("דבר, ואני כותב. אפשר לומר \"פסיק\", \"נקודה\", \"סימן שאלה\", \"רד שורה\".\n"
+                    + "\"מחק את האחרון\" - מוחק את הקטע האחרון. \"עצור הכתבה\" - שומר לקובץ. \"בטל הכתבה\" - בלי לשמור.");
+            r.title = "הכתבה";
+            r.speech = "מצב הכתבה. דבר.";
+            return r;
+        }
+        listTitle = title == null || title.trim().length() == 0 ? null : title.trim();
+        Reply r = new Reply("כל משפט שתגיד ייכנס כשורה נפרדת.\n"
+                + "\"מחק את האחרון\" - מוחק שורה. \"סיים\" - שומר" + (shopping ? " ברשימת הקניות" : " כפתק") + ". \"בטל רשימה\" - בלי לשמור.");
+        r.title = listCardTitle();
+        r.speech = "מצב רשימה. אמור את הפריט הראשון.";
+        return r;
+    }
+
+    String listCardTitle() {
+        if (dictMode) return "הכתבה";
+        return listShop ? "רשימת קניות" : listTitle != null ? "רשימה: " + listTitle : "רשימה";
+    }
+
+    Reply listLine(String text, String speech) {
+        Reply r = new Reply(text);
+        r.title = listCardTitle();
+        r.append = true;
+        r.tight = true;
+        r.speech = speech;
+        return r;
+    }
+
+    Reply listStep(String raw, String t) {
+        List<String> items = listItems;
+        if (dictMode) return dictStep(raw, t);
+        if (t.matches("^(סיים|סיימתי|תסיים|סיום|זהו|זה הכל|זה הכול|שמור|תשמור|שמור את הרשימה|סוף|סוף רשימה|סיים רשימה)$")) {
+            return listFinish();
+        }
+        if (t.matches("^(בטל רשימה|בטל את הרשימה|תבטל את הרשימה|מחק את הרשימה|בטל הכל|בטל הכול|צא בלי לשמור)$")) {
+            listItems = null;
+            Reply r = new Reply("הרשימה בוטלה ולא נשמרה.");
+            r.title = listCardTitle();
+            return r;
+        }
+        if (t.matches("^(מחק|תמחק|בטל|תבטל|הסר|תסיר)( את)?( ה)?(אחרון|שורה האחרונה|פריט האחרון|האחרון|אחרונה)$|^(טעות|מחק)$")) {
+            if (items.isEmpty()) return listLine("(הרשימה ריקה)", "הרשימה ריקה");
+            String gone = items.remove(items.size() - 1);
+            return listLine("✗ נמחק: " + gone, "נמחק");
+        }
+        if (t.matches("^(מה ברשימה|תקריא את הרשימה|הקרא את הרשימה|תקריא|כמה פריטים|כמה יש|מה יש ברשימה)$")) {
+            if (items.isEmpty()) return listLine("(הרשימה ריקה)", "הרשימה ריקה");
+            return listLine("עד עכשיו " + items.size() + " פריטים.", "עד עכשיו: " + android.text.TextUtils.join(", ", items));
+        }
+        String item = spoken(raw).trim().replaceAll("[.!?,;:]+$", "").replace('\n', ' ').trim();
+        if (item.length() == 0) return listLine("(לא נשמע)", "");
+        items.add(item);
+        // בלי הקראה - כדי שאפשר יהיה להמשיך מיד לפריט הבא
+        return listLine(items.size() + ". " + item, "");
+    }
+
+    Reply dictStep(String raw, String t) {
+        List<String> parts = listItems;
+        if (t.matches("^(בטל הכתבה|בטל את ההכתבה|תבטל את ההכתבה|מחק את ההכתבה|צא בלי לשמור)$")) {
+            listItems = null;
+            dictMode = false;
+            Reply r = new Reply("ההכתבה בוטלה ולא נשמרה.");
+            r.title = "הכתבה";
+            return r;
+        }
+        if (t.matches("^(מחק|תמחק|בטל|תבטל|הסר|תסיר)( את)?( ה)?(אחרון|קטע האחרון|משפט האחרון|האחרון|אחרונה)$|^(טעות|מחק)$")) {
+            if (parts.isEmpty()) return listLine("(עוד לא נכתב כלום)", "");
+            String gone = parts.remove(parts.size() - 1);
+            return listLine("✗ נמחק: " + gone, "נמחק");
+        }
+        // "עצור הכתבה" - גם בסוף קטע ("... וזהו עצור הכתבה")
+        Matcher m = Pattern.compile("^(.*?)[\\s,.]*(עצור|תעצור|עצרי|סיים|תסיים|סיום|סוף|הפסק|תפסיק|שמור|תשמור)( את)? (ה)?הכתבה[.!?]*$",
+                Pattern.DOTALL).matcher(raw.trim());
+        boolean stop = m.find();
+        String text = spoken(stop ? m.group(1) : raw);
+        Reply r = null;
+        if (text.length() > 0) {
+            parts.add(text);
+            r = listLine(text, "");
+            // ממשיכים באותה שורה; אחרי ירידת שורה / סימן - בלי רווח נוסף
+            r.sep = parts.size() == 1 ? "\n" : text.matches("(?s)^[,.?!:\\n].*") ? "" : " ";
+            if (r.sep.length() > 0 && dictText(parts.subList(0, parts.size() - 1)).endsWith("\n")) r.sep = "";
+        }
+        if (stop) return dictFinish();
+        return r != null ? r : listLine("(לא נשמע)", "");
+    }
+
+    Reply dictFinish() {
+        List<String> parts = listItems;
+        listItems = null;
+        dictMode = false;
+        String text = parts == null ? "" : dictText(parts).trim();
+        if (text.length() == 0) {
+            Reply r = new Reply("לא הוכתב כלום - לא נשמר קובץ.");
+            r.title = "הכתבה";
+            return r;
+        }
+        java.io.File f;
+        try {
+            java.io.File dir = new java.io.File(Files.dataDir(ctx), "הכתבות");
+            dir.mkdirs();
+            String name = "הכתבה " + new java.text.SimpleDateFormat("yyyy-MM-dd HH-mm", java.util.Locale.ROOT).format(new java.util.Date());
+            f = new java.io.File(dir, name + ".txt");
+            for (int i = 2; f.exists(); i++) f = new java.io.File(dir, name + " (" + i + ").txt");
+            Files.writeUtf8(f, text + "\n", false);
+        } catch (Throwable e) {
+            return fail("השמירה נכשלה: " + e.getMessage());
+        }
+        Files.log("הכתבה נשמרה: " + f.getAbsolutePath());
+        int words = text.split("\\s+").length;
+        Reply r = new Reply(text);
+        r.title = "ההכתבה נשמרה (" + words + " מילים)";
+        r.speech = "ההכתבה נשמרה בקובץ.";
+        android.content.Intent share = new android.content.Intent(android.content.Intent.ACTION_SEND);
+        share.setType("text/plain");
+        share.putExtra(android.content.Intent.EXTRA_TEXT, text.length() > 20000 ? text.substring(0, 20000) : text);
+        r.act(Action.Kind.INTENT, "שתף / שלח", uri(share));
+        r.text = text + "\n\n(נשמר ב: " + f.getAbsolutePath() + ")";
+        return r;
+    }
+
+    Reply listFinish() {
+        List<String> items = listItems;
+        listItems = null;
+        if (items == null || items.isEmpty()) {
+            Reply r = new Reply("הרשימה ריקה - לא נשמר כלום.");
+            r.title = listCardTitle();
+            return r;
+        }
+        try {
+            if (listShop) {
+                List<String> all = new ArrayList<>();
+                for (String s : items) all.addAll(ShoppingList.split(s));
+                shop.add(all);
+            } else {
+                notes.add((listTitle != null ? listTitle + ": " : "רשימה: ") + android.text.TextUtils.join(", ", items));
+            }
+        } catch (Throwable e) {
+            return fail("השמירה נכשלה: " + e.getMessage());
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < items.size(); i++) sb.append(i + 1).append(". ").append(items.get(i)).append('\n');
+        Reply r = new Reply(sb.toString().trim());
+        r.title = (listShop ? "נוסף לרשימת הקניות" : "נשמר כפתק") + " (" + items.size() + " פריטים)";
+        r.speech = "נשמרו " + items.size() + " פריטים" + (listShop ? " ברשימת הקניות." : " בפתק.");
+        if (!listShop) r.act(Action.Kind.ASK, "הפתקים שלי", "הפתקים שלי");
+        return r;
+    }
+
+    Reply help() {
+        Reply r = new Reply("אפשר לדבר או להקליד. דוגמאות:\n"
+                + "• שעה ותאריך: \"מה השעה\", \"מה התאריך העברי\", \"מה פרשת השבוע\"\n"
+                + "• זמני היום: \"מתי השקיעה\", \"סוף זמן קריאת שמע\", \"זמני היום\", \"מתי הדלקת נרות\", \"מתי יוצאת שבת\"\n"
+                + "• חגים: \"מתי חנוכה\", \"כמה ימים לפסח\", \"ספירת העומר\", \"מתי ראש חודש\"\n"
+                + "• אנשי קשר: \"מה המספר של משה\", \"תתקשר למשה\", \"שלח הודעה למשה שאני מאחר\"\n"
+                + "• שעון: \"תעיר אותי בשש וחצי\", \"טיימר לרבע שעה\"\n"
+                + "• תזכורות: \"תזכיר לי בעוד רבע שעה...\", \"תזכיר לי מחר בשמונה בבוקר...\"\n"
+                + "• פתקים: \"רשום פתק...\", \"מה רשמתי\", \"מה רשמתי על החשמלאי\"\n"
+                + "• לוח שנה: \"מה יש לי היום\", \"מה יש לי מחר\"\n"
+                + "• אנציקלופדיה: \"מי היה הרמב\"ם\", \"מה זה פוטוסינתזה\" ואז \"המשך\"\n"
+                + "• מחשבון: \"כמה זה 7 כפול 8\", \"15 אחוז מ-240\"\n"
+                + "• רשימה ארוכה: \"רשימה חדשה\" - כל משפט נכנס כשורה, \"סיים\" שומר כפתק\n"
+                + "• טקסט ארוך: \"הכתבה\" - כותב כל מה שאומרים (\"פסיק\", \"נקודה\", \"רד שורה\"), \"עצור הכתבה\" שומר לקובץ\n"
+                + "• טלפון: \"כמה סוללה\", \"הדלק פנס\", \"מצב שקט\", \"הגבר את הקול\", \"הדלק WiFi\", \"כמה מקום פנוי\", \"פתח את הרדיו\"\n"
+                + "• שיחות והודעות: \"מי התקשר\", \"שיחות שלא נענו\", \"תחזור אליו\", \"יש לי הודעות חדשות\", \"מה כתב לי משה\", \"תענה לו ש...\"\n"
+                + "• יומן ואנשי קשר: \"תוסיף ליומן חתונה ביום שלישי בשמונה\", \"שמור את המספר 0501234567 בשם יוסי\"\n"
+                + "• מצלמה והקלטה: \"צלם תמונה\", \"צלם סלפי\", \"צלם בעוד 5 שניות\", \"תקליט\", \"השמע את ההקלטה האחרונה\"\n"
+                + "• עוד: \"איפה אני\", \"תהילים יומי\", \"כמה בגימטריה שלום\", \"מה פירוש המילה...\", \"הפעל סטופר\", \"מה העתקתי\", \"חזור על זה\", \"הפעל מצב לילה\"\n"
+                + "• סיכום יומי: \"בוקר טוב\" - תאריך, פרשה, חגים קרובים, זמנים, יומן וסוללה\n"
+                + "• דף יומי: \"מה הדף היומי\", \"מה הדף היומי מחר\"\n"
+                + "• תאריכים: \"מתי כ\"ג אדר השנה\", \"מתי י' שבט הבא\", \"מה התאריך העברי של 5 במרץ\", \"כמה ימים עד 12.3.2027\"\n"
+                + "• תזכורות לפי זמני היום: \"תזכיר לי עשר דקות לפני השקיעה להתפלל מנחה\", \"...בצאת הכוכבים\", \"...לפני הדלקת נרות\"\n"
+                + "• תזכורות חוזרות: \"תזכיר לי כל יום בשמונה לקחת כדור\", \"כל ערב שבת לפני הדלקת נרות להפריש חלה\"; \"מחק תזכורת 2\"\n"
+                + "• מספרים במילים: \"חייג אפס חמש אפס...\", \"תתקשר ל-0501234567\"\n"
+                + "• כינויים: \"תשמור את רחל כהן בתור אמא\" ואז \"תתקשר לאמא\" (גם בהגדרות)\n"
+                + "• המרת יחידות: \"כמה זה 5 מייל בקילומטרים\", \"30 מעלות פרנהייט בצלזיוס\", \"כמה מיליליטר בכוס\"\n"
+                + "• חירום: \"חירום\" - הודעה עם המיקום לאיש הקשר שבהגדרות (רק באישור), וחיוג למד\"א, משטרה וכבאות");
+        r.title = "מה אפשר לבקש";
+        r.speech = "אפשר לשאול על השעה, התאריך, פרשת השבוע, זמני היום והחגים. להתקשר ולשלוח הודעות, "
+                + "לקבוע שעון מעורר, טיימר ותזכורות, לרשום פתקים, לחשב, לשאול מי היה או מה זה, "
+                + "ולשלוט בפנס, בצלצול ובעוצמה. לשאול מי התקשר, לקרוא הודעות, לצלם, להקליט, "
+                + "לשאול איפה אני, ותהילים יומי. אחרי תשובה מהאנציקלופדיה אפשר לומר המשך. "
+                + "אפשר גם לומר בוקר טוב לסיכום יומי, לשאול מה הדף היומי, להמיר תאריכים ויחידות, "
+                + "לקבוע תזכורות לפי זמני היום או תזכורות חוזרות, ובמצב חירום לומר חירום.";
+        return r;
+    }
+
+    // ---------- סיכום יומי, דף יומי, תאריכים, יחידות, כינויים ----------
+
+    Reply moreTools(String t) {
+        Matcher m;
+        if (t.matches("^(בוקר טוב|בוקר אור|סיכום יומי|סיכום היום|סיכום בוקר|תדריך יומי|תדריך בוקר|מה מחכה לי היום)( לך| עוזר| עוזר אישי)?$")) {
+            return daily(t.startsWith("בוקר"));
+        }
+        if (t.matches(".*(הדף היומי|דף יומי|דף היומי|הדף של היום|איזה דף היום|איזה דף לומדים).*")) {
+            return dafYomi(t.contains("מחר") ? 1 : t.contains("אתמול") ? -1 : 0);
+        }
+        if (t.matches(".*(רמב\"ם|רמבם) (יומי|היומי|להיום|של היום).*")) {
+            return new Reply("רמב\"ם יומי עוד לא נתמך: את סדר הפרקים המדויק לא מחשבים כאן בלי לוח מאומת. "
+                    + "אפשר לשאול \"מה הדף היומי\".").act(Action.Kind.ASK, "הדף היומי", "מה הדף היומי");
+        }
+        Reply d = dates(t);
+        if (d != null) return d;
+        String[] u = Units.convert(t);
+        if (u != null) {
+            if (Units.KITCHEN.equals(u[0])) {
+                return new Reply("כמה גרם יש בכוס או בכף תלוי במצרך ובאופן המילוי, ואין לי ערך מדויק לזה. "
+                        + "אפשר להמיר נפחים, למשל \"כמה מיליליטר בכוס\".");
+            }
+            Reply r = new Reply(u[0]);
+            r.title = "המרה";
+            r.speech = u[1];
+            r.act(Action.Kind.COPY, "העתק", u[2]);
+            return r;
+        }
+        if (t.matches("^(מה |הצג |תציג |תראה |הראה |תקריא )?(לי )?(את )?(ה)?כינויים( שלי)?$")) return listNicknames();
+        if ((m = Pattern.compile("^(מחק|תמחק|בטל|תבטל|הסר|תסיר)( את)? (ה)?כינוי (.+)$").matcher(t)).find()) {
+            String nk = m.group(4).trim();
+            if (Prefs.nickname(ctx, nk) == null) return fail("אין כינוי \"" + nk + "\".");
+            Prefs.setNickname(ctx, nk, null);
+            return new Reply("הכינוי \"" + nk + "\" נמחק.");
+        }
+        return null;
+    }
+
+    // ----- סיכום יומי -----
+
+    Reply daily(boolean greet) {
+        Calendar now = Calendar.getInstance();
+        long today = HebDate.rdOf(now);
+        StringBuilder sb = new StringBuilder(), sp = new StringBuilder();
+        String day = dayName(now);
+        HebDate heb = HebDate.of(now);
+        sb.append(day).append(", ").append(gregText(now)).append("\n").append(heb);
+        sp.append("היום ").append(day).append(", ").append(heb).append(". ");
+        int dow = now.get(Calendar.DAY_OF_WEEK);
+        // פרשת השבוע - מיום חמישי עד שבת
+        if (dow == Calendar.THURSDAY || dow == Calendar.FRIDAY || dow == Calendar.SATURDAY) {
+            String name = Parasha.of(Parasha.nextShabbat(now));
+            if (name != null) {
+                String what = Parasha.isPortion(name) ? "פרשת " + name : name;
+                sb.append("\nשבת: ").append(what);
+                sp.append("השבת: ").append(what).append(". ");
+            }
+        }
+        // חגים, צומות וראש חודש בשבוע הקרוב
+        List<String> soon = new ArrayList<>();
+        for (Holidays.Holiday h : Holidays.ALL) {
+            long s = Holidays.next(h, today);
+            long left = s - today;
+            if (left <= 0) soon.add("היום " + h.name);
+            else if (left <= 7) soon.add(h.name + " " + (left == 1 ? "מחר" : "בעוד " + left + " ימים"));
+        }
+        long[] rc = Holidays.nextRoshChodesh(today);
+        if (rc != null) {
+            long left = rc[0] - today;
+            String month = HebDate.monthName((int) rc[2], (int) rc[3]);
+            if (left <= 0) soon.add("היום ראש חודש " + month);
+            else if (left <= 7) soon.add("ראש חודש " + month + " " + (left == 1 ? "מחר" : "בעוד " + left + " ימים"));
+        }
+        for (String s : soon) {
+            sb.append("\n").append(s);
+            sp.append(s).append(". ");
+        }
+        int[] daf = DafYomi.of(today);
+        if (daf != null) sb.append("\nהדף היומי: ").append(DafYomi.text(daf));
+        // זמני היום
+        Zmanim.City city = city();
+        int[] z = Zmanim.of(now, city);
+        if (z != null) {
+            sb.append("\n\nזמני היום (").append(city.name).append("):\nהנץ ").append(Zmanim.hm(z[Zmanim.NETZ]))
+                    .append(" · סוף זמן ק\"ש (גר\"א) ").append(Zmanim.hm(z[Zmanim.SHMA]))
+                    .append(" · שקיעה ").append(Zmanim.hm(z[Zmanim.SHKIA]));
+            sp.append("סוף זמן קריאת שמע ").append(Zmanim.hm(z[Zmanim.SHMA])).append(", שקיעה ").append(Zmanim.hm(z[Zmanim.SHKIA])).append(". ");
+            if (dow == Calendar.FRIDAY) {
+                String candle = Zmanim.hm(z[Zmanim.SHKIA] - Zmanim.candleMinutes(city, Prefs.candles(ctx)));
+                sb.append("\nהדלקת נרות: ").append(candle);
+                sp.append("הדלקת נרות ").append(candle).append(". ");
+            }
+        }
+        // יומן ותזכורות של היום
+        long from = PhoneCalendar.dayStart(0), to = PhoneCalendar.dayStart(1);
+        List<String> items = new ArrayList<>();
+        if (granted(android.Manifest.permission.READ_CALENDAR)) {
+            try {
+                List<PhoneCalendar.Event> ev = PhoneCalendar.between(ctx, from, to);
+                if (ev != null) for (PhoneCalendar.Event e : ev) items.add(e.time() + ": " + e.title);
+            } catch (Throwable ignored) {
+            }
+        }
+        for (Reminders.Item i : Reminders.all(ctx)) {
+            if (i.at >= from && i.at < to) {
+                items.add("תזכורת " + new SimpleDateFormat("HH:mm", Locale.ROOT).format(new java.util.Date(i.at)) + ": " + i.text);
+            }
+        }
+        if (!items.isEmpty()) {
+            sb.append("\n\nהיום ביומן:");
+            for (String s : items) sb.append("\n• ").append(s);
+            sp.append("ביומן היום: ").append(join(items, ". ")).append(". ");
+        } else {
+            sb.append("\n\nאין אירועים ביומן להיום.");
+        }
+        int[] b = Device.battery(ctx);
+        if (b != null) {
+            sb.append("\nסוללה: ").append(b[0]).append("%").append(b[1] == 1 ? " (בטעינה)" : "");
+            if (b[0] <= 30 && b[1] != 1) sp.append("הסוללה ב-").append(b[0]).append(" אחוז. ");
+        }
+        Reply r = new Reply(sb.toString());
+        boolean morning = now.get(Calendar.HOUR_OF_DAY) < 12;
+        r.title = greet && morning ? "בוקר טוב" : "סיכום יומי";
+        r.speech = (greet && morning ? "בוקר טוב. " : "") + sp;
+        return r;
+    }
+
+    // ----- דף יומי -----
+
+    Reply dafYomi(int offset) {
+        Calendar c = Calendar.getInstance();
+        c.add(Calendar.DAY_OF_MONTH, offset);
+        int[] d = DafYomi.of(c);
+        if (d == null) return fail("לא הצלחתי לחשב את הדף היומי.");
+        String when = offset == 0 ? "היום" : offset == 1 ? "מחר" : "אתמול";
+        Reply r = new Reply("מסכת " + DafYomi.NAMES[d[0]] + ", דף " + HebDate.gematria(d[1]) + "\n(מחזור " + d[2] + ")");
+        r.title = "הדף היומי " + when;
+        r.speech = "הדף היומי " + when + ": מסכת " + DafYomi.NAMES[d[0]] + ", דף " + d[1];
+        if (offset != 1) r.act(Action.Kind.ASK, "הדף של מחר", "מה הדף היומי מחר");
+        r.act(Action.Kind.COPY, "העתק", DafYomi.text(d));
+        return r;
+    }
+
+    Reply dates(String t) {
+        Matcher m;
+        Calendar now = Calendar.getInstance();
+        long today = HebDate.rdOf(now);
+        int gy = now.get(Calendar.YEAR);
+        // לועזי -> עברי: "מה התאריך העברי של 5 במרץ", "...של 12.3.2027"
+        if (t.matches(".*(תאריך העברי|תאריך עברי|בלוח העברי|העברי של|עברי של).*")) {
+            int[] g = DateTalk.gregorian(t);
+            if (g != null) {
+                long rd = DateTalk.gregRd(g, today, gy);
+                if (rd < 0) return fail("אין תאריך כזה.");
+                return hebrewOf(rd, today);
+            }
+            if (t.matches(".*(^|\\s)מחר(\\s|$).*")) return hebrewOf(today + 1, today);
+            if (t.matches(".*(^|\\s)אתמול(\\s|$).*")) return hebrewOf(today - 1, today);
+            return null;
+        }
+        // עברי -> לועזי: "מתי כ"ג אדר השנה", "מתי י' שבט הבא" (חג מוכר - נענה בתשובת החגים)
+        if ((m = Pattern.compile("^(מתי|באיזה תאריך|באיזה יום|איזה יום|מה התאריך הלועזי של|מה התאריך של|התאריך הלועזי של|איזה תאריך לועזי)( לועזי)?( זה| חל| יחול| יוצא| יהיה| היה| יוצאים)?\\s+(.+)$").matcher(t)).find()
+                && Holidays.find(t) == null) {
+            DateTalk.Heb h = DateTalk.hebrew(m.group(4));
+            if (h != null) return gregorianOf(h, t, today);
+        }
+        // "כמה ימים עד 5 במרץ" / "כמה ימים לכ"ג אדר"
+        if ((m = Pattern.compile("^(עוד )?(כמה ימים|כמה זמן)( נשארו| נשאר| יש| נותרו)?( עד| ל-| ל)\\s*(.+)$").matcher(t)).find()
+                && Holidays.find(t) == null) {
+            String what = m.group(5);
+            int[] g = DateTalk.gregorian(what);
+            if (g != null) {
+                long rd = DateTalk.gregRd(g, today, gy);
+                if (rd < 0) return fail("אין תאריך כזה.");
+                Calendar c = HebDate.toCalendar(rd);
+                Reply r = new Reply(dayName(c) + ", " + gregText(c) + " (" + HebDate.of(c) + ")\n" + relDays(rd - today));
+                r.speech = "עד " + gregText(c) + ": " + relDays(rd - today);
+                return r;
+            }
+            DateTalk.Heb h = DateTalk.hebrew(what);
+            if (h != null) return gregorianOf(h, t, today);
+        }
+        return null;
+    }
+
+    Reply hebrewOf(long rd, long today) {
+        Calendar c = HebDate.toCalendar(rd);
+        HebDate h = HebDate.of(c), next = HebDate.of(HebDate.toCalendar(rd + 1));
+        Reply r = new Reply(h + "\n" + dayName(c) + ", " + gregText(c) + (rd != today ? " (" + relDays(rd - today) + ")" : "")
+                + "\n(ביום עצמו. מהשקיעה בערב - כבר " + HebDate.gematria(next.day) + " ב" + next.monthName() + ")");
+        r.title = "תאריך עברי";
+        r.speech = gregText(c) + " הוא " + h;
+        return r;
+    }
+
+    /** תאריך עברי -> לועזי. "השנה" = בשנה העברית הנוכחית; "הבא" = המופע שאחרי היום; "בשנה הבאה" = בשנה העברית הבאה. */
+    Reply gregorianOf(DateTalk.Heb h, String t, long today) {
+        int mode = t.matches(".*(שנה הבאה|לשנה הבאה).*") ? DateTalk.NEXT_YEAR
+                : t.matches(".*(^|\\s)(הבא|הבאה)(\\s|$).*") ? DateTalk.STRICT_NEXT
+                : t.matches(".*(^|\\s)השנה(\\s|$).*") ? DateTalk.THIS_YEAR : DateTalk.UPCOMING;
+        List<long[]> l = DateTalk.hebRds(h, today, mode);
+        if (l.isEmpty()) return fail("בשנה הזו אין " + HebDate.gematria(h.day) + " בחודש הזה (החודש קצר יותר).");
+        StringBuilder sb = new StringBuilder(), sp = new StringBuilder();
+        for (long[] x : l) {
+            Calendar c = HebDate.toCalendar(x[0]);
+            String hd = HebDate.gematria(h.day) + " ב" + HebDate.monthName((int) x[1], (int) x[2]) + " " + HebDate.gematria((int) (x[1] % 1000));
+            if (sb.length() > 0) sb.append("\n\n");
+            sb.append(hd).append(":\n").append(dayName(c)).append(", ").append(gregText(c)).append(" (").append(relDays(x[0] - today)).append(")");
+            sp.append(hd).append(" יחול ב").append(dayName(c)).append(", ").append(gregText(c)).append(". ");
+        }
+        if (l.size() > 1) {
+            sb.append("\n\nהשנה מעוברת: יש אדר א' ואדר ב', ולכן מוצגים שניהם. "
+                    + "אפשר לשאול על \"אדר א'\" או \"אדר ב'\". ביארצייט ובר מצווה - כדאי לברר עם רב באיזה מהם.");
+        }
+        Reply r = new Reply(sb.toString());
+        r.title = "תאריך לועזי";
+        r.speech = sp.toString();
+        return r;
+    }
+
+    // ----- כינויים -----
+
+    Reply saveNickname(String who, String nickName) {
+        String nk = nickName.trim().replaceAll("^[\"']|[\"']$", "").trim();
+        String target = who.trim();
+        if (nk.length() == 0 || target.length() == 0) return null;
+        List<Contacts.Person> list;
+        try {
+            list = Contacts.find(ctx, target, 4);
+        } catch (SecurityException e) {
+            return needPerm("כדי לשמור כינוי צריך הרשאה לאנשי הקשר.", "תשמור את " + target + " בתור " + nk,
+                    android.Manifest.permission.READ_CONTACTS);
+        }
+        if (list.isEmpty()) return fail("לא מצאתי איש קשר בשם \"" + target + "\".");
+        if (list.size() > 1 && list.get(0).score == list.get(1).score) {
+            Reply r = new Reply("את מי לשמור בתור \"" + nk + "\"?");
+            for (Contacts.Person p : list) r.choices.add(new Action(Action.Kind.ASK, p.name, "תשמור את " + p.name + " בתור " + nk));
+            return r;
+        }
+        Contacts.Person p = list.get(0);
+        Prefs.setNickname(ctx, nk, p.name);
+        Reply r = new Reply("מעכשיו \"" + nk + "\" = " + p.name + ".\nאפשר לומר למשל \"תתקשר ל" + nk + "\". את הכינויים מנהלים בהגדרות.");
+        r.title = "הכינוי נשמר";
+        r.speech = "בסדר. מעכשיו " + nk + " זה " + p.name;
+        return r;
+    }
+
+    Reply listNicknames() {
+        java.util.LinkedHashMap<String, String> m = Prefs.nicknames(ctx);
+        if (m.isEmpty()) return new Reply("אין כינויים. אפשר לומר למשל \"תשמור את רחל כהן בתור אמא\", או להוסיף בהגדרות.");
+        StringBuilder sb = new StringBuilder();
+        for (java.util.Map.Entry<String, String> e : m.entrySet()) sb.append("• ").append(e.getKey()).append(" = ").append(e.getValue()).append('\n');
+        Reply r = new Reply(sb.toString().trim());
+        r.title = "כינויים";
+        return r;
+    }
+
+    // ----- חירום -----
+
+    /** קישור מפה למיקום האחרון הידוע (בלי לחכות ל-GPS), או null. */
+    String emergencyLocation() {
+        if (!granted(android.Manifest.permission.ACCESS_FINE_LOCATION) && !granted(android.Manifest.permission.ACCESS_COARSE_LOCATION)) return null;
+        android.location.Location l = Phone.lastLocation(ctx);
+        if (l == null) return null;
+        long min = (System.currentTimeMillis() - l.getTime()) / 60000;
+        return String.format(Locale.ROOT, "https://maps.google.com/?q=%.5f,%.5f", l.getLatitude(), l.getLongitude())
+                + (min > 10 ? " (מלפני " + min + " דקות)" : "");
+    }
+
+    /** "חירום": SMS עם המיקום לאיש הקשר לחירום (רק אחרי אישור), וכפתורי חיוג למד"א, משטרה וכבאות. */
+    Reply emergency() {
+        String em = Prefs.emergency(ctx).trim();
+        String num = null, name = null;
+        if (em.length() > 0) {
+            String raw = rawNumber(em);
+            if (raw != null) {
+                num = raw;
+                name = em;
+            } else {
+                try {
+                    List<Contacts.Person> p = Contacts.find(ctx, nick(em), 1);
+                    if (!p.isEmpty() && !p.get(0).numbers.isEmpty()) {
+                        num = p.get(0).numbers.get(0);
+                        name = p.get(0).name;
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        Reply r;
+        if (num != null) {
+            String loc = emergencyLocation();
+            String text = "הודעת חירום: צריך עזרה דחופה." + (loc != null ? " המיקום שלי: " + loc : "");
+            pendingSmsNumber = num;
+            pendingSmsName = name;
+            pendingSmsText = text;
+            r = new Reply("הודעה ל" + name + ":\n" + text + (loc == null ? "\n(המיקום לא ידוע)" : "")
+                    + "\n\nההודעה תישלח רק אחרי אישור.");
+            r.speech = "מצב חירום. לשלוח ל" + name + " הודעה" + (loc != null ? " עם המיקום" : "") + "? אמור כן או לחץ שלח. "
+                    + "אפשר גם להתקשר למד\"א, מאה ואחת.";
+            r.act(Action.Kind.CONFIRM, "שלח הודעת חירום", null);
+            r.act(Action.Kind.CALL, "התקשר ל" + name, num);
+        } else {
+            r = new Reply(em.length() > 0
+                    ? "לא מצאתי את איש הקשר לחירום \"" + em + "\". אפשר לתקן בהגדרות > אנשי קשר."
+                    : "לא הוגדר איש קשר לחירום (בהגדרות > אנשי קשר).");
+            r.speech = "מצב חירום. אפשר להתקשר למד\"א, מאה ואחת, למשטרה, מאה, או לכבאות, מאה ושתיים.";
+        }
+        r.title = "מצב חירום";
+        r.act(Action.Kind.CALL, "מד\"א 101", "101").act(Action.Kind.CALL, "משטרה 100", "100").act(Action.Kind.CALL, "כבאות 102", "102");
+        if (num != null) r.act(Action.Kind.CANCEL, "ביטול", null);
+        return r;
+    }
+
+}
