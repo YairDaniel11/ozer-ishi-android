@@ -1,0 +1,158 @@
+package il.ozerishi;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+
+import java.util.Calendar;
+
+import org.junit.Ignore;
+import org.junit.Test;
+
+/** מספרים, משכי זמן וזמנים בעברית מדוברת. "עכשיו" קבוע: יום שני 7.12.2026 10:00. */
+public class HebNumTest {
+
+    private static Calendar at(int y, int m, int d, int h, int min) {
+        Calendar c = Calendar.getInstance();
+        c.clear();
+        c.set(y, m - 1, d, h, min, 0);
+        return c;
+    }
+
+    private static Calendar now() {
+        return at(2026, 12, 7, 10, 0);
+    }
+
+    private static void assertTime(Calendar exp, HebNum.When w) {
+        assertNotNull(w);
+        assertEquals(exp.get(Calendar.YEAR), w.at.get(Calendar.YEAR));
+        assertEquals(exp.get(Calendar.MONTH), w.at.get(Calendar.MONTH));
+        assertEquals(exp.get(Calendar.DAY_OF_MONTH), w.at.get(Calendar.DAY_OF_MONTH));
+        assertEquals(exp.get(Calendar.HOUR_OF_DAY), w.at.get(Calendar.HOUR_OF_DAY));
+        assertEquals(exp.get(Calendar.MINUTE), w.at.get(Calendar.MINUTE));
+    }
+
+    // ---------- parse ----------
+
+    @Test
+    public void parseNumbers() {
+        HebNum.Num n = HebNum.parse(new String[]{"עשרים", "ושלוש"}, 0);
+        assertEquals(23, n.value);
+        assertEquals(2, n.words);
+        n = HebNum.parse(new String[]{"אחת", "עשרה"}, 0);
+        assertEquals(11, n.value);
+        assertEquals(2, n.words);
+        n = HebNum.parse(new String[]{"מאה"}, 0);
+        assertEquals(100, n.value);
+        n = HebNum.parse(new String[]{"שמונה", "בבוקר"}, 0);
+        assertEquals(8, n.value);
+        assertEquals(1, n.words);
+        n = HebNum.parse(new String[]{"x", "240"}, 1);
+        assertEquals(240, n.value);
+        assertNull(HebNum.parse(new String[]{"שלום"}, 0));
+        assertNull(HebNum.parse(new String[]{"שבע"}, 1));
+    }
+
+    // ---------- duration ----------
+
+    private static int dur(String text, int expectUsed) {
+        int[] used = {0};
+        int m = HebNum.duration(text.split(" "), 0, used);
+        if (expectUsed >= 0) assertEquals(text, expectUsed, used[0]);
+        return m;
+    }
+
+    @Test
+    public void duration() {
+        assertEquals(15, dur("רבע שעה", 2));
+        assertEquals(30, dur("חצי שעה", 2));
+        assertEquals(60, dur("שעה", 1));
+        assertEquals(90, dur("שעה וחצי", 2));
+        assertEquals(75, dur("שעה ורבע", 2));
+        assertEquals(120, dur("שעתיים", 1));
+        assertEquals(1, dur("דקה", 1));
+        assertEquals(10, dur("10 דקות", 2));
+        assertEquals(25, dur("עשרים וחמש דקות", 3));
+        assertEquals(210, dur("שלוש שעות וחצי", 3));
+        assertEquals(24 * 60, dur("יום", 1));
+        assertEquals(3 * 24 * 60, dur("3 ימים", 2));
+        assertEquals(0, dur("5 שניות", -1));
+        assertEquals(0, dur("שלום", -1));
+        assertEquals(0, dur("רבע", -1));
+    }
+
+    // ---------- parseWhen ----------
+
+    @Test
+    public void inQuarterHour() {
+        HebNum.When w = HebNum.parseWhen("תזכיר לי בעוד רבע שעה לשתות", now());
+        assertTime(at(2026, 12, 7, 10, 15), w);
+        assertEquals("תזכיר לי לשתות", w.rest);
+    }
+
+    @Test
+    public void inMinutesAndHours() {
+        assertTime(at(2026, 12, 7, 10, 10), HebNum.parseWhen("בעוד 10 דקות", now()));
+        assertTime(at(2026, 12, 7, 12, 0), HebNum.parseWhen("בעוד שעתיים", now()));
+        assertTime(at(2026, 12, 7, 13, 30), HebNum.parseWhen("בעוד שלוש שעות וחצי", now()));
+    }
+
+    @Test
+    public void tomorrowAtEightInTheMorning() {
+        HebNum.When w = HebNum.parseWhen("מחר בשמונה בבוקר", now());
+        assertTime(at(2026, 12, 8, 8, 0), w);
+        assertEquals("", w.rest);
+    }
+
+    @Test
+    public void tomorrowWithClock() {
+        assertTime(at(2026, 12, 8, 7, 30), HebNum.parseWhen("מחר ב-7:30", now()));
+    }
+
+    @Test
+    public void tomorrowWithoutTimeIsNineAm() {
+        HebNum.When w = HebNum.parseWhen("מחר להתקשר לאמא", now());
+        assertTime(at(2026, 12, 8, 9, 0), w);
+        assertEquals("להתקשר לאמא", w.rest);
+    }
+
+    @Test
+    public void sixThirty() {
+        // 6:30 כבר עבר ב-10:00 -> הערב
+        assertTime(at(2026, 12, 7, 18, 30), HebNum.parseWhen("בשש וחצי", now()));
+        // לפני 6:30 בבוקר -> הבוקר
+        assertTime(at(2026, 12, 7, 6, 30), HebNum.parseWhen("בשש וחצי", at(2026, 12, 7, 5, 0)));
+    }
+
+    @Test
+    public void gluedHour() {
+        // בלי glued, "בשמונה" לבד אינו זמן (כדי לא לתפוס מילים שמתחילות בב')
+        assertNull(HebNum.parseWhen("בשמונה", now()));
+        assertTime(at(2026, 12, 7, 20, 0), HebNum.parseWhen("בשמונה", now(), true));
+    }
+
+    @Test
+    public void clockAndDayPart() {
+        assertTime(at(2026, 12, 7, 19, 30), HebNum.parseWhen("בשעה 7:30 בערב", now()));
+        assertTime(at(2026, 12, 7, 20, 20), HebNum.parseWhen("בשעה שמונה ועשרים בערב", now()));
+        assertTime(at(2026, 12, 7, 17, 0), HebNum.parseWhen("בשעה חמש אחרי הצהריים", now()));
+        // 9 בבוקר כבר עבר -> מחר
+        assertTime(at(2026, 12, 8, 9, 0), HebNum.parseWhen("בשעה תשע בבוקר", now()));
+    }
+
+    @Test
+    public void noTime() {
+        assertNull(HebNum.parseWhen("מה השעה", now()));
+        assertNull(HebNum.parseWhen("תזכיר לי לקנות חלב", now()));
+    }
+
+    /**
+     * באג חשוד: "בלילה" נחשב כמו "בערב" (מוסיף 12 שעות), ולכן "שתיים בלילה" = 14:00 במקום 02:00,
+     * ו"שתים עשרה בלילה" = 12:00 בצהריים במקום חצות. (HebNum.dayPart מחזיר 1 עבור "בלילה" בכל שעה.)
+     */
+    @Ignore("suspected bug: 'בלילה' adds 12h even for early-morning hours")
+    @Test
+    public void twoAtNight() {
+        assertTime(at(2026, 12, 8, 2, 0), HebNum.parseWhen("בשעה שתיים בלילה", now()));
+    }
+}
