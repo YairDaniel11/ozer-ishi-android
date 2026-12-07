@@ -6,7 +6,6 @@ import static org.junit.Assert.assertNull;
 
 import java.util.Calendar;
 
-import org.junit.Ignore;
 import org.junit.Test;
 
 /** מספרים, משכי זמן וזמנים בעברית מדוברת. "עכשיו" קבוע: יום שני 7.12.2026 10:00. */
@@ -146,13 +145,19 @@ public class HebNumTest {
         assertNull(HebNum.parseWhen("תזכיר לי לקנות חלב", now()));
     }
 
-    /**
-     * באג חשוד: "בלילה" נחשב כמו "בערב" (מוסיף 12 שעות), ולכן "שתיים בלילה" = 14:00 במקום 02:00,
-     * ו"שתים עשרה בלילה" = 12:00 בצהריים במקום חצות. (HebNum.dayPart מחזיר 1 עבור "בלילה" בכל שעה.)
-     */
-    @Ignore("suspected bug: 'בלילה' adds 12h even for early-morning hours")
+    /** "בלילה": 1-4 לפנות בוקר (למחרת), 12 = חצות, 5-11 = ערב. */
     @Test
     public void twoAtNight() {
         assertTime(at(2026, 12, 8, 2, 0), HebNum.parseWhen("בשעה שתיים בלילה", now()));
+    }
+
+    @Test
+    public void tenAtNight() {
+        assertTime(at(2026, 12, 7, 22, 0), HebNum.parseWhen("בשעה עשר בלילה", now()));
+    }
+
+    @Test
+    public void midnight() {
+        assertTime(at(2026, 12, 8, 0, 0), HebNum.parseWhen("בשעה שתים עשרה בלילה", now()));
     }
 }

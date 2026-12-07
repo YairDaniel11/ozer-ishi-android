@@ -224,7 +224,13 @@ final class HebNum {
             c.set(Calendar.MILLISECOND, 0);
             if (tomorrow) c.add(Calendar.DAY_OF_MONTH, 1);
             int h = hour;
-            if (pm > 0 && h < 12) h += 12;
+            if (pm == 2) {
+                // "בלילה": שתים עשרה = חצות, אחת עד ארבע = לפנות בוקר, חמש עד אחת עשרה = ערב
+                if (h == 12) h = 0;
+                else if (h > 4 && h < 12) h += 12;
+            } else if (pm > 0 && h < 12) {
+                h += 12;
+            }
             if (pm < 0 && h == 12) h = 0;
             c.set(Calendar.HOUR_OF_DAY, h);
             c.set(Calendar.MINUTE, minute);
@@ -242,11 +248,12 @@ final class HebNum {
         return null;
     }
 
-    /** 1 = אחה"צ/ערב/לילה, -1 = בוקר, 0 = לא צוין. */
+    /** 1 = אחה"צ/ערב, 2 = לילה, -1 = בוקר, 0 = לא צוין. */
     private static int dayPart(String[] w, int i) {
         if (i >= w.length) return 0;
         String s = w[i];
-        if (s.equals("בערב") || s.equals("בלילה") || s.equals("בצהריים") || s.equals("אחה\"צ")) return 1;
+        if (s.equals("בלילה")) return 2;
+        if (s.equals("בערב") || s.equals("בצהריים") || s.equals("אחה\"צ")) return 1;
         if (s.equals("בבוקר")) return -1;
         return 0;
     }
