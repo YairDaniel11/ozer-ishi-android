@@ -245,7 +245,7 @@ final class Guard {
     // ---------- מצב לילה ----------
 
     static boolean inNight(Context c, Calendar now) {
-        int from = Prefs.NIGHT_FROM[Prefs.nightFrom(c)], to = Prefs.NIGHT_TO[Prefs.nightTo(c)];
+        int from = Prefs.nightFrom(c), to = Prefs.nightTo(c);
         int m = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
         return from <= to ? m >= from && m < to : m >= from || m < to;
     }
@@ -289,7 +289,7 @@ final class Guard {
             }
         }
         if (!on) return;
-        int from = Prefs.NIGHT_FROM[Prefs.nightFrom(c)], to = Prefs.NIGHT_TO[Prefs.nightTo(c)];
+        int from = Prefs.nightFrom(c), to = Prefs.nightTo(c);
         long next = Math.min(nextAt(now, from), nextAt(now, to));
         // AllowWhileIdle: כדי שהמעבר יקרה בזמן גם כשהטלפון במצב שינה (Doze)
         if (Build.VERSION.SDK_INT >= 31) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi);

@@ -145,6 +145,7 @@ final class Reminders {
                     Guard.applyNight(c);
                 } catch (Throwable ignored) {
                 }
+                Background.apply(c);
                 return;
             }
             int id = intent.getIntExtra("id", 0);

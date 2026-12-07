@@ -33,8 +33,15 @@ final class Recognizer {
     private static final int SR = 16000;
     private static final int BUF = 1600;          // 0.1 שניה
     private static final int MAX_SILENCE_START = 70;  // 7 שניות בלי דיבור -> עצירה
-    private static final int END_SILENCE = 9;      // 0.9 שניה שקט אחרי דיבור -> סוף
-    private static final int MAX_BUFFERS = 300;    // 30 שניות לכל היותר
+    private static final int MAX_BUFFERS = 600;    // 60 שניות לכל היותר
+    private static final int MAX_BUFFERS_MANUAL = 3000; // הכתבה ארוכה: עד 5 דקות
+
+    /** כמה שקט (ביחידות של 0.1 שניה) אחרי דיבור מסיים את ההקשבה; 0 = רק בלחיצה. */
+    private volatile int endSilence = 15;
+
+    void setPause(int tenths) {
+        endSilence = tenths;
+    }
     private static final short[] END = new short[0];
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -172,10 +179,13 @@ final class Recognizer {
             @Override public void run() {
                 int count = 0, silent = 0, loud = 0;
                 boolean speech = false;
+                final int end = endSilence;
+                final boolean manual = end <= 0;
+                final int max = manual ? MAX_BUFFERS_MANUAL : MAX_BUFFERS;
                 double noise = -1, peak = 0;
                 try {
                     r.startRecording();
-                    while (recording && count < MAX_BUFFERS) {
+                    while (recording && count < max) {
                         short[] buf = new short[BUF];
                         int n = r.read(buf, 0, buf.length);
                         if (n < 0) { Files.log("שגיאת קריאה מהמיקרופון: " + n); break; }
@@ -187,7 +197,8 @@ final class Recognizer {
                         // רעש רקע: יורד מיד לקטע השקט ביותר, ועולה לאט רק בקטעים שקטים.
                         // (אם מתחילים לדבר מיד, הקטע הראשון הוא דיבור - לא לקבע אותו כרעש)
                         if (noise < 0) noise = Math.min(rms, 300);
-                        double thr = Math.max(200, noise * 2.5);
+                        // אחרי שהדיבור התחיל - סף נמוך יותר, כדי שמילים שקטות לא ייחשבו להפסקה
+                        double thr = speech ? Math.max(150, noise * 1.8) : Math.max(200, noise * 2.5);
                         if (rms < noise) noise = rms;
                         if (rms > thr) {
                             loud++;
@@ -198,8 +209,8 @@ final class Recognizer {
                             silent++;
                             noise = noise * 0.95 + rms * 0.05;
                         }
-                        if (speech && silent >= END_SILENCE) break;
-                        if (!speech && count >= MAX_SILENCE_START) break;
+                        if (!manual && speech && silent >= end) break;
+                        if (!speech && count >= (manual ? 2 * MAX_SILENCE_START : MAX_SILENCE_START)) break;
                     }
                 } catch (Throwable t) {
                     Files.log("שגיאת מיקרופון: " + t);

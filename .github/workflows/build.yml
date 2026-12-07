@@ -160,9 +160,16 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Bump versionCode to run number
+      - name: Set version (v1.N - the next after the existing v1.* releases)
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          N=$(gh api "repos/${{ github.repository }}/tags" --paginate -q '.[].name' | grep -cE '^v1\.[0-9]+$' || true)
+          VERSION="1.$N"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "Version: v$VERSION (versionCode ${{ github.run_number }})"
           sed -i "s/versionCode [0-9]*/versionCode ${{ github.run_number }}/" app/build.gradle
+          sed -i "s/versionName \"[^\"]*\"/versionName \"v$VERSION\"/" app/build.gradle
 
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon --continue
@@ -178,8 +185,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="build-${{ github.run_number }}"
+          TAG="v$VERSION"
           gh release create "$TAG" app/build/outputs/apk/debug/*.apk \
-            --title "Build ${{ github.run_number }}" \
+            --target "${{ github.sha }}" \
+            --title "$TAG" \
             --notes "עוזר אישי - עוזר קולי בעברית, אופליין. מינימום אנדרואיד 4.4. כולל את מודל ההכתבה, armeabi-v7a (מכשיר) ו-x86_64 (בדיקה ב'גשר')." \
             --latest

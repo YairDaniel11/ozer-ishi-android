@@ -26,6 +26,13 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <!-- עדכון גרסה מתוך האפליקציה (הפעולה היחידה שמשתמשת ברשת) -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- פעולה ברקע (סמל בשורת ההתראות) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
 
     <!-- מכשירי מקשים בלי מסך מגע, וגם מכשירים בלי טלפון -->
@@ -42,6 +49,8 @@
 
     <!-- אנדרואיד 11+: כדי לבדוק שיש אפליקציית שעון/הודעות לפני שפותחים אותה -->
     <queries>
+        <!-- "מה המניין הקרוב" - האפליקציה "מניינים קרובים" (אם מותקנת) -->
+        <package android:name="com.meir.minyanimkrovim" />
         <intent>
             <action android:name="android.intent.action.SET_ALARM" />
         </intent>
@@ -135,6 +144,33 @@
         <receiver
             android:name=".Guard$NightReceiver"
             android:exported="false" />
+        <service
+            android:name=".Background"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps the offline speech model loaded for an instant voice assistant" />
+        </service>
+        <!-- מגיש את קובץ העדכון למתקין (אנדרואיד 7+) -->
+        <provider
+            android:name=".Updater$ApkProvider"
+            android:authorities="il.ozerishi.apk"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+        <!-- קיצור מקש מכל מקום וצילום מסך (שירות נגישות) -->
+        <service
+            android:name=".Keys"
+            android:exported="true"
+            android:label="עוזר אישי - קיצור מקש"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/keys_service" />
+        </service>
         <receiver
             android:name=".Reminders$Receiver"
             android:exported="false">

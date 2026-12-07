@@ -41,7 +41,14 @@ final class Device {
     /** מדליק/מכבה את הפנס. מחזיר null בהצלחה, או הודעת שגיאה. */
     @SuppressWarnings("deprecation")
     static synchronized String torch(Context c, boolean on) {
-        if (!c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_CAMERA_FLASH)) return "אין פנס במכשיר הזה.";
+        if (!c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_CAMERA_FLASH)) {
+            // מכשירים בלי מצלמה (כמו Qin 1s+) - לפעמים הנורה נגישה ישירות דרך sysfs
+            if (sysfsTorch(on)) {
+                torchOn = on;
+                return null;
+            }
+            return "אין פנס במכשיר הזה.";
+        }
         try {
             if (Build.VERSION.SDK_INT >= 23) {
                 android.hardware.camera2.CameraManager cm =
@@ -55,6 +62,14 @@ final class Device {
                     }
                 }
                 return "לא נמצא פנס.";
+            }
+            if (camera == null && android.hardware.Camera.getNumberOfCameras() == 0) {
+                // יש נורה אבל אין מצלמה (Qin 1s+): אין דרך דרך Camera
+                if (sysfsTorch(on)) {
+                    torchOn = on;
+                    return null;
+                }
+                return "אין פנס במכשיר הזה.";
             }
             if (on) {
                 if (camera == null) {
@@ -87,6 +102,30 @@ final class Device {
             torchOn = false;
             return "לא הצלחתי להפעיל את הפנס (אולי המצלמה תפוסה או שאין הרשאה).";
         }
+    }
+
+    private static final String[] LED_PATHS = {
+            "/sys/class/leds/flashlight/brightness", "/sys/class/leds/torch-light/brightness",
+            "/sys/class/leds/torch/brightness", "/sys/class/leds/led:flash_torch/brightness",
+            "/sys/class/leds/led:torch_0/brightness", "/sys/class/leds/torch-light0/brightness",
+    };
+
+    /** ניסיון לכתוב ישירות לנורה. ברוב המכשירים אין הרשאה - ואז מחזיר false. */
+    private static boolean sysfsTorch(boolean on) {
+        for (String p : LED_PATHS) {
+            java.io.File f = new java.io.File(p);
+            if (!f.exists() || !f.canWrite()) continue;
+            java.io.FileOutputStream o = null;
+            try {
+                o = new java.io.FileOutputStream(f);
+                o.write((on ? "255" : "0").getBytes());
+                return true;
+            } catch (Throwable ignored) {
+            } finally {
+                if (o != null) try { o.close(); } catch (Throwable ignored) { }
+            }
+        }
+        return false;
     }
 
     // ---------- צלצול ועוצמה ----------

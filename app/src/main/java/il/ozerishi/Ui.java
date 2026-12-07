@@ -373,6 +373,81 @@ final class Ui {
         return d;
     }
 
+    /** שאלה עם שני כפתורים (למשל "עדכן כעת" / "אחר כך"). */
+    Dialog confirm(String title, String body, String yes, String no, final Runnable onYes, final Runnable onNo) {
+        LinearLayout inner = column();
+        TextView t = text(body, 15, onSurfaceVariant, false);
+        t.setPadding(dp(16), 0, dp(16), dp(12));
+        inner.addView(t);
+        ScrollView sv = new ScrollView(ctx);
+        sv.addView(inner);
+        final Dialog d = base(title, sv);
+        TextView ok = filled(yes);
+        TextView later = tonal(no);
+        ok.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                d.dismiss();
+                if (onYes != null) onYes.run();
+            }
+        });
+        later.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                d.dismiss();
+                if (onNo != null) onNo.run();
+            }
+        });
+        d.setOnCancelListener(new android.content.DialogInterface.OnCancelListener() {
+            @Override public void onCancel(android.content.DialogInterface di) {
+                if (onNo != null) onNo.run();
+            }
+        });
+        LinearLayout buttons = row();
+        buttons.setGravity(Gravity.END);
+        buttons.setPadding(dp(16), dp(4), dp(16), dp(4));
+        LinearLayout.LayoutParams gap = lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        gap.setMargins(0, 0, dp(8), 0);
+        buttons.addView(ok, gap);
+        buttons.addView(later);
+        inner.addView(buttons);
+        d.show();
+        ok.requestFocus();
+        return d;
+    }
+
+    static final class Progress {
+        Dialog dialog;
+        TextView text;
+    }
+
+    /** חלון התקדמות (טקסט שמתעדכן) עם כפתור ביטול אופציונלי. */
+    Progress progress(String title, String body, final Runnable onCancel) {
+        LinearLayout inner = column();
+        final Progress p = new Progress();
+        p.text = text(body, 17, onSurface, false);
+        p.text.setPadding(dp(16), 0, dp(16), dp(12));
+        inner.addView(p.text);
+        p.dialog = base(title, inner);
+        p.dialog.setCancelable(onCancel != null);
+        if (onCancel != null) {
+            TextView stop = tonal("ביטול");
+            stop.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    p.dialog.dismiss();
+                    onCancel.run();
+                }
+            });
+            p.dialog.setOnCancelListener(new android.content.DialogInterface.OnCancelListener() {
+                @Override public void onCancel(android.content.DialogInterface di) { onCancel.run(); }
+            });
+            FrameLayout wrap = new FrameLayout(ctx);
+            wrap.setPadding(dp(16), dp(4), dp(16), dp(4));
+            wrap.addView(stop, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END));
+            inner.addView(wrap);
+        }
+        p.dialog.show();
+        return p;
+    }
+
     interface OnText {
         void onText(String text);
     }

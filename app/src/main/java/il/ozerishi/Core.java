@@ -306,10 +306,14 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         save();
     }
 
+    /** עולה בכל ניקוי - כדי שהמסך יבנה את השיחה מחדש (גם כשהניקוי נעשה מההגדרות). */
+    volatile int clearGen;
+
     void clearHistory() {
         synchronized (history) {
             history.clear();
         }
+        clearGen++;
         assistant.clearPending();
         save();
     }

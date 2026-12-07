@@ -1,0 +1,433 @@
+package il.ozerishi;
+
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.net.ConnectivityManager;
+import android.net.NetworkInfo;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.InetAddress;
+import java.net.Socket;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import javax.net.ssl.HttpsURLConnection;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLSocket;
+import javax.net.ssl.SSLSocketFactory;
+
+/**
+ * עדכון גרסה מתוך האפליקציה: בודק את ה-Release האחרון ב-GitHub, מוריד את ה-APK ופותח את מסך ההתקנה.
+ * זו הפעולה היחידה באפליקציה שמשתמשת ברשת. בדיקה אוטומטית - רק כשיש חיבור, לכל היותר פעם ב-12 שעות.
+ */
+final class Updater {
+    private Updater() {}
+
+    private static final String API = "https://api.github.com/repos/YairDaniel11/ozer-ishi-android/releases/latest";
+    private static final long CHECK_EVERY = 12 * 3600 * 1000L;
+    private static final long POSTPONE = 3 * 24 * 3600 * 1000L;
+    static final String AUTHORITY = "il.ozerishi.apk";
+
+    static final class Info {
+        String tag, notes, url;
+        long size;
+    }
+
+    interface Progress {
+        void onProgress(int pct);
+    }
+
+    private static final Handler main = new Handler(Looper.getMainLooper());
+    private static volatile boolean busy;
+
+    // ---------- גרסאות ----------
+
+    static String current(Context c) {
+        try {
+            String v = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName;
+            return v == null ? "" : v;
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /** "v1.12" -> {1, 12}. */
+    static int[] parse(String v) {
+        List<Integer> out = new ArrayList<>();
+        for (String p : v.replaceAll("[^0-9.]", "").split("\\.")) {
+            if (p.length() == 0) continue;
+            try { out.add(Integer.parseInt(p)); } catch (NumberFormatException ignored) { }
+        }
+        int[] a = new int[out.size()];
+        for (int i = 0; i < a.length; i++) a[i] = out.get(i);
+        return a;
+    }
+
+    static boolean newer(String latest, String current) {
+        int[] a = parse(latest), b = parse(current);
+        for (int i = 0; i < Math.max(a.length, b.length); i++) {
+            int x = i < a.length ? a[i] : 0, y = i < b.length ? b[i] : 0;
+            if (x != y) return x > y;
+        }
+        return false;
+    }
+
+    static boolean online(Context c) {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
+            NetworkInfo ni = cm == null ? null : cm.getActiveNetworkInfo();
+            return ni != null && ni.isConnected();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    // ---------- רשת ----------
+
+    /** אנדרואיד 4.4 תומך ב-TLS 1.2 אבל לא מפעיל אותו כברירת מחדל - ו-GitHub דורש אותו. */
+    private static final class Tls12 extends SSLSocketFactory {
+        private final SSLSocketFactory base;
+
+        Tls12() throws Exception {
+            SSLContext ctx = SSLContext.getInstance("TLSv1.2");
+            ctx.init(null, null, null);
+            base = ctx.getSocketFactory();
+        }
+
+        private Socket fix(Socket s) {
+            if (s instanceof SSLSocket) {
+                SSLSocket ss = (SSLSocket) s;
+                List<String> p = new ArrayList<>();
+                for (String x : ss.getSupportedProtocols()) if (x.startsWith("TLS")) p.add(x);
+                ss.setEnabledProtocols(p.toArray(new String[0]));
+            }
+            return s;
+        }
+
+        @Override public String[] getDefaultCipherSuites() { return base.getDefaultCipherSuites(); }
+        @Override public String[] getSupportedCipherSuites() { return base.getSupportedCipherSuites(); }
+        @Override public Socket createSocket(Socket s, String host, int port, boolean auto) throws IOException { return fix(base.createSocket(s, host, port, auto)); }
+        @Override public Socket createSocket(String host, int port) throws IOException { return fix(base.createSocket(host, port)); }
+        @Override public Socket createSocket(String host, int port, InetAddress la, int lp) throws IOException { return fix(base.createSocket(host, port, la, lp)); }
+        @Override public Socket createSocket(InetAddress host, int port) throws IOException { return fix(base.createSocket(host, port)); }
+        @Override public Socket createSocket(InetAddress a, int port, InetAddress la, int lp) throws IOException { return fix(base.createSocket(a, port, la, lp)); }
+    }
+
+    private static SSLSocketFactory tls;
+
+    /** פתיחת חיבור עם מעקב ידני אחרי הפניות (כדי שכל קפיצה תקבל TLS 1.2). */
+    private static HttpURLConnection open(String url, String accept) throws IOException {
+        for (int hop = 0; hop < 8; hop++) {
+            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+            if (c instanceof HttpsURLConnection && Build.VERSION.SDK_INT < 21) {
+                try {
+                    if (tls == null) tls = new Tls12();
+                    ((HttpsURLConnection) c).setSSLSocketFactory(tls);
+                } catch (Exception ignored) {
+                }
+            }
+            c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(20000);
+            c.setReadTimeout(30000);
+            c.setRequestProperty("User-Agent", "ozer-ishi-android");
+            if (accept != null) c.setRequestProperty("Accept", accept);
+            int code = c.getResponseCode();
+            if (code >= 300 && code < 400) {
+                String loc = c.getHeaderField("Location");
+                c.disconnect();
+                if (loc == null) throw new IOException("הפניה בלי כתובת");
+                url = new URL(new URL(url), loc).toString();
+                continue;
+            }
+            if (code != 200) {
+                c.disconnect();
+                throw new IOException("השרת החזיר " + code);
+            }
+            return c;
+        }
+        throw new IOException("יותר מדי הפניות");
+    }
+
+    /** הגרסה האחרונה ב-GitHub. */
+    static Info check() throws Exception {
+        HttpURLConnection c = open(API, "application/vnd.github+json");
+        ByteArrayOutputStream buf = new ByteArrayOutputStream();
+        InputStream in = c.getInputStream();
+        try {
+            byte[] b = new byte[8192];
+            int n;
+            while ((n = in.read(b)) > 0) buf.write(b, 0, n);
+        } finally {
+            in.close();
+            c.disconnect();
+        }
+        JSONObject o = new JSONObject(buf.toString("UTF-8"));
+        Info i = new Info();
+        i.tag = o.optString("tag_name", "");
+        i.notes = o.optString("body", "");
+        JSONArray assets = o.optJSONArray("assets");
+        if (assets != null) {
+            for (int k = 0; k < assets.length(); k++) {
+                JSONObject a = assets.getJSONObject(k);
+                if (a.optString("name", "").endsWith(".apk")) {
+                    i.url = a.optString("browser_download_url", null);
+                    i.size = a.optLong("size", 0);
+                    break;
+                }
+            }
+        }
+        if (i.tag.length() == 0 || i.url == null) throw new IOException("לא נמצא קובץ התקנה בגרסה האחרונה");
+        return i;
+    }
+
+    static File dir(Context c) {
+        File d = c.getExternalFilesDir("update");
+        if (d == null) d = new File(c.getFilesDir(), "update");
+        if (!d.isDirectory()) d.mkdirs();
+        return d;
+    }
+
+    /** מוריד את ה-APK (או משתמש בהורדה קודמת שהושלמה). */
+    static File download(Context c, Info i, Progress p, AtomicBoolean cancel) throws IOException {
+        File f = new File(dir(c), "ozer-ishi-" + i.tag.replaceAll("[^A-Za-z0-9.]", "") + ".apk");
+        if (f.isFile() && i.size > 0 && f.length() == i.size) return f;
+        File tmp = new File(f.getPath() + ".part");
+        HttpURLConnection conn = open(i.url, null);
+        long total = i.size > 0 ? i.size : conn.getContentLength();
+        InputStream in = conn.getInputStream();
+        OutputStream out = new FileOutputStream(tmp);
+        try {
+            byte[] b = new byte[64 * 1024];
+            long got = 0;
+            int n, last = -1;
+            while ((n = in.read(b)) > 0) {
+                if (cancel.get()) throw new IOException("בוטל");
+                out.write(b, 0, n);
+                got += n;
+                int pct = total > 0 ? (int) (got * 100 / total) : 0;
+                if (pct != last) {
+                    last = pct;
+                    p.onProgress(pct);
+                }
+            }
+        } finally {
+            try { out.close(); } catch (IOException ignored) { }
+            try { in.close(); } catch (IOException ignored) { }
+            conn.disconnect();
+        }
+        if (i.size > 0 && tmp.length() != i.size) {
+            tmp.delete();
+            throw new IOException("ההורדה לא הושלמה");
+        }
+        f.delete();
+        if (!tmp.renameTo(f)) throw new IOException("לא הצלחתי לשמור את הקובץ");
+        f.setReadable(true, false); // מתקין החבילות באנדרואיד ישן קורא את הקובץ ישירות
+        return f;
+    }
+
+    /** מחיקת הורדות ישנות (אחרי שהעדכון הותקן). */
+    static void clean(Context c) {
+        File[] l = dir(c).listFiles();
+        if (l == null) return;
+        String cur = current(c);
+        for (File f : l) {
+            String n = f.getName();
+            String v = n.replace("ozer-ishi-", "").replace(".apk.part", "").replace(".apk", "");
+            if (!newer(v, cur)) f.delete();
+        }
+    }
+
+    // ---------- ממשק ----------
+
+    /** בפתיחת האפליקציה: בדיקה שקטה (רק עם רשת, לכל היותר פעם ב-12 שעות). */
+    static void autoCheck(final Activity a, final Ui ui) {
+        if (!Prefs.autoUpdate(a) || busy) return;
+        long now = System.currentTimeMillis();
+        if (now - Prefs.lastUpdateCheck(a) < CHECK_EVERY || !online(a)) return;
+        Prefs.setLastUpdateCheck(a, now);
+        final Context app = a.getApplicationContext();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    clean(app);
+                    final Info i = check();
+                    if (!newer(i.tag, current(app))) return;
+                    if (i.tag.equals(Prefs.postponedTag(app))
+                            && System.currentTimeMillis() - Prefs.postponedAt(app) < POSTPONE) return;
+                    main.post(new Runnable() {
+                        @Override public void run() {
+                            if (!a.isFinishing()) offer(a, ui, i);
+                        }
+                    });
+                } catch (Throwable t) {
+                    Files.log("בדיקת עדכון: " + t);
+                }
+            }
+        }, "update-check").start();
+    }
+
+    /** מההגדרות: בדיקה עם תשובה גלויה. */
+    static void manualCheck(final Activity a, final Ui ui) {
+        if (busy) return;
+        if (!online(a)) {
+            ui.message("עדכון גרסה", "אין חיבור לרשת. הגרסה המותקנת: " + current(a) + ".");
+            return;
+        }
+        final Ui.Progress d = ui.progress("עדכון גרסה", "בודק אם יש גרסה חדשה...", null);
+        new Thread(new Runnable() {
+            @Override public void run() {
+                Info found = null;
+                String err = null;
+                try {
+                    found = check();
+                } catch (Throwable t) {
+                    err = t.getMessage() != null ? t.getMessage() : t.toString();
+                    Files.log("בדיקת עדכון: " + t);
+                }
+                final Info i = found;
+                final String e = err;
+                main.post(new Runnable() {
+                    @Override public void run() {
+                        d.dialog.dismiss();
+                        if (a.isFinishing()) return;
+                        if (i == null) {
+                            ui.message("עדכון גרסה", "הבדיקה נכשלה: " + e);
+                        } else if (newer(i.tag, current(a))) {
+                            offer(a, ui, i);
+                        } else {
+                            ui.message("עדכון גרסה", "יש לך את הגרסה האחרונה (" + current(a) + ").");
+                        }
+                    }
+                });
+            }
+        }, "update-check").start();
+    }
+
+    static void offer(final Activity a, final Ui ui, final Info i) {
+        String notes = i.notes == null ? "" : i.notes.trim();
+        if (notes.length() > 600) notes = notes.substring(0, 600) + "...";
+        String body = "הגרסה המותקנת: " + current(a) + "\nהגרסה החדשה: " + i.tag
+                + (i.size > 0 ? "\nגודל ההורדה: " + (i.size / (1024 * 1024)) + "MB" : "")
+                + (notes.length() > 0 ? "\n\n" + notes : "");
+        ui.confirm("יש גרסה חדשה", body, "עדכן כעת", "אחר כך", new Runnable() {
+            @Override public void run() { start(a, ui, i); }
+        }, new Runnable() {
+            @Override public void run() { Prefs.setPostponed(a, i.tag, System.currentTimeMillis()); }
+        });
+    }
+
+    private static void start(final Activity a, final Ui ui, final Info i) {
+        busy = true;
+        final AtomicBoolean cancel = new AtomicBoolean();
+        final Ui.Progress d = ui.progress("מוריד את " + i.tag, "0%", new Runnable() {
+            @Override public void run() { cancel.set(true); }
+        });
+        final Context app = a.getApplicationContext();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                File f = null;
+                String err = null;
+                try {
+                    f = download(app, i, new Progress() {
+                        @Override public void onProgress(final int pct) {
+                            main.post(new Runnable() {
+                                @Override public void run() { d.text.setText(pct + "%"); }
+                            });
+                        }
+                    }, cancel);
+                } catch (Throwable t) {
+                    err = t.getMessage() != null ? t.getMessage() : t.toString();
+                    Files.log("הורדת עדכון: " + t);
+                }
+                final File apk = f;
+                final String e = err;
+                main.post(new Runnable() {
+                    @Override public void run() {
+                        busy = false;
+                        try { d.dialog.dismiss(); } catch (Throwable ignored) { }
+                        if (cancel.get() || a.isFinishing()) return;
+                        if (apk == null) ui.message("העדכון נכשל", "ההורדה נכשלה: " + e + "\nאפשר לנסות שוב מההגדרות > עדכון גרסה.");
+                        else install(a, ui, apk);
+                    }
+                });
+            }
+        }, "update-download").start();
+    }
+
+    static void install(Activity a, Ui ui, File apk) {
+        if (Build.VERSION.SDK_INT >= 26 && !a.getPackageManager().canRequestPackageInstalls()) {
+            ui.message("צריך אישור אחד", "אנדרואיד מבקש לאשר לעוזר להתקין עדכונים. אשר במסך שייפתח, חזור ולחץ שוב \"עדכון גרסה\" בהגדרות (הקובץ כבר הורד).");
+            try {
+                a.startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + a.getPackageName())));
+            } catch (Throwable ignored) {
+            }
+            return;
+        }
+        Uri u = Build.VERSION.SDK_INT >= 24
+                ? Uri.parse("content://" + AUTHORITY + "/" + Uri.encode(apk.getName()))
+                : Uri.fromFile(apk);
+        Intent i = new Intent(Intent.ACTION_VIEW);
+        i.setDataAndType(u, "application/vnd.android.package-archive");
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            a.startActivity(i);
+        } catch (Throwable t) {
+            Files.log("פתיחת ההתקנה: " + t);
+            ui.message("העדכון", "לא הצלחתי לפתוח את מסך ההתקנה. הקובץ נמצא ב:\n" + apk.getAbsolutePath());
+        }
+    }
+
+    /** מגיש את קובץ העדכון למתקין החבילות (אנדרואיד 7+ לא מקבל נתיב קובץ). */
+    public static final class ApkProvider extends android.content.ContentProvider {
+        @Override public boolean onCreate() { return true; }
+
+        private File file(Uri uri) throws java.io.FileNotFoundException {
+            String name = uri.getLastPathSegment();
+            if (name == null || name.contains("/") || name.contains("..") || !name.endsWith(".apk")) {
+                throw new java.io.FileNotFoundException(String.valueOf(uri));
+            }
+            File f = new File(dir(getContext()), name);
+            if (!f.isFile()) throw new java.io.FileNotFoundException(f.getPath());
+            return f;
+        }
+
+        @Override public android.os.ParcelFileDescriptor openFile(Uri uri, String mode) throws java.io.FileNotFoundException {
+            return android.os.ParcelFileDescriptor.open(file(uri), android.os.ParcelFileDescriptor.MODE_READ_ONLY);
+        }
+
+        @Override public String getType(Uri uri) { return "application/vnd.android.package-archive"; }
+
+        @Override public android.database.Cursor query(Uri uri, String[] proj, String sel, String[] args, String sort) {
+            try {
+                File f = file(uri);
+                android.database.MatrixCursor c = new android.database.MatrixCursor(
+                        new String[]{android.provider.OpenableColumns.DISPLAY_NAME, android.provider.OpenableColumns.SIZE});
+                c.addRow(new Object[]{f.getName(), f.length()});
+                return c;
+            } catch (java.io.FileNotFoundException e) {
+                return null;
+            }
+        }
+
+        @Override public Uri insert(Uri uri, android.content.ContentValues v) { return null; }
+        @Override public int delete(Uri uri, String s, String[] a) { return 0; }
+        @Override public int update(Uri uri, android.content.ContentValues v, String s, String[] a) { return 0; }
+    }
+}

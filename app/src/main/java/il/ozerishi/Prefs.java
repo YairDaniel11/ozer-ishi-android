@@ -86,19 +86,38 @@ final class Prefs {
     static boolean night(Context c) { return sp(c).getBoolean("night", false); }
     static void setNight(Context c, boolean v) { sp(c).edit().putBoolean("night", v).apply(); }
 
-    /** שעות מצב הלילה, בדקות מחצות. */
-    static final int[] NIGHT_FROM = {20 * 60, 21 * 60, 22 * 60, 22 * 60 + 30, 23 * 60, 23 * 60 + 30, 0};
-    static final int[] NIGHT_TO = {5 * 60, 5 * 60 + 30, 6 * 60, 6 * 60 + 30, 7 * 60, 7 * 60 + 30, 8 * 60};
+    /** שעות מצב הלילה, בדקות מחצות (ברירת מחדל 23:00 עד 06:30). */
+    static int nightFrom(Context c) { return sp(c).getInt("night_from_m", 23 * 60); }
+    static void setNightFrom(Context c, int v) { sp(c).edit().putInt("night_from_m", v).apply(); }
+    static int nightTo(Context c) { return sp(c).getInt("night_to_m", 6 * 60 + 30); }
+    static void setNightTo(Context c, int v) { sp(c).edit().putInt("night_to_m", v).apply(); }
 
-    static int nightFrom(Context c) { return sp(c).getInt("night_from", 4); }
-    static void setNightFrom(Context c, int v) { sp(c).edit().putInt("night_from", v).apply(); }
-    static int nightTo(Context c) { return sp(c).getInt("night_to", 3); }
-    static void setNightTo(Context c, int v) { sp(c).edit().putInt("night_to", v).apply(); }
+    static String hm(int mins) {
+        return String.format(java.util.Locale.ROOT, "%02d:%02d", mins / 60, mins % 60);
+    }
 
-    static String[] timeNames(int[] mins) {
-        String[] n = new String[mins.length];
-        for (int i = 0; i < mins.length; i++) n[i] = String.format(java.util.Locale.ROOT, "%02d:%02d", mins[i] / 60, mins[i] % 60);
-        return n;
+    /** "23:30" / "23.30" / "2330" / "7" -> דקות מחצות, או -1 אם לא תקין. */
+    static int parseTime(String s) {
+        String t = s.trim().replace('.', ':').replace(' ', ':');
+        int h, m = 0;
+        try {
+            if (t.contains(":")) {
+                String[] p = t.split(":+");
+                h = Integer.parseInt(p[0]);
+                if (p.length > 1 && p[1].length() > 0) m = Integer.parseInt(p[1]);
+            } else if (t.matches("\\d{3,4}")) {
+                int v = Integer.parseInt(t);
+                h = v / 100;
+                m = v % 100;
+            } else {
+                h = Integer.parseInt(t);
+            }
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+        if (h == 24 && m == 0) h = 0;
+        if (h < 0 || h > 23 || m < 0 || m > 59) return -1;
+        return h * 60 + m;
     }
 
     /** מצב הצלצול לפני שמצב הלילה השתיק (-1 = לא השתקנו). */
@@ -113,11 +132,50 @@ final class Prefs {
     static String recentCalls(Context c) { return sp(c).getString("recent_calls", ""); }
     static void setRecentCalls(Context c, String v) { sp(c).edit().putString("recent_calls", v).apply(); }
 
+    /** כמה שקט מסיים הכתבה (עשיריות שניה); 0 = רק בלחיצה על המיקרופון / ✱. */
+    static final int[] PAUSES = {9, 15, 25};
+    static final String[] PAUSE_NAMES = {"קצרה (כשנייה)", "בינונית (שנייה וחצי)", "ארוכה (2.5 שניות)"};
+    static int pause(Context c) { return Math.min(sp(c).getInt("pause", 1), PAUSES.length - 1); }
+    static void setPause(Context c, int v) { sp(c).edit().putInt("pause", v).apply(); }
+
     static boolean askedPermissions(Context c) { return sp(c).getBoolean("asked_perm", false); }
     static void setAskedPermissions(Context c) { sp(c).edit().putBoolean("asked_perm", true).apply(); }
 
+    /** מסך קטן: להסתיר את שורת המקשים (✱ דיבור · # הגדרות...). */
+    static boolean hideKeyHints(Context c) { return sp(c).getBoolean("hide_keys", false); }
+    static void setHideKeyHints(Context c, boolean v) { sp(c).edit().putBoolean("hide_keys", v).apply(); }
+
+    /** מסך קטן: שורת הקלדה נמוכה (כפתורים ושדה קטנים יותר). */
+    static boolean compactBar(Context c) { return sp(c).getBoolean("compact_bar", false); }
+    static void setCompactBar(Context c, boolean v) { sp(c).edit().putBoolean("compact_bar", v).apply(); }
+
+    /** פעולה ברקע: סמל קבוע בשורת ההתראות, המודל נשאר טעון. */
+    static boolean background(Context c) { return sp(c).getBoolean("background", false); }
+    static void setBackground(Context c, boolean v) { sp(c).edit().putBoolean("background", v).apply(); }
+
+    /** קיצור מקש מכל מקום (לחיצה ארוכה) - דרך שירות הנגישות. */
+    static final String[] KEY_NAMES = {"כבוי", "הגברת עוצמה", "הנמכת עוצמה"};
+    static final int[] KEY_CODES = {0, android.view.KeyEvent.KEYCODE_VOLUME_UP, android.view.KeyEvent.KEYCODE_VOLUME_DOWN};
+    static int shortcutKey(Context c) { return Math.min(sp(c).getInt("shortcut_key", 0), KEY_CODES.length - 1); }
+    static void setShortcutKey(Context c, int v) { sp(c).edit().putInt("shortcut_key", v).apply(); }
+
+    /** עדכון גרסה: בדיקה אוטומטית כשיש רשת. */
+    static boolean autoUpdate(Context c) { return sp(c).getBoolean("auto_update", true); }
+    static void setAutoUpdate(Context c, boolean v) { sp(c).edit().putBoolean("auto_update", v).apply(); }
+    static long lastUpdateCheck(Context c) { return sp(c).getLong("update_check", 0); }
+    static void setLastUpdateCheck(Context c, long t) { sp(c).edit().putLong("update_check", t).apply(); }
+    static String postponedTag(Context c) { return sp(c).getString("update_later_tag", ""); }
+    static long postponedAt(Context c) { return sp(c).getLong("update_later_at", 0); }
+    static void setPostponed(Context c, String tag, long t) {
+        sp(c).edit().putString("update_later_tag", tag).putLong("update_later_at", t).apply();
+    }
+
+    /** המסך לא כבה כל עוד העוזר פתוח. */
+    static boolean keepScreenOn(Context c) { return sp(c).getBoolean("keep_screen", false); }
+    static void setKeepScreenOn(Context c, boolean v) { sp(c).edit().putBoolean("keep_screen", v).apply(); }
+
     /** מפתח שמשתנה כשמשהו שמשפיע על המראה משתנה - כדי לבנות את המסך מחדש. */
     static String looksKey(Context c) {
-        return palette(c) + "/" + mode(c) + "/" + textSize(c) + "/" + Ui.systemDark(c);
+        return palette(c) + "/" + mode(c) + "/" + textSize(c) + "/" + Ui.systemDark(c) + "/" + hideKeyHints(c) + "/" + compactBar(c);
     }
 }

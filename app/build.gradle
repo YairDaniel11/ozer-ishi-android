@@ -11,7 +11,7 @@ android {
         minSdk 19
         targetSdk 34
         versionCode 1
-        versionName "0.1"
+        versionName "v1.2"
 
         ndk {
             // armeabi-v7a למכשיר; x86_64 לבדיקה במחשב ("גשר")

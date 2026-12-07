@@ -75,12 +75,14 @@ public class MainActivity extends Activity implements Core.Screen {
         updateEmpty();
         core.attach(this);
         core.boot();
+        Background.apply(this);
         if (b == null) {
             Files.log("פתיחה: " + Build.MANUFACTURER + " " + Build.MODEL + ", אנדרואיד " + Build.VERSION.RELEASE
                     + " (API " + Build.VERSION.SDK_INT + ")");
             askPermissions();
             handleIntent(getIntent());
             autotest();
+            Updater.autoCheck(this, ui);
             if (Prefs.listenOnOpen(this)) {
                 core.whenReady(new Runnable() {
                     @Override public void run() { if (!isFinishing()) toggleMic(); }
@@ -100,11 +102,20 @@ public class MainActivity extends Activity implements Core.Screen {
     protected void onResume() {
         super.onResume();
         Guard.stopRinging(this); // "מצא את הטלפון": פתיחת העוזר עוצרת את הצלצול
+        if (shownClearGen < 0) {
+            shownClearGen = core.clearGen;
+        } else if (shownClearGen != core.clearGen) {
+            // השיחה נוקתה בזמן שהמסך לא היה פתוח (למשל מההגדרות)
+            shownClearGen = core.clearGen;
+            rebuildFeed();
+        }
         if (!looks.equals(Prefs.looksKey(this))) {
             recreate();
             return;
         }
         core.speaker.setRate(Prefs.RATES[Prefs.rate(this)]);
+        if (Prefs.keepScreenOn(this)) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
     @Override
@@ -134,6 +145,7 @@ public class MainActivity extends Activity implements Core.Screen {
             @Override public void onClick(View v) {
                 listenAfterSpeech = false;
                 core.speaker.stop();
+                stopPlayback();
             }
         });
         top.addView(stopSpeech);
@@ -161,32 +173,56 @@ public class MainActivity extends Activity implements Core.Screen {
         float r = ui.dp(28);
         cbg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
         composer.setBackgroundDrawable(cbg);
-        composer.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(12));
+        final boolean compact = Prefs.compactBar(this);
+        if (compact) {
+            float rc = ui.dp(18);
+            cbg.setCornerRadii(new float[]{rc, rc, rc, rc, 0, 0, 0, 0});
+            composer.setPadding(ui.dp(6), ui.dp(5), ui.dp(6), ui.dp(5));
+        } else {
+            composer.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(12));
+        }
 
         TextView h = ui.text("✱ דיבור   ·   # הגדרות   ·   אישור = שליחה", 12, ui.onSurfaceVariant, false);
         h.setGravity(Gravity.CENTER);
         h.setPadding(0, 0, 0, ui.dp(8));
         hint = h;
-        hint.setVisibility(showKeyUi() ? View.VISIBLE : View.GONE);
+        hint.setVisibility(showKeyUi() && !Prefs.hideKeyHints(this) ? View.VISIBLE : View.GONE);
         composer.addView(hint, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         LinearLayout bar = ui.row();
-        mic = ui.icon(R.drawable.ic_mic, "דיבור", ui.primary, ui.onPrimary, 56);
+        mic = ui.icon(R.drawable.ic_mic, "דיבור", ui.primary, ui.onPrimary, compact ? 40 : 56);
         mic.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { toggleMic(); }
         });
         bar.addView(mic);
 
-        input = new EditText(this);
-        input.setHint("הקלד שאלה או לחץ על המיקרופון");
+        // ✱ ו-# בשדה ריק: קיצורי מקשים. נתפסים לפני המקלדת (במכשירי מקשים היא "בולעת" אותם:
+        // ✱ לסמלים, # להחלפת שפה), ולכן לא מגיעים ל-dispatchKeyEvent.
+        input = new EditText(this) {
+            @Override public boolean onKeyPreIme(int keyCode, KeyEvent e) {
+                if ((keyCode == KeyEvent.KEYCODE_STAR || keyCode == KeyEvent.KEYCODE_POUND) && length() == 0) {
+                    if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
+                        if (core.speaker.isSpeaking() || Capture.isPlaying()) {
+                            core.speaker.stop();
+                            stopPlayback();
+                        } else if (keyCode == KeyEvent.KEYCODE_STAR) toggleMic();
+                        else openSettings();
+                    }
+                    return true;
+                }
+                return super.onKeyPreIme(keyCode, e);
+            }
+        };
+        input.setHint(idleHint());
         input.setTextColor(ui.onSurface);
         input.setHintTextColor(ui.onSurfaceVariant);
-        input.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16 * ui.scale);
-        input.setBackgroundDrawable(ui.states(ui.surfaceHigh, ui.onSurface, 24));
-        input.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
+        input.setTextSize(TypedValue.COMPLEX_UNIT_SP, (compact ? 14 : 16) * ui.scale);
+        input.setBackgroundDrawable(ui.states(ui.surfaceHigh, ui.onSurface, compact ? 20 : 24));
+        if (compact) input.setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(6));
+        else input.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
         input.setInputType(InputType.TYPE_CLASS_TEXT);
         input.setHorizontallyScrolling(false);
-        input.setMaxLines(4);
+        input.setMaxLines(compact ? 3 : 4);
         input.setImeOptions(EditorInfo.IME_ACTION_SEND | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         input.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         if (Build.VERSION.SDK_INT >= 17) input.setTextDirection(View.TEXT_DIRECTION_RTL);
@@ -200,9 +236,9 @@ public class MainActivity extends Activity implements Core.Screen {
                 return false;
             }
         });
-        bar.addView(input, ui.margins(Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1), 10, 0, 6, 0));
+        bar.addView(input, ui.margins(Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1), compact ? 6 : 10, 0, compact ? 4 : 6, 0));
 
-        send = ui.icon(R.drawable.ic_send, "שליחה", 0, ui.primary, 48);
+        send = ui.icon(R.drawable.ic_send, "שליחה", 0, ui.primary, compact ? 36 : 48);
         send.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { sendTyped(); }
         });
@@ -287,7 +323,7 @@ public class MainActivity extends Activity implements Core.Screen {
         }
         lastBody.setMaxLines(Integer.MAX_VALUE);
         lastBody.setEllipsize(null);
-        lastBody.append("\n\n" + r.text);
+        lastBody.append((r.sep != null ? r.sep : r.tight ? "\n" : "\n\n") + r.text);
         lastActions.removeAllViews();
         View first = fillActions(lastActions, r);
         // גוללים כך שתחילת הקטע החדש תיראה
@@ -417,6 +453,11 @@ public class MainActivity extends Activity implements Core.Screen {
         core.ask(text.trim(), !cont);
     }
 
+    /** הרמז בשדה ההקלדה; בשורה נמוכה - קצר, כדי שייכנס בשורה אחת. */
+    private String idleHint() {
+        return Prefs.compactBar(this) ? "הקלד או דבר..." : "הקלד שאלה או לחץ על המיקרופון";
+    }
+
     private String readClip() {
         try {
             ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
@@ -437,7 +478,7 @@ public class MainActivity extends Activity implements Core.Screen {
             if (a.label == null) perform(a);
         }
         // שאלת כן/לא אחרי בקשה קולית: להקשיב שוב לבד, כשההקראה מסתיימת
-        listenAfterSpeech = voiceInput && core.assistant.hasPending();
+        listenAfterSpeech = voiceInput && core.assistant.wantsListen();
         boolean spoke = Prefs.output(this) != Prefs.OUT_SHOW && speak(r.speakText());
         if (listenAfterSpeech && !spoke) {
             listenAfterSpeech = false;
@@ -564,9 +605,19 @@ public class MainActivity extends Activity implements Core.Screen {
             case PLAY:
                 core.speaker.stop();
                 if (a.arg == null || a.arg.length() == 0) {
-                    Capture.stopPlay();
-                } else if (Capture.play(new File(a.arg), null) < 0) {
+                    stopPlayback();
+                } else if (Capture.play(new File(a.arg), new Runnable() {
+                    @Override public void run() {
+                        runOnUiThread(new Runnable() {
+                            @Override public void run() {
+                                if (!core.speaker.isSpeaking()) stopSpeech.setVisibility(View.GONE);
+                            }
+                        });
+                    }
+                }) < 0) {
                     flash("לא הצלחתי להשמיע את ההקלטה");
+                } else {
+                    stopSpeech.setVisibility(View.VISIBLE); // כפתור העצירה העליון עוצר גם את ההשמעה
                 }
                 break;
             case LOCATE:
@@ -706,6 +757,11 @@ public class MainActivity extends Activity implements Core.Screen {
         mic.setImageResource(R.drawable.ic_stop);
     }
 
+    private void stopPlayback() {
+        Capture.stopPlay();
+        if (!core.speaker.isSpeaking()) stopSpeech.setVisibility(View.GONE);
+    }
+
     private void stopMemo() {
         if (!Capture.isRecording()) {
             flash("אין הקלטה פעילה");
@@ -785,8 +841,11 @@ public class MainActivity extends Activity implements Core.Screen {
         flash("לא הצלחתי לשמור את הקובץ");
     }
 
+    private int shownClearGen = -1;
+
     /** בונה את רצף השיחה מחדש מההיסטוריה (אחרי ניקוי). */
     private void rebuildFeed() {
+        shownClearGen = core.clearGen;
         while (feed.getChildCount() > 1) feed.removeViewAt(1);
         lastCard = null;
         for (Core.Entry e : core.history) {
@@ -894,6 +953,7 @@ public class MainActivity extends Activity implements Core.Screen {
         }
         core.speaker.stop();
         input.setText("");
+        rec.setPause(Prefs.PAUSES[Prefs.pause(this)]);
         rec.start(Prefs.beep(this));
     }
 
@@ -916,7 +976,7 @@ public class MainActivity extends Activity implements Core.Screen {
             input.setHint("מקשיב... דבר עכשיו");
         } else {
             mic.clearAnimation();
-            input.setHint(processing ? "מעבד..." : "הקלד שאלה או לחץ על המיקרופון");
+            input.setHint(processing ? "מעבד..." : idleHint());
         }
         if (listening || processing) {
             status.setText(listening ? "מקשיב..." : "מעבד את הדיבור...");
@@ -937,7 +997,7 @@ public class MainActivity extends Activity implements Core.Screen {
             flash("לא נשמע דיבור. אפשר לנסות שוב.");
             return;
         }
-        if (Prefs.autoSend(this)) {
+        if (Prefs.autoSend(this) || core.assistant.inList()) { // במצב רשימה/הכתבה - תמיד ישר
             submit(text, true);
         } else {
             input.setText(text);
@@ -957,11 +1017,11 @@ public class MainActivity extends Activity implements Core.Screen {
     }
 
     @Override public void onSpeechDone() {
-        stopSpeech.setVisibility(View.GONE);
+        if (!Capture.isPlaying()) stopSpeech.setVisibility(View.GONE);
         if (listenAfterSpeech) {
             listenAfterSpeech = false;
             // רק אם עדיין מחכים לתשובה (ולא, למשל, המשתמש כבר לחץ אישור)
-            if (core.assistant.hasPending() && !core.recognizer.isRecording()) toggleMic();
+            if (core.assistant.wantsListen() && !core.recognizer.isRecording()) toggleMic();
         }
     }
 
@@ -977,9 +1037,10 @@ public class MainActivity extends Activity implements Core.Screen {
         }
         if (!down) return super.dispatchKeyEvent(e);
         boolean volume = code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN || code == KeyEvent.KEYCODE_VOLUME_MUTE;
-        // כל מקש בזמן הקראה - עוצר אותה (והלחיצה לא עושה שום דבר אחר)
-        if (core.speaker.isSpeaking() && !volume && e.getRepeatCount() == 0) {
+        // כל מקש בזמן הקראה או השמעת הקלטה - עוצר אותה (והלחיצה לא עושה שום דבר אחר)
+        if ((core.speaker.isSpeaking() || Capture.isPlaying()) && !volume && e.getRepeatCount() == 0) {
             core.speaker.stop();
+            stopPlayback();
             swallowUp = code;
             return true;
         }

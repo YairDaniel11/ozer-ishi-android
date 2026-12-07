@@ -29,6 +29,36 @@ public class SettingsActivity extends Activity {
         render();
     }
 
+    // החלקה משמאל לימין (מסך מגע) - חזרה למסך הראשי
+    private float swipeX, swipeY;
+    private boolean swipeLive;
+
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        float d = getResources().getDisplayMetrics().density;
+        switch (e.getActionMasked()) {
+            case android.view.MotionEvent.ACTION_DOWN:
+                swipeX = e.getX();
+                swipeY = e.getY();
+                swipeLive = true;
+                break;
+            case android.view.MotionEvent.ACTION_MOVE:
+            case android.view.MotionEvent.ACTION_UP:
+                if (!swipeLive) break;
+                float dx = e.getX() - swipeX, dy = Math.abs(e.getY() - swipeY);
+                if (dy > 40 * d && dy > Math.abs(dx)) swipeLive = false; // גלילה - לא החלקה
+                else if (dx > 100 * d && dx > dy * 2) {
+                    swipeLive = false;
+                    finish();
+                    return true;
+                }
+                break;
+            default:
+                break;
+        }
+        return super.dispatchTouchEvent(e);
+    }
+
     /** בונה את כל המסך מחדש (אחרי שינוי מראה - בצבעים החדשים, בלי לאבד את המקום). */
     private void render() {
         final int focusedIndex = focusedRowIndex();
@@ -59,6 +89,35 @@ public class SettingsActivity extends Activity {
         choiceRow("גודל טקסט", Prefs.SIZE_NAMES, Prefs.textSize(this), new Ui.OnChoose() {
             @Override public void onChoose(int i) { Prefs.setTextSize(SettingsActivity.this, i); render(); }
         });
+        toggleRow("מסך קטן: להסתיר את שורת המקשים", Prefs.hideKeyHints(this), new Toggle() {
+            @Override public void set(boolean v) { Prefs.setHideKeyHints(SettingsActivity.this, v); }
+        });
+        toggleRow("מסך קטן: שורת הקלדה נמוכה", Prefs.compactBar(this), new Toggle() {
+            @Override public void set(boolean v) { Prefs.setCompactBar(SettingsActivity.this, v); }
+        });
+        toggleRow("המסך לא כבה כשהעוזר פתוח", Prefs.keepScreenOn(this), new Toggle() {
+            @Override public void set(boolean v) { Prefs.setKeepScreenOn(SettingsActivity.this, v); }
+        });
+
+        list.addView(ui.section("פעולה ברקע"));
+        toggleRow("סמל בשורת ההתראות (פתיחה מהירה, המודל נשאר טעון)", Prefs.background(this), new Toggle() {
+            @Override public void set(boolean v) {
+                Prefs.setBackground(SettingsActivity.this, v);
+                Background.apply(SettingsActivity.this);
+            }
+        });
+        choiceRow("לחיצה ארוכה מכל מקום פותחת הקשבה", Prefs.KEY_NAMES, Prefs.shortcutKey(this), new Ui.OnChoose() {
+            @Override public void onChoose(int i) {
+                Prefs.setShortcutKey(SettingsActivity.this, i);
+                render();
+                if (i != 0 && !Keys.running()) {
+                    android.widget.Toast.makeText(SettingsActivity.this, "כדי שזה יעבוד צריך להפעיל את \"עוזר אישי\" בהגדרות הנגישות", android.widget.Toast.LENGTH_LONG).show();
+                    try {
+                        startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
+                    } catch (Throwable ignored) { }
+                }
+            }
+        });
 
         list.addView(ui.section("תשובות וקול"));
         choiceRow("תשובות", Prefs.OUT_NAMES, Prefs.output(this), new Ui.OnChoose() {
@@ -80,6 +139,9 @@ public class SettingsActivity extends Activity {
         list.addView(ui.section("הכתבה"));
         toggleRow("צפצוף כשמתחילים להקשיב", Prefs.beep(this), new Toggle() {
             @Override public void set(boolean v) { Prefs.setBeep(SettingsActivity.this, v); }
+        });
+        choiceRow("הפסקה שמסיימת את ההקשבה", Prefs.PAUSE_NAMES, Prefs.pause(this), new Ui.OnChoose() {
+            @Override public void onChoose(int i) { Prefs.setPause(SettingsActivity.this, i); render(); }
         });
         toggleRow("שליחה מיד אחרי הדיבור", Prefs.autoSend(this), new Toggle() {
             @Override public void set(boolean v) { Prefs.setAutoSend(SettingsActivity.this, v); }
@@ -153,12 +215,8 @@ public class SettingsActivity extends Activity {
             }
         });
         if (Prefs.night(this)) {
-            choiceRow("מ-", Prefs.timeNames(Prefs.NIGHT_FROM), Prefs.nightFrom(this), new Ui.OnChoose() {
-                @Override public void onChoose(int i) { Prefs.setNightFrom(SettingsActivity.this, i); Guard.applyNight(SettingsActivity.this); render(); }
-            });
-            choiceRow("עד", Prefs.timeNames(Prefs.NIGHT_TO), Prefs.nightTo(this), new Ui.OnChoose() {
-                @Override public void onChoose(int i) { Prefs.setNightTo(SettingsActivity.this, i); Guard.applyNight(SettingsActivity.this); render(); }
-            });
+            timeRow("מ-", true);
+            timeRow("עד", false);
         }
 
         list.addView(ui.section("אנציקלופדיה"));
@@ -184,6 +242,12 @@ public class SettingsActivity extends Activity {
         });
         row("אודות", versionName(), new Runnable() {
             @Override public void run() { ui.message("עוזר אישי", about()); }
+        });
+        row("עדכון גרסה", "בדיקה אם יש גרסה חדשה והתקנה (דורש רשת)", new Runnable() {
+            @Override public void run() { Updater.manualCheck(SettingsActivity.this, ui); }
+        });
+        toggleRow("לבדוק עדכונים אוטומטית כשיש רשת", Prefs.autoUpdate(this), new Toggle() {
+            @Override public void set(boolean v) { Prefs.setAutoUpdate(SettingsActivity.this, v); }
         });
 
         setContentView(root);
@@ -328,6 +392,29 @@ public class SettingsActivity extends Activity {
         }
     }
 
+    /** שעה של מצב הלילה - הקלדה חופשית (למשל 22:45). */
+    private void timeRow(final String title, final boolean from) {
+        int cur = from ? Prefs.nightFrom(this) : Prefs.nightTo(this);
+        row(title, Prefs.hm(cur), new Runnable() {
+            @Override public void run() {
+                int now = from ? Prefs.nightFrom(SettingsActivity.this) : Prefs.nightTo(SettingsActivity.this);
+                ui.input(from ? "מאיזו שעה (למשל 22:45)" : "עד איזו שעה (למשל 06:30)", Prefs.hm(now), new Ui.OnText() {
+                    @Override public void onText(String s) {
+                        int m = Prefs.parseTime(s);
+                        if (m < 0) {
+                            ui.message("שעה לא תקינה", "אפשר לכתוב למשל 22:45, 7:00 או 2330.");
+                            return;
+                        }
+                        if (from) Prefs.setNightFrom(SettingsActivity.this, m);
+                        else Prefs.setNightTo(SettingsActivity.this, m);
+                        Guard.applyNight(SettingsActivity.this);
+                        render();
+                    }
+                });
+            }
+        });
+    }
+
     /** מבקש הרשאות שעוד לא ניתנו (אנדרואיד 6+). */
     private void ask(String... perms) {
         if (Build.VERSION.SDK_INT < 23) return;
@@ -363,7 +450,8 @@ public class SettingsActivity extends Activity {
     private String versionName() {
         try {
             android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
-            return "גרסה " + pi.versionName + ", בנייה " + pi.versionCode;
+            String v = pi.versionName;
+            return "גרסה " + (v != null && v.startsWith("v") ? v : "v" + v);
         } catch (Exception e) {
             return "";
         }
