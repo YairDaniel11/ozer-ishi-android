@@ -47,6 +47,72 @@ final class Prefs {
     static boolean listenOnOpen(Context c) { return sp(c).getBoolean("listen_open", false); }
     static void setListenOnOpen(Context c, boolean v) { sp(c).edit().putBoolean("listen_open", v).apply(); }
 
+    /** חיוג מיד כשנמצא איש קשר אחד (בלי שאלת אישור). */
+    static boolean autoCall(Context c) { return sp(c).getBoolean("auto_call", false); }
+    static void setAutoCall(Context c, boolean v) { sp(c).edit().putBoolean("auto_call", v).apply(); }
+
+    static final int OPEN_CONTINUE = 0, OPEN_NEW = 1;
+    static final String[] OPEN_NAMES = {"להמשיך את השיחה הקודמת", "שיחה חדשה עם הצעות"};
+
+    /** מה מוצג בכל פתיחה של האפליקציה. */
+    static int openMode(Context c) { return sp(c).getInt("open_mode", OPEN_CONTINUE); }
+    static void setOpenMode(Context c, int v) { sp(c).edit().putInt("open_mode", v).apply(); }
+
+    /** עיר לזמני היום (אינדקס ב-Zmanim.CITIES). ברירת מחדל: בני ברק. */
+    static int city(Context c) { return sp(c).getInt("city", 0); }
+    static void setCity(Context c, int v) { sp(c).edit().putInt("city", v).apply(); }
+
+    /** הדלקת נרות: אינדקס ב-Zmanim.CANDLE_NAMES. */
+    static int candles(Context c) { return sp(c).getInt("candles", 0); }
+    static void setCandles(Context c, int v) { sp(c).edit().putInt("candles", v).apply(); }
+
+    // ---------- מציאת הטלפון ומצב לילה ----------
+
+    /** אותו מספר מתקשר 3 פעמים תוך 5 דקות -> צלצול חזק גם במצב שקט. */
+    static boolean findCalls(Context c) { return sp(c).getBoolean("find_calls", false); }
+    static void setFindCalls(Context c, boolean v) { sp(c).edit().putBoolean("find_calls", v).apply(); }
+
+    /** SMS עם מילת הקוד -> צלצול חזק. */
+    static boolean findSms(Context c) { return sp(c).getBoolean("find_sms", false); }
+    static void setFindSms(Context c, boolean v) { sp(c).edit().putBoolean("find_sms", v).apply(); }
+
+    static String findCode(Context c) { return sp(c).getString("find_code", "איפה אתה"); }
+    static void setFindCode(Context c, String v) { sp(c).edit().putString("find_code", v).apply(); }
+
+    /** לשלוח בחזרה SMS עם המיקום. */
+    static boolean findLocation(Context c) { return sp(c).getBoolean("find_loc", false); }
+    static void setFindLocation(Context c, boolean v) { sp(c).edit().putBoolean("find_loc", v).apply(); }
+
+    static boolean night(Context c) { return sp(c).getBoolean("night", false); }
+    static void setNight(Context c, boolean v) { sp(c).edit().putBoolean("night", v).apply(); }
+
+    /** שעות מצב הלילה, בדקות מחצות. */
+    static final int[] NIGHT_FROM = {20 * 60, 21 * 60, 22 * 60, 22 * 60 + 30, 23 * 60, 23 * 60 + 30, 0};
+    static final int[] NIGHT_TO = {5 * 60, 5 * 60 + 30, 6 * 60, 6 * 60 + 30, 7 * 60, 7 * 60 + 30, 8 * 60};
+
+    static int nightFrom(Context c) { return sp(c).getInt("night_from", 4); }
+    static void setNightFrom(Context c, int v) { sp(c).edit().putInt("night_from", v).apply(); }
+    static int nightTo(Context c) { return sp(c).getInt("night_to", 3); }
+    static void setNightTo(Context c, int v) { sp(c).edit().putInt("night_to", v).apply(); }
+
+    static String[] timeNames(int[] mins) {
+        String[] n = new String[mins.length];
+        for (int i = 0; i < mins.length; i++) n[i] = String.format(java.util.Locale.ROOT, "%02d:%02d", mins[i] / 60, mins[i] % 60);
+        return n;
+    }
+
+    /** מצב הצלצול לפני שמצב הלילה השתיק (-1 = לא השתקנו). */
+    static int nightSaved(Context c) { return sp(c).getInt("night_saved", -1); }
+    static void setNightSaved(Context c, int v) { sp(c).edit().putInt("night_saved", v).apply(); }
+
+    /** עוצמת ההתראות לפני צלצול "מצא את הטלפון" (-1 = אין מה לשחזר). */
+    static int alarmSaved(Context c) { return sp(c).getInt("alarm_saved", -1); }
+    static void setAlarmSaved(Context c, int v) { sp(c).edit().putInt("alarm_saved", v).apply(); }
+
+    /** שיחות נכנסות אחרונות לזיהוי חיוג חוזר: "מספר@זמן;..." */
+    static String recentCalls(Context c) { return sp(c).getString("recent_calls", ""); }
+    static void setRecentCalls(Context c, String v) { sp(c).edit().putString("recent_calls", v).apply(); }
+
     static boolean askedPermissions(Context c) { return sp(c).getBoolean("asked_perm", false); }
     static void setAskedPermissions(Context c) { sp(c).edit().putBoolean("asked_perm", true).apply(); }
 

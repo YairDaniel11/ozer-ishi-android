@@ -141,6 +141,10 @@ final class Reminders {
         @Override public void onReceive(Context c, Intent intent) {
             if (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) {
                 rescheduleAll(c);
+                try {
+                    Guard.applyNight(c);
+                } catch (Throwable ignored) {
+                }
                 return;
             }
             int id = intent.getIntExtra("id", 0);

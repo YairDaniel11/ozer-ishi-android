@@ -77,6 +77,18 @@ final class Wiki {
 
     /** מחפש ערך לפי שם. מחזיר null אם לא נמצא. */
     synchronized Article lookup(Context c, String query) {
+        return lookup(c, query, null);
+    }
+
+    /** האם יש קובץ ששמו מכיל את הטקסט (למשל "מילון"). */
+    synchronized boolean has(Context c, String nameContains) {
+        scan(c);
+        for (String n : names) if (n.contains(nameContains)) return true;
+        return false;
+    }
+
+    /** only: רק בקבצים ששמם מכיל את הטקסט (למשל "מילון", "ויקיטקסט"), או null לכולם. */
+    synchronized Article lookup(Context c, String query, String only) {
         scan(c);
         String q = query.trim();
         if (q.length() == 0) return null;
@@ -86,6 +98,7 @@ final class Wiki {
         if (q.length() > 3 && q.charAt(0) == 'ה') tries.add(q.substring(1));
         for (String t : tries) {
             for (int i = 0; i < books.size(); i++) {
+                if (only != null && !names.get(i).contains(only)) continue;
                 try {
                     Article a = exact(books.get(i), names.get(i), t);
                     if (a != null) return a;
@@ -97,6 +110,7 @@ final class Wiki {
         // התאמה חכמה (אותיות סופיות, אותיות שימוש, ראשי תיבות) - ההצעה הראשונה שמתחילה בשאילתה
         for (String t : tries) {
             for (int i = 0; i < books.size(); i++) {
+                if (only != null && !names.get(i).contains(only)) continue;
                 try {
                     ZimFile z = books.get(i);
                     for (ZimFile.Entry e : z.suggest(t, 4)) {

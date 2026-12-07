@@ -1,0 +1,143 @@
+package il.ozerishi;
+
+import android.app.NotificationManager;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.PackageManager;
+import android.graphics.SurfaceTexture;
+import android.media.AudioManager;
+import android.os.BatteryManager;
+import android.os.Build;
+import android.telephony.SmsManager;
+
+import java.util.ArrayList;
+
+/** פעולות על הטלפון: סוללה, פנס, מצב שקט, עוצמת קול, שליחת SMS. */
+final class Device {
+    private Device() { }
+
+    // ---------- סוללה ----------
+
+    /** [אחוז, 1 אם בטעינה]. null אם לא ידוע. */
+    static int[] battery(Context c) {
+        Intent b = c.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        if (b == null) return null;
+        int level = b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), scale = b.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+        if (level < 0 || scale <= 0) return null;
+        int st = b.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+        boolean charging = st == BatteryManager.BATTERY_STATUS_CHARGING || st == BatteryManager.BATTERY_STATUS_FULL;
+        return new int[]{Math.round(level * 100f / scale), charging ? 1 : 0};
+    }
+
+    // ---------- פנס ----------
+
+    @SuppressWarnings("deprecation")
+    private static android.hardware.Camera camera;
+    private static boolean torchOn;
+
+    static boolean torchIsOn() { return torchOn; }
+
+    /** מדליק/מכבה את הפנס. מחזיר null בהצלחה, או הודעת שגיאה. */
+    @SuppressWarnings("deprecation")
+    static synchronized String torch(Context c, boolean on) {
+        if (!c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_CAMERA_FLASH)) return "אין פנס במכשיר הזה.";
+        try {
+            if (Build.VERSION.SDK_INT >= 23) {
+                android.hardware.camera2.CameraManager cm =
+                        (android.hardware.camera2.CameraManager) c.getSystemService(Context.CAMERA_SERVICE);
+                for (String id : cm.getCameraIdList()) {
+                    Boolean f = cm.getCameraCharacteristics(id).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE);
+                    if (f != null && f) {
+                        cm.setTorchMode(id, on);
+                        torchOn = on;
+                        return null;
+                    }
+                }
+                return "לא נמצא פנס.";
+            }
+            if (on) {
+                if (camera == null) {
+                    camera = android.hardware.Camera.open();
+                    android.hardware.Camera.Parameters p = camera.getParameters();
+                    if (p.getSupportedFlashModes() == null
+                            || !p.getSupportedFlashModes().contains(android.hardware.Camera.Parameters.FLASH_MODE_TORCH)) {
+                        camera.release();
+                        camera = null;
+                        return "המצלמה לא תומכת במצב פנס.";
+                    }
+                    p.setFlashMode(android.hardware.Camera.Parameters.FLASH_MODE_TORCH);
+                    camera.setParameters(p);
+                    // חלק מהמכשירים מדליקים את הפנס רק כשהתצוגה המקדימה פעילה
+                    camera.setPreviewTexture(new SurfaceTexture(0));
+                    camera.startPreview();
+                }
+            } else if (camera != null) {
+                try { camera.stopPreview(); } catch (Throwable ignored) { }
+                camera.release();
+                camera = null;
+            }
+            torchOn = on;
+            return null;
+        } catch (Throwable t) {
+            if (camera != null) {
+                try { camera.release(); } catch (Throwable ignored) { }
+                camera = null;
+            }
+            torchOn = false;
+            return "לא הצלחתי להפעיל את הפנס (אולי המצלמה תפוסה או שאין הרשאה).";
+        }
+    }
+
+    // ---------- צלצול ועוצמה ----------
+
+    /** RINGER_MODE_SILENT / VIBRATE / NORMAL. מחזיר null בהצלחה, "dnd" אם צריך גישה ל"נא לא להפריע", או שגיאה. */
+    static String ringer(Context c, int mode) {
+        AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+        if (Build.VERSION.SDK_INT >= 24) {
+            NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null && !nm.isNotificationPolicyAccessGranted()
+                    && (mode == AudioManager.RINGER_MODE_SILENT || am.getRingerMode() == AudioManager.RINGER_MODE_SILENT)) {
+                return "dnd";
+            }
+        }
+        try {
+            am.setRingerMode(mode);
+            return null;
+        } catch (SecurityException e) {
+            return "dnd";
+        } catch (Throwable t) {
+            return "לא הצלחתי לשנות את מצב הצלצול.";
+        }
+    }
+
+    /** משנה עוצמה (dir: 1 הגבר, -1 הנמך, 2 מקסימום). מחזיר את האחוז החדש. */
+    static int volume(Context c, int stream, int dir) {
+        AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+        int max = am.getStreamMaxVolume(stream);
+        int cur = am.getStreamVolume(stream);
+        int step = Math.max(1, max / 5);
+        int v = dir == 2 ? max : Math.max(0, Math.min(max, cur + dir * step));
+        try {
+            am.setStreamVolume(stream, v, AudioManager.FLAG_SHOW_UI);
+        } catch (SecurityException ignored) {
+            // שינוי עוצמת הצלצול במצב "נא לא להפריע"
+        }
+        return max > 0 ? Math.round(am.getStreamVolume(stream) * 100f / max) : 0;
+    }
+
+    // ---------- SMS ----------
+
+    static boolean canSendSms(Context c) {
+        return c.checkCallingOrSelfPermission(android.Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED
+                && c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_TELEPHONY);
+    }
+
+    /** שולח (מחולק לחלקים אם ארוך). זורק חריגה בכישלון. */
+    static void sendSms(String number, String text) {
+        SmsManager sms = SmsManager.getDefault();
+        ArrayList<String> parts = sms.divideMessage(text);
+        if (parts.size() > 1) sms.sendMultipartTextMessage(number, null, parts, null, null);
+        else sms.sendTextMessage(number, null, text, null, null);
+    }
+}

@@ -66,6 +66,108 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         speaker = new Speaker(c);
         speaker.setListener(this);
         speaker.setRate(Prefs.RATES[Prefs.rate(c)]);
+        if (Prefs.openMode(c) == Prefs.OPEN_CONTINUE) load();
+    }
+
+    // ---------- שמירת השיחה (כדי להמשיך אותה בפתיחה הבאה) ----------
+
+    private final ExecutorService io = Executors.newSingleThreadExecutor();
+
+    private File historyFile() {
+        return new File(app.getFilesDir(), "history.json");
+    }
+
+    private void load() {
+        try {
+            File f = historyFile();
+            if (!f.isFile()) return;
+            org.json.JSONArray a = new org.json.JSONArray(Files.readUtf8(f));
+            for (int i = 0; i < a.length(); i++) {
+                org.json.JSONObject o = a.getJSONObject(i);
+                if (o.has("user")) {
+                    history.add(new Entry(o.getString("user"), null));
+                    continue;
+                }
+                Assistant.Reply r = new Assistant.Reply(o.optString("text", ""));
+                r.title = o.has("title") ? o.getString("title") : null;
+                r.speech = o.has("speech") ? o.getString("speech") : null;
+                r.error = o.optBoolean("error", false);
+                readActions(o.optJSONArray("actions"), r.actions);
+                readActions(o.optJSONArray("choices"), r.choices);
+                history.add(new Entry(null, r));
+            }
+            trim();
+        } catch (Throwable t) {
+            Files.log("טעינת השיחה הקודמת נכשלה: " + t);
+            history.clear();
+        }
+    }
+
+    private static void readActions(org.json.JSONArray a, List<Assistant.Action> out) throws org.json.JSONException {
+        if (a == null) return;
+        for (int i = 0; i < a.length(); i++) {
+            org.json.JSONObject o = a.getJSONObject(i);
+            Assistant.Action.Kind k;
+            try {
+                k = Assistant.Action.Kind.valueOf(o.getString("kind"));
+            } catch (IllegalArgumentException e) {
+                continue;
+            }
+            // אישור/ביטול של שאלה ישנה לא שווים כלום אחרי פתיחה מחדש
+            if (k == Assistant.Action.Kind.CONFIRM || k == Assistant.Action.Kind.CANCEL) continue;
+            out.add(new Assistant.Action(k, o.getString("label"), o.has("arg") ? o.getString("arg") : null));
+        }
+    }
+
+    private static org.json.JSONArray writeActions(List<Assistant.Action> list) throws org.json.JSONException {
+        org.json.JSONArray a = new org.json.JSONArray();
+        for (Assistant.Action x : list) {
+            if (x.label == null) continue; // פעולה שכבר בוצעה (חיוג, שעון מעורר)
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("kind", x.kind.name());
+            o.put("label", x.label);
+            if (x.arg != null) o.put("arg", x.arg);
+            a.put(o);
+        }
+        return a;
+    }
+
+    /** שומר עותק של ההיסטוריה ברקע. */
+    private void save() {
+        final List<Entry> copy;
+        synchronized (history) {
+            copy = new ArrayList<>(history);
+        }
+        io.execute(new Runnable() {
+            @Override public void run() {
+                try {
+                    org.json.JSONArray a = new org.json.JSONArray();
+                    for (Entry e : copy) {
+                        org.json.JSONObject o = new org.json.JSONObject();
+                        if (e.user != null) {
+                            o.put("user", e.user);
+                        } else {
+                            Assistant.Reply r = e.reply;
+                            o.put("text", r.text);
+                            if (r.title != null) o.put("title", r.title);
+                            if (r.speech != null) o.put("speech", r.speech);
+                            if (r.error) o.put("error", true);
+                            o.put("actions", writeActions(r.actions));
+                            o.put("choices", writeActions(r.choices));
+                        }
+                        a.put(o);
+                    }
+                    File tmp = new File(app.getFilesDir(), "history.tmp");
+                    Files.writeUtf8(tmp, a.toString(), false);
+                    if (!tmp.renameTo(historyFile())) {
+                        historyFile().delete();
+                        tmp.renameTo(historyFile());
+                    }
+                } catch (Throwable t) {
+                    Files.log("שמירת השיחה נכשלה: " + t);
+                }
+            }
+        });
     }
 
     void attach(Screen v) {
@@ -129,9 +231,17 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
     // ---------- בקשות ----------
 
     void ask(final String text) {
-        synchronized (history) {
-            history.add(new Entry(text, null));
-            trim();
+        ask(text, true);
+    }
+
+    /** record=false: בלי בועת בקשה בהיסטוריה (למשל "המשך" שמצטרף לכרטיס הקודם). */
+    void ask(final String text, boolean record) {
+        if (record) {
+            synchronized (history) {
+                history.add(new Entry(text, null));
+                trim();
+            }
+            save();
         }
         Files.log("בקשה: " + text);
         brain.execute(new Runnable() {
@@ -161,9 +271,21 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         main.post(new Runnable() {
             @Override public void run() {
                 synchronized (history) {
-                    history.add(new Entry(null, r));
+                    Entry last = history.isEmpty() ? null : history.get(history.size() - 1);
+                    if (r.append && last != null && last.reply != null && r.title != null && r.title.equals(last.reply.title)) {
+                        // המשך ערך: מאחדים עם הכרטיס הקודם (כך גם בשמירה ובפתיחה מחדש)
+                        Assistant.Reply merged = new Assistant.Reply(last.reply.text + "\n\n" + r.text);
+                        merged.title = last.reply.title;
+                        merged.speech = last.reply.speech;
+                        merged.actions.addAll(r.actions);
+                        history.set(history.size() - 1, new Entry(null, merged));
+                    } else {
+                        r.append = false;
+                        history.add(new Entry(null, r));
+                    }
                     trim();
                 }
+                save();
                 if (view != null) view.onReply(r);
             }
         });
@@ -173,10 +295,23 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         while (history.size() > 40) history.remove(0);
     }
 
+    /** מוחק את הבקשה האחרונה ואת התשובות שאחריה. */
+    void removeLastExchange() {
+        synchronized (history) {
+            while (!history.isEmpty()) {
+                Entry e = history.remove(history.size() - 1);
+                if (e.user != null) break;
+            }
+        }
+        save();
+    }
+
     void clearHistory() {
         synchronized (history) {
             history.clear();
         }
+        assistant.clearPending();
+        save();
     }
 
     // ---------- Recognizer.Listener (תהליכון רקע) ----------

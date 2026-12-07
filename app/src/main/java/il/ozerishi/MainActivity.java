@@ -51,6 +51,8 @@ public class MainActivity extends Activity implements Core.Screen {
     private View hint;
     private View empty;
     private boolean voiceInput;
+    /** להתחיל להקשיב כשההקראה תסתיים (אחרי שאלת כן/לא). */
+    private boolean listenAfterSpeech;
     private int swallowUp = -1;
     private Recognizer.State recState = Recognizer.State.IDLE;
 
@@ -63,6 +65,8 @@ public class MainActivity extends Activity implements Core.Screen {
         looks = Prefs.looksKey(this);
         ui.styleWindow(this);
         core = Core.get(this);
+        // "שיחה חדשה בכל פתיחה": פתיחה רגילה (לא בנייה מחדש אחרי סיבוב/החלפת ערכה) מתחילה נקי
+        if (b == null && Prefs.openMode(this) == Prefs.OPEN_NEW) core.clearHistory();
         build();
         for (Core.Entry e : core.history) {
             if (e.user != null) addUser(e.user);
@@ -95,6 +99,7 @@ public class MainActivity extends Activity implements Core.Screen {
     @Override
     protected void onResume() {
         super.onResume();
+        Guard.stopRinging(this); // "מצא את הטלפון": פתיחת העוזר עוצרת את הצלצול
         if (!looks.equals(Prefs.looksKey(this))) {
             recreate();
             return;
@@ -126,7 +131,10 @@ public class MainActivity extends Activity implements Core.Screen {
         stopSpeech = ui.icon(R.drawable.ic_stop, "עצור הקראה", ui.primaryContainer, ui.onPrimaryContainer, 44);
         stopSpeech.setVisibility(View.GONE);
         stopSpeech.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { core.speaker.stop(); }
+            @Override public void onClick(View v) {
+                listenAfterSpeech = false;
+                core.speaker.stop();
+            }
         });
         top.addView(stopSpeech);
         ImageView more = ui.icon(R.drawable.ic_more, "הגדרות", 0, ui.onSurfaceVariant, 48);
@@ -266,6 +274,33 @@ public class MainActivity extends Activity implements Core.Screen {
         feed.addView(wrap, ui.margins(Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), 40, 10, 0, 2));
     }
 
+    // הכרטיס האחרון שנוסף - "המשך" של ערך מצטרף אליו
+    private View lastCard;
+    private TextView lastBody;
+    private ChipFlowLayout lastActions;
+    private String lastTitle;
+
+    /** מצרף המשך של ערך לכרטיס האחרון (אם הוא של אותו ערך), אחרת כרטיס חדש. */
+    private View appendToLast(Assistant.Reply r) {
+        if (lastCard == null || lastCard.getParent() != feed || r.title == null || !r.title.equals(lastTitle)) {
+            return addReply(r, true);
+        }
+        lastBody.setMaxLines(Integer.MAX_VALUE);
+        lastBody.setEllipsize(null);
+        lastBody.append("\n\n" + r.text);
+        lastActions.removeAllViews();
+        View first = fillActions(lastActions, r);
+        // גוללים כך שתחילת הקטע החדש תיראה
+        final View card = lastCard;
+        feedScroll.post(new Runnable() {
+            @Override public void run() {
+                int y = card.getBottom() - feedScroll.getHeight() + feedScroll.getPaddingBottom();
+                feedScroll.smoothScrollTo(0, Math.max(0, y));
+            }
+        });
+        return first;
+    }
+
     /** מוסיף כרטיס תשובה. מחזיר את הפעולה הראשונה (למיקוד), או null. */
     private View addReply(final Assistant.Reply r, boolean fresh) {
         LinearLayout card = ui.card(r.error ? ui.errorContainer : ui.surfaceContainer);
@@ -306,6 +341,23 @@ public class MainActivity extends Activity implements Core.Screen {
 
         ChipFlowLayout actions = new ChipFlowLayout(this);
         actions.setPadding(0, ui.dp(12), 0, 0);
+        View firstAction = fillActions(actions, r);
+        if (first == null) first = firstAction;
+        card.addView(actions, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        feed.addView(card, ui.margins(Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), 0, 10, 24, 2));
+        lastCard = card;
+        lastBody = body;
+        lastActions = actions;
+        lastTitle = r.title;
+
+        // לא לתת לרצף לגדול בלי סוף (המסך נשאר קל גם אחרי שיחה ארוכה)
+        while (feed.getChildCount() > 41) feed.removeViewAt(1);
+        return first;
+    }
+
+    /** כפתורי הפעולה של תשובה + "הקרא". מחזיר את הכפתור הראשון, או null. */
+    private View fillActions(ChipFlowLayout actions, final Assistant.Reply r) {
+        View first = null;
         boolean primaryUsed = false;
         for (final Assistant.Action a : r.actions) {
             if (a.label == null) continue;
@@ -329,11 +381,6 @@ public class MainActivity extends Activity implements Core.Screen {
             });
             actions.addView(speak);
         }
-        card.addView(actions, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        feed.addView(card, ui.margins(Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), 0, 10, 24, 2));
-
-        // לא לתת לרצף לגדול בלי סוף (המסך נשאר קל גם אחרי שיחה ארוכה)
-        while (feed.getChildCount() > 41) feed.removeViewAt(1);
         return first;
     }
 
@@ -356,23 +403,46 @@ public class MainActivity extends Activity implements Core.Screen {
 
     private void submit(String text, boolean byVoice) {
         if (text == null || text.trim().length() == 0) return;
+        listenAfterSpeech = false; // בקשה חדשה - לא להקשיב לבד כשההקראה נעצרת
         core.speaker.stop();
         voiceInput = byVoice;
         input.setText("");
-        addUser(text.trim());
+        // "המשך" של ערך פתוח מצטרף לכרטיס הקיים, בלי בועת בקשה
+        // לוח ההעתקה נקרא רק כשמבקשים אותו (באנדרואיד 12+ כל קריאה מציגה הודעה)
+        Assistant.clip = text.contains("העתק") ? readClip() : null;
+        boolean cont = core.assistant.isContinue(text);
+        if (!cont) addUser(text.trim());
         updateEmpty();
         scrollToEnd();
-        core.ask(text.trim());
+        core.ask(text.trim(), !cont);
+    }
+
+    private String readClip() {
+        try {
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm == null || !cm.hasPrimaryClip() || cm.getPrimaryClip().getItemCount() == 0) return null;
+            CharSequence s = cm.getPrimaryClip().getItemAt(0).coerceToText(this);
+            return s == null ? null : s.toString();
+        } catch (Throwable t) {
+            return null;
+        }
     }
 
     @Override public void onReply(Assistant.Reply r) {
-        final View first = addReply(r, true);
+        final View first = r.append ? appendToLast(r) : addReply(r, true);
         updateEmpty();
-        scrollToEnd();
+        if (!r.append) scrollToEnd();
+        // פעולות בלי תווית מתבצעות מיד (חיוג אחרי אישור, שעון מעורר, טיימר...)
         for (Assistant.Action a : r.actions) {
-            if (a.kind == Assistant.Action.Kind.CALL && a.label == null) call(a.arg);
+            if (a.label == null) perform(a);
         }
-        if (Prefs.output(this) != Prefs.OUT_SHOW) speak(r.speakText());
+        // שאלת כן/לא אחרי בקשה קולית: להקשיב שוב לבד, כשההקראה מסתיימת
+        listenAfterSpeech = voiceInput && core.assistant.hasPending();
+        boolean spoke = Prefs.output(this) != Prefs.OUT_SHOW && speak(r.speakText());
+        if (listenAfterSpeech && !spoke) {
+            listenAfterSpeech = false;
+            if (!core.recognizer.isRecording()) toggleMic();
+        }
         // מיקוד: לפעולה הראשונה (המשך / התקשר / בחירה), אחרת חזרה למיקרופון או לשדה
         feed.post(new Runnable() {
             @Override public void run() {
@@ -383,12 +453,15 @@ public class MainActivity extends Activity implements Core.Screen {
         });
     }
 
-    private void speak(String text) {
-        core.speaker.speak(text);
+    /** מחזיר true אם ההקראה התחילה. */
+    private boolean speak(String text) {
+        if (!core.speaker.speak(text)) return false;
         stopSpeech.setVisibility(View.VISIBLE);
+        return true;
     }
 
     private void perform(Assistant.Action a) {
+        if (a.label != null) listenAfterSpeech = false; // לחיצה על כפתור = התשובה כבר ניתנה
         switch (a.kind) {
             case CALL:
                 call(a.arg);
@@ -403,9 +476,21 @@ public class MainActivity extends Activity implements Core.Screen {
                 break;
             case CONFIRM:
                 core.speaker.stop();
-                core.confirm();
+                if (a.arg != null) {
+                    // כפתור "התקשר" (גם בכרטיס ישן) - מחייגים ישירות למספר שבכפתור
+                    core.assistant.clearPending();
+                    call(a.arg);
+                } else if (core.assistant.hasPending()) {
+                    core.confirm();
+                } else {
+                    flash("השאלה הזו כבר לא בתוקף - אפשר לבקש שוב");
+                }
                 break;
             case CANCEL:
+                if (!core.assistant.hasPending()) {
+                    flash("אין מה לבטל");
+                    break;
+                }
                 core.speaker.stop();
                 core.assistant.clearPending();
                 core.deliver(new Assistant.Reply("בוטל."));
@@ -413,9 +498,356 @@ public class MainActivity extends Activity implements Core.Screen {
             case ASK:
                 submit(a.arg, false);
                 break;
+            case ALARM:
+                setAlarm(a.arg);
+                break;
+            case TIMER:
+                setTimer(a.arg);
+                break;
+            case SMS_APP:
+                openSms(a.arg);
+                break;
+            case OPEN:
+                try {
+                    startActivity(new Intent(a.arg));
+                } catch (Throwable t) {
+                    flash("לא ניתן לפתוח את ההגדרות");
+                }
+                break;
+            case CLEAR_CHAT:
+                core.speaker.stop();
+                core.clearHistory();
+                rebuildFeed();
+                flash("השיחה נוקתה");
+                break;
+            case CLEAR_LAST:
+                // פעמיים: הבקשה "מחק את הבקשה האחרונה" עצמה, ואז הבקשה שלפניה
+                core.removeLastExchange();
+                core.removeLastExchange();
+                rebuildFeed();
+                flash("הבקשה האחרונה נמחקה");
+                break;
+            case SHARE:
+                Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, a.arg);
+                try {
+                    startActivity(Intent.createChooser(send, "שיתוף"));
+                } catch (Throwable t) {
+                    flash("אין אפליקציה לשיתוף");
+                }
+                break;
+            case SAVE_FILE:
+                saveTextFile(a.arg);
+                break;
+            case INTENT:
+                try {
+                    Intent i = Intent.parseUri(a.arg, Intent.URI_INTENT_SCHEME);
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(i);
+                } catch (Throwable t) {
+                    Files.log("פתיחה נכשלה: " + t);
+                    flash("אין במכשיר אפליקציה שיכולה לעשות את זה");
+                }
+                break;
+            case PERMIT:
+                permit(a.arg);
+                break;
+            case PHOTO:
+                photo(a.arg);
+                break;
+            case VIEW:
+                view(new File(a.arg));
+                break;
+            case MEMO:
+                if ("start".equals(a.arg)) startMemo();
+                else stopMemo();
+                break;
+            case PLAY:
+                core.speaker.stop();
+                if (a.arg == null || a.arg.length() == 0) {
+                    Capture.stopPlay();
+                } else if (Capture.play(new File(a.arg), null) < 0) {
+                    flash("לא הצלחתי להשמיע את ההקלטה");
+                }
+                break;
+            case LOCATE:
+                locate();
+                break;
+            case CITY:
+                int idx = Integer.parseInt(a.arg);
+                Prefs.setCity(this, idx);
+                core.deliver(new Assistant.Reply("מעכשיו זמני היום לפי " + Zmanim.city(idx).name + "."));
+                break;
             default:
                 break;
         }
+    }
+
+    // ---------- הרשאות לפי דרישה ----------
+
+    private String retryAfterPermit;
+
+    /** arg = "הרשאה,הרשאה|בקשה". מבקש את ההרשאה, ואחרי אישור שולח את הבקשה שוב. */
+    private void permit(String arg) {
+        int bar = arg.indexOf('|');
+        String[] perms = arg.substring(0, bar).split(",");
+        retryAfterPermit = arg.substring(bar + 1);
+        if (Build.VERSION.SDK_INT < 23) return;
+        requestPermissions(perms, 10);
+    }
+
+    private boolean has(String perm) {
+        return Build.VERSION.SDK_INT < 23 || checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void deniedReply() {
+        Assistant.Reply r = new Assistant.Reply("בלי ההרשאה אי אפשר לעשות את זה. אפשר לאשר אותה בהגדרות האפליקציה > הרשאות.");
+        r.error = true;
+        Intent details = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package", getPackageName(), null));
+        r.act(Assistant.Action.Kind.INTENT, "פתח הגדרות", details.toUri(Intent.URI_INTENT_SCHEME));
+        core.deliver(r);
+    }
+
+    // ---------- מצלמה ----------
+
+    private String pendingPhoto;
+    private android.media.MediaActionSound shutter;
+
+    /** arg = "front|שניות". */
+    private void photo(final String arg) {
+        if (!has(Manifest.permission.CAMERA)) {
+            pendingPhoto = arg;
+            requestPermissions(new String[]{Manifest.permission.CAMERA}, 11);
+            return;
+        }
+        int bar = arg.indexOf('|');
+        final boolean front = arg.substring(0, bar).equals("front");
+        int delay = Integer.parseInt(arg.substring(bar + 1));
+        if (delay > 0) {
+            // ספירה לאחור על המסך
+            for (int s = delay; s >= 1; s--) {
+                final int left = s;
+                feed.postDelayed(new Runnable() {
+                    @Override public void run() { flash(String.valueOf(left)); }
+                }, (delay - s) * 1000L);
+            }
+        }
+        feed.postDelayed(new Runnable() {
+            @Override public void run() { shoot(front); }
+        }, delay * 1000L + (delay == 0 && core.speaker.isSpeaking() ? 600 : 0));
+    }
+
+    private void shoot(boolean front) {
+        if (Device.torchIsOn()) Device.torch(this, false); // המצלמה והפנס לא עובדים יחד
+        Capture.photo(this, front, new Capture.Done() {
+            @Override public void done(File f, String error) {
+                if (f == null) {
+                    Assistant.Reply r = new Assistant.Reply(error);
+                    r.error = true;
+                    core.deliver(r);
+                    return;
+                }
+                try {
+                    if (shutter == null) shutter = new android.media.MediaActionSound();
+                    shutter.play(android.media.MediaActionSound.SHUTTER_CLICK);
+                } catch (Throwable ignored) {
+                }
+                Assistant.Reply r = new Assistant.Reply(f.getAbsolutePath());
+                r.title = "צולם";
+                r.speech = "צילמתי";
+                r.act(Assistant.Action.Kind.VIEW, "הצג", f.getAbsolutePath())
+                        .act(Assistant.Action.Kind.ASK, "צלם שוב", "צלם תמונה");
+                core.deliver(r);
+            }
+        });
+    }
+
+    private void view(final File f) {
+        if (!f.isFile()) {
+            flash("הקובץ לא נמצא");
+            return;
+        }
+        final String mime = f.getName().endsWith(".m4a") ? "audio/mp4" : "image/jpeg";
+        Capture.contentUri(this, f, mime, new Capture.OnUri() {
+            @Override public void uri(Uri u) {
+                if (u == null) {
+                    flash("נשמר ב: " + f.getAbsolutePath());
+                    return;
+                }
+                Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(u, mime)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                try {
+                    startActivity(i);
+                } catch (Throwable t) {
+                    flash("אין אפליקציה להצגת הקובץ");
+                }
+            }
+        });
+    }
+
+    // ---------- הקלטה קולית ----------
+
+    private void startMemo() {
+        if (!has(Manifest.permission.RECORD_AUDIO)) {
+            permit(Manifest.permission.RECORD_AUDIO + "|תקליט");
+            return;
+        }
+        if (core.recognizer.isRecording()) core.recognizer.stop();
+        core.speaker.stop();
+        Capture.stopPlay();
+        String err = Capture.startMemo(this);
+        if (err != null) {
+            Assistant.Reply r = new Assistant.Reply(err);
+            r.error = true;
+            core.deliver(r);
+            return;
+        }
+        Files.log("הקלטה קולית התחילה");
+        mic.setImageResource(R.drawable.ic_stop);
+    }
+
+    private void stopMemo() {
+        if (!Capture.isRecording()) {
+            flash("אין הקלטה פעילה");
+            return;
+        }
+        long sec = Capture.recordingSeconds();
+        File f = Capture.stopMemo();
+        mic.setImageResource(R.drawable.ic_mic);
+        Assistant.Reply r;
+        if (f == null) {
+            r = new Assistant.Reply("ההקלטה הייתה קצרה מדי ולא נשמרה.");
+            r.error = true;
+        } else {
+            r = new Assistant.Reply(f.getName().replace(".m4a", "").replace('_', ' '));
+            r.title = "ההקלטה נשמרה (" + Capture.duration(sec) + ")";
+            r.speech = "ההקלטה נשמרה";
+            r.act(Assistant.Action.Kind.PLAY, "השמע", f.getAbsolutePath())
+                    .act(Assistant.Action.Kind.PLAY, "עצור", "")
+                    .act(Assistant.Action.Kind.ASK, "כל ההקלטות", "ההקלטות שלי");
+        }
+        core.deliver(r);
+    }
+
+    // ---------- מיקום ----------
+
+    private void locate() {
+        if (!has(Manifest.permission.ACCESS_FINE_LOCATION)) {
+            permit(Manifest.permission.ACCESS_FINE_LOCATION + "|איפה אני");
+            return;
+        }
+        final Context app = getApplicationContext();
+        android.location.Location last = null;
+        try {
+            last = Phone.lastLocation(app);
+        } catch (Throwable ignored) {
+        }
+        if (last != null && System.currentTimeMillis() - last.getTime() < 5 * 60 * 1000L) {
+            core.deliver(Assistant.locationReply(app, last));
+            return;
+        }
+        final android.location.Location old = last;
+        if (!Phone.gpsEnabled(app)) {
+            Assistant.Reply r = old != null ? Assistant.locationReply(app, old) : Assistant.locationReply(app, null);
+            if (old != null) r.text += "\n(ה-GPS כבוי - זה המיקום הידוע האחרון)";
+            core.deliver(r);
+            return;
+        }
+        try {
+            Phone.requestLocation(app, new Phone.OnLocation() {
+                @Override public void done(android.location.Location l) {
+                    core.deliver(Assistant.locationReply(app, l != null ? l : old));
+                }
+            });
+        } catch (Throwable t) {
+            core.deliver(Assistant.locationReply(app, old));
+        }
+    }
+
+    /** שומר טקסט כקובץ בתיקיית ההורדות (או בתיקיית העוזר, אם אין גישה). */
+    private void saveTextFile(String text) {
+        String name = "רשימת קניות " + new java.text.SimpleDateFormat("yyyy-MM-dd HH-mm", java.util.Locale.ROOT)
+                .format(new java.util.Date()) + ".txt";
+        File[] dirs = {
+                android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS),
+                Files.dataDir(this)};
+        for (File d : dirs) {
+            try {
+                if (d == null || (!d.isDirectory() && !d.mkdirs())) continue;
+                File f = new File(d, name);
+                Files.writeUtf8(f, text + "\n", false);
+                core.deliver(new Assistant.Reply("נשמר בקובץ:\n" + f.getAbsolutePath()));
+                return;
+            } catch (Throwable ignored) {
+                // ננסה את התיקייה הבאה
+            }
+        }
+        flash("לא הצלחתי לשמור את הקובץ");
+    }
+
+    /** בונה את רצף השיחה מחדש מההיסטוריה (אחרי ניקוי). */
+    private void rebuildFeed() {
+        while (feed.getChildCount() > 1) feed.removeViewAt(1);
+        lastCard = null;
+        for (Core.Entry e : core.history) {
+            if (e.user != null) addUser(e.user);
+            else addReply(e.reply, false);
+        }
+        updateEmpty();
+        scrollToEnd();
+    }
+
+    /** arg = "זמן במילישניות|תווית". דרך אפליקציית השעון; אם אין - תזכורת במקום. */
+    private void setAlarm(String arg) {
+        int bar = arg.indexOf('|');
+        long at = Long.parseLong(arg.substring(0, bar));
+        String label = arg.substring(bar + 1);
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        c.setTimeInMillis(at);
+        Intent i = new Intent(android.provider.AlarmClock.ACTION_SET_ALARM)
+                .putExtra(android.provider.AlarmClock.EXTRA_HOUR, c.get(java.util.Calendar.HOUR_OF_DAY))
+                .putExtra(android.provider.AlarmClock.EXTRA_MINUTES, c.get(java.util.Calendar.MINUTE))
+                .putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, true);
+        if (label.length() > 0) i.putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, label);
+        if (!startSafe(i)) fallbackReminder(at, label.length() > 0 ? label : "שעון מעורר");
+    }
+
+    /** arg = "שניות|תווית". */
+    private void setTimer(String arg) {
+        int bar = arg.indexOf('|');
+        int sec = Integer.parseInt(arg.substring(0, bar));
+        Intent i = new Intent(android.provider.AlarmClock.ACTION_SET_TIMER)
+                .putExtra(android.provider.AlarmClock.EXTRA_LENGTH, sec)
+                .putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, true);
+        if (!startSafe(i)) fallbackReminder(System.currentTimeMillis() + sec * 1000L, "הטיימר הסתיים");
+    }
+
+    private boolean startSafe(Intent i) {
+        if (i.resolveActivity(getPackageManager()) == null) return false;
+        try {
+            startActivity(i);
+            return true;
+        } catch (Throwable t) {
+            Files.log("פתיחת השעון נכשלה: " + t);
+            return false;
+        }
+    }
+
+    private void fallbackReminder(long at, String text) {
+        try {
+            Reminders.add(this, at, text);
+            flash("אין אפליקציית שעון מתאימה - נקבעה תזכורת במקום");
+        } catch (Throwable t) {
+            flash("לא הצלחתי לקבוע: " + t.getMessage());
+        }
+    }
+
+    /** arg = "מספר|טקסט": פותח את אפליקציית ההודעות עם הטקסט מוכן. */
+    private void openSms(String arg) {
+        int bar = arg.indexOf('|');
+        Intent i = new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(arg.substring(0, bar))))
+                .putExtra("sms_body", arg.substring(bar + 1));
+        if (!startSafe(i)) flash("אין אפליקציית הודעות");
     }
 
     private void call(String number) {
@@ -440,6 +872,11 @@ public class MainActivity extends Activity implements Core.Screen {
     // ---------- הכתבה ----------
 
     private void toggleMic() {
+        listenAfterSpeech = false; // לחיצה ידנית גוברת על ההאזנה האוטומטית
+        if (Capture.isRecording()) {
+            stopMemo(); // בזמן הקלטה קולית המיקרופון / ✱ עוצרים אותה
+            return;
+        }
         Recognizer rec = core.recognizer;
         if (rec.isRecording()) {
             rec.stop();
@@ -464,7 +901,7 @@ public class MainActivity extends Activity implements Core.Screen {
         recState = s;
         boolean listening = s == Recognizer.State.LISTENING;
         boolean processing = s == Recognizer.State.PROCESSING;
-        mic.setImageResource(listening ? R.drawable.ic_stop : R.drawable.ic_mic);
+        mic.setImageResource(listening || Capture.isRecording() ? R.drawable.ic_stop : R.drawable.ic_mic);
         mic.setBackgroundDrawable(listening
                 ? ui.states(ui.error, ui.surface, 28)
                 : ui.states(ui.primary, ui.onPrimary, 28));
@@ -521,6 +958,11 @@ public class MainActivity extends Activity implements Core.Screen {
 
     @Override public void onSpeechDone() {
         stopSpeech.setVisibility(View.GONE);
+        if (listenAfterSpeech) {
+            listenAfterSpeech = false;
+            // רק אם עדיין מחכים לתשובה (ולא, למשל, המשתמש כבר לחץ אישור)
+            if (core.assistant.hasPending() && !core.recognizer.isRecording()) toggleMic();
+        }
     }
 
     // ---------- מקשים ----------
@@ -624,7 +1066,7 @@ public class MainActivity extends Activity implements Core.Screen {
         Prefs.setAskedPermissions(this);
         List<String> want = new ArrayList<>();
         String[] all = {Manifest.permission.RECORD_AUDIO, Manifest.permission.READ_CONTACTS,
-                Manifest.permission.CALL_PHONE, Manifest.permission.READ_CALENDAR};
+                Manifest.permission.CALL_PHONE, Manifest.permission.READ_CALENDAR, Manifest.permission.SEND_SMS};
         for (String p : all) if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) want.add(p);
         if (Build.VERSION.SDK_INT >= 33) want.add("android.permission.POST_NOTIFICATIONS");
         else want.add(Manifest.permission.READ_EXTERNAL_STORAGE);
@@ -635,6 +1077,20 @@ public class MainActivity extends Activity implements Core.Screen {
     public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         super.onRequestPermissionsResult(code, perms, res);
         if (code == 2 && res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) toggleMic();
+        boolean all = res.length > 0;
+        for (int g : res) if (g != PackageManager.PERMISSION_GRANTED) all = false;
+        if (code == 10) {
+            String retry = retryAfterPermit;
+            retryAfterPermit = null;
+            if (all && retry != null) core.ask(retry, false);
+            else if (!all) deniedReply();
+        }
+        if (code == 11) {
+            String p = pendingPhoto;
+            pendingPhoto = null;
+            if (all && p != null) photo(p);
+            else if (!all) deniedReply();
+        }
         if (code == 1) {
             // אחרי אישור הרשאת האחסון - חיפוש קובצי ZIM מחדש, ברקע
             final Context app = getApplicationContext();

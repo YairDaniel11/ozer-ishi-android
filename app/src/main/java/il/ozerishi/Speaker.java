@@ -27,6 +27,8 @@ final class Speaker {
     private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
     private TextToSpeech tts;
     private volatile boolean ready;
+    /** המנוע לא נטען - אין מה להקריא (למשל אין מנוע הקראה במכשיר). */
+    private volatile boolean failed;
     private volatile boolean speaking;
     private String pending;
     private int gen;
@@ -59,6 +61,10 @@ final class Speaker {
     private void onReady(int status) {
         if (status != TextToSpeech.SUCCESS) {
             Files.log("מנוע ההקראה לא נטען (קוד " + status + ")");
+            failed = true;
+            main.post(new Runnable() {
+                @Override public void run() { pending = null; }
+            });
             return;
         }
         int lang = tts.setLanguage(new Locale("he", "IL"));
@@ -89,12 +95,18 @@ final class Speaker {
         }
     }
 
-    /** מקריא את הטקסט (מחליף הקראה קודמת). נקרא מהתהליכון הראשי. */
-    void speak(String text) {
-        if (text == null || text.trim().length() == 0) return;
+    /** false אם אין מנוע הקראה פעיל במכשיר. */
+    boolean available() { return !failed; }
+
+    /**
+     * מקריא את הטקסט (מחליף הקראה קודמת). נקרא מהתהליכון הראשי.
+     * מחזיר true אם ההקראה התחילה או ממתינה לטעינת המנוע.
+     */
+    boolean speak(String text) {
+        if (text == null || text.trim().length() == 0 || failed) return false;
         if (!ready) {
             pending = text;
-            return;
+            return true;
         }
         tts.stop();
         final int my = ++gen;
@@ -105,6 +117,7 @@ final class Speaker {
             String id = my + ":" + (i == parts.size() - 1 ? "last" : String.valueOf(i));
             say(parts.get(i), id);
         }
+        return true;
     }
 
     @SuppressWarnings("deprecation")

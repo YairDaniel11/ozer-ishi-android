@@ -172,7 +172,7 @@ final class Recognizer {
             @Override public void run() {
                 int count = 0, silent = 0, loud = 0;
                 boolean speech = false;
-                double noise = -1;
+                double noise = -1, peak = 0;
                 try {
                     r.startRecording();
                     while (recording && count < MAX_BUFFERS) {
@@ -183,9 +183,12 @@ final class Recognizer {
                         q.put(n == buf.length ? buf : Arrays.copyOf(buf, n));
                         count++;
                         double rms = rms(buf, n);
-                        // רעש רקע: ממוצע נע של הקטעים השקטים
-                        if (noise < 0) noise = rms;
-                        double thr = Math.max(350, noise * 2.8);
+                        if (rms > peak) peak = rms;
+                        // רעש רקע: יורד מיד לקטע השקט ביותר, ועולה לאט רק בקטעים שקטים.
+                        // (אם מתחילים לדבר מיד, הקטע הראשון הוא דיבור - לא לקבע אותו כרעש)
+                        if (noise < 0) noise = Math.min(rms, 300);
+                        double thr = Math.max(200, noise * 2.5);
+                        if (rms < noise) noise = rms;
                         if (rms > thr) {
                             loud++;
                             silent = 0;
@@ -193,7 +196,7 @@ final class Recognizer {
                         } else {
                             loud = 0;
                             silent++;
-                            noise = noise * 0.9 + rms * 0.1;
+                            noise = noise * 0.95 + rms * 0.05;
                         }
                         if (speech && silent >= END_SILENCE) break;
                         if (!speech && count >= MAX_SILENCE_START) break;
@@ -201,6 +204,8 @@ final class Recognizer {
                 } catch (Throwable t) {
                     Files.log("שגיאת מיקרופון: " + t);
                 } finally {
+                    Files.log(String.format(Locale.ROOT, "מיקרופון: רעש %.0f, שיא %.0f, דיבור %s",
+                            noise, peak, speech ? "זוהה" : "לא זוהה"));
                     recording = false;
                     try { r.stop(); } catch (Throwable ignored) { }
                     r.release();

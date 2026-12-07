@@ -40,16 +40,16 @@ final class HebDate {
         return 0;
     }
 
-    private static long newYear(int y) {
+    static long newYear(int y) {
         return EPOCH + elapsedDays(y) + yearLengthCorrection(y);
     }
 
-    private static int daysInYear(int y) {
+    static int daysInYear(int y) {
         return (int) (newYear(y + 1) - newYear(y));
     }
 
     /** ימים בחודש (מספור מתשרי). */
-    private static int daysInMonth(int y, int m) {
+    static int daysInMonth(int y, int m) {
         boolean leap = isLeap(y);
         int len = daysInYear(y);
         switch (m) {
@@ -65,6 +65,45 @@ final class HebDate {
                 int k = leap ? m - 8 : m - 7;           // 0=ניסן
                 return k % 2 == 0 ? 30 : 29;
         }
+    }
+
+    /** RD של תאריך עברי (חודש לפי סדר מתשרי, 1=תשרי). */
+    static long rdOf(int y, int m, int d) {
+        long r = newYear(y);
+        for (int k = 1; k < m; k++) r += daysInMonth(y, k);
+        return r + d - 1;
+    }
+
+    /** השנה העברית שבה נמצא היום (RD). */
+    static int yearOf(long rd) {
+        int y = (int) (rd / 366) + 3761;
+        while (newYear(y + 1) <= rd) y++;
+        while (newYear(y) > rd) y--;
+        return y;
+    }
+
+    /** תאריך לועזי (חצות מקומי) מ-RD. */
+    static Calendar toCalendar(long rd) {
+        Calendar c = Calendar.getInstance();
+        c.clear();
+        c.set(1970, Calendar.JANUARY, 1);
+        c.add(Calendar.DAY_OF_MONTH, (int) (rd - fixedFromGregorian(1970, 1, 1)));
+        return c;
+    }
+
+    /** RD של התאריך הלועזי ביומן (לפי השדות המקומיים). */
+    static long rdOf(Calendar c) {
+        return fixedFromGregorian(c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH));
+    }
+
+    /** שם חודש (מספור מתשרי) בשנה הנתונה. */
+    static String monthName(int y, int m) {
+        return new HebDate(y, m, 1, isLeap(y)).monthName();
+    }
+
+    /** חודש ניסן לפי סדר מתשרי (7, או 8 בשנה מעוברת). */
+    static int nisan(int y) {
+        return isLeap(y) ? 8 : 7;
     }
 
     /** RD (ימים מ-1/1/1 גרגוריאני, יום 1) מתאריך גרגוריאני. */

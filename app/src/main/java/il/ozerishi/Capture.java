@@ -1,0 +1,357 @@
+package il.ozerishi;
+
+import android.content.Context;
+import android.graphics.SurfaceTexture;
+import android.media.MediaPlayer;
+import android.media.MediaRecorder;
+import android.media.MediaScannerConnection;
+import android.net.Uri;
+import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+
+/** צילום תמונה בלי מסך מצלמה (Camera הישן - עובד מ-4.4 ועד היום), הקלטה קולית והשמעה. */
+@SuppressWarnings("deprecation")
+final class Capture {
+    private Capture() { }
+
+    interface Done {
+        /** file = null בכישלון (ואז error מתאר). נקרא בתהליכון הראשי. */
+        void done(File file, String error);
+    }
+
+    private static final Handler main = new Handler(Looper.getMainLooper());
+
+    private static String stamp() {
+        return new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).format(new Date());
+    }
+
+    // ---------- תמונות ----------
+
+    /** תיקיית התמונות: DCIM/Ozer (מופיע בגלריה), ואם אין גישה - Ozer/photos. */
+    static File photoDir(Context c) {
+        File d = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM), "Ozer");
+        if ((d.isDirectory() || d.mkdirs()) && d.canWrite()) return d;
+        d = new File(Files.dataDir(c), "photos");
+        d.mkdirs();
+        return d;
+    }
+
+    static boolean hasCamera(boolean front) {
+        return cameraId(front) >= 0;
+    }
+
+    private static int cameraId(boolean front) {
+        int want = front ? android.hardware.Camera.CameraInfo.CAMERA_FACING_FRONT : android.hardware.Camera.CameraInfo.CAMERA_FACING_BACK;
+        android.hardware.Camera.CameraInfo info = new android.hardware.Camera.CameraInfo();
+        int n = android.hardware.Camera.getNumberOfCameras();
+        for (int i = 0; i < n; i++) {
+            android.hardware.Camera.getCameraInfo(i, info);
+            if (info.facing == want) return i;
+        }
+        return front ? -1 : (n > 0 ? 0 : -1);
+    }
+
+    private static boolean busy;
+
+    /** מצלם תמונה ושומר JPEG. לקרוא מהתהליכון הראשי. דורש הרשאת מצלמה. */
+    static void photo(final Context ctx, boolean front, final Done cb) {
+        if (busy) {
+            cb.done(null, "כבר מצלם...");
+            return;
+        }
+        final int id = cameraId(front);
+        if (id < 0) {
+            cb.done(null, front ? "אין מצלמה קדמית במכשיר." : "אין מצלמה במכשיר.");
+            return;
+        }
+        final android.hardware.Camera cam;
+        try {
+            cam = android.hardware.Camera.open(id);
+        } catch (Throwable t) {
+            cb.done(null, "המצלמה תפוסה או לא זמינה.");
+            return;
+        }
+        busy = true;
+        final SurfaceTexture st = new SurfaceTexture(10);
+        final boolean[] finished = {false};
+        final Runnable[] timeout = new Runnable[1];
+        final Done finish = new Done() {
+            @Override public void done(File f, String err) {
+                if (finished[0]) return;
+                finished[0] = true;
+                busy = false;
+                main.removeCallbacks(timeout[0]);
+                try {
+                    cam.stopPreview();
+                } catch (Throwable ignored) {
+                }
+                cam.release();
+                st.release();
+                if (f != null) MediaScannerConnection.scanFile(ctx, new String[]{f.getAbsolutePath()}, new String[]{"image/jpeg"}, null);
+                cb.done(f, err);
+            }
+        };
+        timeout[0] = new Runnable() {
+            @Override public void run() { finish.done(null, "הצילום לא הסתיים בזמן."); }
+        };
+        main.postDelayed(timeout[0], 15000);
+        try {
+            android.hardware.Camera.CameraInfo info = new android.hardware.Camera.CameraInfo();
+            android.hardware.Camera.getCameraInfo(id, info);
+            android.hardware.Camera.Parameters p = cam.getParameters();
+            // הגודל הגדול ביותר עד כ-5 מגה-פיקסל (זיכרון מוגבל במכשירים קטנים)
+            android.hardware.Camera.Size best = null;
+            for (android.hardware.Camera.Size s : p.getSupportedPictureSizes()) {
+                long px = (long) s.width * s.height;
+                if (px > 5200000) continue;
+                if (best == null || px > (long) best.width * best.height) best = s;
+            }
+            if (best != null) p.setPictureSize(best.width, best.height);
+            p.setRotation(info.orientation); // תמונה ישרה כשהטלפון מוחזק לאורך
+            p.setJpegQuality(90);
+            List<String> fm = p.getSupportedFocusModes();
+            final boolean af = fm != null && fm.contains(android.hardware.Camera.Parameters.FOCUS_MODE_AUTO);
+            if (af) p.setFocusMode(android.hardware.Camera.Parameters.FOCUS_MODE_AUTO);
+            List<String> flash = p.getSupportedFlashModes();
+            if (flash != null && flash.contains(android.hardware.Camera.Parameters.FLASH_MODE_AUTO)) {
+                p.setFlashMode(android.hardware.Camera.Parameters.FLASH_MODE_AUTO);
+            }
+            cam.setParameters(p);
+            cam.setPreviewTexture(st);
+            cam.startPreview();
+            final android.hardware.Camera.PictureCallback jpeg = new android.hardware.Camera.PictureCallback() {
+                @Override public void onPictureTaken(byte[] data, android.hardware.Camera c) {
+                    File f = new File(photoDir(ctx), "IMG_" + stamp() + ".jpg");
+                    try {
+                        FileOutputStream out = new FileOutputStream(f);
+                        try {
+                            out.write(data);
+                        } finally {
+                            out.close();
+                        }
+                        finish.done(f, null);
+                    } catch (Throwable t) {
+                        // אולי אין הרשאה ל-DCIM - ננסה את תיקיית העוזר
+                        File alt = new File(Files.dataDir(ctx), "photos");
+                        alt.mkdirs();
+                        File f2 = new File(alt, f.getName());
+                        try {
+                            FileOutputStream out = new FileOutputStream(f2);
+                            try {
+                                out.write(data);
+                            } finally {
+                                out.close();
+                            }
+                            finish.done(f2, null);
+                        } catch (Throwable t2) {
+                            finish.done(null, "לא הצלחתי לשמור את התמונה: " + t2.getMessage());
+                        }
+                    }
+                }
+            };
+            final Runnable shoot = new Runnable() {
+                @Override public void run() {
+                    try {
+                        cam.takePicture(null, null, jpeg);
+                    } catch (Throwable t) {
+                        finish.done(null, "הצילום נכשל.");
+                    }
+                }
+            };
+            // רגע לחשיפה ולאיזון לבן, ואז מיקוד (אם יש) וצילום
+            main.postDelayed(new Runnable() {
+                @Override public void run() {
+                    if (finished[0]) return;
+                    if (!af) {
+                        shoot.run();
+                        return;
+                    }
+                    try {
+                        cam.autoFocus(new android.hardware.Camera.AutoFocusCallback() {
+                            @Override public void onAutoFocus(boolean ok, android.hardware.Camera c) { shoot.run(); }
+                        });
+                    } catch (Throwable t) {
+                        shoot.run();
+                    }
+                }
+            }, 900);
+        } catch (Throwable t) {
+            Files.log("שגיאת מצלמה: " + t);
+            finish.done(null, "המצלמה לא נפתחה.");
+        }
+    }
+
+    static File lastPhoto(Context c) {
+        return newest(photoDir(c), ".jpg");
+    }
+
+    // ---------- הקלטה קולית ----------
+
+    private static MediaRecorder recorder;
+    private static File recording;
+    private static long recStart;
+
+    static File memoDir(Context c) {
+        File d = new File(Files.dataDir(c), "recordings");
+        d.mkdirs();
+        return d;
+    }
+
+    static boolean isRecording() {
+        return recorder != null;
+    }
+
+    /** מתחיל הקלטה (AAC בקובץ m4a). מחזיר null בהצלחה או הודעת שגיאה. */
+    static synchronized String startMemo(Context c) {
+        if (recorder != null) return null;
+        File f = new File(memoDir(c), "הקלטה_" + stamp() + ".m4a");
+        MediaRecorder r = new MediaRecorder();
+        try {
+            r.setAudioSource(MediaRecorder.AudioSource.MIC);
+            r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
+            r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
+            r.setAudioChannels(1);
+            r.setAudioSamplingRate(22050);
+            r.setAudioEncodingBitRate(48000);
+            r.setMaxDuration(60 * 60 * 1000);
+            r.setOutputFile(f.getAbsolutePath());
+            r.prepare();
+            r.start();
+        } catch (Throwable t) {
+            r.release();
+            f.delete();
+            Files.log("ההקלטה נכשלה: " + t);
+            return "לא הצלחתי להתחיל להקליט (אולי המיקרופון תפוס).";
+        }
+        recorder = r;
+        recording = f;
+        recStart = System.currentTimeMillis();
+        return null;
+    }
+
+    /** עוצר ומחזיר את הקובץ (או null אם לא הקליט). */
+    static synchronized File stopMemo() {
+        if (recorder == null) return null;
+        File f = recording;
+        try {
+            recorder.stop();
+        } catch (Throwable t) {
+            // הקלטה קצרה מדי - או שכבר נעצרה לבד בסוף הזמן המרבי (ואז הקובץ תקין)
+            if (f != null && f.length() < 2000) {
+                f.delete();
+                f = null;
+            }
+        }
+        recorder.release();
+        recorder = null;
+        recording = null;
+        return f;
+    }
+
+    static long recordingSeconds() {
+        return recorder == null ? 0 : (System.currentTimeMillis() - recStart) / 1000;
+    }
+
+    static File lastMemo(Context c) {
+        return newest(memoDir(c), ".m4a");
+    }
+
+    static List<File> memos(Context c, int max) {
+        File[] all = memoDir(c).listFiles();
+        List<File> out = new ArrayList<>();
+        if (all == null) return out;
+        Arrays.sort(all, new Comparator<File>() {
+            @Override public int compare(File a, File b) { return Long.compare(b.lastModified(), a.lastModified()); }
+        });
+        for (File f : all) {
+            if (f.getName().endsWith(".m4a")) out.add(f);
+            if (out.size() >= max) break;
+        }
+        return out;
+    }
+
+    private static File newest(File dir, String ext) {
+        File[] all = dir.listFiles();
+        File best = null;
+        if (all == null) return null;
+        for (File f : all) {
+            if (!f.getName().toLowerCase(Locale.ROOT).endsWith(ext)) continue;
+            if (best == null || f.lastModified() > best.lastModified()) best = f;
+        }
+        return best;
+    }
+
+    // ---------- השמעה ----------
+
+    private static MediaPlayer player;
+
+    /** מחזיר משך בשניות, או -1 בכישלון. */
+    static synchronized int play(File f, final Runnable onEnd) {
+        stopPlay();
+        MediaPlayer p = new MediaPlayer();
+        try {
+            p.setDataSource(f.getAbsolutePath());
+            p.prepare();
+            p.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
+                @Override public void onCompletion(MediaPlayer mp) {
+                    stopPlay();
+                    if (onEnd != null) onEnd.run();
+                }
+            });
+            p.start();
+            player = p;
+            return p.getDuration() / 1000;
+        } catch (Throwable t) {
+            p.release();
+            return -1;
+        }
+    }
+
+    static boolean isPlaying() {
+        return player != null;
+    }
+
+    static synchronized void stopPlay() {
+        if (player == null) return;
+        try {
+            player.stop();
+        } catch (Throwable ignored) {
+        }
+        player.release();
+        player = null;
+    }
+
+    /** "3 דקות ו-12 שניות" */
+    static String duration(long sec) {
+        if (sec < 60) return sec + " שניות";
+        long m = sec / 60, s = sec % 60;
+        return (m == 1 ? "דקה" : m + " דקות") + (s > 0 ? " ו-" + s + " שניות" : "");
+    }
+
+    /** כתובת content:// לצפייה/שיתוף (סורק את הקובץ אם צריך). נקרא ב-cb בתהליכון הראשי. */
+    interface OnUri {
+        void uri(Uri u);
+    }
+
+    static void contentUri(Context c, File f, String mime, final OnUri cb) {
+        MediaScannerConnection.scanFile(c, new String[]{f.getAbsolutePath()}, new String[]{mime},
+                new MediaScannerConnection.OnScanCompletedListener() {
+                    @Override public void onScanCompleted(String path, final Uri uri) {
+                        main.post(new Runnable() {
+                            @Override public void run() { cb.uri(uri); }
+                        });
+                    }
+                });
+    }
+}

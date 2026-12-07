@@ -80,6 +80,11 @@ final class HebNum {
 
     /** מזהה "בעוד ..." או "(מחר) בשעה ..." . now = הזמן הנוכחי. null אם לא נמצא זמן. */
     static When parseWhen(String text, Calendar now) {
+        return parseWhen(text, now, false);
+    }
+
+    /** glued = לקבל "בשש" גם בלי "מחר"/חלק יום (בשעון מעורר ברור שזו שעה). */
+    static When parseWhen(String text, Calendar now, boolean glued) {
         String[] w = text.trim().split("\\s+");
         for (int i = 0; i < w.length; i++) {
             if (w[i].equals("בעוד") || w[i].equals("עוד")) {
@@ -102,6 +107,17 @@ final class HebNum {
             }
             if (j >= w.length) continue;
             String word = w[j];
+            // "בשמונה", "בשבע וחצי" - ב' צמודה למספר. רק עם "מחר", חלק יום או חצי/רבע,
+            // כדי לא לתפוס מילים אחרות שמתחילות בב'. מפרידים את הב' ומנתחים שוב.
+            if (word.length() > 2 && word.startsWith("ב") && !word.equals("בשעה")
+                    && parse(new String[]{word.substring(1)}, 0) != null) {
+                String nx = j + 1 < w.length ? w[j + 1] : "";
+                if (glued || tomorrow || dayPart(w, j + 1) != 0 || nx.equals("וחצי") || nx.equals("ורבע") || nx.equals("אחרי")) {
+                    String[] w2 = w.clone();
+                    w2[j] = "ב " + word.substring(1);
+                    return parseWhen(join(w2, -1, -1), now, false);
+                }
+            }
             int hour = -1, minute = 0, end;
             Matcher m = CLOCK.matcher(word);
             if ((word.equals("בשעה") || word.equals("שעה") || word.equals("ב")) && j + 1 < w.length) {

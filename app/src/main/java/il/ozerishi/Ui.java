@@ -366,10 +366,43 @@ final class Ui {
         });
         FrameLayout wrap = new FrameLayout(ctx);
         wrap.setPadding(dp(16), dp(4), dp(16), dp(4));
-        wrap.addView(ok, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.START));
+        wrap.addView(ok, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END));
         inner.addView(wrap);
         d.show();
         ok.requestFocus();
+        return d;
+    }
+
+    interface OnText {
+        void onText(String text);
+    }
+
+    /** שדה טקסט עם כפתור שמירה. */
+    Dialog input(String title, String value, final OnText cb) {
+        LinearLayout inner = column();
+        final android.widget.EditText e = new android.widget.EditText(ctx);
+        e.setText(value);
+        e.setSingleLine(true);
+        e.setTextColor(onSurface);
+        e.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        if (value != null) e.setSelection(value.length());
+        LinearLayout.LayoutParams elp = lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        elp.setMargins(dp(16), 0, dp(16), dp(8));
+        inner.addView(e, elp);
+        final Dialog d = base(title, inner);
+        TextView ok = filled("שמירה");
+        ok.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                d.dismiss();
+                cb.onText(e.getText().toString().trim());
+            }
+        });
+        FrameLayout wrap = new FrameLayout(ctx);
+        wrap.setPadding(dp(16), dp(4), dp(16), dp(4));
+        wrap.addView(ok, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END));
+        inner.addView(wrap);
+        d.show();
+        e.requestFocus();
         return d;
     }
 }

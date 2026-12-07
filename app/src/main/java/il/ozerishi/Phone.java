@@ -1,0 +1,338 @@
+package il.ozerishi;
+
+import android.bluetooth.BluetoothAdapter;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.database.Cursor;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
+import android.net.Uri;
+import android.net.wifi.WifiManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.os.Looper;
+import android.os.StatFs;
+import android.provider.CallLog;
+import android.provider.ContactsContract;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/** מידע ופעולות מהטלפון: יומן שיחות, הודעות נכנסות, אפליקציות, WiFi/בלוטות', אחסון ומיקום. */
+final class Phone {
+    private Phone() { }
+
+    // ---------- יומן שיחות ----------
+
+    static final class Call {
+        final String number, name;
+        final long time;
+        final int type;
+
+        Call(String number, String name, long time, int type) {
+            this.number = number;
+            this.name = name;
+            this.time = time;
+            this.type = type;
+        }
+
+        String who() { return name != null && name.length() > 0 ? name : number; }
+
+        String typeName() {
+            switch (type) {
+                case CallLog.Calls.MISSED_TYPE: return "לא נענתה";
+                case CallLog.Calls.OUTGOING_TYPE: return "יוצאת";
+                default: return "נכנסת";
+            }
+        }
+    }
+
+    /** השיחות האחרונות (החדשה קודם). missedOnly = רק שלא נענו. זורק SecurityException בלי הרשאה. */
+    static List<Call> calls(Context c, boolean missedOnly, boolean incomingOnly, int max) {
+        List<Call> out = new ArrayList<>();
+        String sel = missedOnly ? CallLog.Calls.TYPE + "=" + CallLog.Calls.MISSED_TYPE
+                : incomingOnly ? CallLog.Calls.TYPE + " IN (" + CallLog.Calls.MISSED_TYPE + "," + CallLog.Calls.INCOMING_TYPE + ")" : null;
+        Cursor cur = c.getContentResolver().query(CallLog.Calls.CONTENT_URI,
+                new String[]{CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME, CallLog.Calls.DATE, CallLog.Calls.TYPE},
+                sel, null, CallLog.Calls.DATE + " DESC");
+        if (cur == null) return out;
+        try {
+            while (cur.moveToNext() && out.size() < max) {
+                String num = cur.getString(0);
+                if (num == null || num.length() == 0) num = "מספר חסוי";
+                out.add(new Call(num, cur.getString(1), cur.getLong(2), cur.getInt(3)));
+            }
+        } finally {
+            cur.close();
+        }
+        return out;
+    }
+
+    // ---------- הודעות נכנסות ----------
+
+    static final class Sms {
+        final String number, name, body;
+        final long time;
+        final boolean read;
+
+        Sms(String number, String name, String body, long time, boolean read) {
+            this.number = number;
+            this.name = name;
+            this.body = body;
+            this.time = time;
+            this.read = read;
+        }
+
+        String who() { return name != null ? name : number; }
+    }
+
+    /** הודעות מתיבת הדואר הנכנס (החדשה קודם). from = סינון לפי שם/מספר (או null). */
+    static List<Sms> inbox(Context c, boolean unreadOnly, String from, int max) {
+        List<Sms> out = new ArrayList<>();
+        Cursor cur = c.getContentResolver().query(Uri.parse("content://sms/inbox"),
+                new String[]{"address", "body", "date", "read"}, unreadOnly ? "read=0" : null, null, "date DESC");
+        if (cur == null) return out;
+        try {
+            int scanned = 0;
+            java.util.Map<String, String> names = new java.util.HashMap<>();
+            String f = from != null ? Contacts.norm(from) : null;
+            while (cur.moveToNext() && out.size() < max && scanned < 300) {
+                scanned++;
+                String num = cur.getString(0);
+                String name;
+                if (names.containsKey(num)) name = names.get(num);
+                else {
+                    name = contactName(c, num);
+                    names.put(num, name);
+                }
+                if (from != null) {
+                    boolean match = (name != null && Contacts.score(Contacts.norm(name), f) > 0)
+                            || (num != null && num.replaceAll("\\D", "").endsWith(from.replaceAll("\\D", "")) && from.matches(".*\\d{4,}.*"));
+                    if (!match) continue;
+                }
+                out.add(new Sms(num, name, cur.getString(1), cur.getLong(2), cur.getInt(3) != 0));
+            }
+        } finally {
+            cur.close();
+        }
+        return out;
+    }
+
+    /** שם איש הקשר לפי מספר, או null (גם כשאין הרשאה). */
+    static String contactName(Context c, String number) {
+        if (number == null || number.length() == 0) return null;
+        try {
+            Cursor cur = c.getContentResolver().query(
+                    Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number)),
+                    new String[]{ContactsContract.PhoneLookup.DISPLAY_NAME}, null, null, null);
+            if (cur == null) return null;
+            try {
+                return cur.moveToFirst() ? cur.getString(0) : null;
+            } finally {
+                cur.close();
+            }
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    // ---------- אפליקציות ----------
+
+    static final class App {
+        final String label, pkg, cls;
+
+        App(String label, String pkg, String cls) {
+            this.label = label;
+            this.pkg = pkg;
+            this.cls = cls;
+        }
+
+        Intent intent() {
+            return new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                    .setClassName(pkg, cls).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        }
+    }
+
+    /** כינויים בעברית -> מילים שמופיעות בשם האנגלי או בשם החבילה. */
+    private static final String[][] ALIASES = {
+            {"מצלמה", "camera"}, {"גלריה", "gallery"}, {"תמונות", "gallery"}, {"מחשבון", "calculator"},
+            {"שעון", "clock"}, {"שעון מעורר", "clock"}, {"הגדרות", "settings"}, {"לוח שנה", "calendar"}, {"יומן", "calendar"},
+            {"אנשי קשר", "contacts"}, {"הודעות", "messag"}, {"מסרונים", "mms"}, {"טלפון", "dialer"}, {"חייגן", "dialer"},
+            {"רדיו", "radio"}, {"מוזיקה", "music"}, {"נגן", "music"}, {"קבצים", "file"}, {"מנהל קבצים", "file"},
+            {"ווטסאפ", "whatsapp"}, {"וואטסאפ", "whatsapp"}, {"ויז", "waze"}, {"מפות", "maps"}, {"דפדפן", "browser"},
+            {"מקליט", "recorder"}, {"רשמקול", "recorder"}, {"פנס", "flashlight"}, {"מצפן", "compass"}, {"מזג אוויר", "weather"},
+            {"הקלטות", "recorder"}, {"וידאו", "video"}, {"פתקים", "notes"}, {"מקלדת", "keyboard"}};
+
+    static List<App> apps(Context c) {
+        List<App> out = new ArrayList<>();
+        PackageManager pm = c.getPackageManager();
+        Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+        for (ResolveInfo r : pm.queryIntentActivities(i, 0)) {
+            CharSequence l = r.loadLabel(pm);
+            out.add(new App(l == null ? r.activityInfo.packageName : l.toString(), r.activityInfo.packageName, r.activityInfo.name));
+        }
+        return out;
+    }
+
+    /** האפליקציה שהכי מתאימה לשם שנאמר, או null. */
+    static App findApp(Context c, String query) {
+        String q = Contacts.norm(query.replaceFirst("^(את |אפליקציית |האפליקציה |אפליקציה |יישום )", ""));
+        if (q.length() == 0) return null;
+        String alias = null;
+        for (String[] a : ALIASES) {
+            String k = Contacts.norm(a[0]);
+            if (q.equals(k) || q.equals("ה" + k)) alias = a[1];
+        }
+        App best = null;
+        int bestScore = 0;
+        for (App a : apps(c)) {
+            if (a.pkg.equals(c.getPackageName())) continue;
+            String label = Contacts.norm(a.label).toLowerCase(Locale.ROOT);
+            if (label.length() < 2) continue;
+            String pkg = a.pkg.toLowerCase(Locale.ROOT);
+            int s = 0;
+            if (label.equals(q)) s = 100;
+            else if (label.startsWith(q) || q.startsWith(label)) s = 80;
+            else if (label.contains(q)) s = 60;
+            else if (alias != null && (label.contains(alias) || pkg.contains(alias))) s = 50;
+            else if (q.length() >= 3 && Contacts.editDistance(label, q) <= 1) s = 40;
+            else if (q.matches("[a-z0-9 ]+") && pkg.contains(q.replace(" ", ""))) s = 30;
+            if (s > bestScore) {
+                best = a;
+                bestScore = s;
+            }
+        }
+        return best;
+    }
+
+    // ---------- WiFi ובלוטות' ----------
+
+    /** null בהצלחה; "settings" אם צריך לפתוח הגדרות (אנדרואיד חדש); אחרת הודעת שגיאה. */
+    @SuppressWarnings("deprecation")
+    static String wifi(Context c, boolean on) {
+        if (Build.VERSION.SDK_INT >= 29) return "settings";
+        try {
+            WifiManager wm = (WifiManager) c.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            if (wm == null) return "אין WiFi במכשיר.";
+            return wm.setWifiEnabled(on) ? null : "settings";
+        } catch (Throwable t) {
+            return "settings";
+        }
+    }
+
+    @SuppressWarnings({"deprecation", "MissingPermission"})
+    static String bluetooth(boolean on) {
+        BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
+        if (a == null) return "אין בלוטות' במכשיר.";
+        if (Build.VERSION.SDK_INT >= 31) return "settings";
+        try {
+            boolean ok = on ? a.enable() : a.disable();
+            return ok ? null : "settings";
+        } catch (Throwable t) {
+            return "settings";
+        }
+    }
+
+    // ---------- אחסון ----------
+
+    /** [פנוי, סה"כ] בבתים של האחסון הראשי (הזיכרון הפנימי לקבצים). */
+    static long[] storage() {
+        StatFs s = new StatFs(Environment.getExternalStorageDirectory().getPath());
+        return new long[]{s.getAvailableBytes(), s.getTotalBytes()};
+    }
+
+    static String size(long bytes) {
+        double gb = bytes / (1024.0 * 1024 * 1024);
+        if (gb >= 1) return String.format(Locale.ROOT, "%.1f GB", gb);
+        return (bytes / (1024 * 1024)) + " MB";
+    }
+
+    // ---------- מיקום ----------
+
+    /** המיקום האחרון שידוע למכשיר (החדש מבין הספקים), או null. */
+    @SuppressWarnings("MissingPermission")
+    static Location lastLocation(Context c) {
+        LocationManager lm = (LocationManager) c.getSystemService(Context.LOCATION_SERVICE);
+        if (lm == null) return null;
+        Location best = null;
+        for (String p : new String[]{LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER}) {
+            try {
+                Location l = lm.getLastKnownLocation(p);
+                if (l != null && (best == null || l.getTime() > best.getTime())) best = l;
+            } catch (Throwable ignored) {
+            }
+        }
+        return best;
+    }
+
+    interface OnLocation {
+        /** l = null אם לא נמצא בזמן. נקרא בתהליכון הראשי. */
+        void done(Location l);
+    }
+
+    /** מבקש מיקום חדש מה-GPS (עד 90 שניות). זורק SecurityException בלי הרשאה. */
+    @SuppressWarnings({"deprecation", "MissingPermission"})
+    static void requestLocation(Context c, final OnLocation cb) {
+        final LocationManager lm = (LocationManager) c.getSystemService(Context.LOCATION_SERVICE);
+        if (lm == null || !lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+            cb.done(null);
+            return;
+        }
+        final android.os.Handler h = new android.os.Handler(Looper.getMainLooper());
+        final boolean[] finished = {false};
+        final LocationListener l = new LocationListener() {
+            @Override public void onLocationChanged(Location loc) {
+                if (finished[0]) return;
+                finished[0] = true;
+                lm.removeUpdates(this);
+                cb.done(loc);
+            }
+            @Override public void onStatusChanged(String p, int s, Bundle b) { }
+            @Override public void onProviderEnabled(String p) { }
+            @Override public void onProviderDisabled(String p) { }
+        };
+        h.post(new Runnable() {
+            @Override public void run() {
+                try {
+                    lm.requestSingleUpdate(LocationManager.GPS_PROVIDER, l, Looper.getMainLooper());
+                } catch (Throwable t) {
+                    finished[0] = true;
+                    cb.done(null);
+                }
+            }
+        });
+        h.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (finished[0]) return;
+                finished[0] = true;
+                lm.removeUpdates(l);
+                cb.done(null);
+            }
+        }, 90000);
+    }
+
+    static boolean gpsEnabled(Context c) {
+        LocationManager lm = (LocationManager) c.getSystemService(Context.LOCATION_SERVICE);
+        return lm != null && lm.isProviderEnabled(LocationManager.GPS_PROVIDER);
+    }
+
+    /** העיר הקרובה ברשימת זמני היום: [אינדקס, מרחק בק"מ]. */
+    static double[] nearestCity(double lat, double lon) {
+        int best = 0;
+        double bestD = Double.MAX_VALUE;
+        for (int i = 0; i < Zmanim.CITIES.length; i++) {
+            float[] r = new float[1];
+            Location.distanceBetween(lat, lon, Zmanim.CITIES[i].lat, Zmanim.CITIES[i].lon, r);
+            if (r[0] < bestD) {
+                bestD = r[0];
+                best = i;
+            }
+        }
+        return new double[]{best, bestD / 1000.0};
+    }
+}

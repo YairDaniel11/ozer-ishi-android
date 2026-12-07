@@ -88,6 +88,79 @@ public class SettingsActivity extends Activity {
             @Override public void set(boolean v) { Prefs.setListenOnOpen(SettingsActivity.this, v); }
         });
 
+        list.addView(ui.section("שיחה"));
+        choiceRow("בכל פתיחה", Prefs.OPEN_NAMES, Prefs.openMode(this), new Ui.OnChoose() {
+            @Override public void onChoose(int i) { Prefs.setOpenMode(SettingsActivity.this, i); render(); }
+        });
+        toggleRow("חיוג מיד כשנמצא איש קשר אחד (בלי אישור)", Prefs.autoCall(this), new Toggle() {
+            @Override public void set(boolean v) { Prefs.setAutoCall(SettingsActivity.this, v); }
+        });
+
+        list.addView(ui.section("זמני היום"));
+        choiceRow("עיר", Zmanim.cityNames(), Prefs.city(this), new Ui.OnChoose() {
+            @Override public void onChoose(int i) { Prefs.setCity(SettingsActivity.this, i); render(); }
+        });
+        choiceRow("הדלקת נרות לפני השקיעה", Zmanim.CANDLE_NAMES, Prefs.candles(this), new Ui.OnChoose() {
+            @Override public void onChoose(int i) { Prefs.setCandles(SettingsActivity.this, i); render(); }
+        });
+
+        list.addView(ui.section("מציאת הטלפון"));
+        toggleRow("צלצול חזק כשאותו מספר מתקשר 3 פעמים תוך 5 דקות (גם במצב שקט)", Prefs.findCalls(this), new Toggle() {
+            @Override public void set(boolean v) {
+                Prefs.setFindCalls(SettingsActivity.this, v);
+                if (v) ask(android.Manifest.permission.READ_PHONE_STATE, android.Manifest.permission.READ_CALL_LOG);
+            }
+        });
+        toggleRow("צלצול חזק כשמגיע SMS עם מילת הקוד", Prefs.findSms(this), new Toggle() {
+            @Override public void set(boolean v) {
+                Prefs.setFindSms(SettingsActivity.this, v);
+                if (v) ask(android.Manifest.permission.RECEIVE_SMS);
+            }
+        });
+        if (Prefs.findSms(this)) {
+            row("מילת הקוד", Prefs.findCode(this), new Runnable() {
+                @Override public void run() {
+                    ui.input("מילת הקוד (לפחות 3 תווים)", Prefs.findCode(SettingsActivity.this), new Ui.OnText() {
+                        @Override public void onText(String s) {
+                            if (Guard.normCode(s).length() >= 3) Prefs.setFindCode(SettingsActivity.this, s);
+                            render();
+                        }
+                    });
+                }
+            });
+            toggleRow("לשלוח בחזרה את המיקום ב-SMS", Prefs.findLocation(this), new Toggle() {
+                @Override public void set(boolean v) {
+                    Prefs.setFindLocation(SettingsActivity.this, v);
+                    if (v) ask(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.SEND_SMS);
+                }
+            });
+        }
+
+        list.addView(ui.section("מצב לילה"));
+        toggleRow("השתקה אוטומטית בלילה", Prefs.night(this), new Toggle() {
+            @Override public void set(boolean v) {
+                Prefs.setNight(SettingsActivity.this, v);
+                Guard.applyNight(SettingsActivity.this);
+                if (v && Build.VERSION.SDK_INT >= 24) {
+                    android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                    if (nm != null && !nm.isNotificationPolicyAccessGranted()) {
+                        try {
+                            startActivity(new Intent("android.settings.NOTIFICATION_POLICY_ACCESS_SETTINGS"));
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                }
+            }
+        });
+        if (Prefs.night(this)) {
+            choiceRow("מ-", Prefs.timeNames(Prefs.NIGHT_FROM), Prefs.nightFrom(this), new Ui.OnChoose() {
+                @Override public void onChoose(int i) { Prefs.setNightFrom(SettingsActivity.this, i); Guard.applyNight(SettingsActivity.this); render(); }
+            });
+            choiceRow("עד", Prefs.timeNames(Prefs.NIGHT_TO), Prefs.nightTo(this), new Ui.OnChoose() {
+                @Override public void onChoose(int i) { Prefs.setNightTo(SettingsActivity.this, i); Guard.applyNight(SettingsActivity.this); render(); }
+            });
+        }
+
         list.addView(ui.section("אנציקלופדיה"));
         final Wiki wiki = Core.get(this).assistant.wiki();
         final LinearLayout zimRow = row("קבצי ZIM", "מחפש קבצים...", new Runnable() {
@@ -255,6 +328,14 @@ public class SettingsActivity extends Activity {
         }
     }
 
+    /** מבקש הרשאות שעוד לא ניתנו (אנדרואיד 6+). */
+    private void ask(String... perms) {
+        if (Build.VERSION.SDK_INT < 23) return;
+        java.util.ArrayList<String> want = new java.util.ArrayList<>();
+        for (String p : perms) if (checkSelfPermission(p) != android.content.pm.PackageManager.PERMISSION_GRANTED) want.add(p);
+        if (!want.isEmpty()) requestPermissions(want.toArray(new String[0]), 5);
+    }
+
     private void shareLog() {
         File f = Files.logFile();
         String text = "";
@@ -282,7 +363,7 @@ public class SettingsActivity extends Activity {
     private String versionName() {
         try {
             android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
-            return "גרסה " + pi.versionName + " (" + pi.versionCode + ")";
+            return "גרסה " + pi.versionName + ", בנייה " + pi.versionCode;
         } catch (Exception e) {
             return "";
         }
