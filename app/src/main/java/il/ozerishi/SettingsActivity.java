@@ -528,6 +528,7 @@ public class SettingsActivity extends Activity {
                 + "קרדיטים:\n"
                 + "• מודל ההכתבה: ivrit.ai - zipformer2-66m-streaming-he, ברישיון CC-BY-4.0.\n"
                 + "• ONNX Runtime (Microsoft) - רישיון MIT.\n"
+                + "• סדר הרמב\"ם היומי ושמות ההלכות: hebcal (@hebcal/learning) - רישיון BSD-2.\n"
                 + "• פענוח ZIM: zstd-jni (BSD), aircompressor (Apache 2.0), XZ for Java (רשות הציבור).\n"
                 + "• ההקראה נעשית במנוע ההקראה המותקן במכשיר.";
     }

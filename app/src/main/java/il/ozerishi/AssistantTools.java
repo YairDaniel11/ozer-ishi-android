@@ -232,9 +232,9 @@ abstract class AssistantTools extends AssistantPhone {
         if (t.matches(".*(הדף היומי|דף יומי|דף היומי|הדף של היום|איזה דף היום|איזה דף לומדים).*")) {
             return dafYomi(t.contains("מחר") ? 1 : t.contains("אתמול") ? -1 : 0);
         }
-        if (t.matches(".*(רמב\"ם|רמבם) (יומי|היומי|להיום|של היום).*")) {
-            return new Reply("רמב\"ם יומי עוד לא נתמך: את סדר הפרקים המדויק לא מחשבים כאן בלי לוח מאומת. "
-                    + "אפשר לשאול \"מה הדף היומי\".").act(Action.Kind.ASK, "הדף היומי", "מה הדף היומי");
+        if (t.matches(".*(רמב\"ם|רמבם|הרמב\"ם|הרמבם)( ה)? ?(יומי|היומי|להיום|של היום|של מחר|למחר).*")
+                || t.matches(".*(פרק|פרקי|שלושה פרקים|3 פרקים|פרק אחד) (ה)?(רמב\"ם|רמבם).*")) {
+            return rambamYomi(t.contains("מחר") ? 1 : t.contains("אתמול") ? -1 : 0);
         }
         Reply d = dates(t);
         if (d != null) return d;
@@ -301,6 +301,8 @@ abstract class AssistantTools extends AssistantPhone {
         }
         int[] daf = DafYomi.of(today);
         if (daf != null) sb.append("\nהדף היומי: ").append(DafYomi.text(daf));
+        String[][] ramb = RambamYomi.three(Calendar.getInstance());
+        if (ramb != null) sb.append("\nרמב\"ם (3 פרקים): ").append(RambamYomi.joinThree(ramb));
         // זמני היום
         Zmanim.City city = city();
         int[] z = Zmanim.of(now, city);
@@ -362,6 +364,22 @@ abstract class AssistantTools extends AssistantPhone {
         r.speech = "הדף היומי " + when + ": מסכת " + DafYomi.NAMES[d[0]] + ", דף " + d[1];
         if (offset != 1) r.act(Action.Kind.ASK, "הדף של מחר", "מה הדף היומי מחר");
         r.act(Action.Kind.COPY, "העתק", DafYomi.text(d));
+        return r;
+    }
+
+    Reply rambamYomi(int offset) {
+        Calendar c = Calendar.getInstance();
+        c.add(Calendar.DAY_OF_MONTH, offset);
+        String[] one = RambamYomi.one(c);
+        String[][] three = RambamYomi.three(c);
+        if (one == null || three == null) return fail("לא הצלחתי לחשב את הרמב\"ם היומי.");
+        String when = offset == 0 ? "היום" : offset == 1 ? "מחר" : "אתמול";
+        String threeText = RambamYomi.joinThree(three);
+        Reply r = new Reply("שלושה פרקים: " + threeText + "\nפרק אחד: " + one[0] + " " + one[1]);
+        r.title = "הרמב\"ם היומי " + when;
+        r.speech = "הרמב\"ם היומי " + when + ". שלושה פרקים: " + threeText + ". פרק אחד: " + one[0] + " פרק " + one[1] + ".";
+        if (offset != 1) r.act(Action.Kind.ASK, "של מחר", "מה הרמב\"ם היומי מחר");
+        r.act(Action.Kind.COPY, "העתק", r.text);
         return r;
     }
 
