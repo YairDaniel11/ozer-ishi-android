@@ -32,7 +32,8 @@ abstract class AssistantCommands extends AssistantTools {
     static final Pattern DEL_CMD = Pattern.compile("^(מחק|תמחק|מחקי|תמחקי|בטל|תבטל|הסר|תסיר)( את)? (ה)?פקודה (.+)$");
     static final Pattern DEL_NAME = Pattern.compile("^(מחק|תמחק|מחקי|תמחקי|הסר|תסיר)( את)? (ה)?שם (.+)$");
     static final Pattern MACRO_RUN = Pattern.compile("^(הפעל|תפעיל|הפעילי|תפעילי|הרץ|תריץ|הריצי|תריצי)( לי)?( את)? (ה)?מאקרו (.+)$");
-    static final Pattern MACRO_BARE = Pattern.compile("^(ה)?מאקרו (.+)$");
+    /** "מאקרו לילה" בלי פועל: רק עד שלוש מילים, ולא "המאקרו לא עובד" / "מאקרו לא...". */
+    static final Pattern MACRO_BARE = Pattern.compile("^מאקרו (?!לא(?: |$))(\\S+(?: \\S+){0,2})$");
 
     @Override
     boolean wantsListen() {
@@ -45,6 +46,15 @@ abstract class AssistantCommands extends AssistantTools {
 
     List<String> commandNames() {
         return Commands.allNames(commandList());
+    }
+
+    /** הפקודות שאפשר להפעיל עכשיו: בלי אלה שכבר רצות (בקשה של פקודה שמזכירה את שמה - לכללים הרגילים). */
+    List<Commands.Cmd> usableCommands() {
+        List<Commands.Cmd> all = commandList();
+        if (runningCmds.isEmpty()) return all;
+        List<Commands.Cmd> l = new java.util.ArrayList<>();
+        for (Commands.Cmd c : all) if (!runningCmds.contains(c.id)) l.add(c);
+        return l;
     }
 
     Intent settingsIntent() {
@@ -74,7 +84,11 @@ abstract class AssistantCommands extends AssistantTools {
         if (System.currentTimeMillis() - namingAt > NAMING_MS) return null;
         if (t.matches("^(ביטול|בטל|תבטל|עזוב|תעזוב|לא משנה|לא|אל תשמור|בטל את זה)$")) return new Reply("בסדר, לא נשמר שם.");
         String name = unquote(t.replaceFirst("^(השם (הוא|יהיה|שלה|שלו)|תקרא לזה|קרא לזה|תקרא לה|תקרא לו|תקראי לה|תקראי לו|בשם)\\s+", ""));
-        if (Commands.reserved(name)) return null; // "עזרה", "מה השעה" - בקשה רגילה, לא שם
+        // "עזרה", "מה השעה", "עזרה דחופה", שאלה או משפט ארוך - בקשה רגילה, לא שם
+        if (Commands.reserved(name) || Commands.key(name).split(" ").length > 4
+                || name.matches("^(מה|מי|איך|כמה|מתי|איפה|למה|לאן|מאיפה|האם|תזכיר|הזכר|תתקשר|התקשר|חייג|תחייג|שלח|תשלח|רשום|תרשום)( .*)?$")) {
+            return null;
+        }
         List<Commands.Cmd> all = commandList();
         Commands.Cmd c = Commands.byId(all, id);
         if (c == null) return fail("הפקודה כבר לא קיימת.");
@@ -88,11 +102,28 @@ abstract class AssistantCommands extends AssistantTools {
             return r;
         }
         Commands.addName(ctx, id, name);
-        Reply r = new Reply("מעכשיו, כשתגיד \"" + name + "\" - " + c.action() + ".");
+        undoName = Commands.clean(name);
+        undoNameAt = System.currentTimeMillis();
+        Reply r = new Reply("מעכשיו, כשתגיד \"" + name + "\" - " + c.action() + ".\n(טעות? \"ביטול\" מוחק את השם.)");
         r.title = "השם נשמר";
         r.speech = "השם נשמר. מעכשיו כשתגיד " + name + ", " + c.action() + ".";
         r.act(Action.Kind.ASK, "נסה עכשיו", name);
         r.act(Action.Kind.ASK, "עוד שם", "הוסף שם לפקודה " + name);
+        r.act(Action.Kind.ASK, "ביטול", "ביטול");
+        return r;
+    }
+
+    /** המשפט שאחרי שמירת שם: "ביטול" מוחק את השם ששמרנו. null = כל משפט אחר (ואז אי אפשר כבר לבטל). */
+    Reply undoStep(String t) {
+        String n = undoName;
+        undoName = null;
+        if (n == null || System.currentTimeMillis() - undoNameAt > NAMING_MS) return null;
+        if (!t.matches("^(ביטול|בטל|תבטל|בטל את זה|תבטל את זה|בטל את השם|תבטל את השם|טעות|זו טעות|לא נכון)$")) return null;
+        Commands.Cmd c = Commands.removeName(ctx, n);
+        if (c == null) return null;
+        Reply r = new Reply("השם \"" + n + "\" נמחק." + (c.names.isEmpty() ? "" : " נשארו: " + join(c.names, ", ") + "."));
+        r.speech = "השם " + n + " נמחק.";
+        r.act(Action.Kind.ASK, "שם אחר", Commands.nameRequest(commandList(), c));
         return r;
     }
 
@@ -126,20 +157,23 @@ abstract class AssistantCommands extends AssistantTools {
             Reply r = deleteName(m.group(4));
             if (r != null) return r;
         }
-        List<Commands.Cmd> all = commandList();
+        List<Commands.Cmd> all = usableCommands();
         if (!all.isEmpty()) {
             Commands.Match hit = Commands.find(all, t, false);
             if (hit != null) return run(hit.cmd, hit.rest);
         }
         // מאקרו לפי שמו במאקרו דרואיד, גם בלי פקודה שהוגדרה כאן
         if ((m = MACRO_RUN.matcher(t)).find()) return macro(m.group(5).trim(), "", null, false);
-        if ((m = MACRO_BARE.matcher(t)).find() && MacroDroid.installed(ctx)) return macro(m.group(2).trim(), "", null, false);
+        if ((m = MACRO_BARE.matcher(t)).find() && MacroDroid.installed(ctx)) return macro(m.group(1).trim(), "", null, false);
         return null;
     }
 
-    /** בסוף, כשאף כלל לא הבין: שם של פקודה עם שגיאה של אות אחת (הכתבה לא מדויקת). */
+    /**
+     * אחרי כל הכללים ולפני ניחוש ערך מהמשפט כולו ("מה זה X" כבר טופל): שם של פקודה עם שגיאה של אות אחת
+     * (הכתבה לא מדויקת). שם שלך קרוב יותר לכוונה מערך באנציקלופדיה שרק דומה לו.
+     */
     Reply fuzzyCommand(String t) {
-        List<Commands.Cmd> all = commandList();
+        List<Commands.Cmd> all = usableCommands();
         if (all.isEmpty()) return null;
         Commands.Match hit = Commands.find(all, t, true);
         if (hit == null) return null;
@@ -199,15 +233,17 @@ abstract class AssistantCommands extends AssistantTools {
 
     /** בקשה לעוזר בשם אחר. המילים שאחרי השם (אם מותר) מצטרפות בסוף הבקשה. */
     Reply runRequest(Commands.Cmd c, String rest) {
-        if (commandDepth >= 3) {
+        if (commandDepth >= 3 || runningCmds.contains(c.id)) {
             return fail("הפקודה \"" + c.name() + "\" מפעילה פקודות בלולאה. אפשר לתקן בהגדרות > פקודות שלי.");
         }
         String req = (c.target + (rest.length() > 0 ? " " + rest : "")).trim();
         commandDepth++;
+        runningCmds.add(c.id);
         try {
             return handleInner(req, normalize(req));
         } finally {
             commandDepth--;
+            runningCmds.remove(Long.valueOf(c.id));
         }
     }
 
@@ -284,15 +320,17 @@ abstract class AssistantCommands extends AssistantTools {
         if (err != null) return fail(err);
         Commands.Cmd c = new Commands.Cmd();
         Matcher m;
+        String appName = null; // לא null = חיפשנו אפליקציה בשם הזה
         if ((m = Pattern.compile("^(ה)?מאקרו (.+)$").matcher(what)).find()) {
             c.type = Commands.MACRO;
             c.target = c.label = unquote(m.group(2));
         } else {
             m = Pattern.compile("^(ה)?(אפליקציה|אפליקציית|יישום) (.+)$").matcher(what);
             boolean explicitApp = m.find();
-            String appName = explicitApp ? m.group(3).trim() : what;
+            String app = explicitApp ? m.group(3).trim() : what;
             // "תפתח רדיו" - אפליקציה; "תפעיל טיימר לעשר דקות" (יותר משתי מילים) - בקשה לעוזר
-            if (explicitApp || !justDo && appName.split("\\s+").length <= 2) {
+            if (explicitApp || !justDo && app.split("\\s+").length <= 2) {
+                appName = app;
                 Phone.App a = null;
                 try {
                     a = Phone.findApp(ctx, appName);
@@ -311,14 +349,19 @@ abstract class AssistantCommands extends AssistantTools {
                 c.target = c.label = unquote(request);
             }
         }
+        // בקשה שמזכירה את השם ("רדיו" -> "תפתח רדיו") בסדר: כשהיא רצה, הפקודה עצמה לא נבדקת (runningCmds).
+        // אבל בקשה שהיא בדיוק השם - לא תעשה כלום
         if (c.type == Commands.REQUEST && Commands.key(c.target).equals(Commands.key(name))) {
             return fail("הפקודה לא יכולה להפעיל את עצמה.");
         }
         c.names.add(Commands.clean(name));
         if (Commands.add(ctx, c) == null) return fail("אפשר לשמור עד " + Commands.MAX_COMMANDS + " פקודות.");
-        Reply r = new Reply("מעכשיו, כשתגיד \"" + name + "\" - " + c.action() + ".\nאפשר לשנות ולמחוק בהגדרות > פקודות שלי.");
+        String noApp = appName != null && c.type == Commands.REQUEST
+                ? "לא מצאתי אפליקציה בשם \"" + appName + "\", אז זו תהיה בקשה לעוזר.\n" : "";
+        Reply r = new Reply(noApp + "מעכשיו, כשתגיד \"" + name + "\" - " + c.action() + ".\nאפשר לשנות ולמחוק בהגדרות > פקודות שלי.");
         r.title = "פקודה חדשה";
-        r.speech = "בסדר. מעכשיו כשתגיד " + name + ", " + c.action() + ".";
+        r.speech = (noApp.length() > 0 ? "לא מצאתי אפליקציה בשם " + appName + ", אז זו תהיה בקשה. " : "בסדר. ")
+                + "מעכשיו כשתגיד " + name + ", " + c.action() + ".";
         r.act(Action.Kind.ASK, "נסה עכשיו", name);
         return r;
     }
@@ -344,7 +387,7 @@ abstract class AssistantCommands extends AssistantTools {
 
     Reply deleteCommand(String x) {
         String q = x.trim().replaceFirst("^(של|בשם)\\s+", "").trim();
-        if (q.matches("^(האחרונה|אחרונה|הקודמת)$")) return null; // "מחק את הפקודה האחרונה" = מחיקה מהשיחה
+        if (q.matches("^(ה)?(אחרונה|קודמת)( .*)?$")) return null; // "מחק את הפקודה האחרונה (ששלחתי)" = מחיקה מהשיחה
         Commands.Cmd c = Commands.byName(commandList(), q);
         if (c == null) return fail("לא מצאתי פקודה בשם \"" + q + "\". אפשר לומר \"הפקודות שלי\".");
         pendingDeleteCmd = c;

@@ -161,6 +161,30 @@ public class CommandsTest {
     }
 
     @Test
+    public void emergencyPhrasesAreNeverNames() {
+        // כל הביטויים ש-Assistant מזהה כחירום - גם במצב מתן שם הם לא נשמרים כשם
+        for (String s : new String[]{"חירום", "מצב חירום", "עזרה דחופה", "הצילו", "קריאת חירום", "שיחת חירום",
+                "אני צריך עזרה דחופה", "אני צריכה עזרה דחופה", "תעזור לי דחוף", "עזרה מהר"}) {
+            assertTrue(s, Commands.reserved(s));
+        }
+        assertFalse(Commands.reserved("רדיו"));
+        assertFalse(Commands.reserved("עזרה בבית"));
+        assertFalse(Commands.reserved("הצילום"));
+    }
+
+    @Test
+    public void nameRequestPicksAnIdentifyingPhrase() {
+        List<Commands.Cmd> l = sample();
+        assertEquals("הוסף שם לפקודה וואטסאפ", Commands.nameRequest(l, l.get(0)));
+        Commands.Cmd unnamedNewest = cmd(9, Commands.APP, "a/b", 0);
+        Commands.Cmd unnamedOld = cmd(0, Commands.APP, "c/d", 0);
+        l.add(unnamedNewest);
+        l.add(unnamedOld);
+        assertEquals("תן שם לפקודה החדשה", Commands.nameRequest(l, unnamedNewest));
+        assertEquals("הוסף שם לפקודה c/d", Commands.nameRequest(l, unnamedOld));
+    }
+
+    @Test
     public void byNameFindsByNameLabelOrGluedLetter() {
         List<Commands.Cmd> l = sample();
         assertEquals(4, Commands.byName(l, "שיעור").id);

@@ -96,8 +96,13 @@ abstract class AssistantBase {
     boolean dictMode;
     /** "פקודות שלי": הפקודה שמחכה לשם (0 = לא במצב מתן שם), ומתי זה התחיל. */
     long namingId, namingAt;
+    /** שם שנשמר עכשיו במצב מתן שם: "ביטול" מיד אחריו מוחק אותו (אולי זו הייתה בקשה ולא שם). */
+    String undoName;
+    long undoNameAt;
     /** עומק הפעלה של פקודה שהיא בקשה לעוזר - נגד לולאה של פקודה שמפנה לעצמה. */
     int commandDepth;
+    /** הפקודות שרצות עכשיו (בקשה שמפעילה בקשה): פקודה לא מפעילה את עצמה, והבקשה עוברת לכללים הרגילים. */
+    final List<Long> runningCmds = new ArrayList<>();
     /** פקודה שמחכה לאישור מחיקה. */
     Commands.Cmd pendingDeleteCmd;
 

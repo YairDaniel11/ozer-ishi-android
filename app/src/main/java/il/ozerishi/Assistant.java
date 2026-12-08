@@ -48,6 +48,11 @@ final class Assistant extends AssistantCommands {
             Reply named = namingStep(t);
             if (named != null) return named;
         }
+        // מיד אחרי שנשמר שם: "ביטול" מוחק אותו
+        if (undoName != null) {
+            Reply undone = undoStep(t);
+            if (undone != null) return undone;
+        }
 
         Reply confirm = handlePending(t);
         if (confirm != null) return confirm;
@@ -120,7 +125,7 @@ final class Assistant extends AssistantCommands {
 
         String q = wikiQuery(t);
         if (q != null) return lookup(q, true);
-        // שם של פקודה עם שגיאת הכתבה קטנה - רק כשאף כלל לא הבין
+        // שם של פקודה עם שגיאת הכתבה קטנה - כשאף כלל לא הבין, לפני ניחוש ערך מהמשפט כולו
         Reply near = fuzzyCommand(t);
         if (near != null) return near;
         // לא זוהתה בקשה: אולי זה שם של ערך

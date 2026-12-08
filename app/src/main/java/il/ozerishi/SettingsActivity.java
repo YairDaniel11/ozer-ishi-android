@@ -671,11 +671,7 @@ public class SettingsActivity extends Activity {
         items.add("הוסף שם (אמירה - כמו שהעוזר שומע)");
         acts.add(new Runnable() {
             @Override public void run() {
-                // שם קיים מזהה את הפקודה בוודאות; לפקודה בלי שם - "החדשה" אם היא האחרונה, אחרת לפי התווית
-                Commands.Cmd newest = Commands.newest(Commands.load(SettingsActivity.this));
-                String ask = !c.names.isEmpty() ? "הוסף שם לפקודה " + c.names.get(0)
-                        : newest != null && newest.id == c.id ? "תן שם לפקודה החדשה" : "הוסף שם לפקודה " + c.label;
-                Core.get(SettingsActivity.this).askOnReturn(ask, true);
+                Core.get(SettingsActivity.this).askOnReturn(Commands.nameRequest(Commands.load(SettingsActivity.this), c), true);
                 finish();
             }
         });
@@ -731,7 +727,11 @@ public class SettingsActivity extends Activity {
     }
 
     private void addNameTyped(final Commands.Cmd c) {
-        ui.input("שם נוסף ל" + c.what(), "", new Ui.OnText() {
+        if (c.names.size() >= Commands.MAX_NAMES) {
+            ui.message("פקודות שלי", "לפקודה הזו כבר יש " + Commands.MAX_NAMES + " שמות. אפשר למחוק שם ואז להוסיף.");
+            return;
+        }
+        ui.input("שם נוסף עבור " + c.what(), "", new Ui.OnText() {
             @Override public void onText(String s) {
                 if (s.length() == 0) return;
                 String err = Commands.nameProblem(Commands.load(SettingsActivity.this), c, s);

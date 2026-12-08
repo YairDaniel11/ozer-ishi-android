@@ -156,11 +156,12 @@ final class MacroDroid {
                     still = pending.containsKey(code);
                 }
                 if (!still) return; // כבר ענה
-                Assistant.Reply r = new Assistant.Reply("לא הגיעה תשובה מהמאקרו. אולי מאקרו דרואיד לא פועל כרגע, "
-                        + "או שהמאקרו לא מוגדר לשלוח תשובה (בהגדרות > פקודות שלי > הוראות חיבור).");
+                // תשובה מאוחרת (עד דקה) עדיין תצטרף לכרטיס - לכן "עדיין"
+                Assistant.Reply r = new Assistant.Reply("עדיין לא הגיעה תשובה מהמאקרו. אולי מאקרו דרואיד לא פועל כרגע, "
+                        + "או שהמאקרו לא מוגדר לשלוח תשובה (בהגדרות > חיבור למאקרו דרואיד).");
                 r.title = title;
                 r.append = true;
-                r.speech = "לא הגיעה תשובה מהמאקרו.";
+                r.speech = "עדיין אין תשובה מהמאקרו.";
                 Context app = appCtx;
                 Intent open = app != null ? launch(app) : null;
                 if (open != null) r.act(Assistant.Action.Kind.INTENT, "פתח את מאקרו דרואיד", AssistantBase.uri(open));

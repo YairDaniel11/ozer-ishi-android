@@ -399,7 +399,21 @@ final class Commands {
     static boolean reserved(String name) {
         String k = key(name);
         for (String r : RESERVED) if (key(r).equals(k)) return true;
-        return false;
+        return emergency(name);
+    }
+
+    /** ביטוי חירום ("עזרה דחופה", "שיחת חירום"...): לעולם לא שם, גם לא במצב מתן שם. */
+    static boolean emergency(String s) {
+        String k = " " + key(s) + " ";
+        return k.contains(key("חירום")) || k.contains(key("דחוף")) || k.contains(" " + key("הצילו") + " ")
+                || k.contains(" " + key("עזרה מהר") + " ");
+    }
+
+    /** הבקשה לעוזר שפותחת מצב מתן שם לפקודה: לפי שם קיים, "החדשה" אם היא האחרונה, אחרת לפי התווית. */
+    static String nameRequest(List<Cmd> all, Cmd c) {
+        if (!c.names.isEmpty()) return "הוסף שם לפקודה " + c.names.get(0);
+        Cmd n = newest(all);
+        return n != null && n.id == c.id ? "תן שם לפקודה החדשה" : "הוסף שם לפקודה " + c.label;
     }
 
     /** בעיה בשם חדש (הודעה למשתמש), או null אם אפשר להשתמש בו. self = הפקודה שמקבלת את השם (או null לפקודה חדשה). */
