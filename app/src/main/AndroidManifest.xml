@@ -51,6 +51,11 @@
     <queries>
         <!-- "מה המניין הקרוב" - האפליקציה "מניינים קרובים" (אם מותקנת) -->
         <package android:name="com.meir.minyanimkrovim" />
+        <!-- "פקודות שלי": הפעלת מאקרו במאקרו דרואיד, ובחירת קיצור דרך מאפליקציות -->
+        <package android:name="com.arlosoft.macrodroid" />
+        <intent>
+            <action android:name="android.intent.action.CREATE_SHORTCUT" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.SET_ALARM" />
         </intent>

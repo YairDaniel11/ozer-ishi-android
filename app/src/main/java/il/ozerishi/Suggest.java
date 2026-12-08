@@ -86,10 +86,18 @@ final class Suggest {
 
     /** עד max בקשות דומות (הטובות קודם), רק מעל סף. */
     static List<String> closest(String t, int max) {
+        return closest(t, max, null);
+    }
+
+    /** extra = עוד בקשות אפשריות (השמות של "פקודות שלי"), שנבדקות יחד עם הרשימה הקבועה. */
+    static List<String> closest(String t, int max, List<String> extra) {
         List<String> q = words(t);
         final List<String> out = new ArrayList<>();
         final List<Double> scores = new ArrayList<>();
-        for (String[] e : KNOWN) {
+        List<String[]> all = new ArrayList<>(java.util.Arrays.asList(KNOWN));
+        if (extra != null) for (String e : extra) if (e != null && e.trim().length() > 0) all.add(new String[]{e.trim(), ""});
+        for (String[] e : all) {
+            if (out.contains(e[0])) continue;
             double s = score(q, e[0] + " " + e[1]);
             if (s < 0.3) continue;
             int pos = 0;

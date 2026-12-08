@@ -14,10 +14,18 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 
 /** הגדרות: מראה, תשובות וקול, הכתבה, אנציקלופדיה, ועזרה. כל שורה פותחת בחירה או מחליפה מצב. */
 public class SettingsActivity extends Activity {
+    /** פתיחה ישר לחלון מסוים (רק מתוך האפליקציה - המסך לא חשוף לאפליקציות אחרות). */
+    static final String EXTRA_OPEN = "il.ozerishi.OPEN";
+    static final String OPEN_COMMANDS = "commands";
+    private static final int REQ_SHORTCUT = 21;
+
     private Ui ui;
     private LinearLayout list;
     private View firstRow;
@@ -27,6 +35,11 @@ public class SettingsActivity extends Activity {
         Ui.applyTheme(this);
         super.onCreate(b);
         render();
+        if (b == null && OPEN_COMMANDS.equals(getIntent().getStringExtra(EXTRA_OPEN))) {
+            list.post(new Runnable() {
+                @Override public void run() { if (!isFinishing()) manageCommands(); }
+            });
+        }
     }
 
     // החלקה משמאל לימין (מסך מגע) - חזרה למסך הראשי
@@ -156,6 +169,14 @@ public class SettingsActivity extends Activity {
         });
         toggleRow("חיוג מיד כשנמצא איש קשר אחד (בלי אישור)", Prefs.autoCall(this), new Toggle() {
             @Override public void set(boolean v) { Prefs.setAutoCall(SettingsActivity.this, v); }
+        });
+
+        list.addView(ui.section("פקודות שלי"));
+        commandsRow();
+        row("חיבור למאקרו דרואיד", MacroDroid.installed(this)
+                ? "איך מגדירים מאקרו שהעוזר מפעיל (ושעונה לו)"
+                : "מאקרו דרואיד לא מותקן. הוראות - לחיצה", new Runnable() {
+            @Override public void run() { macroHelp(null, null); }
         });
 
         list.addView(ui.section("אנשי קשר"));
@@ -348,6 +369,437 @@ public class SettingsActivity extends Activity {
             dots.addView(d, p);
         }
         r.addView(dots);
+    }
+
+    // ---------- פקודות שלי ----------
+
+    /** שורה עם השמות של כל הפקודות; לחיצה - רשימת הפקודות. */
+    private void commandsRow() {
+        List<Commands.Cmd> all = Commands.load(this);
+        StringBuilder sum = new StringBuilder();
+        for (Commands.Cmd c : all) {
+            if (sum.length() > 0) sum.append(" · ");
+            sum.append(c.names.isEmpty() ? "(בלי שם)" : c.names.get(0));
+        }
+        row("פקודות שלי", all.isEmpty()
+                ? "שם שתבחר לאפליקציה, לקיצור דרך, למסך, למאקרו או לבקשה. לחיצה להוספה"
+                : sum.toString(), new Runnable() {
+            @Override public void run() { manageCommands(); }
+        });
+    }
+
+    private void manageCommands() {
+        final List<Commands.Cmd> all = Commands.load(this);
+        String[] items = new String[all.size() + 1];
+        items[0] = "+ פקודה חדשה";
+        for (int i = 0; i < all.size(); i++) {
+            Commands.Cmd c = all.get(i);
+            items[i + 1] = (c.names.isEmpty() ? "(בלי שם)" : android.text.TextUtils.join(" / ", c.names)) + "  ←  " + c.what();
+        }
+        ui.choose("פקודות שלי", items, -1, new Ui.OnChoose() {
+            @Override public void onChoose(int i) {
+                if (i == 0) newCommand();
+                else commandMenu(all.get(i - 1));
+            }
+        });
+    }
+
+    private void newCommand() {
+        if (Commands.load(this).size() >= Commands.MAX_COMMANDS) {
+            ui.message("פקודות שלי", "אפשר לשמור עד " + Commands.MAX_COMMANDS + " פקודות.");
+            return;
+        }
+        String[] types = {
+                "אפליקציה - פתיחה של אפליקציה",
+                "קיצור דרך - פעולה שאפליקציה מציעה (חיוג מהיר, ניווט, מאקרו...)",
+                "מסך באפליקציה - מסך מסוים, למשל הגדרות ה-WiFi",
+                "מאקרו של מאקרו דרואיד - לפי השם שלו",
+                "בקשה לעוזר - שם קצר לבקשה ארוכה"};
+        ui.choose("מה הפקודה תפעיל?", types, -1, new Ui.OnChoose() {
+            @Override public void onChoose(int i) {
+                switch (i) {
+                    case 0: pickApp(false); break;
+                    case 1: pickShortcut(); break;
+                    case 2: pickApp(true); break;
+                    case 3: askMacro(); break;
+                    default: askRequest(); break;
+                }
+            }
+        });
+    }
+
+    /** בחירת אפליקציה (טעינת הרשימה ברקע - ב-Qin זה לוקח רגע). screens = אחר כך בוחרים מסך בתוכה. */
+    private void pickApp(final boolean screens) {
+        android.widget.Toast.makeText(this, "טוען את רשימת האפליקציות...", android.widget.Toast.LENGTH_SHORT).show();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final List<Phone.App> apps = new ArrayList<>();
+                try {
+                    for (Phone.App a : Phone.apps(SettingsActivity.this)) if (!a.pkg.equals(getPackageName())) apps.add(a);
+                } catch (Throwable ignored) {
+                }
+                final java.text.Collator col = java.text.Collator.getInstance(new java.util.Locale("he"));
+                Collections.sort(apps, new Comparator<Phone.App>() {
+                    @Override public int compare(Phone.App a, Phone.App b) { return col.compare(a.label, b.label); }
+                });
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (isFinishing()) return;
+                        String[] labels = new String[apps.size()];
+                        for (int i = 0; i < apps.size(); i++) labels[i] = apps.get(i).label;
+                        ui.pick(screens ? "מסך של איזו אפליקציה?" : "איזו אפליקציה?", labels, new Ui.OnChoose() {
+                            @Override public void onChoose(int i) {
+                                Phone.App a = apps.get(i);
+                                if (screens) {
+                                    pickScreen(a);
+                                    return;
+                                }
+                                Commands.Cmd c = new Commands.Cmd();
+                                c.type = Commands.APP;
+                                c.target = a.pkg + "/" + a.cls;
+                                c.label = a.label;
+                                askName(c);
+                            }
+                        });
+                    }
+                });
+            }
+        }, "apps").start();
+    }
+
+    /** המסכים שאפשר לפתוח מבחוץ באפליקציה (exported, בלי הרשאה מיוחדת). */
+    private void pickScreen(final Phone.App app) {
+        android.widget.Toast.makeText(this, "טוען את המסכים של " + app.label + "...", android.widget.Toast.LENGTH_SHORT).show();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final List<String[]> screens = new ArrayList<>(); // {תווית להצגה, מחלקה, תווית לפקודה}
+                String error = null;
+                try {
+                    android.content.pm.PackageManager pm = getPackageManager();
+                    android.content.pm.PackageInfo pi = pm.getPackageInfo(app.pkg, android.content.pm.PackageManager.GET_ACTIVITIES);
+                    if (pi.activities != null) {
+                        for (android.content.pm.ActivityInfo ai : pi.activities) {
+                            if (!ai.exported || !ai.enabled) continue;
+                            if (ai.permission != null && checkCallingOrSelfPermission(ai.permission)
+                                    != android.content.pm.PackageManager.PERMISSION_GRANTED) continue;
+                            String shortName = ai.name.substring(ai.name.lastIndexOf('.') + 1).replace('$', ' ');
+                            CharSequence l = ai.loadLabel(pm);
+                            String label = l == null ? "" : l.toString().trim();
+                            String shown = label.length() == 0 || label.equals(app.label) ? shortName : label + " · " + shortName;
+                            String cmdLabel = label.length() == 0 || label.equals(app.label) ? app.label + " · " + shortName : label;
+                            screens.add(new String[]{shown, ai.name, cmdLabel});
+                        }
+                    }
+                } catch (Throwable t) {
+                    error = "לא הצלחתי לקרוא את המסכים של " + app.label + ".";
+                }
+                Collections.sort(screens, new Comparator<String[]>() {
+                    @Override public int compare(String[] a, String[] b) { return a[0].compareToIgnoreCase(b[0]); }
+                });
+                final String err = error;
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (isFinishing()) return;
+                        if (err != null || screens.isEmpty()) {
+                            ui.message("מסך באפליקציה", err != null ? err : "באפליקציה הזו אין מסכים שאפשר לפתוח מבחוץ.");
+                            return;
+                        }
+                        String[] labels = new String[screens.size()];
+                        for (int i = 0; i < screens.size(); i++) labels[i] = screens.get(i)[0];
+                        ui.pick("איזה מסך? (" + app.label + ")", labels, new Ui.OnChoose() {
+                            @Override public void onChoose(int i) {
+                                Commands.Cmd c = new Commands.Cmd();
+                                c.type = Commands.ACTIVITY;
+                                c.target = app.pkg + "/" + screens.get(i)[1];
+                                c.label = Commands.clean(screens.get(i)[2]);
+                                askName(c);
+                            }
+                        });
+                    }
+                });
+            }
+        }, "screens").start();
+    }
+
+    /** אפליקציות שמציעות קיצורי דרך (ACTION_CREATE_SHORTCUT); הקיצור עצמו חוזר ב-onActivityResult. */
+    private void pickShortcut() {
+        final android.content.pm.PackageManager pm = getPackageManager();
+        final List<android.content.pm.ResolveInfo> l = new ArrayList<>();
+        try {
+            l.addAll(pm.queryIntentActivities(new Intent(Intent.ACTION_CREATE_SHORTCUT), 0));
+        } catch (Throwable ignored) {
+        }
+        if (l.isEmpty()) {
+            ui.message("קיצור דרך", "אין במכשיר אפליקציות שמציעות קיצורי דרך.");
+            return;
+        }
+        final String[] labels = new String[l.size()];
+        for (int i = 0; i < l.size(); i++) {
+            android.content.pm.ResolveInfo r = l.get(i);
+            String label = String.valueOf(r.loadLabel(pm));
+            String app = label;
+            try {
+                app = String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(r.activityInfo.packageName, 0)));
+            } catch (Throwable ignored) {
+            }
+            labels[i] = app.equals(label) ? label : label + " (" + app + ")";
+        }
+        ui.pick("קיצור דרך של איזו אפליקציה?", labels, new Ui.OnChoose() {
+            @Override public void onChoose(int i) {
+                android.content.pm.ActivityInfo ai = l.get(i).activityInfo;
+                try {
+                    startActivityForResult(new Intent(Intent.ACTION_CREATE_SHORTCUT).setClassName(ai.packageName, ai.name), REQ_SHORTCUT);
+                } catch (Throwable t) {
+                    ui.message("קיצור דרך", "לא ניתן לפתוח את " + labels[i] + ".");
+                }
+            }
+        });
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != REQ_SHORTCUT || res != RESULT_OK || data == null) return;
+        Commands.Cmd c = new Commands.Cmd();
+        c.type = Commands.SHORTCUT;
+        try {
+            Intent si = Commands.clean(this, (Intent) data.getParcelableExtra(Intent.EXTRA_SHORTCUT_INTENT));
+            if (si != null) c.target = si.toUri(Intent.URI_INTENT_SCHEME);
+            String name = data.getStringExtra(Intent.EXTRA_SHORTCUT_NAME);
+            c.label = name != null && name.trim().length() > 0 ? Commands.clean(name) : "קיצור דרך";
+        } catch (Throwable t) {
+            c.target = "";
+        }
+        if (c.target.length() == 0) {
+            ui.message("קיצור דרך", "האפליקציה לא החזירה קיצור דרך שאפשר להשתמש בו. "
+                    + "באנדרואיד חדש יש אפליקציות שיוצרות קיצור רק על מסך הבית.");
+            return;
+        }
+        askName(c);
+    }
+
+    private void askMacro() {
+        final Runnable go = new Runnable() {
+            @Override public void run() {
+                ui.input("שם המאקרו (כמו שיוגדר בטריגר במאקרו דרואיד, למשל: אור)", "", new Ui.OnText() {
+                    @Override public void onText(String s) {
+                        if (s.length() == 0) return;
+                        final Commands.Cmd c = new Commands.Cmd();
+                        c.type = Commands.MACRO;
+                        c.target = c.label = Commands.clean(s);
+                        // קודם ההוראות למאקרו דרואיד, ואחרי הסגירה - השם של הפקודה
+                        macroHelp(c.target, new Runnable() {
+                            @Override public void run() { askName(c); }
+                        });
+                    }
+                });
+            }
+        };
+        if (MacroDroid.installed(this)) {
+            go.run();
+        } else {
+            ui.confirm("מאקרו דרואיד", "מאקרו דרואיד (MacroDroid) לא מותקן בטלפון. אפשר להגדיר את הפקודה כבר עכשיו, והיא תעבוד אחרי ההתקנה.",
+                    "להמשיך", "ביטול", go, null);
+        }
+    }
+
+    private void askRequest() {
+        ui.input("הבקשה לעוזר (למשל: מה הדף היומי)", "", new Ui.OnText() {
+            @Override public void onText(String s) {
+                if (s.length() == 0) return;
+                Commands.Cmd c = new Commands.Cmd();
+                c.type = Commands.REQUEST;
+                c.target = c.label = Commands.clean(s);
+                askName(c);
+            }
+        });
+    }
+
+    /** השם של פקודה חדשה: הקלדה, או "אמור את השם" - חזרה לשיחה, והמשפט הבא שנאמר הוא השם. */
+    private void askName(final Commands.Cmd c) {
+        ui.input("איזה שם יפעיל את " + c.what() + "?", "", new Ui.OnText() {
+            @Override public void onText(String s) {
+                if (s.length() == 0) return;
+                String err = Commands.nameProblem(Commands.load(SettingsActivity.this), null, s);
+                if (err == null && c.type == Commands.REQUEST && Commands.key(c.target).equals(Commands.key(s))) {
+                    err = "השם זהה לבקשה עצמה.";
+                }
+                if (err != null) {
+                    ui.confirm("השם לא נשמר", err, "שם אחר", "ביטול", new Runnable() {
+                        @Override public void run() { askName(c); }
+                    }, null);
+                    return;
+                }
+                c.names.add(Commands.clean(s));
+                if (Commands.add(SettingsActivity.this, c) == null) {
+                    ui.message("פקודות שלי", "אפשר לשמור עד " + Commands.MAX_COMMANDS + " פקודות.");
+                    return;
+                }
+                render();
+                ui.message("הפקודה נשמרה", "מעכשיו אפשר לומר \"" + c.names.get(0) + "\" - " + c.action() + ".\n\n"
+                        + "כדאי לנסות גם בקול: אם העוזר שומע את השם קצת אחרת, אפשר להוסיף לפקודה שם נוסף באמירה.");
+            }
+        }, "אמור את השם", new Runnable() {
+            @Override public void run() {
+                if (Commands.add(SettingsActivity.this, c) == null) {
+                    ui.message("פקודות שלי", "אפשר לשמור עד " + Commands.MAX_COMMANDS + " פקודות.");
+                    return;
+                }
+                Core.get(SettingsActivity.this).askOnReturn("תן שם לפקודה החדשה", true);
+                finish();
+            }
+        });
+    }
+
+    private void commandMenu(final Commands.Cmd c) {
+        final List<String> items = new ArrayList<>();
+        final List<Runnable> acts = new ArrayList<>();
+        if (!c.names.isEmpty()) {
+            items.add("נסה עכשיו");
+            acts.add(new Runnable() {
+                @Override public void run() {
+                    Core.get(SettingsActivity.this).askOnReturn(c.names.get(0), false);
+                    finish();
+                }
+            });
+        }
+        items.add("הוסף שם (הקלדה)");
+        acts.add(new Runnable() {
+            @Override public void run() { addNameTyped(c); }
+        });
+        items.add("הוסף שם (אמירה - כמו שהעוזר שומע)");
+        acts.add(new Runnable() {
+            @Override public void run() {
+                // שם קיים מזהה את הפקודה בוודאות; לפקודה בלי שם - "החדשה" אם היא האחרונה, אחרת לפי התווית
+                Commands.Cmd newest = Commands.newest(Commands.load(SettingsActivity.this));
+                String ask = !c.names.isEmpty() ? "הוסף שם לפקודה " + c.names.get(0)
+                        : newest != null && newest.id == c.id ? "תן שם לפקודה החדשה" : "הוסף שם לפקודה " + c.label;
+                Core.get(SettingsActivity.this).askOnReturn(ask, true);
+                finish();
+            }
+        });
+        for (final String n : c.names) {
+            items.add("מחק את השם \"" + n + "\"");
+            acts.add(new Runnable() {
+                @Override public void run() {
+                    c.names.remove(n);
+                    Commands.put(SettingsActivity.this, c);
+                    render();
+                    commandMenu(c);
+                }
+            });
+        }
+        if (c.type == Commands.MACRO || c.type == Commands.REQUEST) {
+            items.add("מילים שנאמרות אחרי השם נשלחות " + (c.type == Commands.MACRO ? "למאקרו (text)" : "עם הבקשה")
+                    + ": " + (c.rest() ? "כן" : "לא"));
+            acts.add(new Runnable() {
+                @Override public void run() { toggle(c, Commands.REST); }
+            });
+        }
+        if (c.type == Commands.MACRO) {
+            items.add("המאקרו עונה (מחכים לתשובה): " + (c.reply() ? "כן" : "לא"));
+            acts.add(new Runnable() {
+                @Override public void run() { toggle(c, Commands.REPLY); }
+            });
+            items.add("הוראות חיבור במאקרו דרואיד");
+            acts.add(new Runnable() {
+                @Override public void run() { macroHelp(c.target, null); }
+            });
+        }
+        items.add("מחק את הפקודה");
+        acts.add(new Runnable() {
+            @Override public void run() {
+                ui.confirm("מחיקת פקודה", "למחוק את הפקודה \"" + c.name() + "\" (" + c.what() + ")?", "מחק", "ביטול", new Runnable() {
+                    @Override public void run() {
+                        Commands.remove(SettingsActivity.this, c.id);
+                        render();
+                    }
+                }, null);
+            }
+        });
+        ui.choose(c.name() + " - " + c.what(), items.toArray(new String[0]), -1, new Ui.OnChoose() {
+            @Override public void onChoose(int i) { acts.get(i).run(); }
+        });
+    }
+
+    private void toggle(Commands.Cmd c, int flag) {
+        c.flags ^= flag;
+        Commands.put(this, c);
+        render();
+        commandMenu(c);
+    }
+
+    private void addNameTyped(final Commands.Cmd c) {
+        ui.input("שם נוסף ל" + c.what(), "", new Ui.OnText() {
+            @Override public void onText(String s) {
+                if (s.length() == 0) return;
+                String err = Commands.nameProblem(Commands.load(SettingsActivity.this), c, s);
+                if (err != null) {
+                    ui.message("השם לא נשמר", err);
+                    return;
+                }
+                if (Commands.addName(SettingsActivity.this, c.id, s) != null) c.names.add(Commands.clean(s));
+                render();
+            }
+        });
+    }
+
+    /** הוראות להגדרת מאקרו במאקרו דרואיד, עם כפתורי העתקה. after - אחרי סגירת החלון (או null). */
+    private void macroHelp(String macro, final Runnable after) {
+        LinearLayout inner = ui.column();
+        helpText(inner, (MacroDroid.installed(this) ? "" : "מאקרו דרואיד (MacroDroid) לא מותקן כרגע. אחרי ההתקנה:\n\n")
+                + "1. במאקרו דרואיד יוצרים מאקרו חדש עם הטריגר \"Intent Received\" (התקבל Intent), וממלאים:");
+        copyRow(inner, "Action (פעולה)", MacroDroid.ACTION);
+        copyRow(inner, "Extra (פרמטר) - שם", MacroDroid.EXTRA_NAME);
+        copyRow(inner, "Extra (פרמטר) - ערך: שם המאקרו", macro != null ? macro : "אור");
+        helpText(inner, "ואז מוסיפים את הפעולות שהמאקרו יעשה, ושומרים.\n\n"
+                + "2. מילים נוספות (לא חובה): אם בפקודה סימנת שהמילים שאחרי השם נשלחות למאקרו, הן מגיעות בפרמטר "
+                + MacroDroid.EXTRA_TEXT + ". בטריגר מוסיפים עוד Extra בשם הזה, כותבים בערך * (כל ערך) ובוחרים משתנה "
+                + "שישמור אותו - ואז אפשר להשתמש בו בפעולות.\n\n"
+                + "3. תשובה בקול (לא חובה): בטריגר מוסיפים גם Extra בשם " + MacroDroid.EXTRA_REPLY_ID
+                + ", עם הערך * ומשתנה שישמור אותו. בסוף המאקרו מוסיפים פעולה \"Send Intent\" (שלח Intent) מסוג Broadcast, וממלאים:");
+        copyRow(inner, "Action (פעולה)", MacroDroid.ACTION_REPLY);
+        copyRow(inner, "Package (חבילה)", getPackageName());
+        copyRow(inner, "Extra 1 - שם (הערך: המשתנה ששמרת, מתוך טקסט הקסם)", MacroDroid.EXTRA_REPLY_ID);
+        copyRow(inner, "Extra 2 - שם (הערך: מה שהעוזר יגיד, למשל \"האור דלוק\")", MacroDroid.EXTRA_TEXT);
+        helpText(inner, "בפקודה כאן מסמנים \"המאקרו עונה\" - ואז, אם התשובה לא מגיעה תוך כמה שניות, העוזר אומר זאת. "
+                + "קוד התשובה בתוקף דקה אחת ולשימוש אחד, כך שרק המאקרו שהופעל יכול לענות.\n\n"
+                + "אפשר גם לומר לעוזר \"הפעל מאקרו אור\" - בלי להגדיר פקודה.");
+        android.app.Dialog d = ui.sheet("חיבור למאקרו דרואיד", inner);
+        if (after != null) {
+            d.setOnDismissListener(new android.content.DialogInterface.OnDismissListener() {
+                @Override public void onDismiss(android.content.DialogInterface di) { after.run(); }
+            });
+        }
+    }
+
+    private void helpText(LinearLayout parent, String s) {
+        TextView t = ui.text(s, 15, ui.onSurfaceVariant, false);
+        t.setPadding(ui.dp(16), ui.dp(4), ui.dp(16), ui.dp(8));
+        parent.addView(t);
+    }
+
+    /** שורה: כיתוב, הערך עצמו, וכפתור "העתק". */
+    private void copyRow(LinearLayout parent, String caption, final String value) {
+        LinearLayout r = ui.row();
+        r.setPadding(ui.dp(16), ui.dp(2), ui.dp(16), ui.dp(6));
+        LinearLayout texts = ui.column();
+        texts.addView(ui.text(caption, 13, ui.onSurfaceVariant, false));
+        TextView v = ui.text(value, 16, ui.onSurface, true);
+        if (Build.VERSION.SDK_INT >= 17) v.setTextDirection(View.TEXT_DIRECTION_LTR);
+        texts.addView(v);
+        r.addView(texts, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView copy = ui.chip("העתק");
+        copy.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View view) {
+                android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("עוזר אישי", value));
+                android.widget.Toast.makeText(SettingsActivity.this, "הועתק: " + value, android.widget.Toast.LENGTH_SHORT).show();
+            }
+        });
+        r.addView(copy);
+        parent.addView(r, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
     /** כינויים לאנשי קשר: "אמא" -> "רחל כהן". לחיצה: הוספה, או מחיקה של כינוי קיים. */

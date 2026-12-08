@@ -116,6 +116,14 @@ public class MainActivity extends Activity implements Core.Screen {
         core.speaker.setRate(Prefs.RATES[Prefs.rate(this)]);
         if (Prefs.keepScreenOn(this)) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // בקשה שההגדרות השאירו (למשל "תן שם לפקודה החדשה" - ואז המיקרופון נפתח לשם)
+        final boolean[] voice = {false};
+        final String ask = core.takeReturnAsk(voice);
+        if (ask != null) {
+            feed.post(new Runnable() {
+                @Override public void run() { if (!isFinishing()) submit(ask, voice[0]); }
+            });
+        }
     }
 
     @Override

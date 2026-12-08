@@ -179,6 +179,10 @@ final class Prefs {
         return s == null ? "" : s.replace('\t', ' ').replace('\n', ' ').replaceAll("\\s+", " ").trim();
     }
 
+    /** "פקודות שלי" (בפורמט של Commands.format). בהעדפות הפרטיות - לא בתיקייה Ozer. */
+    static String commands(Context c) { return sp(c).getString("commands", ""); }
+    static void setCommands(Context c, String v) { sp(c).edit().putString("commands", v).apply(); }
+
     /** איש קשר לחירום: שם (או כינוי) של איש קשר, או מספר. ריק = לא הוגדר. */
     static String emergency(Context c) { return sp(c).getString("emergency", ""); }
     static void setEmergency(Context c, String v) { sp(c).edit().putString("emergency", clean(v)).apply(); }

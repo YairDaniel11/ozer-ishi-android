@@ -70,6 +70,32 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         speaker.setRate(Prefs.RATES[Prefs.rate(c)]);
         if (Prefs.openMode(c) == Prefs.OPEN_CONTINUE) load();
         trackForeground(c);
+        // תשובות ממאקרו דרואיד ("פקודות שלי") מגיעות כתשובה רגילה בשיחה
+        MacroDroid.init(c, new MacroDroid.Sink() {
+            @Override public void reply(Assistant.Reply r) { deliver(r); }
+        });
+    }
+
+    // ---------- בקשה שממתינה למסך הראשי ----------
+
+    private String returnAsk;
+    private boolean returnVoice;
+
+    /**
+     * בקשה שתישלח כשהמסך הראשי יחזור לקדמה (למשל "תן שם לפקודה החדשה" מההגדרות).
+     * voice = כאילו נאמרה בקול: אחרי התשובה המיקרופון נפתח לבד. נשאר בתוך התהליך - לא Extra שאפליקציה אחרת יכולה לשלוח.
+     */
+    void askOnReturn(String text, boolean voice) {
+        returnAsk = text;
+        returnVoice = voice;
+    }
+
+    /** הבקשה הממתינה (פעם אחת), או null. voice[0] = האם להתייחס אליה כבקשה קולית. */
+    String takeReturnAsk(boolean[] voice) {
+        String t = returnAsk;
+        returnAsk = null;
+        if (voice != null && voice.length > 0) voice[0] = returnVoice;
+        return t;
     }
 
     // ---------- שחרור מודל ההכתבה ברקע ----------
