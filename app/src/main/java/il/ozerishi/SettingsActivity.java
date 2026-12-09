@@ -180,6 +180,9 @@ public class SettingsActivity extends Activity {
         toggleRow("צפצוף כשמתחילים להקשיב", Prefs.beep(this), new Toggle() {
             @Override public void set(boolean v) { Prefs.setBeep(SettingsActivity.this, v); }
         });
+        toggleRow("לעצור מוזיקה בזמן שהעוזר מקשיב", Prefs.pauseMusic(this), new Toggle() {
+            @Override public void set(boolean v) { Prefs.setPauseMusic(SettingsActivity.this, v); }
+        });
         choiceRow("הפסקה שמסיימת את ההקשבה", Prefs.PAUSE_NAMES, Prefs.pause(this), new Ui.OnChoose() {
             @Override public void onChoose(int i) { Prefs.setPause(SettingsActivity.this, i); render(); }
         });
@@ -1068,6 +1071,11 @@ public class SettingsActivity extends Activity {
     }
 
     private void shareLog() {
+        shareLog(this, ui);
+    }
+
+    /** שליחת log.txt דרך תפריט השיתוף (גם מכרטיס "האפליקציה נסגרה בגלל שגיאה" במסך הראשי). */
+    static void shareLog(Activity a, Ui ui) {
         File f = Files.logFile();
         String text = "";
         try {
@@ -1079,21 +1087,25 @@ public class SettingsActivity extends Activity {
         }
         Intent send = new Intent(Intent.ACTION_SEND);
         send.setType("text/plain");
-        send.putExtra(Intent.EXTRA_SUBJECT, "יומן עוזר אישי " + versionName());
-        send.putExtra(Intent.EXTRA_TEXT, "עוזר אישי " + versionName() + "\n" + Build.MANUFACTURER + " " + Build.MODEL
+        send.putExtra(Intent.EXTRA_SUBJECT, "יומן עוזר אישי " + versionName(a));
+        send.putExtra(Intent.EXTRA_TEXT, "עוזר אישי " + versionName(a) + "\n" + Build.MANUFACTURER + " " + Build.MODEL
                 + ", אנדרואיד " + Build.VERSION.RELEASE + "\n\n" + text);
         // file:// מותר רק עד אנדרואיד 6
         if (Build.VERSION.SDK_INT < 24 && f != null && f.isFile()) send.putExtra(Intent.EXTRA_STREAM, Uri.fromFile(f));
         try {
-            startActivity(Intent.createChooser(send, "שליחת יומן"));
+            a.startActivity(Intent.createChooser(send, "שליחת יומן"));
         } catch (Throwable t) {
             ui.message("שליחת יומן", "אין אפליקציה לשיתוף. הקובץ נמצא ב-" + (f != null ? f.getAbsolutePath() : "?"));
         }
     }
 
     private String versionName() {
+        return versionName(this);
+    }
+
+    static String versionName(android.content.Context c) {
         try {
-            android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            android.content.pm.PackageInfo pi = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
             String v = pi.versionName;
             return "גרסה " + (v != null && v.startsWith("v") ? v : "v" + v);
         } catch (Exception e) {

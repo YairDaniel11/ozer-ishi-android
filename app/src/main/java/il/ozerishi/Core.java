@@ -63,8 +63,9 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
 
     private Core(Context c) {
         app = c;
+        installCrashHandler(c);
         assistant = new Assistant(c);
-        recognizer = new Recognizer(this);
+        recognizer = new Recognizer(this, c);
         speaker = new Speaker(c);
         speaker.setListener(this);
         speaker.setRate(Prefs.RATES[Prefs.rate(c)]);
@@ -73,6 +74,42 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         // תשובות ממאקרו דרואיד ("פקודות שלי") מגיעות כתשובה רגילה בשיחה
         MacroDroid.init(c, new MacroDroid.Sink() {
             @Override public void reply(Assistant.Reply r) { deliver(r); }
+        });
+    }
+
+    // ---------- דיווח קריסה ----------
+
+    private static boolean crashHandler;
+
+    /**
+     * שגיאה שלא נתפסה: כותבים ללוג (וגם crash.txt בתיקיית העבודה) עם זמן, גרסה, אנדרואיד ודגם,
+     * מסמנים בהעדפות (בפתיחה הבאה המסך הראשי מציע לשלוח את היומן), ואז ממשיכים ל-handler הקודם.
+     */
+    private static synchronized void installCrashHandler(final Context c) {
+        if (crashHandler) return;
+        crashHandler = true;
+        final Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
+            @Override public void uncaughtException(Thread t, Throwable e) {
+                try {
+                    if (Files.logFile() == null) Files.initLog(c);
+                    String head = "קריסה " + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.ROOT)
+                            .format(new java.util.Date()) + " · " + SettingsActivity.versionName(c)
+                            + " · אנדרואיד " + android.os.Build.VERSION.RELEASE + " (API " + android.os.Build.VERSION.SDK_INT + ")"
+                            + " · " + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL
+                            + " · תהליכון " + t.getName();
+                    String trace = android.util.Log.getStackTraceString(e);
+                    Files.log("=== " + head + "\n" + trace);
+                    try {
+                        Files.writeUtf8(new File(Files.dataDir(c), "crash.txt"), head + "\n" + trace, false);
+                    } catch (Throwable ignored) {
+                    }
+                    Prefs.setCrashAt(c, System.currentTimeMillis());
+                } catch (Throwable ignored) {
+                }
+                if (prev != null) prev.uncaughtException(t, e);
+                else System.exit(2);
+            }
         });
     }
 
