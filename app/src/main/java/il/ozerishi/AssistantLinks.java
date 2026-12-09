@@ -124,12 +124,17 @@ abstract class AssistantLinks extends AssistantCommands {
 
     static String alarmLine(JSONObject o) {
         String time = String.format(Locale.ROOT, "%02d:%02d", o.optInt("hour"), o.optInt("minute"));
-        String zman = o.optString("zman", "");
+        String zman = o.optString("zman_text", "");
         StringBuilder sb = new StringBuilder(zman.length() > 0 ? zman + " (" + time + ")" : time);
-        String days = o.optString("days", "");
-        List<Integer> dl = new ArrayList<>();
-        for (String d : days.split(",")) if (d.trim().matches("[1-7]")) dl.add(Integer.parseInt(d.trim()));
-        if (!dl.isEmpty()) sb.append(", ").append(daysText(dl));
+        String daysText = o.optString("days_text", "");
+        if (daysText.length() == 0) {
+            int mask = o.optInt("days", 0);
+            List<Integer> dl = new ArrayList<>();
+            for (int d = 1; d <= 7; d++) if ((mask & (1 << (d - 1))) != 0) dl.add(d);
+            if (!dl.isEmpty()) daysText = daysText(dl);
+        }
+        if (daysText.length() > 0) sb.append(", ").append(daysText);
+        if (o.optLong("skip", 0) > 0) sb.append(" (מדלג על הפעם הבאה)");
         String label = o.optString("label", "");
         if (label.length() > 0) sb.append(" - ").append(label);
         if (!o.optBoolean("enabled", true)) sb.append(" (כבוי)");
@@ -240,9 +245,8 @@ abstract class AssistantLinks extends AssistantCommands {
         if (l.isEmpty()) return new Reply("אין שעונים מעוררים.");
         pendingLater = new Later() {
             @Override public Reply run() {
-                int n = 0;
-                for (JSONObject o : l) if (ClockLink.delete(ctx, o.optLong("id")).ok) n++;
-                return new Reply(n == l.size() ? "כל השעונים נמחקו (" + n + ")." : "נמחקו " + n + " מתוך " + l.size() + " שעונים.");
+                Link.Result res = ClockLink.deleteAll(ctx);
+                return res.ok ? new Reply("כל השעונים נמחקו (" + res.num("count") + ").") : linkFail(res, Link.CLOCK);
             }
         };
         return new Reply("למחוק את כל " + l.size() + " השעונים המעוררים?")
@@ -286,7 +290,7 @@ abstract class AssistantLinks extends AssistantCommands {
         Calendar c = Calendar.getInstance();
         c.setTimeInMillis(Long.parseLong(parts[0]));
         Link.Result res = ClockLink.set(ctx, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE),
-                parts.length > 2 ? parts[2] : "", parts.length > 1 ? parts[1] : "");
+                ClockLink.daysMask(parts.length > 2 ? parts[2] : ""), parts.length > 1 ? parts[1] : "");
         if (!res.ok) {
             Files.log("השעון הנלווה לא קבע שעון: " + res.error + " - דרך השעון של המכשיר");
             return r;
@@ -302,7 +306,7 @@ abstract class AssistantLinks extends AssistantCommands {
         boolean daily = label.matches(".*(כל יום|כל בוקר).*");
         label = label.replaceAll("(כל יום|כל בוקר)", "").trim();
         if (ClockLink.available(ctx)) {
-            Link.Result res = ClockLink.setZman(ctx, z.idx, z.offset, daily ? "1,2,3,4,5,6,7" : "", label);
+            Link.Result res = ClockLink.setZman(ctx, z.idx, z.offset, daily ? 127 : 0, label);
             if (res.ok) {
                 long next = res.num("next_at");
                 Reply r = new Reply("שעון מעורר " + z.describe() + " (" + city().name + ")"
@@ -358,10 +362,9 @@ abstract class AssistantLinks extends AssistantCommands {
     Reply cancelTimer() {
         int n = 0;
         if (ClockLink.available(ctx)) {
-            Link.Result list = ClockLink.timerList(ctx);
-            if (list.ok) n += list.list().size();
             Link.Result res = ClockLink.timerCancel(ctx, 0);
-            if (!res.ok && !res.unsupported()) return linkFail(res, Link.CLOCK);
+            if (res.ok) n += (int) res.num("count");
+            else if (!res.unsupported()) return linkFail(res, Link.CLOCK);
         }
         for (Reminders.Item i : internalTimers()) {
             Reminders.remove(ctx, i.id);
@@ -378,7 +381,12 @@ abstract class AssistantLinks extends AssistantCommands {
         List<Long> ends = new ArrayList<>();
         if (ClockLink.available(ctx)) {
             Link.Result res = ClockLink.timerList(ctx);
-            if (res.ok) for (JSONObject o : res.list()) if (o.optLong("end_at") > now) ends.add(o.optLong("end_at"));
+            if (res.ok) for (JSONObject o : res.list()) {
+                if ("fired".equals(o.optString("state"))) continue;
+                long end = o.optLong("end_at", 0);
+                if (end <= 0 && o.optLong("left", 0) > 0) end = now + o.optLong("left") * 1000L; // מושהה
+                if (end > now) ends.add(end);
+            }
         }
         for (Reminders.Item i : internalTimers()) ends.add(i.at);
         if (ends.isEmpty()) return new Reply("אין טיימר פעיל.");
@@ -409,7 +417,8 @@ abstract class AssistantLinks extends AssistantCommands {
         }
 
         static AnyNote of(JSONObject o) {
-            String title = o.optString("title", ""), body = o.optString("body", "");
+            String title = o.optString("title", ""), body = o.optString("text", o.optString("preview", ""));
+            if (body.length() == 0) body = o.optString("display", "");
             String text = title.length() > 0 && body.length() > 0 && !body.startsWith(title) ? title + ": " + body : body.length() > 0 ? body : title;
             return new AnyNote(o.optString("uid", null), text, o.optLong("updated"), null);
         }
@@ -487,10 +496,11 @@ abstract class AssistantLinks extends AssistantCommands {
     Reply appendLast(String more) {
         String text = more.trim();
         if (notesApp()) {
-            Link.Result g = NotesLink.get(ctx, null, 0);
+            Link.Result cnt = NotesLink.count(ctx);
+            if (cnt.ok && cnt.num("count") == 0) return new Reply("אין פתקים. אפשר לומר \"רשום פתק...\".");
+            Link.Result g = NotesLink.get(ctx, null, 1);
             if (g.ok) {
                 String uid = g.str("uid");
-                if (uid == null) return new Reply("אין פתקים. אפשר לומר \"רשום פתק...\".");
                 Link.Result a = NotesLink.append(ctx, uid, text);
                 if (!a.ok) return linkFail(a, Link.NOTES);
                 Reply r = new Reply(text);

@@ -101,6 +101,8 @@
 ### 2.4 פרטי החוזה (צד העוזר נבנה לפיהם, 10.12.2026)
 > העוזר כבר קורא לממשק הזה (`Link`, `ClockLink`, `NotesLink`, `LuachLink`, `RecorderLink`). כל אפליקציה שמממשת צד שרת - לפי הטבלאות כאן, ומתעדת ב-`docs/link.md` שלה. סטייה - לעדכן כאן ובעוזר יחד.
 
+> **עדכון:** השעון והפנקס כבר מימשו את הממשק, וה-`docs/link.md` שלהם הוא מקור האמת. העוזר הותאם אליהם. ההבדלים מהטבלאות למטה: בשעון `days` הוא מסכת ביטים (ראשון=1 ... שבת=64, 0 = פעם אחת), `zman_text` לתיאור, `delete`/`timer_cancel` עם `all=true`, ו-`timer_list` מחזיר `left`/`state`. בפנקס `index` מתחיל ב-1, הרשימה מחזירה `display`/`preview` ולא `body`, `get` של פתק שלא קיים מחזיר `ok=false`, והפתיחה היא `setClassName("il.ozerishi.notes", "il.ozerishi.notes.OpenNote")`. הלוח והמקליט - עדיין לפי הטבלאות כאן.
+
 **כללי:**
 - `ContentResolver.call(Uri.parse("content://<חבילה>.link"), method, null, extras)`. כל הפרמטרים ב-`extras` (`arg` לא בשימוש).
 - סוגים: מספרים שלמים כ-`int` (שעה, דקה, ימים בחודש), מזהים וזמנים כ-`long` (מילישניות), השאר `String`. צד השרת צריך לקבל גם `int` וגם `long` במזהה (`getLong` עם בדיקה של `get`).

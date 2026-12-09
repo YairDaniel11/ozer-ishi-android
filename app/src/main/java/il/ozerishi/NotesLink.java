@@ -11,10 +11,10 @@ final class NotesLink {
 
     private static Link.Result call(Context c, String m, Object... kv) { return Link.call(c, Link.NOTES, m, Link.args(kv)); }
 
-    /** [{uid, title, body, folder, updated, pinned}], החדש קודם. q = חיפוש (או null). */
+    /** [{uid, title, display, preview, folder, created, updated, pinned, ...}], החדש קודם. q = חיפוש (או null). */
     static Link.Result list(Context c, String q, int limit) { return call(c, "list", "q", q, "limit", limit); }
 
-    /** index 0 = הפתק האחרון. מחזיר uid, title, body, updated, folder. */
+    /** index 1 = הפתק האחרון. מחזיר uid, title, display, text, updated, folder. אין פתק: ok=false. */
     static Link.Result get(Context c, String uid, int index) {
         return uid != null ? call(c, "get", "uid", uid) : call(c, "get", "index", index);
     }
@@ -30,7 +30,7 @@ final class NotesLink {
 
     /** פתיחת פתק בעורך (Activity מיוצא שמוגן בהרשאת החיבור). */
     static Intent open(String uid) {
-        return new Intent("il.ozerishi.notes.action.OPEN").setPackage(Link.NOTES).putExtra("uid", uid)
+        return new Intent().setClassName(Link.NOTES, "il.ozerishi.notes.OpenNote").putExtra("uid", uid)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
     }
 }
