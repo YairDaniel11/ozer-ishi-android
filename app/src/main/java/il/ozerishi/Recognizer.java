@@ -57,8 +57,43 @@ final class Recognizer {
     private volatile ModelInstaller.Packed packed;
     private volatile android.content.Context app;
 
-    Recognizer(Listener l) {
+    Recognizer(Listener l, android.content.Context c) {
         listener = l;
+        audioCtx = c.getApplicationContext();
+    }
+
+    // ---------- עצירת מוזיקה בזמן ההקשבה ----------
+    // בקשת "מיקוד שמע" זמני: נגני מוזיקה (ורוב האפליקציות) עוצרים, וממשיכים כשמשחררים.
+    // הנגן הפנימי של העוזר (Capture.play) לא מבקש מיקוד שמע, ולכן לא מושפע - כמו קודם.
+
+    private final AudioManager.OnAudioFocusChangeListener focusListener = new AudioManager.OnAudioFocusChangeListener() {
+        @Override public void onAudioFocusChange(int change) { }
+    };
+    private boolean focused;
+    /** נפרד מ-app (שנקבע רק בטעינה מה-APK ומשפיע על מטמון המודל). */
+    private final android.content.Context audioCtx;
+
+    private synchronized void takeFocus() {
+        if (focused || !Prefs.pauseMusic(audioCtx)) return;
+        try {
+            AudioManager am = (AudioManager) audioCtx.getSystemService(android.content.Context.AUDIO_SERVICE);
+            if (am != null) focused = am.requestAudioFocus(focusListener, AudioManager.STREAM_MUSIC,
+                    AudioManager.AUDIOFOCUS_GAIN_TRANSIENT) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+        } catch (Throwable t) {
+            Files.log("בקשת מיקוד שמע נכשלה: " + t);
+        }
+    }
+
+    /** בטוח לקרוא כמה פעמים (סוף המיקרופון, וגם סוף ההקשבה/שגיאה). */
+    private synchronized void dropFocus() {
+        if (!focused) return;
+        focused = false;
+        try {
+            AudioManager am = (AudioManager) audioCtx.getSystemService(android.content.Context.AUDIO_SERVICE);
+            if (am != null) am.abandonAudioFocus(focusListener);
+        } catch (Throwable t) {
+            Files.log("שחרור מיקוד שמע נכשל: " + t);
+        }
     }
 
     boolean isLoaded() { return loaded; }
@@ -213,6 +248,8 @@ final class Recognizer {
             if (!loaded && !loadNow()) { listener.onError("מודל ההכתבה עדיין לא מוכן"); return; }
             if (!recording) return;
             if (!Native.asrReset(handle)) { listener.onError("שגיאה במודל ההכתבה: " + Native.asrError()); return; }
+            // מוזיקה שמתנגנת נעצרת לפני הצפצוף, וחוזרת כשהמיקרופון נסגר
+            takeFocus();
             // הצפצוף לפני פתיחת המיקרופון: בחלק מהמכשירים אין צליל יציאה כשההקלטה כבר פתוחה
             if (beep) beep();
             int min = AudioRecord.getMinBufferSize(SR, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
@@ -234,6 +271,7 @@ final class Recognizer {
             mic.start();
             process(q);
         } finally {
+            dropFocus();
             recording = false;
             busy = false;
             listener.onState(State.IDLE);
@@ -316,6 +354,7 @@ final class Recognizer {
                     recording = false;
                     try { r.stop(); } catch (Throwable ignored) { }
                     r.release();
+                    dropFocus(); // המוזיקה ממשיכה כבר עכשיו, בזמן עיבוד הסוף
                     try { q.put(END); } catch (InterruptedException ignored) { }
                 }
             }

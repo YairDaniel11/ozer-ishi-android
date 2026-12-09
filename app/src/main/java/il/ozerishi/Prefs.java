@@ -51,6 +51,17 @@ final class Prefs {
     static boolean beep(Context c) { return sp(c).getBoolean("beep", true); }
     static void setBeep(Context c, boolean v) { sp(c).edit().putBoolean("beep", v).apply(); }
 
+    /** לעצור מוזיקה (של אפליקציות אחרות) בזמן שהעוזר מקשיב - מיקוד שמע זמני. */
+    static boolean pauseMusic(Context c) { return sp(c).getBoolean("pause_music", true); }
+    static void setPauseMusic(Context c, boolean v) { sp(c).edit().putBoolean("pause_music", v).apply(); }
+
+    /** דיווח קריסה: מתי האפליקציה נסגרה בגלל שגיאה, ומתי זה כבר הוצג למשתמש. */
+    static long crashAt(Context c) { return sp(c).getLong("crash_at", 0); }
+    /** commit (לא apply): התהליך עומד להיסגר מיד אחרי הכתיבה. */
+    static void setCrashAt(Context c, long t) { sp(c).edit().putLong("crash_at", t).commit(); }
+    static long crashShown(Context c) { return sp(c).getLong("crash_shown", 0); }
+    static void setCrashShown(Context c, long t) { sp(c).edit().putLong("crash_shown", t).apply(); }
+
     /** אחרי הכתבה - לשלוח מיד (אחרת הטקסט נשאר בשדה לעריכה). */
     static boolean autoSend(Context c) { return sp(c).getBoolean("autosend", true); }
     static void setAutoSend(Context c, boolean v) { sp(c).edit().putBoolean("autosend", v).apply(); }

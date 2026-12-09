@@ -83,6 +83,7 @@ public class MainActivity extends Activity implements Core.Screen {
         if (b == null) {
             Files.log("פתיחה: " + Build.MANUFACTURER + " " + Build.MODEL + ", אנדרואיד " + Build.VERSION.RELEASE
                     + " (API " + Build.VERSION.SDK_INT + ")");
+            if (Prefs.crashAt(this) > Prefs.crashShown(this)) showCrashCard();
             askPermissions();
             handleIntent(getIntent());
             autotest();
@@ -211,6 +212,12 @@ public class MainActivity extends Activity implements Core.Screen {
         hint.setVisibility(showKeyUi() && !Prefs.hideKeyHints(this) ? View.VISIBLE : View.GONE);
         composer.addView(hint, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
+        // השלמה בזמן הקלדה: עד 3 הצעות מעל השדה (חץ למעלה מהשדה מגיע אליהן)
+        suggestBox = new ChipFlowLayout(this);
+        suggestBox.setPadding(0, 0, 0, ui.dp(compact ? 4 : 8));
+        suggestBox.setVisibility(View.GONE);
+        composer.addView(suggestBox, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
         LinearLayout bar = ui.row();
         mic = ui.icon(R.drawable.ic_mic, "דיבור", ui.primary, ui.onPrimary, compact ? 40 : 56);
         mic.setOnClickListener(new View.OnClickListener() {
@@ -257,6 +264,11 @@ public class MainActivity extends Activity implements Core.Screen {
                 }
                 return false;
             }
+        });
+        input.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
+            @Override public void afterTextChanged(android.text.Editable s) { scheduleSuggest(); }
         });
         bar.addView(input, ui.margins(Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1), compact ? 6 : 10, 0, compact ? 4 : 6, 0));
 
@@ -336,6 +348,124 @@ public class MainActivity extends Activity implements Core.Screen {
         return c.keyboard != android.content.res.Configuration.KEYBOARD_NOKEYS
                 || c.navigation == android.content.res.Configuration.NAVIGATION_DPAD
                 || c.navigation == android.content.res.Configuration.NAVIGATION_TRACKBALL;
+    }
+
+    // ---------- השלמה בזמן הקלדה ----------
+
+    private ChipFlowLayout suggestBox;
+    /** הטקסט בשדה שונה בקוד (בחירת הצעה) - לא להציע שוב על אותו טקסט. */
+    private boolean suggestMuted;
+    private final Runnable suggestTask = new Runnable() {
+        @Override public void run() { showSuggestions(); }
+    };
+
+    /** נקרא בכל שינוי בשדה: מסתיר מיד, ומחשב הצעות רק אחרי 250ms בלי הקלדה (קל על מכשיר של 2 ליבות). */
+    private void scheduleSuggest() {
+        if (suggestBox == null) return;
+        input.removeCallbacks(suggestTask);
+        if (suggestMuted || dictating() || input.getText().toString().trim().length() < 2) {
+            hideSuggestions();
+            return;
+        }
+        input.postDelayed(suggestTask, 250);
+    }
+
+    /** ההכתבה ממלאת את השדה (תמלול חלקי/סופי) - אז לא מציעים. */
+    private boolean dictating() {
+        return recState == Recognizer.State.LISTENING || recState == Recognizer.State.PROCESSING
+                || core.recognizer.isRecording();
+    }
+
+    private void hideSuggestions() {
+        if (suggestBox == null || suggestBox.getVisibility() == View.GONE) return;
+        // אם ההצעה הייתה ממוקדת - המיקוד חוזר לשדה ולא "נופל" למקום אקראי
+        boolean had = suggestBox.findFocus() != null;
+        suggestBox.removeAllViews();
+        suggestBox.setVisibility(View.GONE);
+        if (had) input.requestFocus();
+    }
+
+    private void showSuggestions() {
+        String typed = input.getText().toString().trim();
+        if (typed.length() < 2 || dictating() || !input.hasFocus()) {
+            hideSuggestions();
+            return;
+        }
+        List<String> hits = suggestionsFor(typed, 3);
+        if (hits.isEmpty()) {
+            hideSuggestions();
+            return;
+        }
+        suggestBox.removeAllViews();
+        int maxW = (int) (getResources().getDisplayMetrics().widthPixels * 0.85f);
+        for (final String s : hits) {
+            TextView c = ui.chip(s);
+            c.setMaxWidth(maxW);
+            c.setEllipsize(TextUtils.TruncateAt.END);
+            c.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { fillSuggestion(s); }
+            });
+            suggestBox.addView(c);
+        }
+        suggestBox.setVisibility(View.VISIBLE);
+    }
+
+    /** בחירת הצעה ממלאת את השדה (לא שולחת) - אפשר להשלים, למשל שם של שיר. */
+    private void fillSuggestion(String s) {
+        input.removeCallbacks(suggestTask);
+        suggestMuted = true;
+        input.setText(s + " ");
+        suggestMuted = false;
+        input.setSelection(input.length());
+        input.requestFocus();
+        hideSuggestions();
+    }
+
+    /** מילים מנורמלות של הבקשות המוכרות (פעם אחת). */
+    private static List<String[]> catalog;
+
+    private static List<String[]> catalog() {
+        if (catalog == null) {
+            List<String[]> c = new ArrayList<>();
+            for (String[] k : Suggest.KNOWN) c.add(new String[]{k[0], Contacts.norm(k[0])});
+            for (String e : Assistant.EXAMPLES) c.add(new String[]{e, Contacts.norm(e)});
+            catalog = c;
+        }
+        return catalog;
+    }
+
+    /**
+     * הצעות: קודם בקשות קודמות של המשתמש (החדשות קודם), אחר כך בקשות מוכרות.
+     * התאמה: הטקסט המנורמל הוא תחילת ההצעה, או תחילה של מילה בה ("פרשת" -> "מה פרשת השבוע").
+     */
+    private List<String> suggestionsFor(String typed, int max) {
+        String q = Contacts.norm(typed);
+        List<String> out = new ArrayList<>();
+        if (q.length() < 2) return out;
+        List<String[]> mine = new ArrayList<>();
+        synchronized (core.history) {
+            for (int i = core.history.size() - 1; i >= 0 && mine.size() < 30; i--) {
+                String u = core.history.get(i).user;
+                if (u != null && u.length() <= 120) mine.add(new String[]{u, Contacts.norm(u)});
+            }
+        }
+        List<String> seen = new ArrayList<>();
+        seen.add(q);
+        // שני סבבים: התאמה מתחילת ההצעה, ואז מתחילת מילה באמצע
+        for (int pass = 0; pass < 2 && out.size() < max; pass++) {
+            for (int src = 0; src < 2 && out.size() < max; src++) {
+                for (String[] c : src == 0 ? mine : catalog()) {
+                    if (out.size() >= max) break;
+                    String n = c[1];
+                    if (n.length() <= q.length() || seen.contains(n)) continue;
+                    boolean hit = pass == 0 ? n.startsWith(q) : n.contains(" " + q);
+                    if (!hit) continue;
+                    seen.add(n);
+                    out.add(c[0]);
+                }
+            }
+        }
+        return out;
     }
 
     // ---------- רצף השיחה ----------
@@ -923,6 +1053,35 @@ public class MainActivity extends Activity implements Core.Screen {
     private int shownClearGen = -1;
 
     /** בונה את רצף השיחה מחדש מההיסטוריה (אחרי ניקוי). */
+    /** פעם אחת אחרי קריסה: כרטיס עם שליחת היומן. */
+    private void showCrashCard() {
+        Prefs.setCrashShown(this, Prefs.crashAt(this));
+        final LinearLayout card = ui.card(ui.errorContainer);
+        TextView t = ui.text("האפליקציה נסגרה בגלל שגיאה", 18, ui.onErrorContainer, true);
+        t.setPadding(0, 0, 0, ui.dp(4));
+        card.addView(t);
+        card.addView(ui.text("הפרטים נשמרו ביומן התקלות. שליחת היומן תעזור לתקן את הבעיה.", 16, ui.onErrorContainer, false));
+        ChipFlowLayout actions = new ChipFlowLayout(this);
+        actions.setPadding(0, ui.dp(12), 0, 0);
+        TextView share = ui.filled("שליחת היומן");
+        share.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { SettingsActivity.shareLog(MainActivity.this, ui); }
+        });
+        actions.addView(share);
+        TextView close = ui.tonal("סגירה");
+        close.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                feed.removeView(card);
+                updateEmpty();
+                mic.requestFocus();
+            }
+        });
+        actions.addView(close);
+        card.addView(actions, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        feed.addView(card, ui.margins(Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), 0, 10, 24, 2));
+        updateEmpty();
+    }
+
     private void rebuildFeed() {
         shownClearGen = core.clearGen;
         while (feed.getChildCount() > 1) feed.removeViewAt(1);
@@ -1057,6 +1216,10 @@ public class MainActivity extends Activity implements Core.Screen {
 
     @Override public void onRecognizerState(Recognizer.State s) {
         recState = s;
+        if (s == Recognizer.State.LISTENING || s == Recognizer.State.PROCESSING) {
+            input.removeCallbacks(suggestTask);
+            hideSuggestions();
+        }
         if (s == Recognizer.State.IDLE && listenWhenIdle) {
             listenWhenIdle = false;
             feed.post(new Runnable() {
