@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- הגדרת העוזר הדיגיטלי (לחיצה ארוכה על הבית): הסשן פותח את המסך הראשי עם הקשבה -->
+<voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:sessionService="il.ozerishi.AssistService$SessionService"
+    android:recognitionService="il.ozerishi.AssistService$Speech"
+    android:settingsActivity="il.ozerishi.SettingsActivity"
+    android:supportsAssist="true"
+    android:supportsLaunchVoiceAssistFromKeyguard="false"
+    android:supportsLocalInteraction="false" />

@@ -152,6 +152,13 @@ public class SettingsActivity extends Activity {
         toggleRow("כשהסמן בשדה כתיבה באפליקציה אחרת - הקיצור מכתיב לתוך השדה", Prefs.fieldDictation(this), new Toggle() {
             @Override public void set(boolean v) { Prefs.setFieldDictation(SettingsActivity.this, v); }
         });
+        if (Build.VERSION.SDK_INT >= 23) {
+            row("עוזר ברירת מחדל (לחיצה ארוכה על הבית)", isDefaultAssistant(this)
+                    ? "מוגדר: לחיצה ארוכה על הבית פותחת הקשבה"
+                    : "לא מוגדר - לחיצה לבחירה ב\"עוזר דיגיטלי\" של המערכת", new Runnable() {
+                @Override public void run() { openAssistSettings(); }
+            });
+        }
 
         list.addView(ui.section("תשובות וקול"));
         choiceRow("תשובות", Prefs.OUT_NAMES, Prefs.output(this), new Ui.OnChoose() {
@@ -338,6 +345,45 @@ public class SettingsActivity extends Activity {
             askedAllFiles = false;
             scanZims(Core.get(this).assistant.wiki(), true);
         }
+        if (askedAssist) {
+            askedAssist = false;
+            render(); // חזרה מבחירת העוזר - לעדכן אם הוגדר
+        }
+    }
+
+    /** (בלי הפניה ל-AssistService, שלא קיים באנדרואיד 4.4) האם העוזר שלנו מוגדר כרגע כעוזר ברירת המחדל (קריאה זהירה - המפתחות לא מתועדים). */
+    private static boolean isDefaultAssistant(android.content.Context c) {
+        String pkg = c.getPackageName();
+        String[] keys = {"assistant", "voice_interaction_service"};
+        for (String k : keys) {
+            try {
+                String v = android.provider.Settings.Secure.getString(c.getContentResolver(), k);
+                if (v != null && v.startsWith(pkg + "/")) return true;
+            } catch (Throwable ignored) {
+            }
+        }
+        return false;
+    }
+
+    /** חזרה ממסך העוזר הדיגיטלי של המערכת - מעדכנים את השורה. */
+    private boolean askedAssist;
+
+    /** פותח את בחירת "עוזר דיגיטלי" במערכת (אנדרואיד 6+). */
+    private void openAssistSettings() {
+        String[] actions = Build.VERSION.SDK_INT >= 24
+                ? new String[]{"android.settings.VOICE_INPUT_SETTINGS", "android.settings.MANAGE_DEFAULT_APPS_SETTINGS"}
+                : new String[]{"android.settings.VOICE_INPUT_SETTINGS"};
+        for (String a : actions) {
+            try {
+                Intent i = new Intent(a);
+                i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(i);
+                askedAssist = true;
+                return;
+            } catch (Throwable ignored) {
+            }
+        }
+        ui.message("עוזר ברירת מחדל", "לא ניתן לפתוח את ההגדרה במכשיר הזה. אפשר למצוא אותה בהגדרות > אפליקציות > אפליקציות ברירת מחדל > עוזר דיגיטלי, ולבחור \"עוזר אישי\".");
     }
 
     private void scanZims(final Wiki wiki, final boolean rescan) {

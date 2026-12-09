@@ -136,9 +136,10 @@
             android:taskAffinity="il.ozerishi.dictate"
             android:theme="@android:style/Theme.Holo.Light.Dialog.NoActionBar"
             android:label="הכתבה" />
+        <!-- exported: גלגל ההגדרות ליד "עוזר דיגיטלי" בהגדרות המערכת פותח את המסך הזה -->
         <activity
             android:name=".SettingsActivity"
-            android:exported="false"
+            android:exported="true"
             android:label="הגדרות"
             android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation" />
         <receiver
@@ -197,6 +198,35 @@
             <meta-data
                 android:name="android.accessibilityservice"
                 android:resource="@xml/keys_service" />
+        </service>
+        <!-- עוזר דיגיטלי ברירת מחדל (אנדרואיד 7+): לחיצה ארוכה על הבית פותחת הקשבה -->
+        <service
+            android:name=".AssistService"
+            android:exported="true"
+            android:label="עוזר אישי"
+            android:permission="android.permission.BIND_VOICE_INTERACTION">
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.voice_interaction"
+                android:resource="@xml/assist_service" />
+        </service>
+        <service
+            android:name=".AssistService$SessionService"
+            android:exported="true"
+            android:permission="android.permission.BIND_VOICE_INTERACTION" />
+        <service
+            android:name=".AssistService$Speech"
+            android:exported="true"
+            android:label="עוזר אישי">
+            <intent-filter>
+                <action android:name="android.speech.RecognitionService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <meta-data
+                android:name="android.speech"
+                android:resource="@xml/recognition_service" />
         </service>
         <receiver
             android:name=".Reminders$Receiver"
