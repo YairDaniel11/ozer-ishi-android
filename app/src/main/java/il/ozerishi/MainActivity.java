@@ -130,6 +130,14 @@ public class MainActivity extends Activity implements Core.Screen {
         core.speaker.setRate(Prefs.RATES[Prefs.rate(this)]);
         if (Prefs.keepScreenOn(this)) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // בקשה שההגדרות השאירו (למשל "תן שם לפקודה החדשה" - ואז המיקרופון נפתח לשם)
+        final boolean[] voice = {false};
+        final String ask = core.takeReturnAsk(voice);
+        if (ask != null) {
+            feed.post(new Runnable() {
+                @Override public void run() { if (!isFinishing()) submit(ask, voice[0]); }
+            });
+        }
     }
 
     @Override
@@ -1094,6 +1102,8 @@ public class MainActivity extends Activity implements Core.Screen {
         if ((s == null || s.length() == 0) && core.assistant.inList()) {
             s = core.assistant.inDict() ? "מצב הכתבה פעיל · \"עצור הכתבה\" או חזור = שמירה ויציאה"
                     : "מצב רשימה פעיל · \"סיים\" או חזור = שמירה ויציאה";
+        } else if ((s == null || s.length() == 0) && core.assistant.naming()) {
+            s = "מחכה לשם לפקודה · אמור את השם, או \"ביטול\" / חזור";
         }
         status.setText(s);
         status.setVisibility(s == null || s.length() == 0 ? View.GONE : View.VISIBLE);
@@ -1180,6 +1190,12 @@ public class MainActivity extends Activity implements Core.Screen {
                 // במצב הכתבה/רשימה - "חזור" שומר ויוצא מהמצב (שלא יהיה אפשר "להיתקע" בו)
                 if (core.assistant.inList()) {
                     submit(core.assistant.inDict() ? "עצור הכתבה" : "סיים", false);
+                    swallowUp = code;
+                    return true;
+                }
+                // מחכים לשם של פקודה - "חזור" מבטל
+                if (core.assistant.naming()) {
+                    submit("ביטול", false);
                     swallowUp = code;
                     return true;
                 }

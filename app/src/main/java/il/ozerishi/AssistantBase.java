@@ -105,6 +105,17 @@ abstract class AssistantBase {
     java.io.File dictFile;
     /** מתי נאמר הפריט האחרון במצב רשימה/הכתבה (אחרי 10 דקות שקט - נשמר ונסגר לבד). */
     long listAt;
+    /** "פקודות שלי": הפקודה שמחכה לשם (0 = לא במצב מתן שם), ומתי זה התחיל. */
+    long namingId, namingAt;
+    /** שם שנשמר עכשיו במצב מתן שם: "ביטול" מיד אחריו מוחק אותו (אולי זו הייתה בקשה ולא שם). */
+    String undoName;
+    long undoNameAt;
+    /** עומק הפעלה של פקודה שהיא בקשה לעוזר - נגד לולאה של פקודה שמפנה לעצמה. */
+    int commandDepth;
+    /** הפקודות שרצות עכשיו (בקשה שמפעילה בקשה): פקודה לא מפעילה את עצמה, והבקשה עוברת לכללים הרגילים. */
+    final List<Long> runningCmds = new ArrayList<>();
+    /** פקודה שמחכה לאישור מחיקה. */
+    Commands.Cmd pendingDeleteCmd;
 
     /** תוכן לוח ההעתקה - MainActivity מעדכן לפני כל בקשה (קריאה מהלוח אפשרית רק בתהליכון הראשי). */
     static volatile String clip;
@@ -132,7 +143,12 @@ abstract class AssistantBase {
 
     /** "לא הבנתי" עם 2-3 הצעות לבקשות דומות (כפתורים). */
     static Reply notUnderstood(String t) {
-        List<String> near = Suggest.closest(t, 3);
+        return notUnderstood(t, null);
+    }
+
+    /** extra = עוד בקשות אפשריות להצעה (השמות של "פקודות שלי"). */
+    static Reply notUnderstood(String t, List<String> extra) {
+        List<String> near = Suggest.closest(t, 3, extra);
         if (near.isEmpty()) {
             Reply none = new Reply("לא הבנתי את הבקשה. אפשר לנסות ניסוח אחר, או לומר \"עזרה\".");
             none.error = true;
@@ -202,6 +218,10 @@ abstract class AssistantBase {
                 Reminders.clear(ctx);
                 return new Reply("כל התזכורות נמחקו.");
             }
+            if (pendingDeleteCmd != null) {
+                Commands.remove(ctx, pendingDeleteCmd.id);
+                return new Reply("הפקודה \"" + pendingDeleteCmd.name() + "\" נמחקה.");
+            }
             return new Reply("אין פעולה שמחכה לאישור.");
         } finally {
             clearPending();
@@ -216,10 +236,12 @@ abstract class AssistantBase {
         pendingSmsNumber = null;
         pendingSmsName = null;
         pendingSmsText = null;
+        pendingDeleteCmd = null;
+        namingId = 0;
     }
 
     boolean hasPending() {
-        return pendingCall != null || pendingSmsNumber != null || pendingClearNotes || pendingClearReminders;
+        return pendingCall != null || pendingSmsNumber != null || pendingClearNotes || pendingClearReminders || pendingDeleteCmd != null;
     }
 
     /** פיסוק מדובר: "פסיק" -> ",", "נקודה" -> ".", "רד שורה" -> שורה חדשה. */
@@ -577,6 +599,8 @@ abstract class AssistantBase {
     abstract Zmanim.City city();
     abstract Reply saveNickname(String who, String nickName);
     abstract Reply time();
+    /** סדר הכללים (Assistant) - פקודה שהיא בקשה לעוזר מריצה דרכו את הבקשה. */
+    abstract Reply handleInner(String raw, String t);
 
 
 }

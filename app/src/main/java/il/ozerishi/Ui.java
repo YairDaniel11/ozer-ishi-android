@@ -473,6 +473,11 @@ final class Ui {
 
     /** שדה טקסט עם כפתור שמירה. */
     Dialog input(String title, String value, final OnText cb) {
+        return input(title, value, cb, null, null);
+    }
+
+    /** שדה טקסט עם כפתור שמירה, וכפתור נוסף (למשל "אמור את השם"). altLabel = null - בלי. */
+    Dialog input(String title, String value, final OnText cb, String altLabel, final Runnable alt) {
         LinearLayout inner = column();
         final android.widget.EditText e = new android.widget.EditText(ctx);
         e.setText(value);
@@ -491,12 +496,120 @@ final class Ui {
                 cb.onText(e.getText().toString().trim());
             }
         });
+        LinearLayout buttons = row();
+        buttons.setGravity(Gravity.END);
+        buttons.setPadding(dp(16), dp(4), dp(16), dp(4));
+        if (altLabel != null) {
+            TextView other = tonal(altLabel);
+            other.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    d.dismiss();
+                    alt.run();
+                }
+            });
+            LinearLayout.LayoutParams gap = lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            gap.setMargins(0, 0, dp(8), 0);
+            buttons.addView(ok, gap);
+            buttons.addView(other);
+        } else {
+            buttons.addView(ok);
+        }
+        inner.addView(buttons);
+        d.show();
+        e.requestFocus();
+        return d;
+    }
+
+    /** רשימה ארוכה (למשל כל האפליקציות) עם שדה סינון מעליה. מוצגות עד 150 שורות מתאימות. */
+    Dialog pick(String title, final String[] items, final OnChoose cb) {
+        LinearLayout inner = column();
+        final android.widget.EditText filter = new android.widget.EditText(ctx);
+        filter.setSingleLine(true);
+        filter.setHint("סינון לפי שם...");
+        filter.setTextColor(onSurface);
+        filter.setHintTextColor(onSurfaceVariant);
+        filter.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        LinearLayout.LayoutParams flp = lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        flp.setMargins(dp(16), 0, dp(16), dp(8));
+        inner.addView(filter, flp);
+        final LinearLayout list = column();
+        ScrollView sv = new ScrollView(ctx);
+        sv.addView(list);
+        inner.addView(sv, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        final Dialog d = base(title, inner);
+        final Runnable fill = new Runnable() {
+            @Override public void run() {
+                list.removeAllViews();
+                String q = filter.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
+                int shown = 0;
+                for (int i = 0; i < items.length && shown < 150; i++) {
+                    if (q.length() > 0 && !items[i].toLowerCase(java.util.Locale.ROOT).contains(q)) continue;
+                    final int idx = i;
+                    TextView row = text(items[i], 17, onSurface, false);
+                    row.setFocusable(true);
+                    row.setClickable(true);
+                    row.setMinHeight(dp(52));
+                    row.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+                    row.setPadding(dp(16), dp(8), dp(16), dp(8));
+                    row.setBackgroundDrawable(ghost(16));
+                    row.setOnClickListener(new View.OnClickListener() {
+                        @Override public void onClick(View v) {
+                            d.dismiss();
+                            cb.onChoose(idx);
+                        }
+                    });
+                    list.addView(row, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                    shown++;
+                }
+                if (shown == 0) {
+                    TextView none = text(items.length == 0 ? "הרשימה ריקה" : "אין התאמות", 15, onSurfaceVariant, false);
+                    none.setPadding(dp(16), dp(8), dp(16), dp(8));
+                    list.addView(none);
+                }
+            }
+        };
+        filter.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence c, int a, int b, int n) { }
+            @Override public void onTextChanged(CharSequence c, int a, int b, int n) { }
+            @Override public void afterTextChanged(android.text.Editable e) { fill.run(); }
+        });
+        fill.run();
+        d.show();
+        // במקשים: המיקוד מתחיל ברשימה (חץ למעלה = הסינון); במגע - אפשר להקליד מיד
+        View first = list.getChildCount() > 0 && list.getChildAt(0).isFocusable() ? list.getChildAt(0) : filter;
+        first.requestFocus();
+        return d;
+    }
+
+    /** חלון עם תוכן חופשי (שורות שנבנו בקוד) וכפתור סגירה, עם גלילה. */
+    Dialog sheet(String title, LinearLayout inner) {
+        ScrollView sv = new ScrollView(ctx);
+        sv.addView(inner);
+        final Dialog d = base(title, sv);
+        TextView ok = filled("סגירה");
+        ok.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { d.dismiss(); }
+        });
         FrameLayout wrap = new FrameLayout(ctx);
         wrap.setPadding(dp(16), dp(4), dp(16), dp(4));
         wrap.addView(ok, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END));
         inner.addView(wrap);
         d.show();
-        e.requestFocus();
+        // מיקוד ראשון למעלה (ולא בכפתור הסגירה שבסוף), כדי שהחלון לא ייפתח גלול לסוף
+        View first = firstFocusable(inner);
+        (first != null ? first : ok).requestFocus();
         return d;
+    }
+
+    private static View firstFocusable(View v) {
+        if (v.isFocusable() && v.getVisibility() == View.VISIBLE) return v;
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                View f = firstFocusable(g.getChildAt(i));
+                if (f != null) return f;
+            }
+        }
+        return null;
     }
 }

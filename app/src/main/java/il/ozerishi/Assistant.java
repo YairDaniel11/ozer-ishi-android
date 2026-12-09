@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
  * מקבל טקסט ומחזיר Reply: מה להציג, מה להקריא, ופעולות/בחירות אפשריות.
  * לא נוגע בממשק - MainActivity מציג ומבצע.
  */
-final class Assistant extends AssistantTools {
+final class Assistant extends AssistantCommands {
 
     Assistant(Context c) {
         super(c);
@@ -55,6 +55,16 @@ final class Assistant extends AssistantTools {
             listAt = System.currentTimeMillis();
             return listStep(raw, t);
         }
+        // "פקודות שלי": מחכים לשם של פקודה - המשפט הזה הוא השם (או בקשה רגילה שמבטלת את ההמתנה)
+        if (namingId != 0) {
+            Reply named = namingStep(t);
+            if (named != null) return named;
+        }
+        // מיד אחרי שנשמר שם: "ביטול" מוחק אותו
+        if (undoName != null) {
+            Reply undone = undoStep(t);
+            if (undone != null) return undone;
+        }
         if (t.matches("^(המשך|תמשיך|להמשיך|נמשיך)( את)? (ה)?הכתבה( האחרונה| הקודמת)?$")) return dictContinue();
         // מזג אוויר דורש אינטרנט
         if (t.matches(".*(מזג|תחזית|ירד גשם|יהיה גשם|יורד גשם|כמה מעלות בחוץ|כמה מעלות היום|חם היום|קר היום|יהיה חם|יהיה קר).*")
@@ -72,6 +82,9 @@ final class Assistant extends AssistantTools {
         if (t.matches("^(חירום|מצב חירום|עזרה דחופה|הצילו|קריאת חירום|שיחת חירום|אני צריך עזרה דחופה|אני צריכה עזרה דחופה|תעזור לי דחוף|עזרה מהר)$")) {
             return emergency();
         }
+        // "פקודות שלי": שם שהמשתמש בחר גובר על הכללים הרגילים; גם ניהול הפקודות בקול
+        Reply mine = commands(t);
+        if (mine != null) return mine;
         if (t.matches("^(בוא |אני רוצה |תתחיל |התחל |פתח |תפתח )?(נכתיב |להכתיב |לעשות |נעשה )?(הכתבה|הכתבה חדשה|מצב הכתבה|הכתבה ארוכה)$")
                 || t.matches("^(אני רוצה להכתיב|תכתוב מה שאני אומר|תקליד מה שאני אומר|כתוב מה שאני אומר)$")) {
             return listStart(false, null, true);
@@ -140,10 +153,13 @@ final class Assistant extends AssistantTools {
 
         String q = wikiQuery(t);
         if (q != null) return lookup(q, true);
+        // שם של פקודה עם שגיאת הכתבה קטנה - כשאף כלל לא הבין, לפני ניחוש ערך מהמשפט כולו
+        Reply near = fuzzyCommand(t);
+        if (near != null) return near;
         // לא זוהתה בקשה: אולי זה שם של ערך
         Reply r = lookup(t, false);
         if (r != null) return r;
-        return notUnderstood(t);
+        return notUnderstood(t, commandNames());
     }
 
     Reply extra(String t, String raw) {
