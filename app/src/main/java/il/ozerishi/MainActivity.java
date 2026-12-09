@@ -688,6 +688,13 @@ public class MainActivity extends Activity implements Core.Screen {
             listenAfterSpeech = false;
             listenAgain();
         }
+        // שחזור הגדרות בקול יכול לשנות את המראה (צבעים, מצב כהה, גודל טקסט) - בונים את המסך מחדש
+        if (!looks.equals(Prefs.looksKey(this))) {
+            feed.post(new Runnable() {
+                @Override public void run() { if (!isFinishing()) recreate(); }
+            });
+            return;
+        }
         // מיקוד: לפעולה הראשונה (המשך / התקשר / בחירה), אחרת חזרה למיקרופון או לשדה
         feed.postDelayed(new Runnable() {
             @Override public void run() {

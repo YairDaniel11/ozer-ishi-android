@@ -296,6 +296,9 @@ final class Assistant extends AssistantCommands {
         Matcher m;
         Reply clear = clearChat(t);
         if (clear != null) return clear;
+        // גיבוי/שחזור הגדרות - לפני ה"שומר" (אחרת "תשמור את ההגדרות" נרשם כפתק)
+        Reply backup = settingsBackup(t);
+        if (backup != null) return backup;
         Reply minyan = minyan(t);
         if (minyan != null) return minyan;
         Reply list = shopping(t, raw);
