@@ -206,6 +206,10 @@ final class Prefs {
     static String commands(Context c) { return sp(c).getString("commands", ""); }
     static void setCommands(Context c, String v) { sp(c).edit().putString("commands", v).apply(); }
 
+    /** "תיקוני שמיעה" (בפורמט של HearingFixes.format). */
+    static String hearingFixes(Context c) { return sp(c).getString("hearingFixes", ""); }
+    static void setHearingFixes(Context c, String v) { sp(c).edit().putString("hearingFixes", v).apply(); }
+
     /** איש קשר לחירום: שם (או כינוי) של איש קשר, או מספר. ריק = לא הוגדר. */
     static String emergency(Context c) { return sp(c).getString("emergency", ""); }
     static void setEmergency(Context c, String v) { sp(c).edit().putString("emergency", clean(v)).apply(); }

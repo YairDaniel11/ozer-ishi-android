@@ -62,6 +62,53 @@ abstract class AssistantCommands extends AssistantTools {
         return l;
     }
 
+    /** "תיקון שמיעה: מרחק זה מחק", "כשאתה שומע מרחק התכוונתי למחק", "תיקוני שמיעה". */
+    Reply hearingFix(String t) {
+        if (HearingFixes.LIST.matcher(t).matches()) {
+            List<HearingFixes.Fix> all = HearingFixes.load(ctx);
+            Reply r;
+            if (all.isEmpty()) {
+                r = new Reply("עוד אין תיקוני שמיעה. אם אני שומע מילה לא נכון שוב ושוב, אפשר לומר למשל: "
+                        + "\"כשאתה שומע מרחק התכוונתי למחק\", או להוסיף בהגדרות > תיקוני שמיעה.");
+            } else {
+                StringBuilder sb = new StringBuilder();
+                for (HearingFixes.Fix x : all) sb.append("• ").append(x.heard).append(" - ").append(x.meant).append('\n');
+                r = new Reply(sb.toString().trim());
+                r.speech = "יש " + all.size() + " תיקוני שמיעה. אפשר לראות ולשנות אותם בהגדרות.";
+            }
+            r.title = "תיקוני שמיעה";
+            r.act(Action.Kind.INTENT, "ניהול בהגדרות", uri(hearingIntent()));
+            return r;
+        }
+        HearingFixes.Fix f = HearingFixes.parseCommand(t);
+        if (f == null) {
+            if (t.matches("^(הוסף |תוסיף )?(ה)?תיקון שמיעה( חדש)?$")) {
+                Reply r = new Reply("כדי שאבין מילה שאני שומע לא נכון, אפשר לומר למשל:\n"
+                        + "• \"תיקון שמיעה: מרחק זה מחק\"\n• \"כשאתה שומע מרחק התכוונתי למחק\"\n"
+                        + "או להוסיף בהגדרות > תיקוני שמיעה.");
+                r.title = "תיקון שמיעה";
+                return r;
+            }
+            return null;
+        }
+        String err = HearingFixes.add(ctx, f.heard, f.meant);
+        Reply r;
+        if (err != null) {
+            r = fail(err);
+        } else {
+            r = new Reply("נשמר: כשאשמע \"" + f.heard + "\" אבין \"" + f.meant + "\". "
+                    + "אפשר לשנות או למחוק בהגדרות > תיקוני שמיעה.");
+            Files.log("תיקון שמיעה נוסף: " + f.heard + " => " + f.meant);
+        }
+        r.title = "תיקון שמיעה";
+        r.act(Action.Kind.INTENT, "ניהול בהגדרות", uri(hearingIntent()));
+        return r;
+    }
+
+    Intent hearingIntent() {
+        return new Intent(ctx, SettingsActivity.class).putExtra(SettingsActivity.EXTRA_OPEN, SettingsActivity.OPEN_HEARING);
+    }
+
     Intent settingsIntent() {
         return new Intent(ctx, SettingsActivity.class).putExtra(SettingsActivity.EXTRA_OPEN, SettingsActivity.OPEN_COMMANDS);
     }
@@ -137,6 +184,8 @@ abstract class AssistantCommands extends AssistantTools {
     /** ניהול הפקודות בקול, או פקודה שנאמרה בשמה (או "הפעל מאקרו X"). null = לא קשור לפקודות. */
     Reply commands(String t) {
         Matcher m;
+        Reply hf = hearingFix(t);
+        if (hf != null) return hf;
         if (LIST_CMDS.matcher(t).matches()) return listCommands();
         if (NEW_CMD.matcher(t).matches()) return newCommandHelp();
         if ((m = WHEN_I_SAY.matcher(t)).find()) {
