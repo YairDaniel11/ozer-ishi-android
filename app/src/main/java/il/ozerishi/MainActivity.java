@@ -413,7 +413,11 @@ public class MainActivity extends Activity implements Core.Screen {
                 row.setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(6));
                 row.setBackgroundDrawable(ui.ghost(14));
                 row.setOnClickListener(new View.OnClickListener() {
-                    @Override public void onClick(View v) { submit(a.arg, false); }
+                    // בקשה (ASK) נשלחת כרגיל; בחירה מסוג אחר (שיר, הקלטה) מתבצעת
+                    @Override public void onClick(View v) {
+                        if (a.kind == Assistant.Action.Kind.ASK) submit(a.arg, false);
+                        else perform(a);
+                    }
                 });
                 list.addView(row, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
                 if (first == null) first = row;
