@@ -356,6 +356,68 @@ abstract class AssistantTools extends AssistantPhone {
         return null;
     }
 
+    // ----- גיבוי ושחזור הגדרות -----
+
+    /** "גבה את ההגדרות", "גיבוי הגדרות", "תשמור את ההגדרות". */
+    static final String BACKUP_RX = "^(גבה|תגבה|גבי|תגבי|לגבות|גיבוי|תעשה גיבוי|עשה גיבוי|תעשה לי גיבוי|שמור|תשמור|שמרי|תשמרי)"
+            + "( לי)?( את| של)? (ה)?הגדרות( שלי)?( לקובץ| בקובץ)?$";
+    /** "שחזר הגדרות", "תשחזר את ההגדרות מהגיבוי", "שחזור מגיבוי". */
+    static final String RESTORE_RX = "^((שחזר|תשחזר|שחזרי|תשחזרי|לשחזר|שחזור)( לי)?( את)? (ה)?הגדרות( שלי)?( מ(ה)?קובץ| מ(ה)?גיבוי)?"
+            + "|(שחזר|תשחזר|שחזור) (מ)?(ה)?גיבוי( של)?( ה)?( הגדרות)?)$";
+
+    /** גיבוי ההגדרות לקובץ, או שאלת אישור לשחזור (השחזור עצמו - רק אחרי "כן"). null = לא הבקשה הזו. */
+    Reply settingsBackup(String t) {
+        if (t.matches(BACKUP_RX)) {
+            try {
+                java.io.File f = Backup.save(ctx);
+                Reply r = new Reply("ההגדרות נשמרו בקובץ:\n" + f.getAbsolutePath()
+                        + "\n\nאפשר לשלוח את הקובץ מההגדרות > גיבוי ושחזור, ולשחזר ממנו בטלפון אחר או אחרי התקנה מחדש.");
+                r.title = "גיבוי הגדרות";
+                r.speech = "גיביתי את ההגדרות לקובץ " + Backup.FILE + " בתיקיית העוזר.";
+                return r;
+            } catch (Throwable e) {
+                Files.log("גיבוי הגדרות נכשל: " + e);
+                return fail("הגיבוי נכשל: לא הצלחתי לכתוב לקובץ " + Backup.file(ctx).getAbsolutePath() + ".");
+            }
+        }
+        if (t.matches(RESTORE_RX)) {
+            Backup.Parsed p;
+            try {
+                p = Backup.readFile(ctx);
+            } catch (java.io.FileNotFoundException e) {
+                return fail("לא מצאתי קובץ גיבוי (" + Backup.file(ctx).getAbsolutePath()
+                        + "). אפשר לגבות עכשיו: \"גבה את ההגדרות\", או לבחור קובץ בהגדרות > גיבוי ושחזור.");
+            } catch (IllegalArgumentException e) {
+                return fail("קובץ הגיבוי לא תקין: " + e.getMessage());
+            } catch (Throwable e) {
+                Files.log("קריאת קובץ הגיבוי נכשלה: " + e);
+                return fail("לא הצלחתי לקרוא את קובץ הגיבוי.");
+            }
+            if (p.values.isEmpty()) return fail("אין בקובץ הגיבוי הגדרות שאפשר לשחזר.");
+            pendingRestore = true;
+            Reply r = new Reply(Backup.summary(p) + ".\nההגדרות הנוכחיות יוחלפו בהגדרות שבקובץ. לשחזר?");
+            r.title = "שחזור הגדרות";
+            r.speech = "לשחזר את ההגדרות מהגיבוי? ההגדרות הנוכחיות יוחלפו. אמור כן או לא.";
+            return r.act(Action.Kind.CONFIRM, "כן, לשחזר", null).act(Action.Kind.CANCEL, "לא", null);
+        }
+        return null;
+    }
+
+    @Override
+    Reply restoreConfirmed() {
+        try {
+            Backup.Parsed p = Backup.readFile(ctx);
+            int n = Backup.restore(ctx, p);
+            Reply r = new Reply("שוחזרו " + n + " הגדרות מהגיבוי."
+                    + (p.skipped.isEmpty() ? "" : " " + p.skipped.size() + " רשומות בקובץ לא מתאימות לגרסה הזו - דילגתי עליהן."));
+            r.title = "שחזור הגדרות";
+            return r;
+        } catch (Throwable e) {
+            Files.log("שחזור הגדרות נכשל: " + e);
+            return fail("השחזור נכשל: לא הצלחתי לקרוא את קובץ הגיבוי.");
+        }
+    }
+
     // ----- סיכום יומי -----
 
     Reply daily(boolean greet) {

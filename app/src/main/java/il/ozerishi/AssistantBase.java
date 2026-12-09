@@ -122,6 +122,8 @@ abstract class AssistantBase {
     final List<Long> runningCmds = new ArrayList<>();
     /** פקודה שמחכה לאישור מחיקה. */
     Commands.Cmd pendingDeleteCmd;
+    /** "שחזר הגדרות" - מחכה לאישור (ההגדרות הנוכחיות יוחלפו). */
+    boolean pendingRestore;
 
     /** תוכן לוח ההעתקה - MainActivity מעדכן לפני כל בקשה (קריאה מהלוח אפשרית רק בתהליכון הראשי). */
     static volatile String clip;
@@ -295,6 +297,10 @@ abstract class AssistantBase {
                 Commands.remove(ctx, pendingDeleteCmd.id);
                 return new Reply("הפקודה \"" + pendingDeleteCmd.name() + "\" נמחקה.");
             }
+            if (pendingRestore) {
+                pendingRestore = false;
+                return restoreConfirmed();
+            }
             return new Reply("אין פעולה שמחכה לאישור.");
         } finally {
             clearPending();
@@ -310,11 +316,13 @@ abstract class AssistantBase {
         pendingSmsName = null;
         pendingSmsText = null;
         pendingDeleteCmd = null;
+        pendingRestore = false;
         namingId = 0;
     }
 
     boolean hasPending() {
-        return pendingCall != null || pendingSmsNumber != null || pendingClearNotes || pendingClearReminders || pendingDeleteCmd != null;
+        return pendingCall != null || pendingSmsNumber != null || pendingClearNotes || pendingClearReminders || pendingDeleteCmd != null
+                || pendingRestore;
     }
 
     /** פיסוק מדובר: "פסיק" -> ",", "נקודה" -> ".", "רד שורה" -> שורה חדשה. */
@@ -672,6 +680,8 @@ abstract class AssistantBase {
     abstract Zmanim.City city();
     abstract Reply saveNickname(String who, String nickName);
     abstract Reply time();
+    /** אחרי "כן" ל"שחזר הגדרות" (AssistantTools). */
+    abstract Reply restoreConfirmed();
     /** סדר הכללים (Assistant) - פקודה שהיא בקשה לעוזר מריצה דרכו את הבקשה. */
     abstract Reply handleInner(String raw, String t);
 

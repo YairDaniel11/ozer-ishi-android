@@ -27,6 +27,7 @@ public class SettingsActivity extends Activity {
     static final String OPEN_HEARING = "hearing";
     private static final int REQ_SHORTCUT = 21;
     private static final int REQ_HEARING_FILE = 22;
+    private static final int REQ_BACKUP_FILE = 23;
 
     private Ui ui;
     private LinearLayout list;
@@ -363,6 +364,20 @@ public class SettingsActivity extends Activity {
         });
         zimValue = (TextView) zimRow.getChildAt(1);
         scanZims(wiki, false);
+
+        list.addView(ui.section("גיבוי ושחזור"));
+        File bf = Backup.file(this);
+        row("גיבוי ההגדרות לקובץ", bf.isFile()
+                ? "גיבוי אחרון: " + Backup.dateText(bf.lastModified()) + " · " + bf.getAbsolutePath()
+                : "כל ההגדרות, הפקודות, תיקוני השמיעה והכינויים - לקובץ " + bf.getAbsolutePath(), new Runnable() {
+            @Override public void run() { backupNow(); }
+        });
+        row("שחזור הגדרות מקובץ", "מהקובץ בתיקיית העוזר או מקובץ שבוחרים (ההגדרות הנוכחיות יוחלפו, אחרי אישור)", new Runnable() {
+            @Override public void run() { restoreMenu(); }
+        });
+        row("שליחת קובץ הגיבוי", "שומר גיבוי עדכני ושולח אותו דרך תפריט השיתוף", new Runnable() {
+            @Override public void run() { shareBackup(); }
+        });
 
         list.addView(ui.section("עזרה"));
         row("מקשים", "✱ דיבור · # הגדרות · חיוג = אישור · כל מקש עוצר הקראה", new Runnable() {
@@ -708,6 +723,129 @@ public class SettingsActivity extends Activity {
         Files.log("ייבוא תיקוני שמיעה: נוספו " + r[0] + " מתוך " + r[1]);
         render();
         ui.message("ייבוא תיקוני שמיעה", msg);
+    }
+
+    // ---------- גיבוי ושחזור ----------
+
+    /** שומר את כל ההגדרות בקובץ הקבוע. מחזיר את הקובץ, או null אם נכשל (ההודעה כבר הוצגה). */
+    private File saveBackup(String title) {
+        try {
+            return Backup.save(this);
+        } catch (Throwable t) {
+            Files.log("גיבוי הגדרות נכשל: " + t);
+            ui.message(title, "לא הצלחתי לכתוב לקובץ " + Backup.file(this).getAbsolutePath() + ".");
+            return null;
+        }
+    }
+
+    private void backupNow() {
+        File f = saveBackup("גיבוי הגדרות");
+        if (f == null) return;
+        render();
+        ui.message("גיבוי הגדרות", "ההגדרות נשמרו בקובץ:\n" + f.getAbsolutePath()
+                + "\n\nכדי לשמור עותק מחוץ לטלפון - \"שליחת קובץ הגיבוי\". "
+                + "לשחזור בטלפון אחר או אחרי התקנה מחדש: מעתיקים את הקובץ לתיקיית העוזר (או בוחרים אותו) ו\"שחזור הגדרות מקובץ\".");
+    }
+
+    /** שולח את הגיבוי (כמו שליחת היומן: הטקסט עצמו, וגם הקובץ עד אנדרואיד 6). */
+    private void shareBackup() {
+        File f = saveBackup("שליחת קובץ הגיבוי");
+        if (f == null) return;
+        render();
+        String text;
+        try {
+            text = Files.readUtf8(f);
+        } catch (Throwable t) {
+            text = "";
+        }
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("text/plain");
+        send.putExtra(Intent.EXTRA_SUBJECT, "גיבוי הגדרות - עוזר אישי " + versionName());
+        send.putExtra(Intent.EXTRA_TEXT, text);
+        // file:// מותר רק עד אנדרואיד 6
+        if (Build.VERSION.SDK_INT < 24) send.putExtra(Intent.EXTRA_STREAM, Uri.fromFile(f));
+        try {
+            startActivity(Intent.createChooser(send, "שליחת קובץ הגיבוי"));
+        } catch (Throwable t) {
+            ui.message("שליחת קובץ הגיבוי", "אין אפליקציה לשיתוף. הקובץ נמצא ב-" + f.getAbsolutePath());
+        }
+    }
+
+    /** שחזור: מהקובץ הקבוע בתיקיית העוזר, או מקובץ שבוחרים. */
+    private void restoreMenu() {
+        final File f = Backup.file(this);
+        String[] items = {"מהקובץ " + Backup.FILE + " בתיקיית העוזר", "בחירת קובץ"};
+        ui.choose("שחזור הגדרות", items, -1, new Ui.OnChoose() {
+            @Override public void onChoose(int i) {
+                if (i == 0) {
+                    if (!f.isFile()) {
+                        ui.message("שחזור הגדרות", "לא מצאתי את הקובץ " + f.getAbsolutePath()
+                                + ". אפשר להעתיק לשם קובץ גיבוי, או לבחור קובץ.");
+                        return;
+                    }
+                    try {
+                        confirmRestore(Files.readUtf8(f));
+                    } catch (Throwable t) {
+                        ui.message("שחזור הגדרות", "לא הצלחתי לקרוא את הקובץ.");
+                    }
+                    return;
+                }
+                Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
+                pick.setType("*/*"); // קובץ json מזוהה אחרת בכל מנהל קבצים
+                pick.addCategory(Intent.CATEGORY_OPENABLE);
+                try {
+                    startActivityForResult(Intent.createChooser(pick, "בחירת קובץ גיבוי"), REQ_BACKUP_FILE);
+                } catch (Throwable t) {
+                    ui.message("שחזור הגדרות", "אין במכשיר אפליקציה לבחירת קבצים. אפשר להעתיק את הקובץ ל-"
+                            + f.getAbsolutePath() + " ולבחור \"מהקובץ בתיקיית העוזר\".");
+                }
+            }
+        });
+    }
+
+    /** בודק את הקובץ, מציג תקציר ומבקש אישור לפני שמחליפים את ההגדרות. */
+    private void confirmRestore(String text) {
+        final Backup.Parsed p;
+        try {
+            p = Backup.parse(text);
+        } catch (IllegalArgumentException e) {
+            ui.message("שחזור הגדרות", e.getMessage());
+            return;
+        }
+        if (p.values.isEmpty()) {
+            ui.message("שחזור הגדרות", "אין בקובץ הגדרות שאפשר לשחזר.");
+            return;
+        }
+        String body = Backup.summary(p) + "."
+                + (p.skipped.isEmpty() ? "" : "\n" + p.skipped.size() + " רשומות לא מתאימות לגרסה הזו ולא ישוחזרו.")
+                + "\n\nההגדרות הנוכחיות (כולל הפקודות, תיקוני השמיעה והכינויים) יוחלפו בהגדרות שבקובץ. לשחזר?";
+        ui.confirm("שחזור הגדרות", body, "שחזר", "ביטול", new Runnable() {
+            @Override public void run() { doRestore(p); }
+        }, null);
+    }
+
+    private void doRestore(Backup.Parsed p) {
+        int modeBefore = Prefs.mode(this);
+        int n = Backup.restore(this, p);
+        android.widget.Toast.makeText(this, "שוחזרו " + n + " הגדרות", android.widget.Toast.LENGTH_LONG).show();
+        if (Prefs.mode(this) != modeBefore) {
+            recreate(); // מצב בהיר/כהה נקבע רק ביצירת המסך
+            return;
+        }
+        render();
+        // הרשאות לתכונות שהגיבוי הפעיל (כמו כשמפעילים אותן כאן)
+        List<String> perms = new ArrayList<>();
+        if (Prefs.findCalls(this)) {
+            perms.add(android.Manifest.permission.READ_PHONE_STATE);
+            perms.add(android.Manifest.permission.READ_CALL_LOG);
+        }
+        if (Prefs.findSms(this)) perms.add(android.Manifest.permission.RECEIVE_SMS);
+        if (Prefs.findSms(this) && Prefs.findLocation(this)) {
+            perms.add(android.Manifest.permission.ACCESS_FINE_LOCATION);
+            perms.add(android.Manifest.permission.SEND_SMS);
+        }
+        if (Prefs.shabbat(this) && Prefs.shabbatRemind(this) && Build.VERSION.SDK_INT >= 33) perms.add("android.permission.POST_NOTIFICATIONS");
+        if (!perms.isEmpty()) ask(perms.toArray(new String[0]));
     }
 
     // ---------- פקודות שלי ----------
@@ -1237,6 +1375,27 @@ public class SettingsActivity extends Activity {
                 }
             }
             importHearingText(text);
+            return;
+        }
+        if (req == REQ_BACKUP_FILE) {
+            if (res != RESULT_OK || data == null || data.getData() == null) return;
+            String text;
+            java.io.InputStream in = null;
+            try {
+                in = getContentResolver().openInputStream(data.getData());
+                if (in == null) throw new java.io.IOException("אין גישה לקובץ");
+                text = Files.readUtf8(in);
+            } catch (Throwable t) {
+                Files.log("שחזור הגדרות: קריאת הקובץ נכשלה: " + t);
+                ui.message("שחזור הגדרות", "לא הצלחתי לקרוא את הקובץ.");
+                return;
+            } finally {
+                try {
+                    if (in != null) in.close();
+                } catch (Throwable ignored) {
+                }
+            }
+            confirmRestore(text);
             return;
         }
         if (req != PICK_CONTACT) return;

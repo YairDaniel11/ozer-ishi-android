@@ -21,6 +21,11 @@ final class Prefs {
         return c.getSharedPreferences("ozer", Context.MODE_PRIVATE);
     }
 
+    /** כל ההעדפות - לגיבוי ולשחזור (Backup). מפתח חדש כאן - להוסיף ל-Backup.KEYS או ל-Backup.EXCLUDED. */
+    static SharedPreferences store(Context c) {
+        return sp(c);
+    }
+
     /** קיצור המקש כשהסמן בשדה כתיבה של אפליקציה אחרת: הכתבה לתוך השדה (true) או פתיחת העוזר. */
     static boolean fieldDictation(Context c) { return sp(c).getBoolean("fieldDictation", true); }
     static void setFieldDictation(Context c, boolean v) { sp(c).edit().putBoolean("fieldDictation", v).apply(); }
