@@ -110,6 +110,7 @@ abstract class AssistantPhone extends AssistantPeople {
         android.content.Intent open = new android.content.Intent(Minyanim.ACTION_NEXT);
         open.setClassName(Minyanim.PKG, Minyanim.PKG + ".MainActivity");
         if (chosen != null) open.putExtra(Minyanim.EXTRA_PROFILE, chosen.slot);
+        open.putExtra(Minyanim.EXTRA_SHEET, false); // המסך הראשי, לא כרטיס בית הכנסת
         rep.act(Action.Kind.INTENT, "פתח במניינים קרובים", uri(open));
         // מיקומים נוספים שאפשר לשאול עליהם
         for (Minyanim.Profile p : profiles) {

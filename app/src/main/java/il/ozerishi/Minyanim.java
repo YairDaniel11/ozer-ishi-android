@@ -18,6 +18,8 @@ final class Minyanim {
     private static final String BASE = "content://com.meir.minyanimkrovim.query/";
     static final String ACTION_NEXT = "com.meir.minyanimkrovim.action.NEXT_MINYAN";
     static final String EXTRA_PROFILE = "com.meir.minyanimkrovim.extra.PROFILE";
+    /** false = לפתוח את המסך הראשי בלי גיליון הפרטים של בית הכנסת (מניינים קרובים 1.17+; גרסה ישנה מתעלמת). */
+    static final String EXTRA_SHEET = "com.meir.minyanimkrovim.extra.SHEET";
 
     static final class Profile {
         int slot;

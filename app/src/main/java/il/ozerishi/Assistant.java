@@ -113,10 +113,12 @@ final class Assistant extends AssistantTools {
         if ((m = Pattern.compile("^(תזכיר לי|הזכר לי|תזכורת|תזכירי לי|תעשה לי תזכורת|קבע תזכורת)\\s*(.*)$").matcher(t)).find()) {
             return remind(m.group(2));
         }
-        if ((m = Pattern.compile("^(מחק|בטל|תמחק|תבטל|הסר|תסיר|מחקי|בטלי)( את)? (ה)?תזכורת( מספר)?\\s+(.+)$").matcher(t)).find()) {
+        // "מרחק" - כך המזהה שומע לפעמים "מחק"
+        if ((m = Pattern.compile("^(מחק|מרחק|בטל|תמחק|תבטל|הסר|תסיר|מחקי|בטלי)( את)? (ה)?תזכורת( מספר)?\\s+(.+)$").matcher(t)).find()) {
             return deleteReminder(m.group(5));
         }
-        if (t.matches(".*(אילו|איזה|מה ה|רשימת ה|הקרא את ה|תקריא את ה)?תזכורות.*") && !t.contains("מחק") && !t.contains("בטל")) {
+        if ((t.matches(".*(אילו|איזה|מה ה|רשימת ה|הקרא את ה|תקריא את ה)?תזכורות.*") || t.matches("^(מה|איזו|אילו|יש) (ה)?תזכורת( יש לי)?$"))
+                && !t.contains("מחק") && !t.contains("בטל")) {
             return listReminders();
         }
         if (t.matches("^(מחק|בטל|תמחק|תבטל|נקה) (את )?(כל )?(ה)?תזכורות$")) {

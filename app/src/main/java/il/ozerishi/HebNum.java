@@ -159,7 +159,9 @@ final class HebNum {
             String word = w[j];
             // "בשמונה", "בשבע וחצי" - ב' צמודה למספר. רק עם "מחר", חלק יום או חצי/רבע,
             // כדי לא לתפוס מילים אחרות שמתחילות בב'. מפרידים את הב' ומנתחים שוב.
-            if (word.length() > 2 && word.startsWith("ב") && !word.equals("בשעה")
+            // המזהה שומע לפעמים "בשתיים בצהריים" כ"ושתיים בצהריים" - עם חלק יום אחריו זו אותה ב'
+            boolean vavAsBet = word.length() > 2 && word.startsWith("ו") && dayPart(w, j + 1) != 0;
+            if (word.length() > 2 && (word.startsWith("ב") || vavAsBet) && !word.equals("בשעה")
                     && parse(new String[]{word.substring(1)}, 0) != null) {
                 String nx = j + 1 < w.length ? w[j + 1] : "";
                 if (glued || tomorrow || dayPart(w, j + 1) != 0 || nx.equals("וחצי") || nx.equals("ורבע") || nx.equals("אחרי")) {

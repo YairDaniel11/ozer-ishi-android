@@ -117,6 +117,14 @@ public class HebNumTest {
     }
 
     @Test
+    public void vavHeardInsteadOfBet() {
+        // מהיומן: "תזכיר לי ושתיים בצהריים לקפוץ"
+        HebNum.When w = HebNum.parseWhen("ושתיים בצהריים לקפוץ", now());
+        assertTime(at(2026, 12, 7, 14, 0), w);
+        assertEquals("לקפוץ", w.rest);
+    }
+
+    @Test
     public void tomorrowWithoutTimeIsNineAm() {
         HebNum.When w = HebNum.parseWhen("מחר להתקשר לאמא", now());
         assertTime(at(2026, 12, 8, 9, 0), w);
