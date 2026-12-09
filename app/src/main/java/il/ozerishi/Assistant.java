@@ -21,6 +21,112 @@ final class Assistant extends AssistantCommands {
         super(c);
     }
 
+    /** כמה זמן אחרי תשובה עם הצעות אפשר עוד לבחור בקול ("השני"). */
+    static final long OFFER_MS = 60 * 1000L;
+    /** ההצעות מהתשובה האחרונה (null = אין), ומתי הוצעו. */
+    List<Action> offered;
+    long offeredAt;
+    /** ההצעות הן רשימת בחירה ("למי להתקשר?") - מקשיבים שוב לבד אחרי ההקראה. */
+    boolean offerListen;
+    /** מטפלים עכשיו בחלק של משפט עם "ואז": בקשה לא מובנת מחזירה null במקום ניחוש. */
+    boolean stepping;
+
+    boolean offering() {
+        return offered != null && !offered.isEmpty() && System.currentTimeMillis() - offeredAt <= OFFER_MS;
+    }
+
+    @Override
+    boolean wantsListen() {
+        return super.wantsListen() || offerListen && offering();
+    }
+
+    /** "הראשון" / "השני" / "האחרון" / "כן" / "ביטול" אחרי תשובה עם הצעות. null = זו לא תשובה לבחירה. */
+    Reply pickOffered(String t) {
+        if (!offering() || commandDepth > 0) return null;
+        List<Action> opts = offered;
+        int i = pickIndex(t, opts.size());
+        if (i == PICK_NONE) return null;
+        offered = null;
+        if (i == PICK_CANCEL) return new Reply("בוטל.");
+        if (i >= opts.size()) {
+            Reply r = new Reply(opts.size() == 1 ? "יש רק אפשרות אחת. אמור \"כן\" כדי לבחור בה."
+                    : "יש רק " + opts.size() + " אפשרויות. אמור למשל \"הראשון\" או \"האחרון\".");
+            r.offer = opts; // הבחירה עדיין פתוחה
+            return r;
+        }
+        Action a = opts.get(i);
+        Files.log("בחירה בקול: " + (i + 1) + " - " + a.label);
+        if (a.kind == Action.Kind.ASK) return handleInner(a.arg, normalize(a.arg));
+        Reply r = new Reply(a.label);
+        if (a.kind == Action.Kind.PLAY) {
+            r.title = "משמיע";
+            r.speech = "";
+            r.act(Action.Kind.PLAY, null, a.arg).act(Action.Kind.PLAY, "עצור", "");
+        } else {
+            r.title = "בחרת";
+            r.act(a.kind, null, a.arg); // פעולה בלי תווית מתבצעת מיד
+        }
+        return r;
+    }
+
+    /**
+     * "תדליק פנס ואז תגביר", "תפתח את צליל ואחר כך תפעיל את השיר ...": כל חלק מטופל לפי הסדר, והתשובות מתאחדות.
+     * הפעולות האוטומטיות של כל החלקים מתבצעות ברצף (שתי אפליקציות - השנייה נפתחת מעל הראשונה).
+     * null = לא לפצל (אין "ואז", בקשה שבה "ואז" הוא תוכן, או שהחלק הראשון לא הובן - אז המשפט כולו מטופל כרגיל).
+     */
+    Reply multiStep(String t) {
+        if (stepping) return null;
+        List<String> parts = splitSteps(t);
+        if (parts == null) return null;
+        // פקודה שלי ששמה כולל "ואז" - היא גוברת
+        Commands.Match hit = Commands.find(usableCommands(), t, false);
+        if (hit != null && splitSteps(hit.name) != null) return null;
+        List<Reply> done = new ArrayList<>();
+        String left = null;
+        stepping = true;
+        offered = null;
+        try {
+            for (int i = 0; i < parts.size(); i++) {
+                String p = parts.get(i);
+                Reply r = handleInner(p, p);
+                if (i == 0 && (r == null || r.error)) return null;
+                if (r == null) r = fail("לא הבנתי את \"" + p + "\".");
+                done.add(r);
+                // שאלה שמחכה לתשובה (אישור, בחירה, הרשאה, רשימה) - עוצרים כאן ולא ממשיכים לחלק הבא
+                boolean waits = hasPending() || listItems != null || namingId != 0 || !r.choices.isEmpty();
+                for (Action a : r.actions) if (a.kind == Action.Kind.PERMIT) waits = true;
+                if (waits && i < parts.size() - 1) {
+                    left = join(parts.subList(i + 1, parts.size()), ", ואז ");
+                    break;
+                }
+            }
+        } finally {
+            stepping = false;
+        }
+        if (done.size() == 1 && left == null) return done.get(0);
+        StringBuilder text = new StringBuilder(), speech = new StringBuilder();
+        boolean allErr = true;
+        Reply last = done.get(done.size() - 1);
+        Reply out = new Reply("");
+        for (Reply r : done) {
+            String block = r.title != null ? (r.text != null && r.text.length() > 0 ? r.title + ": " + r.text : r.title) : r.text;
+            if (block != null && block.length() > 0) text.append(text.length() > 0 ? "\n" : "").append(block);
+            String sp = r.speakText();
+            if (sp != null && sp.trim().length() > 0) speech.append(speech.length() > 0 ? " " : "").append(sp.trim());
+            out.actions.addAll(r.actions);
+            if (!r.error) allErr = false;
+        }
+        if (left != null) {
+            text.append("\n(עוד לא ביצעתי: \"").append(left).append("\" - אפשר לבקש אחרי שתענה.)");
+        }
+        out.text = text.toString();
+        out.speech = speech.toString();
+        out.choices.addAll(last.choices);
+        out.offer = last.offer;
+        out.error = allErr;
+        return out;
+    }
+
 
     /** הנקודה המרכזית: טקסט מהמשתמש -> תשובה. רץ בתהליכון רקע (ויקיפדיה ואנשי קשר יכולים לקחת זמן). */
     Reply handle(String raw) {
@@ -43,6 +149,10 @@ final class Assistant extends AssistantCommands {
         }
         Reply r = handleInner(raw, t);
         if (closed != null) r.text = closed + "\n\n" + r.text;
+        // הצעות/בחירות בתשובה: המשפט הבא (עד דקה) יכול לבחור בקול ("השני", "כן", "ביטול")
+        offerListen = !r.choices.isEmpty();
+        offered = offerListen ? new ArrayList<>(r.choices) : r.offer;
+        offeredAt = System.currentTimeMillis();
         boolean auto = false;
         for (Action a : r.actions) if (a.label == null) auto = true;
         if (!auto && !r.error) lastReply = r;
@@ -76,12 +186,18 @@ final class Assistant extends AssistantCommands {
 
         Reply confirm = handlePending(t);
         if (confirm != null) return confirm;
+        // תשובה בקול לרשימת הצעות מהתשובה הקודמת ("הראשון", "השני", "כן", "ביטול")
+        Reply picked = pickOffered(t);
+        if (picked != null) return picked;
 
         Matcher m;
         // חירום - לפני הכול (גם לפני "עזרה")
         if (t.matches("^(חירום|מצב חירום|עזרה דחופה|הצילו|קריאת חירום|שיחת חירום|אני צריך עזרה דחופה|אני צריכה עזרה דחופה|תעזור לי דחוף|עזרה מהר)$")) {
             return emergency();
         }
+        // "תדליק פנס ואז תגביר": כמה בקשות במשפט אחד, לפי הסדר
+        Reply steps = multiStep(t);
+        if (steps != null) return steps;
         // "פקודות שלי": שם שהמשתמש בחר גובר על הכללים הרגילים; גם ניהול הפקודות בקול
         Reply mine = commands(t);
         if (mine != null) return mine;
@@ -168,6 +284,8 @@ final class Assistant extends AssistantCommands {
         // שם של פקודה עם שגיאת הכתבה קטנה - כשאף כלל לא הבין, לפני ניחוש ערך מהמשפט כולו
         Reply near = fuzzyCommand(t);
         if (near != null) return near;
+        // חלק של משפט עם "ואז" שלא הובן: לא מנחשים ערך - המשפט כולו יטופל כרגיל
+        if (stepping && commandDepth == 0) return null;
         // לא זוהתה בקשה: אולי זה שם של ערך
         Reply r = lookup(t, false);
         if (r != null) return r;

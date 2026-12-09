@@ -54,6 +54,8 @@ abstract class AssistantBase {
         boolean tight;
         /** בצירוף לכרטיס: מפריד מדויק (הכתבה - רווח או כלום). גובר על tight. */
         String sep;
+        /** הצעות שאפשר לבחור בקול ("הראשון", "השני", "כן") - כמו choices, אבל מוצגות ככפתורים (למשל "לא הבנתי"). */
+        List<Action> offer;
 
         Reply(String text) {
             this.text = text;
@@ -160,10 +162,77 @@ abstract class AssistantBase {
         }
         Reply r = new Reply("לא הבנתי את הבקשה. אולי התכוונת ל:\n• " + join(near, "\n• "));
         r.error = true;
-        r.speech = "לא הבנתי. אולי התכוונת ל: " + join(near, ", או ");
-        for (String s : near) r.act(Action.Kind.ASK, s, s);
+        r.speech = "לא הבנתי. אולי התכוונת ל: " + join(near, ", או ")
+                + (near.size() > 1 ? ". אמור 'הראשון' או 'השני'." : ". אמור 'כן' כדי לבחור.");
+        r.offer = new ArrayList<>();
+        for (String s : near) {
+            Action a = new Action(Action.Kind.ASK, s, s);
+            r.actions.add(a);
+            r.offer.add(a);
+        }
         if (!near.contains("עזרה")) r.act(Action.Kind.ASK, "עזרה", "עזרה");
         return r;
+    }
+
+    // ---------- בחירה בקול מתוך הצעות ----------
+
+    /** pickIndex: לא תשובה לבחירה / ביטול הבחירה. */
+    static final int PICK_NONE = -2, PICK_CANCEL = -1;
+
+    static final String[][] ORDINALS = {
+            {"הראשון", "הראשונה", "ראשון", "ראשונה", "אחת", "אחד", "1"},
+            {"השני", "השנייה", "השניה", "שני", "שנייה", "שניה", "שתיים", "שתים", "2"},
+            {"השלישי", "השלישית", "שלישי", "שלישית", "שלוש", "3"},
+            {"הרביעי", "הרביעית", "רביעי", "רביעית", "ארבע", "4"},
+            {"החמישי", "החמישית", "חמישי", "חמישית", "חמש", "5"},
+            {"השישי", "השישית", "שישי", "שישית", "שש", "6"}};
+
+    /**
+     * תשובה קולית לרשימת הצעות (n אפשרויות): "כן"/"בסדר" = הראשונה, "השני" = 1, "האחרון" = n-1,
+     * "לא"/"ביטול"/"עזוב" = PICK_CANCEL. אחרת PICK_NONE. אינדקס יכול לצאת מחוץ לטווח ("הרביעי" מתוך 2) - הקורא בודק.
+     */
+    static int pickIndex(String t, int n) {
+        String s = t.trim();
+        if (s.matches("^(כן|בסדר|נכון|סבבה|אוקיי|אוקי|בטח|יאללה)( בבקשה| תודה)?$")) return 0;
+        if (s.matches("^(לא|ביטול|בטל|תבטל|עזוב|תעזוב|עזבי|לא משנה|לא תודה|לא צריך|אף אחד|אף אחת|אף אחד מהם|שום דבר)$")) return PICK_CANCEL;
+        s = s.replaceFirst(" בבקשה$", "");
+        s = s.replaceFirst("^(כן |אז )?(את |אני רוצה (את )?|תן לי (את )?|תני לי (את )?|תבחר (את )?|בחר (את )?)?", "");
+        s = s.replaceFirst("^(ה)?(אפשרות|מספר|בחירה) ", "");
+        if (s.matches("^(האחרון|האחרונה|אחרון|אחרונה)$")) return n > 0 ? n - 1 : PICK_NONE;
+        for (int i = 0; i < ORDINALS.length; i++) {
+            for (String w : ORDINALS[i]) if (s.equals(w)) return i;
+        }
+        return PICK_NONE;
+    }
+
+    // ---------- שתי בקשות במשפט אחד ----------
+
+    /** בקשות שבהן "ואז" הוא חלק מהתוכן (תזכורת, פתק, הודעה, חיוג עם מקשים, הגדרת פקודה) - לא מפצלים. */
+    static final Pattern NO_SPLIT = Pattern.compile("^(תזכיר|הזכר|תזכורת|תזכירי|תעשה לי תזכורת|קבע תזכורת|תקבע תזכורת|"
+            + "רשום|תרשום|תרשמי|רשמי|פתק|תכתוב|כתוב|תכתבי|כתבי|שמור פתק|תשמור|רשום פתק|פתק חדש|"
+            + "שלח|תשלח|שלחי|תשלחי|תענה|ענה|תעני|"
+            + "תתקשר|התקשר|חייג|תחייג|צלצל|תצלצל|תתקשרי|התקשרי|"
+            + "כשאני|כשאגיד|כשאומר|אם אני אומר|אם אני אומרת|אם אגיד|ברגע שאני|"
+            + "תוסיף ליומן|הוסף ליומן|תוסיפי ליומן|הוסיפי ליומן)( .*|$)|^(תגיד|תגידי|תאמר|תאמרי) ל.*");
+    static final Pattern STEP_SEP = Pattern.compile("\\s+(?:ואז|ואחר כך|אחר כך)\\s+");
+    static final Pattern TONE_START = Pattern.compile("^(ו)?(תקיש|הקש|תקישי|הקישי|תלחץ|לחץ|תלחצי|לחצי|שלוחה|הקשה|הקשות|מקשים)( .*|$)");
+
+    /**
+     * "תדליק פנס ואז תגביר" -> ["תדליק פנס", "תגביר"]. מפצל רק על "ואז" / "ואחר כך" / "אחר כך" (לא על ו' לבד).
+     * null = לא לפצל (אין מפריד, חלק ריק, יותר מ-4 חלקים, או בקשה שבה "ואז" הוא תוכן).
+     */
+    static List<String> splitSteps(String t) {
+        if (t == null || !STEP_SEP.matcher(t).find()) return null;
+        if (NO_SPLIT.matcher(t).matches() || t.matches(".*(ביומן|ליומן|בלוח השנה|ללוח השנה|בלוח שנה|ללוח שנה)( .*|$)")) return null;
+        String[] a = STEP_SEP.split(t, -1);
+        if (a.length < 2 || a.length > 4) return null;
+        List<String> out = new ArrayList<>();
+        for (String p : a) {
+            String s = p.trim();
+            if (s.length() == 0 || TONE_START.matcher(s).matches()) return null;
+            out.add(s);
+        }
+        return out;
     }
 
     static String stripL(String s) {
