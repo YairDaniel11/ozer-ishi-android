@@ -1,0 +1,10 @@
+# קול, ASR ו-ONNX Runtime
+
+- **מאגר קשור:** "הקריין 4.4" (`C:\Users\HP\Desktop\מאגרי גיטאב\אפליקציות\הקריין 4.4`).
+- **job `ort`:** בונה ONNX Runtime 1.16.0 מקוד מקור (fork של intel, NDK r25c, Eigen מ-GitLab) ל-`armeabi-v7a`/API 19 (מכשיר) ול-`x86_64`/API 21 ("גשר" במחשב); נשמר במטמון. זהה למאגר "הקריין 4.4" - שם מתועדות כל המלכודות.
+- **job `app`:** מוריד את מודל ההכתבה מ-Hugging Face (גרסה קבועה `ASR_REV`, בדיקת SHA256, מטמון) אל `app/src/main/assets/asr/`, ובונה עם `gradle assembleDebug`. המודל לא נשמר במאגר (72MB).
+- **קול:** `Recognizer` (מיקרופון 16kHz -> `asr_jni.cpp`, עצירה אוטומטית לפי שקט; מבקש מיקוד שמע זמני בזמן ההקשבה כדי לעצור נגנים אחרים - `pauseMusic`), `Speaker` (TextToSpeech של המערכת = "אהרון"; חלוקה למשפטים, מיקוד שמע).
+- **טעינה ישירה מה-APK:** מודל ההכתבה נטען ישירות מתוך ה-APK (`Native.asrLoadApk` עם offset/length של כל asset; ה-assets לא דחוסים - `noCompress`). רק `tokens.txt` מחולץ (`ModelInstaller.installTokens`); אם הטעינה הישירה נכשלת - חוזרים לחילוץ המלא (`install`) וטוענים מ-`files/asr`; אחרי טעינה ישירה מוצלחת `dropExtracted` מוחק עותק מחולץ מגרסאות קודמות.
+- **טעינה מהירה (`optCache`):** `ModelInstaller.optCache` -> `Native.asrSetCache` - ב-`asr_jni.cpp` הגרף המותאם של ORT נשמר ל-`files/asr-opt/<name>.opt.onnx` (`ORT_ENABLE_ALL` + `SetOptimizedModelFilePath`) ונטען אחר כך עם `ORT_DISABLE_ALL`; כשל -> קובץ סימון `.off` וטעינה רגילה. המטמון נמחק כשה-`versionCode`/`lastUpdateTime` משתנה, ונכבה בהגדרה `fastLoad`. שינוי ב-`asr_jni.cpp` - לבדוק גם במאגר "הקריין 4.4".
+- **הכתבה לאפליקציות אחרות:** `Keys` (לחיצה ארוכה, `canRetrieveWindowContent`) מוצא שדה עריכה ממוקד (`findFocus(FOCUS_INPUT)`, לא סיסמה, לא שלנו) -> `DictateActivity` (חלון דיאלוג) -> `Keys.insert`: `ACTION_SET_TEXT` מ-API 26, אחרת לוח + `ACTION_PASTE`. `VoiceInputActivity` (תת-מחלקה בלי `noHistory`, כי `noHistory` לא מחזיר תוצאה) מקבל `RECOGNIZE_SPEECH` ומחזיר `EXTRA_RESULTS`.
+- **`AssistService`:** `VoiceInteractionService` כדי להופיע ברשימת "עוזר דיגיטלי" (לחיצה ארוכה על הבית פותחת `MainActivity` עם `Widget.ACTION_LISTEN`). ה-`RecognitionService` שלו רק מחזיר `BUSY`.
