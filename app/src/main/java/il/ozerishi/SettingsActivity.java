@@ -149,6 +149,9 @@ public class SettingsActivity extends Activity {
                 if (i != 0 && !Keys.running()) shortcutHelp();
             }
         });
+        toggleRow("כשהסמן בשדה כתיבה באפליקציה אחרת - הקיצור מכתיב לתוך השדה", Prefs.fieldDictation(this), new Toggle() {
+            @Override public void set(boolean v) { Prefs.setFieldDictation(SettingsActivity.this, v); }
+        });
 
         list.addView(ui.section("תשובות וקול"));
         choiceRow("תשובות", Prefs.OUT_NAMES, Prefs.output(this), new Ui.OnChoose() {
@@ -168,6 +171,12 @@ public class SettingsActivity extends Activity {
         });
 
         list.addView(ui.section("הכתבה"));
+        toggleRow("טעינה מהירה של מודל ההכתבה (תופס עוד כ-70MB)", Prefs.fastLoad(this), new Toggle() {
+            @Override public void set(boolean v) {
+                Prefs.setFastLoad(SettingsActivity.this, v);
+                if (!v) ModelInstaller.dropOptCache(SettingsActivity.this);
+            }
+        });
         toggleRow("צפצוף כשמתחילים להקשיב", Prefs.beep(this), new Toggle() {
             @Override public void set(boolean v) { Prefs.setBeep(SettingsActivity.this, v); }
         });
@@ -185,6 +194,7 @@ public class SettingsActivity extends Activity {
         choiceRow("בכל פתיחה", Prefs.OPEN_NAMES, Prefs.openMode(this), new Ui.OnChoose() {
             @Override public void onChoose(int i) { Prefs.setOpenMode(SettingsActivity.this, i); render(); }
         });
+        musicRow();
         choiceRow("כמה שיחות להציג ב\"מי התקשר\"", Prefs.CALLS_NAMES, Prefs.callsChoice(this), new Ui.OnChoose() {
             @Override public void onChoose(int i) { Prefs.setCallsChoice(SettingsActivity.this, i); render(); }
         });
@@ -300,6 +310,7 @@ public class SettingsActivity extends Activity {
             @Override public void set(boolean v) { Prefs.setAutoUpdate(SettingsActivity.this, v); }
         });
 
+        if (Build.VERSION.SDK_INT >= 35) root.setFitsSystemWindows(true); // אנדרואיד 15+: התצוגה נמתחת מתחת לפסי המערכת
         setContentView(root);
         scroller = sv;
         final View target = focusedIndex >= 0 && focusedIndex < list.getChildCount() ? list.getChildAt(focusedIndex) : firstRow;
@@ -373,6 +384,36 @@ public class SettingsActivity extends Activity {
         list.addView(r, ui.margins(Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), 8, 0, 8, 0));
         if (firstRow == null) firstRow = r;
         return r;
+    }
+
+    /** איפה מתנגנים שירים: בתוך העוזר, או באחת מאפליקציות המוזיקה שמותקנות. */
+    private void musicRow() {
+        final List<String> pkgs = new ArrayList<>();
+        final List<String> names = new ArrayList<>();
+        pkgs.add("");
+        names.add("בתוך העוזר");
+        try {
+            android.content.pm.PackageManager pm = getPackageManager();
+            Intent v = new Intent(Intent.ACTION_VIEW).setDataAndType(
+                    android.net.Uri.parse("content://media/external/audio/media/1"), "audio/*");
+            for (android.content.pm.ResolveInfo ri : pm.queryIntentActivities(v, 0)) {
+                String p = ri.activityInfo.packageName;
+                if (p.equals(getPackageName()) || pkgs.contains(p)) continue;
+                pkgs.add(p);
+                names.add(String.valueOf(ri.loadLabel(pm)));
+            }
+        } catch (Throwable ignored) {
+        }
+        String cur = Prefs.musicApp(this);
+        int idx = Math.max(0, pkgs.indexOf(cur));
+        if (cur.length() > 0 && !pkgs.contains(cur)) { // האפליקציה שנבחרה הוסרה
+            pkgs.add(cur);
+            names.add(cur + " (לא מותקנת)");
+            idx = pkgs.size() - 1;
+        }
+        choiceRow("השמעת שירים (\"תפעיל את השיר...\")", names.toArray(new String[0]), idx, new Ui.OnChoose() {
+            @Override public void onChoose(int i) { Prefs.setMusicApp(SettingsActivity.this, pkgs.get(i)); render(); }
+        });
     }
 
     private void choiceRow(final String title, final String[] names, final int current, final Ui.OnChoose cb) {
@@ -964,7 +1005,8 @@ public class SettingsActivity extends Activity {
     /** מתג בסגנון M3, מצויר (לא Switch של המערכת, שב-4.4 נראה אחרת לגמרי). */
     private View switchView(boolean on) {
         LinearLayout track = ui.row();
-        track.setGravity(on ? Gravity.START : Gravity.END);
+        // דלוק = הכפתור בצד שמאל (כמו מתגי המערכת בעברית), כבוי = בצד ימין
+        track.setGravity(on ? Gravity.END : Gravity.START);
         android.graphics.drawable.GradientDrawable bg = ui.shape(on ? ui.primary : ui.surfaceHigh, 16);
         if (!on) bg.setStroke(ui.dp(2), ui.outline);
         track.setBackgroundDrawable(bg);

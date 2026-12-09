@@ -266,7 +266,70 @@ abstract class AssistantPeople extends AssistantBase {
         return r;
     }
 
+    /** "... ואז תקיש 1 ואז 3", "... שלוחה 5", "... הקש כוכבית 2". */
+    static final Pattern TONES = Pattern.compile(
+            "^(.+?)\\s+((ואז |ואחר כך |אחר כך |ו)?(תקיש|הקש|תקישי|הקישי|תלחץ|לחץ|תלחצי|לחצי|שלוחה|הקשה|הקשות|מקשים)(\\s.*)?)$");
+    private static final String TONE_SEP = "^(ואז|אז|ואחר|אחר|כך|תקיש|ותקיש|הקש|והקש|תקישי|הקישי|לחץ|ולחץ|תלחץ|ותלחץ|לחצי|תלחצי|"
+            + "שלוחה|ושלוחה|הקשה|הקשות|מקשים|על|את|לי|ו|ו-)$";
+
+    /**
+     * המקשים שיש להקיש אחרי שהשיחה נענית, כמחרוזת חיוג: ספרות, * ו-#, ו-"," = המתנה של כ-2 שניות.
+     * "תקיש 1 ואז 3" -> "1,3". null = לא הבנתי.
+     */
+    static String tones(String s) {
+        StringBuilder out = new StringBuilder();
+        List<String> run = new ArrayList<>();
+        for (String w : s.replaceAll("([*#])", " $1 ").trim().split("\\s+")) {
+            if (w.length() == 0) continue;
+            String sym = w.matches("^(ו|ה)?(כוכבית|כוכב|\\*)$") ? "*" : w.matches("^(ו|ה)?(סולמית|סולמיות|#)$") ? "#" : null;
+            boolean sep = w.matches(TONE_SEP);
+            if (sym == null && !sep) {
+                run.add(w);
+                continue;
+            }
+            if (!flushTones(run, out)) return null;
+            if (sym != null) out.append(sym);
+            else if (w.matches("^(ואז|אז|ואחר)$") && out.length() > 0 && out.charAt(out.length() - 1) != ',') out.append(',');
+        }
+        if (!flushTones(run, out)) return null;
+        String r = out.toString().replaceAll("^,+|,+$", "");
+        return r.matches(".*[0-9*#].*") ? r : null;
+    }
+
+    private static boolean flushTones(List<String> run, StringBuilder out) {
+        if (run.isEmpty()) return true;
+        String[] w = run.toArray(new String[0]);
+        run.clear();
+        HebNum.Digits d = HebNum.digits(w, 0);
+        if (d == null || d.words != w.length) return false;
+        out.append(d.digits);
+        return true;
+    }
+
+    /** "1,3#" -> "1, ואז 3 #" (לתצוגה ולהקראה). */
+    static String tonesText(String t) {
+        return t.replace(",", " ואז ").replace("*", " כוכבית ").replace("#", " סולמית ").replaceAll("\\s+", " ").trim();
+    }
+
     Reply call(String name) {
+        // "תתקשר לבנק ואז תקיש 1 ואז 3": המקשים נשלחים אוטומטית אחרי שהשיחה נענית (פסיק בחיוג = המתנה)
+        Matcher tm = TONES.matcher(name);
+        if (tm.find()) {
+            String tn = tones(tm.group(2));
+            if (tn == null) return fail("לא הבנתי אילו מקשים להקיש. למשל: \"תתקשר לבנק ואז תקיש 1 ואז 3\".");
+            Reply r = call(tm.group(1).trim());
+            for (int i = 0; i < r.actions.size(); i++) {
+                Action a = r.actions.get(i);
+                if ((a.kind == Action.Kind.CALL || a.kind == Action.Kind.CONFIRM) && a.arg != null) {
+                    r.actions.set(i, new Action(a.kind, a.label, a.arg + "," + tn));
+                }
+            }
+            if (pendingCall != null && r.actions.size() > 0 && r.actions.get(0).kind == Action.Kind.CONFIRM) pendingCall = r.actions.get(0).arg;
+            String add = "אחרי שעונים: " + tonesText(tn);
+            r.text = r.text + "\n" + add;
+            if (r.speech != null && r.speech.length() > 0) r.speech = r.speech.replace("?", ", ו" + add + "?");
+            return r;
+        }
         // "תתקשר ל-0501234567", "חייג אפס חמש אפס..." - מספר ישיר, תמיד עם אישור
         String raw = rawNumber(name);
         if (raw != null) {

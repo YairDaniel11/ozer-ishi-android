@@ -21,6 +21,18 @@ final class Prefs {
         return c.getSharedPreferences("ozer", Context.MODE_PRIVATE);
     }
 
+    /** קיצור המקש כשהסמן בשדה כתיבה של אפליקציה אחרת: הכתבה לתוך השדה (true) או פתיחת העוזר. */
+    static boolean fieldDictation(Context c) { return sp(c).getBoolean("fieldDictation", true); }
+    static void setFieldDictation(Context c, boolean v) { sp(c).edit().putBoolean("fieldDictation", v).apply(); }
+
+    /** טעינה מהירה של מודל ההכתבה: שומרים עותק אחרי אופטימיזציה (כ-70MB). */
+    static boolean fastLoad(Context c) { return sp(c).getBoolean("fastLoad", true); }
+    static void setFastLoad(Context c, boolean v) { sp(c).edit().putBoolean("fastLoad", v).apply(); }
+
+    /** חבילת נגן המוזיקה לשירים; "" = השמעה בתוך העוזר. */
+    static String musicApp(Context c) { return sp(c).getString("musicApp", ""); }
+    static void setMusicApp(Context c, String v) { sp(c).edit().putString("musicApp", v).apply(); }
+
     static int palette(Context c) { return sp(c).getInt("palette", 0); }
     static void setPalette(Context c, int v) { sp(c).edit().putInt("palette", v).apply(); }
 

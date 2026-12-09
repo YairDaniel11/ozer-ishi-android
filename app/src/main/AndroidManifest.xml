@@ -90,13 +90,23 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:mimeType="image/*" />
         </intent>
+        <!-- בחירת נגן מוזיקה בהגדרות -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="audio/*" />
+        </intent>
+        <intent>
+            <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+        </intent>
     </queries>
+
 
     <application
         android:label="עוזר אישי"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="true"
         android:supportsRtl="true"
+        android:enableOnBackInvokedCallback="false"
         android:theme="@style/AppLight">
         <activity
             android:name=".MainActivity"
@@ -118,6 +128,14 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".DictateActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity="il.ozerishi.dictate"
+            android:theme="@android:style/Theme.Holo.Light.Dialog.NoActionBar"
+            android:label="הכתבה" />
         <activity
             android:name=".SettingsActivity"
             android:exported="false"

@@ -268,6 +268,7 @@ public class MainActivity extends Activity implements Core.Screen {
         composer.addView(bar);
         root.addView(composer);
 
+        if (Build.VERSION.SDK_INT >= 35) root.setFitsSystemWindows(true); // אנדרואיד 15+: התצוגה נמתחת מתחת לפסי המערכת
         setContentView(root);
         mic.requestFocus();
     }
@@ -674,9 +675,7 @@ public class MainActivity extends Activity implements Core.Screen {
                 break;
             case PLAY:
                 core.speaker.stop();
-                if (a.arg == null || a.arg.length() == 0) {
-                    stopPlayback();
-                } else if (Capture.play(new File(a.arg), new Runnable() {
+                Runnable ended = new Runnable() {
                     @Override public void run() {
                         runOnUiThread(new Runnable() {
                             @Override public void run() {
@@ -684,7 +683,17 @@ public class MainActivity extends Activity implements Core.Screen {
                             }
                         });
                     }
-                }) < 0) {
+                };
+                if (a.arg == null || a.arg.length() == 0) {
+                    stopPlayback();
+                } else if (AssistantPhone.PLAY_NEXT.equals(a.arg)) {
+                    if (!Capture.next()) flash("אין שיר נוסף ברשימה");
+                } else if (a.arg.indexOf('\n') >= 0) {
+                    List<File> files = new ArrayList<>();
+                    for (String p : a.arg.split("\n")) files.add(new File(p));
+                    if (Capture.playList(files, 0, ended) < 0) flash("לא הצלחתי להשמיע את השירים");
+                    else stopSpeech.setVisibility(View.VISIBLE);
+                } else if (Capture.play(new File(a.arg), ended) < 0) {
                     flash("לא הצלחתי להשמיע את ההקלטה");
                 } else {
                     stopSpeech.setVisibility(View.VISIBLE); // כפתור העצירה העליון עוצר גם את ההשמעה

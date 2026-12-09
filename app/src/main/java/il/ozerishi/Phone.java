@@ -51,6 +51,72 @@ final class Phone {
      * שירים שמתאימים למילים (בשם השיר, האמן, האלבום או שם הקובץ), הטוב קודם. כל מילה בחיפוש צריכה להתאים
      * (בלי תלות בניקוד ובאותיות סופיות, ושגיאה של אות אחת מותרת במילה ארוכה). זורק SecurityException בלי הרשאה.
      */
+    static final char BY_ARTIST = 'a', BY_FOLDER = 'f', BY_ALL = '*';
+
+    /**
+     * כל השירים של אמן (by=BY_ARTIST), של תיקייה או אלבום (BY_FOLDER), או כל השירים (BY_ALL).
+     * כל מילות החיפוש חייבות להופיע בשם האמן / התיקייה / האלבום. ממוין לפי תיקייה ושם קובץ.
+     * name[0] מקבל את השם כפי שנמצא (למשל שם התיקייה המלא).
+     */
+    static List<Song> songsBy(Context c, String query, char by, String[] name) {
+        List<String> qw = new ArrayList<>();
+        for (String w : Commands.tokens(query)) {
+            String k = Commands.key1(w);
+            if (k.length() > 0 && !k.matches("^(של|את|ה|ו)$")) qw.add(k);
+        }
+        List<Song> out = new ArrayList<>();
+        if (by != BY_ALL && qw.isEmpty()) return out;
+        String[] cols = {android.provider.MediaStore.Audio.Media._ID, android.provider.MediaStore.Audio.Media.TITLE,
+                android.provider.MediaStore.Audio.Media.ARTIST, android.provider.MediaStore.Audio.Media.ALBUM,
+                android.provider.MediaStore.Audio.Media.DATA};
+        Cursor cur = c.getContentResolver().query(android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cols,
+                android.provider.MediaStore.Audio.Media.DURATION + ">20000", null, null);
+        if (cur == null) return out;
+        try {
+            while (cur.moveToNext()) {
+                String title = cur.getString(1), artist = cur.getString(2), album = cur.getString(3), path = cur.getString(4);
+                if (path == null) continue;
+                java.io.File f = new java.io.File(path);
+                if (title == null || title.length() == 0) title = f.getName().replaceFirst("\\.[^.]+$", "");
+                String[] fields = by == BY_ARTIST ? new String[]{artist}
+                        : by == BY_FOLDER ? new String[]{f.getParentFile() == null ? null : f.getParentFile().getName(), album}
+                        : new String[0];
+                String hit = null;
+                for (String field : fields) {
+                    if (field == null || field.startsWith("<")) continue; // "<unknown>"
+                    if (allWords(qw, field)) { hit = field; break; }
+                }
+                if (by != BY_ALL && hit == null) continue;
+                if (name != null && name[0] == null) name[0] = hit;
+                out.add(new Song(cur.getLong(0), title, artist, path));
+            }
+        } finally {
+            cur.close();
+        }
+        java.util.Collections.sort(out, new java.util.Comparator<Song>() {
+            @Override public int compare(Song a, Song b) { return a.path.compareTo(b.path); }
+        });
+        if (by == BY_ALL) java.util.Collections.shuffle(out);
+        return out;
+    }
+
+    /** כל מילות החיפוש (אחרי key1) מופיעות בשדה - בדיוק, בטעות של אות אחת, או כתחילת מילה. */
+    private static boolean allWords(List<String> qw, String field) {
+        List<String> hay = new ArrayList<>();
+        for (String w : Commands.tokens(field)) hay.add(Commands.key1(w));
+        for (String q : qw) {
+            boolean ok = false;
+            for (String h : hay) {
+                if (h.equals(q) || (q.length() >= 3 && h.length() >= 3 && (Commands.within1(h, q) || h.startsWith(q)))) {
+                    ok = true;
+                    break;
+                }
+            }
+            if (!ok) return false;
+        }
+        return true;
+    }
+
     static List<Song> songs(Context c, String query, int max) {
         List<String> qw = new ArrayList<>();
         for (String w : Commands.tokens(query)) {

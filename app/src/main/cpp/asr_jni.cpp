@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cerrno>
 #include <cstring>
@@ -199,16 +200,24 @@ struct Asr {
 
 Asr* FromHandle(jlong h) { return reinterpret_cast<Asr*>(static_cast<intptr_t>(h)); }
 
+// תיקיית מטמון למודלים שעברו אופטימיזציה ("" = כבוי). בטעינה הראשונה ORT שומר שם את הגרף
+// אחרי האופטימיזציה, ומהפעם הבאה טוענים אותו בלי אופטימיזציה: במחשב 2.5s -> 0.8s, תוצאה זהה.
+std::string g_cacheDir;
+int g_cacheHits = 0, g_cacheSaved = 0;
+
 // data != nullptr: המודל מהזיכרון (אזור ממופה מתוך ה-APK); אחרת מהנתיב.
-OrtSession* OpenSessionImpl(const std::string& path, const void* data, size_t len, int threads) {
+// save != "": לשמור לשם את המודל אחרי האופטימיזציה.
+OrtSession* CreateWith(const std::string& path, const void* data, size_t len, int threads,
+                       GraphOptimizationLevel level, const std::string& save) {
     OrtSessionOptions* so = nullptr;
     if (!Ok(Api()->CreateSessionOptions(&so))) return nullptr;
     OrtSession* s = nullptr;
     if (Ok(Api()->SetIntraOpNumThreads(so, threads > 0 ? threads : 1)) &&
         Ok(Api()->SetInterOpNumThreads(so, 1)) &&
-        Ok(Api()->SetSessionGraphOptimizationLevel(so, ORT_ENABLE_ALL)) &&
+        Ok(Api()->SetSessionGraphOptimizationLevel(so, level)) &&
         Ok(Api()->DisableCpuMemArena(so)) &&
-        Ok(Api()->DisableMemPattern(so))) {
+        Ok(Api()->DisableMemPattern(so)) &&
+        (save.empty() || Ok(Api()->SetOptimizedModelFilePath(so, save.c_str())))) {
         bool ok = data != nullptr
                 ? Ok(Api()->CreateSessionFromArray(g_asrEnv, data, len, so, &s))
                 : Ok(Api()->CreateSession(g_asrEnv, path.c_str(), so, &s));
@@ -219,6 +228,36 @@ OrtSession* OpenSessionImpl(const std::string& path, const void* data, size_t le
     }
     Api()->ReleaseSessionOptions(so);
     return s;
+}
+
+bool Exists(const std::string& p) { return access(p.c_str(), R_OK) == 0; }
+
+OrtSession* OpenSessionImpl(const std::string& path, const void* data, size_t len, int threads) {
+    if (g_cacheDir.empty()) return CreateWith(path, data, len, threads, ORT_ENABLE_ALL, "");
+    // "encoder", ".../encoder.int8.onnx" -> "encoder"
+    std::string name = path.substr(path.find_last_of('/') == std::string::npos ? 0 : path.find_last_of('/') + 1);
+    name = name.substr(0, name.find('.'));
+    const std::string cache = g_cacheDir + "/" + name + ".opt.onnx";
+    const std::string off = g_cacheDir + "/" + name + ".off";
+    if (Exists(cache)) {
+        OrtSession* s = CreateWith(cache, nullptr, 0, threads, ORT_DISABLE_ALL, "");
+        if (s != nullptr) { g_cacheHits++; return s; }
+        unlink(cache.c_str()); // פגום - בונים מחדש
+    }
+    if (Exists(off)) return CreateWith(path, data, len, threads, ORT_ENABLE_ALL, "");
+    const std::string tmp = cache + ".tmp";
+    OrtSession* s = CreateWith(path, data, len, threads, ORT_ENABLE_ALL, tmp);
+    if (s != nullptr && Exists(tmp) && rename(tmp.c_str(), cache.c_str()) == 0) {
+        g_cacheSaved++;
+        return s;
+    }
+    unlink(tmp.c_str());
+    if (s != nullptr) return s;
+    // השמירה נכשלה (למשל אין מקום): לא מנסים לשמור שוב, וטוענים כרגיל
+    FILE* f = fopen(off.c_str(), "w");
+    if (f != nullptr) { fputs(g_asrError.c_str(), f); fclose(f); }
+    g_asrError.clear();
+    return CreateWith(path, data, len, threads, ORT_ENABLE_ALL, "");
 }
 
 OrtSession* OpenSession(const std::string& path, int threads) {
@@ -488,6 +527,19 @@ bool InitEnv() {
 }  // namespace
 
 extern "C" {
+
+/** תיקיית מטמון למודלים אחרי אופטימיזציה ("" = כבוי). להפעיל לפני asrLoad/asrLoadApk. */
+JNIEXPORT void JNICALL
+Java_il_ozerishi_Native_asrSetCache(JNIEnv* env, jclass, jstring jdir) {
+    g_cacheDir = jdir == nullptr ? "" : JStr(env, jdir);
+    g_cacheHits = g_cacheSaved = 0;
+}
+
+/** כמה מודלים נטענו מהמטמון * 10 + כמה נשמרו אליו בטעינה האחרונה. */
+JNIEXPORT jint JNICALL
+Java_il_ozerishi_Native_asrCacheInfo(JNIEnv*, jclass) {
+    return g_cacheHits * 10 + g_cacheSaved;
+}
 
 JNIEXPORT jlong JNICALL
 Java_il_ozerishi_Native_asrLoad(JNIEnv* env, jclass, jstring jdir, jint threads) {

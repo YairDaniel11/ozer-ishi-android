@@ -2,14 +2,14 @@ apply plugin: 'com.android.application'
 
 android {
     namespace 'il.ozerishi'
-    compileSdk 34
+    compileSdk 36
     // NDK r25c - האחרון שתומך ב-API 19 (חייב להתאים ל-NDK שבנה את ONNX Runtime ב-CI)
     ndkVersion '25.2.9519653'
 
     defaultConfig {
         applicationId "il.ozerishi"
         minSdk 19
-        targetSdk 34
+        targetSdk 36
         versionCode 1
         versionName "v1.2"
 

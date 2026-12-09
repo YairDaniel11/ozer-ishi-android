@@ -255,6 +255,12 @@ abstract class AssistantPhone extends AssistantPeople {
         if (t.matches("^(עצור|תעצור|הפסק|תפסיק|עצרי|הפסיקי)( את)? (ה)?(השמעה|ניגון|מוזיקה|מוסיקה|שיר|נגינה)$")) {
             return new Reply("ההשמעה נעצרה").act(Action.Kind.PLAY, null, "");
         }
+        if (t.matches("^(ה)?(שיר|שירה) (ה)?(הבא|הבאה)$|^(תדלג|דלג|תעביר|העבר|תעבור|עבור)( על| את)?( ה)? ?(שיר|לשיר הבא|הבא|השיר הבא)$|^(הבא|הבאה|תדלג|דלג)$")) {
+            if (!Capture.isPlaying()) return null;
+            return new Reply("השיר הבא").act(Action.Kind.PLAY, null, PLAY_NEXT);
+        }
+        Reply mlist = musicList(t, raw);
+        if (mlist != null) return mlist;
         Reply mus = music(t, raw);
         if (mus != null) return mus;
         if (t.matches("^(אני רוצה |תוכל |אפשר |בוא |)(להקליט|נקליט)( .*)?$") || t.matches("^(תקליט|הקלט|תקליטי|הקליטי|התחל הקלטה|תתחיל הקלטה|הקלטה חדשה|הקלטה קולית|תעשה הקלטה|תפעיל הקלטה|הפעל הקלטה|תפעיל מקליט|הפעל מקליט)( .*)?$")) {
@@ -567,6 +573,92 @@ abstract class AssistantPhone extends AssistantPeople {
             + "( לי)?( את)?\\s*(ה)?(שיר|שירים|מוזיקה|מוסיקה|מנגינה|ניגון|אלבום|זמר)( של| בשם)?\\s*(.*)$");
     static final Pattern PLAY_BARE = Pattern.compile("^(תנגן|נגן|תנגני|נגני)( לי)?( את)?\\s+(.+)$");
 
+    private static final String PLAY_VERB = "^(תפעיל|הפעל|תפעילי|הפעילי|תנגן|נגן|תנגני|נגני|תשמיע|השמע|תשמיעי|השמיעי|תשים|שים|תשימי|שימי)( לי)?( את)?\\s*";
+    static final Pattern PLAY_ALL = Pattern.compile(PLAY_VERB + "(כל )?(ה)?(שירים|מוזיקה|מוסיקה)( שיש)?( בטלפון)?$");
+    static final Pattern PLAY_ARTIST = Pattern.compile(PLAY_VERB + "(כל )?(ה)?(שירים (של|מאת)|זמר|אמן|הזמר|האמן)\\s+(.+)$");
+    static final Pattern PLAY_FOLDER = Pattern.compile(PLAY_VERB + "(כל )?(ה)?(שירים )?(ב|מ|מה|שב)?(תיקייה|תיקיה|תיקיית|תקייה|תקיה|אלבום|האלבום|התיקייה|התיקיה)( של| בשם)?\\s+(.+)$");
+
+    /** אמן / תיקייה / כל השירים. null = לא בקשה כזו. */
+    Reply musicList(String t, String raw) {
+        Matcher m;
+        boolean inside = t.endsWith(" בתוך העוזר");
+        if (inside) t = t.substring(0, t.length() - " בתוך העוזר".length()).trim();
+        char by;
+        String q;
+        if ((m = PLAY_ALL.matcher(t)).find() && (m.group(4) != null || m.group(6).equals("שירים"))) {
+            by = Phone.BY_ALL;
+            q = "";
+        } else if ((m = PLAY_ARTIST.matcher(t)).find()) {
+            by = Phone.BY_ARTIST;
+            q = m.group(8).trim();
+        } else if ((m = PLAY_FOLDER.matcher(t)).find()) {
+            by = Phone.BY_FOLDER;
+            q = m.group(10).trim();
+        } else {
+            return null;
+        }
+        String perm = android.os.Build.VERSION.SDK_INT >= 33 ? "android.permission.READ_MEDIA_AUDIO"
+                : android.Manifest.permission.READ_EXTERNAL_STORAGE;
+        if (android.os.Build.VERSION.SDK_INT >= 23 && !granted(perm)) {
+            return needPerm("כדי למצוא שירים בטלפון צריך הרשאה לקבצי השמע.", raw, perm);
+        }
+        String[] name = new String[1];
+        List<Phone.Song> list;
+        try {
+            list = Phone.songsBy(ctx, q, by, name);
+        } catch (Throwable e) {
+            return fail("לא הצלחתי לחפש שירים בטלפון.");
+        }
+        if (list.isEmpty()) {
+            Reply r = fail(by == Phone.BY_ALL ? "לא מצאתי שירים בטלפון."
+                    : by == Phone.BY_ARTIST ? "לא מצאתי בטלפון שירים של \"" + q + "\"."
+                    : "לא מצאתי בטלפון תיקייה או אלבום בשם \"" + q + "\".");
+            if (by != Phone.BY_ALL) r.act(Action.Kind.ASK, "חפש שיר בשם הזה", "תפעיל את השיר " + q);
+            return r;
+        }
+        if (!inside && by != Phone.BY_ALL && name[0] != null) {
+            android.content.Intent ps = new android.content.Intent(android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
+                    .putExtra(android.app.SearchManager.QUERY, name[0])
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (by == Phone.BY_ARTIST) {
+                ps.putExtra(android.provider.MediaStore.EXTRA_MEDIA_FOCUS, android.provider.MediaStore.Audio.Artists.ENTRY_CONTENT_TYPE)
+                        .putExtra(android.provider.MediaStore.EXTRA_MEDIA_ARTIST, name[0]);
+            } else {
+                ps.putExtra(android.provider.MediaStore.EXTRA_MEDIA_FOCUS, android.provider.MediaStore.Audio.Albums.ENTRY_CONTENT_TYPE)
+                        .putExtra(android.provider.MediaStore.EXTRA_MEDIA_ALBUM, name[0]);
+            }
+            android.content.Intent app = inMusicApp(ps);
+            if (app != null) {
+                Reply r = new Reply((by == Phone.BY_ARTIST ? "השירים של " : "") + name[0] + " (" + list.size() + " שירים)");
+                r.title = "פותח בנגן";
+                r.speech = "";
+                r.act(Action.Kind.INTENT, null, uri(app)).act(Action.Kind.ASK, "השמע בתוך העוזר", raw + " בתוך העוזר");
+                return r;
+            }
+        }
+        if (list.size() > 300) list = list.subList(0, 300);
+        StringBuilder paths = new StringBuilder();
+        StringBuilder names = new StringBuilder();
+        for (int i = 0; i < list.size(); i++) {
+            paths.append(i > 0 ? "\n" : "").append(list.get(i).path);
+            if (i < 8) names.append("\n• ").append(list.get(i).label());
+        }
+        if (list.size() > 8) names.append("\n• ועוד ").append(list.size() - 8);
+        String what = by == Phone.BY_ALL ? "כל השירים בטלפון, בסדר אקראי"
+                : (by == Phone.BY_ARTIST ? "השירים של " : "") + (name[0] != null ? name[0] : q);
+        Reply r = new Reply(what + " (" + list.size() + " שירים):" + names);
+        r.title = "משמיע " + list.size() + " שירים";
+        r.speech = "";
+        r.act(Action.Kind.PLAY, null, paths.toString())
+                .act(Action.Kind.PLAY, "עצור", "")
+                .act(Action.Kind.PLAY, "השיר הבא", PLAY_NEXT);
+        Files.log("משמיע רשימה: " + what + " (" + list.size() + ")");
+        return r;
+    }
+
+    /** ערך מיוחד לפעולת PLAY: מעבר לשיר הבא ברשימה. */
+    static final String PLAY_NEXT = ">next";
+
     /** "תפעיל את השיר X", "תנגן X", "תפעיל מוזיקה". null = לא בקשה למוזיקה. */
     Reply music(String t, String raw) {
         Matcher m;
@@ -577,6 +669,9 @@ abstract class AssistantPhone extends AssistantPeople {
         if (q.length() == 0 || q.matches("^(כלשהו|כלשהי|משהו|רנדומלי|אקראי|אקראית|כלשהן)$")) {
             android.content.Intent i = android.content.Intent.makeMainSelectorActivity(android.content.Intent.ACTION_MAIN,
                     android.content.Intent.CATEGORY_APP_MUSIC).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            String pkg = Prefs.musicApp(ctx);
+            android.content.Intent launch = pkg.length() == 0 ? null : ctx.getPackageManager().getLaunchIntentForPackage(pkg);
+            if (launch != null) i = launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
             if (ctx.getPackageManager().resolveActivity(i, 0) == null) {
                 return fail("לא מצאתי נגן מוזיקה בטלפון. אפשר לבקש שיר בשמו: \"תפעיל את השיר ...\".");
             }
@@ -609,17 +704,38 @@ abstract class AssistantPhone extends AssistantPeople {
     }
 
     Reply songReply(Phone.Song s) {
-        Reply r = new Reply(s.label());
-        r.title = "משמיע שיר";
-        r.speech = "";
-        r.act(Action.Kind.PLAY, null, s.path).act(Action.Kind.PLAY, "עצור", "").act(Action.Kind.PLAY, "השמע שוב", s.path);
         android.content.Intent v = new android.content.Intent(android.content.Intent.ACTION_VIEW)
                 .setDataAndType(android.content.ContentUris.withAppendedId(
                         android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, s.id), "audio/*")
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        r.act(Action.Kind.INTENT, "פתח בנגן", uri(v));
         Files.log("משמיע שיר: " + s.title);
+        android.content.Intent app = inMusicApp(v);
+        if (app != null) {
+            // נגן ברירת המחדל מההגדרות: השיר נפתח שם
+            Reply r = new Reply(s.label());
+            r.title = "פותח בנגן";
+            r.speech = "";
+            r.act(Action.Kind.INTENT, null, uri(app)).act(Action.Kind.PLAY, "השמע בתוך העוזר", s.path);
+            return r;
+        }
+        Reply r = new Reply(s.label());
+        r.title = "משמיע שיר";
+        r.speech = "";
+        r.act(Action.Kind.PLAY, null, s.path).act(Action.Kind.PLAY, "עצור", "").act(Action.Kind.PLAY, "השמע שוב", s.path);
+        r.act(Action.Kind.INTENT, "פתח בנגן", uri(v));
         return r;
+    }
+
+    /** i מכוון לנגן שנבחר בהגדרות, אם נבחר ויודע לטפל בבקשה; אחרת null (= השמעה בתוך העוזר). */
+    android.content.Intent inMusicApp(android.content.Intent i) {
+        String pkg = Prefs.musicApp(ctx);
+        if (pkg.length() == 0) return null;
+        android.content.Intent c = new android.content.Intent(i).setPackage(pkg);
+        try {
+            return ctx.getPackageManager().resolveActivity(c, 0) != null ? c : null;
+        } catch (Throwable t) {
+            return null;
+        }
     }
 
     Reply playReply(java.io.File f) {

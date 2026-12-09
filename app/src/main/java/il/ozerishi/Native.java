@@ -15,6 +15,8 @@ final class Native {
     static native long asrLoad(String dir, int threads);
 
     /** טוען את המודל ישירות מה-APK (בלי עותק בתיקייה הפרטית). off/len = encoder, decoder, joiner. 0 בשגיאה. */
+    static native void asrSetCache(String dir);
+    static native int asrCacheInfo();
     static native long asrLoadApk(String apk, long[] off, long[] len, int threads);
 
     static native boolean asrReset(long handle);

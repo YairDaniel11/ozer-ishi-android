@@ -5,10 +5,12 @@ import android.content.Context;
 import android.content.Intent;
 import android.media.AudioManager;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.KeyEvent;
 import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
 
 /**
  * קיצור מקש מכל מקום בטלפון (שירות נגישות שמסנן מקשים, אנדרואיד 4.3+):
@@ -27,6 +29,7 @@ public class Keys extends AccessibilityService {
     private final Runnable longPress = new Runnable() {
         @Override public void run() {
             fired = true;
+            if (Prefs.fieldDictation(Keys.this) && startFieldDictation()) return;
             Intent i = new Intent(Keys.this, MainActivity.class);
             i.setAction(Widget.ACTION_LISTEN);
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -39,6 +42,98 @@ public class Keys extends AccessibilityService {
     };
 
     static boolean running() { return instance != null; }
+
+    // ----- הכתבה לתוך שדה של אפליקציה אחרת -----
+
+    /** שדה הכתיבה שהיה בפוקוס כשנלחץ הקיצור. */
+    private static AccessibilityNodeInfo target;
+
+    /** הסמן בשדה טקסט של אפליקציה אחרת -> חלון הכתבה קטן. false = אין שדה כזה. */
+    private boolean startFieldDictation() {
+        if (Build.VERSION.SDK_INT < 18) return false;
+        try {
+            AccessibilityNodeInfo root = getRootInActiveWindow();
+            if (root == null) return false;
+            AccessibilityNodeInfo f = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+            if (f == null || !f.isEditable() || getPackageName().contentEquals(f.getPackageName())) return false;
+            if (f.isPassword()) return false;
+            target = f;
+            Intent i = new Intent(this, DictateActivity.class);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_HISTORY
+                    | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
+            startActivity(i);
+            return true;
+        } catch (Throwable t) {
+            Files.log("הכתבה לשדה: " + t);
+            target = null;
+            return false;
+        }
+    }
+
+    static void dropTarget() { target = null; }
+
+    /** מכניס את הטקסט לשדה (אחרי שחלון ההכתבה נסגר והשדה חזר לפוקוס). */
+    static void insert(final String text) {
+        final Keys k = instance;
+        if (k == null) return;
+        k.h.postDelayed(new Runnable() {
+            @Override public void run() { k.paste(text); }
+        }, 400);
+    }
+
+    private void paste(String text) {
+        AccessibilityNodeInfo n = target;
+        target = null;
+        if (n == null || Build.VERSION.SDK_INT < 18) return;
+        boolean ok = false;
+        try {
+            n.refresh();
+            CharSequence cur = n.getText();
+            int st = n.getTextSelectionStart();
+            boolean hintShown = Build.VERSION.SDK_INT >= 26 && n.isShowingHintText();
+            String ins = text;
+            if (!hintShown && cur != null && st > 0 && st <= cur.length() && !Character.isWhitespace(cur.charAt(st - 1))) ins = " " + text;
+            if (Build.VERSION.SDK_INT >= 26) {
+                // הכנסה במקום הסמן בלי לגעת בלוח ההעתקה
+                String base = hintShown || cur == null ? "" : cur.toString();
+                int s = st < 0 || st > base.length() ? base.length() : st;
+                int e = n.getTextSelectionEnd();
+                if (e < s || e > base.length()) e = s;
+                Bundle a = new Bundle();
+                a.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, base.substring(0, s) + ins + base.substring(e));
+                ok = n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, a);
+                if (ok) {
+                    Bundle sel = new Bundle();
+                    sel.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, s + ins.length());
+                    sel.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, s + ins.length());
+                    n.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, sel);
+                }
+            }
+            if (!ok) {
+                // אנדרואיד 4.3-7: הדבקה דרך לוח ההעתקה, ואחר כך מחזירים את מה שהיה בו
+                final android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                final android.content.ClipData old = cm.getPrimaryClip();
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("הכתבה", ins));
+                ok = n.performAction(AccessibilityNodeInfo.ACTION_PASTE);
+                if (ok && old != null) {
+                    h.postDelayed(new Runnable() {
+                        @Override public void run() {
+                            try {
+                                cm.setPrimaryClip(old);
+                            } catch (Throwable ignored) {
+                            }
+                        }
+                    }, 1500);
+                }
+            }
+        } catch (Throwable t) {
+            Files.log("הכתבה לשדה: " + t);
+        }
+        if (!ok) {
+            Files.log("הכתבה לשדה: השדה לא קיבל את הטקסט - הועתק ללוח");
+            android.widget.Toast.makeText(this, "הטקסט הועתק. אפשר להדביק אותו בשדה.", android.widget.Toast.LENGTH_LONG).show();
+        }
+    }
 
     /** צילום מסך (אנדרואיד 9+ ושירות הנגישות פעיל). */
     static boolean screenshot() {

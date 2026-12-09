@@ -252,7 +252,11 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         });
     }
 
+    /** המסך שהיה מחובר לפני מסך זמני (חלון "הכתבה לשדה"), וחוזר כשהזמני נסגר. */
+    private Screen under;
+
     void attach(Screen v) {
+        if (view != null && view != v) under = view;
         view = v;
         v.onStatus(status);
         v.onRecognizerState(state);
@@ -263,7 +267,14 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
     }
 
     void detach(Screen v) {
-        if (view == v) view = null;
+        if (under == v) under = null;
+        if (view != v) return;
+        view = under;
+        under = null;
+        if (view != null) {
+            view.onStatus(status);
+            view.onRecognizerState(state);
+        }
     }
 
     String status() { return status; }

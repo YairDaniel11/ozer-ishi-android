@@ -1,0 +1,141 @@
+package il.ozerishi;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.Window;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+/**
+ * הכתבה לתוך שדה הכתיבה של אפליקציה אחרת: נפתח מקיצור המקש (Keys) כשהסמן עומד בשדה טקסט.
+ * חלון קטן מקשיב, ובסוף הדיבור (או באישור / ✱) הטקסט נכנס לשדה במקום הסמן. חזור = ביטול.
+ */
+public class DictateActivity extends Activity implements Core.Screen {
+    private Core core;
+    private Ui ui;
+    private TextView text, hint;
+    private boolean cancelled, delivered;
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        requestWindowFeature(Window.FEATURE_NO_TITLE);
+        core = Core.get(this);
+        ui = new Ui(this);
+        LinearLayout box = ui.column();
+        box.setBackgroundDrawable(ui.shape(ui.surface, 24));
+        box.setPadding(ui.dp(20), ui.dp(16), ui.dp(20), ui.dp(16));
+        box.addView(ui.text("הכתבה לשדה", 18, ui.primary, true));
+        text = ui.text("", 20, ui.onSurface, false);
+        text.setMinHeight(ui.dp(64));
+        text.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        box.addView(text);
+        hint = ui.text("", 14, ui.onSurfaceVariant, false);
+        box.addView(hint);
+        setContentView(box);
+        getWindow().setLayout(Math.min(getResources().getDisplayMetrics().widthPixels, ui.dp(420)),
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        core.attach(this);
+        core.boot();
+        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            text.setText("צריך הרשאת מיקרופון: פתח את העוזר פעם אחת ואשר אותה.");
+            return;
+        }
+        if (!core.recognizer.isLoaded()) text.setText("טוען את מודל ההכתבה...");
+        core.whenReady(new Runnable() {
+            @Override public void run() { start(); }
+        });
+    }
+
+    private void start() {
+        if (isFinishing() || cancelled) return;
+        Recognizer rec = core.recognizer;
+        if (rec.isRecording() || rec.isBusy()) return;
+        core.speaker.stop();
+        // ההפסקה הארוכה: באמצע משפט עוצרים לחשוב, וזה לא אמור לחתוך
+        rec.setPause(Prefs.PAUSES[Prefs.PAUSES.length - 1]);
+        rec.start(Prefs.beep(this));
+    }
+
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent e) {
+        switch (keyCode) {
+            case KeyEvent.KEYCODE_BACK:
+                cancel();
+                return true;
+            case KeyEvent.KEYCODE_DPAD_CENTER:
+            case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_STAR:
+            case KeyEvent.KEYCODE_CALL:
+                if (core.recognizer.isRecording()) core.recognizer.stop(); // הטקסט הסופי יגיע ב-onFinal
+                else if (!core.recognizer.isBusy()) start();
+                return true;
+        }
+        return super.onKeyDown(keyCode, e);
+    }
+
+    private void cancel() {
+        cancelled = true;
+        if (core.recognizer.isRecording()) core.recognizer.stop();
+        Keys.dropTarget();
+        finish();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (!delivered && !cancelled) {
+            cancelled = true;
+            if (core.recognizer.isRecording()) core.recognizer.stop();
+            Keys.dropTarget();
+        }
+        core.detach(this);
+        super.onDestroy();
+    }
+
+    // ----- Core.Screen -----
+
+    @Override public void onStatus(String s) {
+        if (!core.recognizer.isLoaded() && s != null && s.length() > 0) text.setText(s);
+    }
+
+    @Override public void onRecognizerState(Recognizer.State s) {
+        if (s == Recognizer.State.LISTENING) {
+            if (text.getText().length() == 0 || !core.recognizer.isLoaded()) text.setText("");
+            hint.setText("מקשיב... · אישור / ✱ = סיום · חזור = ביטול");
+        } else if (s == Recognizer.State.PROCESSING) {
+            hint.setText("מעבד...");
+        } else {
+            hint.setText("אישור / ✱ = להקשיב שוב · חזור = סגירה");
+        }
+    }
+
+    @Override public void onPartial(String t) {
+        text.setText(t);
+    }
+
+    @Override public void onFinal(String t) {
+        if (cancelled) return;
+        t = t.trim();
+        if (t.length() == 0) {
+            text.setText("לא נשמע דיבור.");
+            return;
+        }
+        delivered = true;
+        Files.log("הכתבה לשדה: \"" + t + "\"");
+        Keys.insert(t);
+        finish();
+    }
+
+    @Override public void onError(String message) {
+        text.setText(message);
+    }
+
+    @Override public void onSpeechDone() { }
+
+    @Override public void onReply(Assistant.Reply r) { }
+}

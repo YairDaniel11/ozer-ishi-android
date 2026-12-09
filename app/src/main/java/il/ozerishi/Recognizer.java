@@ -108,6 +108,7 @@ final class Recognizer {
         ModelInstaller.Packed pk = packed;
         boolean direct = false;
         try {
+            Native.asrSetCache(app != null ? ModelInstaller.optCache(app) : null);
             if (pk != null) {
                 h = Native.asrLoadApk(pk.apk, pk.off, pk.len, 2);
                 if (h != 0) {
@@ -130,7 +131,14 @@ final class Recognizer {
         }
         handle = h;
         loaded = true;
-        Files.log("מודל ההכתבה נטען ב-" + (System.currentTimeMillis() - t0) + "ms" + (direct ? " (ישירות מה-APK)" : ""));
+        int ci = 0;
+        try {
+            ci = Native.asrCacheInfo();
+        } catch (Throwable ignored) {
+        }
+        Files.log("מודל ההכתבה נטען ב-" + (System.currentTimeMillis() - t0) + "ms" + (direct ? " (ישירות מה-APK)" : "")
+                + (ci / 10 > 0 ? " · " + ci / 10 + "/3 מהמטמון המהיר" : "")
+                + (ci % 10 > 0 ? " · " + ci % 10 + "/3 נשמרו למטמון (הטעינה הבאה תהיה מהירה)" : ""));
         listener.onState(State.READY);
         return true;
     }

@@ -38,6 +38,71 @@ final class ModelInstaller {
     }
 
     /** null אם אי אפשר (קובץ דחוס או חסר) - ואז מחלצים כמו פעם. */
+    /**
+     * תיקיית המודלים אחרי אופטימיזציה (טעינה מהירה), או null אם הטעינה המהירה כבויה.
+     * כל גרסה חדשה של האפליקציה מוחקת את הישנים (ייתכן שהמודל או ORT השתנו).
+     */
+    static String optCache(Context c) {
+        File dir = new File(c.getFilesDir(), "asr-opt");
+        if (!Prefs.fastLoad(c)) {
+            dropOptCache(c);
+            return null;
+        }
+        String key = "";
+        try {
+            android.content.pm.PackageInfo pi = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
+            key = pi.versionCode + ":" + pi.lastUpdateTime;
+        } catch (Throwable ignored) {
+        }
+        File keyFile = new File(dir, "version");
+        String old = "";
+        try {
+            old = readSmall(keyFile).trim();
+        } catch (Throwable ignored) {
+        }
+        if (!old.equals(key)) {
+            dropOptCache(c);
+            dir.mkdirs();
+            try {
+                writeSmall(keyFile, key);
+            } catch (Throwable t) {
+                return null;
+            }
+        }
+        return dir.getAbsolutePath();
+    }
+
+    private static String readSmall(File f) throws java.io.IOException {
+        java.io.FileInputStream in = new java.io.FileInputStream(f);
+        try {
+            byte[] b = new byte[(int) Math.min(f.length(), 4096)];
+            int n = in.read(b);
+            return n <= 0 ? "" : new String(b, 0, n, "UTF-8");
+        } finally {
+            in.close();
+        }
+    }
+
+    private static void writeSmall(File f, String s) throws java.io.IOException {
+        java.io.FileOutputStream out = new java.io.FileOutputStream(f);
+        try {
+            out.write(s.getBytes("UTF-8"));
+        } finally {
+            out.close();
+        }
+    }
+
+    static void dropOptCache(Context c) {
+        File[] fs = new File(c.getFilesDir(), "asr-opt").listFiles();
+        if (fs == null) return;
+        long freed = 0;
+        for (File f : fs) {
+            freed += f.length();
+            f.delete();
+        }
+        if (freed > 1 << 20) Files.log("נמחק מטמון הטעינה המהירה (" + (freed >> 20) + "MB)");
+    }
+
     static Packed packed(Context c) {
         try {
             Packed p = new Packed(c.getApplicationInfo().sourceDir);

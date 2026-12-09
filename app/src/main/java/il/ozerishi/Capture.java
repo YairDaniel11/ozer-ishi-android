@@ -318,11 +318,44 @@ final class Capture {
         }
     }
 
+    // ----- רשימת השמעה (אמן / תיקייה / כל השירים) -----
+    private static List<File> list;
+    private static int listPos;
+    private static Runnable listEnd;
+
+    /** משמיע את files מהמקום from ואילך, אחד אחרי השני. קובץ פגום - מדלגים. מחזיר משך הראשון, או -1. */
+    static synchronized int playList(final List<File> files, int from, final Runnable onEnd) {
+        for (int i = from; i < files.size(); i++) {
+            final int next = i + 1;
+            int d = play(files.get(i), new Runnable() {
+                @Override public void run() {
+                    if (next < files.size() && playList(files, next, onEnd) >= 0) return;
+                    if (onEnd != null) onEnd.run();
+                }
+            });
+            if (d >= 0) {
+                list = files;
+                listPos = i;
+                listEnd = onEnd;
+                return d;
+            }
+        }
+        return -1;
+    }
+
+    /** "השיר הבא". false = אין רשימה מתנגנת או שזה היה האחרון. */
+    static synchronized boolean next() {
+        List<File> l = list;
+        if (l == null || player == null || listPos + 1 >= l.size()) return false;
+        return playList(l, listPos + 1, listEnd) >= 0;
+    }
+
     static boolean isPlaying() {
         return player != null;
     }
 
     static synchronized void stopPlay() {
+        list = null;
         if (player == null) return;
         try {
             player.stop();
