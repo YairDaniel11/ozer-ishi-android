@@ -101,6 +101,10 @@ abstract class AssistantBase {
     boolean listShop;
     /** מצב הכתבה: הטקסט נכתב ברצף (listItems = הקטעים), נשמר לקובץ ב"עצור הכתבה". */
     boolean dictMode;
+    /** שינוי עוצמה אחרון - כדי ש"תגביה"/"עוד קצת"/"פחות" מיד אחריו ימשיכו אותו. */
+    long volumeAt;
+    int volumeDir;
+    boolean volumeRing;
     /** "המשך הכתבה": הקובץ שאליו נשמור (null = קובץ חדש). */
     java.io.File dictFile;
     /** מתי נאמר הפריט האחרון במצב רשימה/הכתבה (אחרי 10 דקות שקט - נשמר ונסגר לבד). */

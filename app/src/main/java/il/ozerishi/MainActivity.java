@@ -280,15 +280,9 @@ public class MainActivity extends Activity implements Core.Screen {
                 / getResources().getDisplayMetrics().density < 560;
         box.setPadding(ui.dp(8), ui.dp(small ? 8 : 16), ui.dp(8), ui.dp(8));
         ImageView logo = new ImageView(this);
-        // הסמל ברזולוציה הגבוהה ביותר, מוקטן - אחרת במסכי צפיפות נמוכה הוא מוגדל ויוצא מטושטש
-        android.graphics.drawable.Drawable sharp = null;
-        try {
-            sharp = getResources().getDrawableForDensity(R.mipmap.ic_launcher, 640);
-        } catch (Throwable ignored) {
-        }
-        if (sharp != null) logo.setImageDrawable(sharp);
-        else logo.setImageResource(R.mipmap.ic_launcher);
-        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        // הסמל מצויר בקוד בגודל המדויק - חד בכל מסך (תמונה מוקטנת יוצאת מטושטשת)
+        logo.setImageDrawable(new Logo());
+        logo.setScaleType(ImageView.ScaleType.FIT_XY);
         int logoDp = small ? 48 : 64;
         box.addView(logo, Ui.lp(ui.dp(logoDp), ui.dp(logoDp)));
         TextView hello = ui.text("שלום! במה אפשר לעזור?", 24, ui.onSurface, true);
@@ -302,15 +296,33 @@ public class MainActivity extends Activity implements Core.Screen {
         TextView label = ui.text("לדוגמה", 13, ui.primary, true);
         label.setPadding(ui.dp(4), ui.dp(small ? 8 : 16), ui.dp(4), ui.dp(6));
         box.addView(label, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        ChipFlowLayout chips = new ChipFlowLayout(this);
-        for (final String ex : Assistant.EXAMPLES) {
+        // הדוגמאות בשתי שורות שגוללים לרוחב (מקשי ימין/שמאל או החלקה) - לא תופסות את כל המסך
+        final android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        hs.setHorizontalFadingEdgeEnabled(true);
+        hs.setFadingEdgeLength(ui.dp(28));
+        final LinearLayout rows = ui.column();
+        LinearLayout r1 = ui.row(), r2 = ui.row();
+        for (int i = 0; i < Assistant.EXAMPLES.length; i++) {
+            final String ex = Assistant.EXAMPLES[i];
             TextView c = ui.chip(ex);
             c.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { submit(ex, false); }
             });
-            chips.addView(c);
+            (i % 2 == 0 ? r1 : r2).addView(c, ui.margins(Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT), 3, 3, 3, 3));
         }
-        box.addView(chips, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        rows.addView(r1);
+        rows.addView(r2);
+        hs.addView(rows);
+        box.addView(hs, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        // בעברית הדוגמה הראשונה בצד ימין - מתחילים משם
+        hs.post(new Runnable() {
+            @Override public void run() { hs.scrollTo(Math.max(0, rows.getWidth() - hs.getWidth()), 0); }
+        });
+        TextView more = ui.text("עוד דוגמאות: ימינה ושמאלה ←→", 12, ui.onSurfaceVariant, false);
+        more.setGravity(Gravity.CENTER);
+        more.setPadding(0, ui.dp(2), 0, 0);
+        box.addView(more, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         return box;
     }
 
@@ -476,7 +488,8 @@ public class MainActivity extends Activity implements Core.Screen {
 
     private void scrollToEnd() {
         feedScroll.post(new Runnable() {
-            @Override public void run() { feedScroll.scrollTo(0, feed.getBottom()); }
+            // מסך הפתיחה (בלי שיחה) - מלמעלה, כדי שהסמל והברכה ייראו
+            @Override public void run() { feedScroll.scrollTo(0, feed.getChildCount() > 1 ? feed.getBottom() : 0); }
         });
     }
 
@@ -915,9 +928,11 @@ public class MainActivity extends Activity implements Core.Screen {
 
     /** arg = "זמן במילישניות|תווית". דרך אפליקציית השעון; אם אין - תזכורת במקום. */
     private void setAlarm(String arg) {
-        int bar = arg.indexOf('|');
-        long at = Long.parseLong(arg.substring(0, bar));
-        String label = arg.substring(bar + 1);
+        String[] parts = arg.split("\\|", 3);
+        long at = Long.parseLong(parts[0]);
+        String label = parts.length > 1 ? parts[1] : "";
+        ArrayList<Integer> days = new ArrayList<>();
+        if (parts.length > 2) for (String d : parts[2].split(",")) if (d.matches("[1-7]")) days.add(Integer.parseInt(d));
         java.util.Calendar c = java.util.Calendar.getInstance();
         c.setTimeInMillis(at);
         Intent i = new Intent(android.provider.AlarmClock.ACTION_SET_ALARM)
@@ -925,6 +940,7 @@ public class MainActivity extends Activity implements Core.Screen {
                 .putExtra(android.provider.AlarmClock.EXTRA_MINUTES, c.get(java.util.Calendar.MINUTE))
                 .putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, true);
         if (label.length() > 0) i.putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, label);
+        if (!days.isEmpty()) i.putIntegerArrayListExtra(android.provider.AlarmClock.EXTRA_DAYS, days);
         if (!startSafe(i)) fallbackReminder(at, label.length() > 0 ? label : "שעון מעורר");
     }
 

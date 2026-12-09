@@ -185,6 +185,9 @@ public class SettingsActivity extends Activity {
         choiceRow("בכל פתיחה", Prefs.OPEN_NAMES, Prefs.openMode(this), new Ui.OnChoose() {
             @Override public void onChoose(int i) { Prefs.setOpenMode(SettingsActivity.this, i); render(); }
         });
+        choiceRow("כמה שיחות להציג ב\"מי התקשר\"", Prefs.CALLS_NAMES, Prefs.callsChoice(this), new Ui.OnChoose() {
+            @Override public void onChoose(int i) { Prefs.setCallsChoice(SettingsActivity.this, i); render(); }
+        });
         toggleRow("חיוג מיד כשנמצא איש קשר אחד (בלי אישור)", Prefs.autoCall(this), new Toggle() {
             @Override public void set(boolean v) { Prefs.setAutoCall(SettingsActivity.this, v); }
         });
@@ -261,7 +264,18 @@ public class SettingsActivity extends Activity {
         list.addView(ui.section("אנציקלופדיה"));
         final Wiki wiki = Core.get(this).assistant.wiki();
         final LinearLayout zimRow = row("קבצי ZIM", "מחפש קבצים...", new Runnable() {
-            @Override public void run() { scanZims(wiki, true); }
+            @Override public void run() {
+                // אנדרואיד 11+ בלי "גישה לכל הקבצים" - הקבצים לא נראים; קודם מבקשים גישה
+                if (Files.needAllFiles()) {
+                    try {
+                        startActivity(Files.allFilesIntent(SettingsActivity.this));
+                        askedAllFiles = true;
+                        return;
+                    } catch (Throwable ignored) {
+                    }
+                }
+                scanZims(wiki, true);
+            }
         });
         zimValue = (TextView) zimRow.getChildAt(1);
         scanZims(wiki, false);
@@ -303,6 +317,18 @@ public class SettingsActivity extends Activity {
     private TextView zimValue;
 
     /** חיפוש קובצי ZIM ברקע (סריקת הזיכרון והכרטיס יכולה לקחת זמן) ועדכון השורה. */
+    /** חזרה ממסך "גישה לכל הקבצים" - סורקים שוב. */
+    private boolean askedAllFiles;
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (askedAllFiles) {
+            askedAllFiles = false;
+            scanZims(Core.get(this).assistant.wiki(), true);
+        }
+    }
+
     private void scanZims(final Wiki wiki, final boolean rescan) {
         final TextView target = zimValue;
         if (target == null) return;
@@ -314,7 +340,8 @@ public class SettingsActivity extends Activity {
                 runOnUiThread(new Runnable() {
                     @Override public void run() {
                         target.setText(names.isEmpty()
-                                ? "לא נמצאו קבצים בזיכרון או בכרטיס. לחיצה = חיפוש מחדש"
+                                ? (Files.needAllFiles() ? "אין לעוזר גישה לקבצים. לחיצה = מתן \"גישה לכל הקבצים\""
+                                        : "לא נמצאו קבצים בזיכרון או בכרטיס. לחיצה = חיפוש מחדש")
                                 : join(names) + "  (לחיצה = חיפוש מחדש)");
                     }
                 });

@@ -1,6 +1,7 @@
 package il.ozerishi;
 
 import android.content.Context;
+import android.content.res.AssetFileDescriptor;
 import android.content.res.AssetManager;
 
 import java.io.File;
@@ -24,6 +25,75 @@ final class ModelInstaller {
 
     static File dir(Context c) {
         return new File(c.getFilesDir(), "asr");
+    }
+
+    /** מיקום שלושת קובצי המודל בתוך ה-APK (הם לא דחוסים), לטעינה ישירה בלי חילוץ. */
+    static final class Packed {
+        final String apk;
+        final long[] off = new long[3], len = new long[3];
+
+        Packed(String apk) {
+            this.apk = apk;
+        }
+    }
+
+    /** null אם אי אפשר (קובץ דחוס או חסר) - ואז מחלצים כמו פעם. */
+    static Packed packed(Context c) {
+        try {
+            Packed p = new Packed(c.getApplicationInfo().sourceDir);
+            for (int i = 0; i < 3; i++) {
+                AssetFileDescriptor fd = c.getAssets().openFd("asr/" + FILES[i]);
+                p.off[i] = fd.getStartOffset();
+                p.len[i] = fd.getLength();
+                fd.close();
+                if (p.len[i] <= 0) return null;
+            }
+            return p;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** בטעינה הישירה צריך רק את tokens.txt (קטן) בתיקייה הפרטית. */
+    static void installTokens(Context c) throws IOException {
+        File d = dir(c);
+        if (!d.isDirectory() && !d.mkdirs()) throw new IOException("לא ניתן ליצור את " + d);
+        File dst = new File(d, "tokens.txt");
+        long want;
+        try {
+            AssetFileDescriptor fd = c.getAssets().openFd("asr/tokens.txt");
+            want = fd.getLength();
+            fd.close();
+        } catch (IOException e) {
+            throw new IOException("מודל ההכתבה חסר בחבילה (asr/tokens.txt)");
+        }
+        if (dst.isFile() && dst.length() == want) return;
+        File tmp = new File(d, "tokens.txt.tmp");
+        InputStream in = c.getAssets().open("asr/tokens.txt");
+        FileOutputStream out = new FileOutputStream(tmp);
+        try {
+            byte[] buf = new byte[16384];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        } finally {
+            out.close();
+            in.close();
+        }
+        dst.delete();
+        if (!tmp.renameTo(dst)) throw new IOException("לא ניתן לשמור את " + dst);
+    }
+
+    /** מוחק עותק מחולץ של המודל מגרסאות קודמות (כ-70MB) - אחרי שהטעינה הישירה הצליחה. */
+    static void dropExtracted(Context c) {
+        File d = dir(c);
+        long freed = 0;
+        for (int i = 0; i < 3; i++) {
+            File f = new File(d, FILES[i]);
+            long n = f.length();
+            if (f.isFile() && f.delete()) freed += n;
+        }
+        new File(d, "installed").delete();
+        if (freed > 0) Files.log("נמחק עותק מחולץ של המודל: " + (freed >> 20) + "MB");
     }
 
     /** חתימת הגרסה הארוזה: גודלי הקבצים ב-assets (לא דחוסים - ראו noCompress ב-build.gradle). */

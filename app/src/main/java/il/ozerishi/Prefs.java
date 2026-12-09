@@ -220,6 +220,13 @@ final class Prefs {
     /** כמה זמן לקחה טעינת מודל ההכתבה בפעם הקודמת (להערכת אחוזים בזמן הטעינה). */
     static long asrLoadMs(Context c) { return sp(c).getLong("asr_load_ms", 35000); }
     static void setAsrLoadMs(Context c, long v) { sp(c).edit().putLong("asr_load_ms", v).apply(); }
+
+    /** כמה שיחות להציג (ולהקריא) ב"מי התקשר". */
+    static final int[] CALLS = {3, 6, 10, 20};
+    static final String[] CALLS_NAMES = {"3", "6", "10", "20"};
+    static int callsChoice(Context c) { return Math.min(sp(c).getInt("calls", 1), CALLS.length - 1); }
+    static void setCallsChoice(Context c, int v) { sp(c).edit().putInt("calls", v).apply(); }
+    static int callsCount(Context c) { return CALLS[callsChoice(c)]; }
     static long lastUpdateCheck(Context c) { return sp(c).getLong("update_check", 0); }
     static void setLastUpdateCheck(Context c, long t) { sp(c).edit().putLong("update_check", t).apply(); }
     static String postponedTag(Context c) { return sp(c).getString("update_later_tag", ""); }

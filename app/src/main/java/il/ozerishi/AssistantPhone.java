@@ -49,6 +49,52 @@ abstract class AssistantPhone extends AssistantPeople {
         return r;
     }
 
+    /** "מתי פרשת וישב", "מתי היה יום שישי של פרשת וישב" - השבת של הפרשה, ואם נאמר יום - אותו יום באותו שבוע. */
+    Reply parashaDate(String t) {
+        if (!t.contains("פרשת") || t.matches(".*פרשת (ה)?שבוע.*")) return null;
+        String name = null;
+        for (String n : Parasha.NAMES) {
+            if ((name == null || n.length() > name.length()) && t.matches(".*פרשת " + n + "(?![א-ת]).*")) name = n;
+        }
+        if (name == null) return null;
+        boolean past = t.matches(".*(?<![א-ת])(היה|היתה|הייתה|הקודם|הקודמת|שעבר|שעברה|האחרון|האחרונה)(?![א-ת]).*");
+        long today = HebDate.rdOf(Calendar.getInstance());
+        long s = today;
+        while (s % 7 != 6) s++; // השבת הקרובה (RD%7==6 = שבת)
+        if (past) s -= 7;
+        long found = -1;
+        for (int k = 0; k < 60 && found < 0; k++) {
+            long d = past ? s - 7L * k : s + 7L * k;
+            String p = Parasha.of(d);
+            if (p == null) continue;
+            for (String part : p.split("-")) if (part.equals(name)) found = d;
+        }
+        if (found < 0) return null;
+        Matcher m = Pattern.compile("(?<![א-ת])(ב|ל)?יום (ראשון|שני|שלישי|רביעי|חמישי|שישי)(?![א-ת])").matcher(t);
+        long day = found;
+        String dayWord = null;
+        if (m.find()) {
+            String[] names = {"ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי"};
+            for (int i = 0; i < names.length; i++) if (names[i].equals(m.group(2))) day = found - 6 + i;
+            dayWord = "יום " + m.group(2);
+        }
+        Calendar sh = HebDate.toCalendar(found), c = HebDate.toCalendar(day);
+        StringBuilder sb = new StringBuilder();
+        if (dayWord != null) {
+            sb.append(dayWord).append(" בשבוע של פרשת ").append(name).append(":\n")
+                    .append(HebDate.of(c)).append("\n").append(gregText(c)).append("\n\n");
+        }
+        sb.append("שבת פרשת ").append(name).append(": ").append(HebDate.of(sh)).append("\n").append(gregText(sh));
+        long left = day - today;
+        sb.append("\n").append(left == 0 ? "היום" : left == 1 ? "מחר" : left > 0 ? "בעוד " + left + " ימים" : "לפני " + (-left) + " ימים");
+        Reply r = new Reply(sb.toString());
+        r.title = "פרשת " + name;
+        r.speech = dayWord != null
+                ? dayWord + " בשבוע של פרשת " + name + (left < 0 ? " היה ב" : " יחול ב") + HebDate.of(c) + ", " + gregText(c) + "."
+                : "שבת פרשת " + name + (left < 0 ? " הייתה ב" : " תחול ב") + HebDate.of(sh) + ", " + gregText(sh) + ".";
+        return r;
+    }
+
     // ---------- בקשות נוספות: זמנים, לוח, טלפון, מחשבון ----------
 
     /** בקשות שנבדקות לפני השעה והתאריך (כדי ש"כמה היום לעומר" לא ייתפס כ"מה היום"). null אם לא מתאים. */
@@ -206,9 +252,11 @@ abstract class AssistantPhone extends AssistantPeople {
         if (t.matches("^(עצור|תעצור|הפסק|תפסיק|סיים|תסיים|עצרי|סיימי)( את)? (ה)?הקלטה$")) {
             return new Reply("עוצר את ההקלטה").act(Action.Kind.MEMO, null, "stop");
         }
-        if (t.matches("^(עצור|תעצור|הפסק|תפסיק)( את)? (ה)?(השמעה|ניגון)$")) {
+        if (t.matches("^(עצור|תעצור|הפסק|תפסיק|עצרי|הפסיקי)( את)? (ה)?(השמעה|ניגון|מוזיקה|מוסיקה|שיר|נגינה)$")) {
             return new Reply("ההשמעה נעצרה").act(Action.Kind.PLAY, null, "");
         }
+        Reply mus = music(t, raw);
+        if (mus != null) return mus;
         if (t.matches("^(אני רוצה |תוכל |אפשר |בוא |)(להקליט|נקליט)( .*)?$") || t.matches("^(תקליט|הקלט|תקליטי|הקליטי|התחל הקלטה|תתחיל הקלטה|הקלטה חדשה|הקלטה קולית|תעשה הקלטה|תפעיל הקלטה|הפעל הקלטה|תפעיל מקליט|הפעל מקליט)( .*)?$")) {
             if (!granted(android.Manifest.permission.RECORD_AUDIO)) {
                 return needPerm("כדי להקליט צריך הרשאת מיקרופון.", raw, android.Manifest.permission.RECORD_AUDIO);
@@ -329,7 +377,7 @@ abstract class AssistantPhone extends AssistantPeople {
         }
         List<Phone.Call> l;
         try {
-            l = Phone.calls(ctx, missed, false, 6);
+            l = Phone.calls(ctx, missed, false, Prefs.callsCount(ctx));
         } catch (SecurityException e) {
             return needPerm("כדי לדעת מי התקשר צריך הרשאה ליומן השיחות.", retry, android.Manifest.permission.READ_CALL_LOG);
         } catch (Throwable e) {
@@ -340,7 +388,7 @@ abstract class AssistantPhone extends AssistantPeople {
         for (int i = 0; i < l.size(); i++) {
             Phone.Call c = l.get(i);
             sb.append("• ").append(c.who()).append(" - ").append(missed ? "" : c.typeName() + ", ").append(ago(c.time)).append('\n');
-            if (i < 3) sp.append(c.who()).append(", ").append(ago(c.time)).append(". ");
+            sp.append(c.who()).append(", ").append(missed ? "" : c.typeName() + ", ").append(ago(c.time)).append(". ");
         }
         // "תחזור אליו" = השיחה הנכנסת/שלא נענתה האחרונה
         lastCaller = null;
@@ -510,6 +558,67 @@ abstract class AssistantPhone extends AssistantPeople {
         Reply r = new Reply(delay > 0 ? "מצלם בעוד " + delay + " שניות..." : "מצלם...");
         r.speech = delay > 0 ? "מצלם בעוד " + delay + " שניות" : "";
         r.act(Action.Kind.PHOTO, null, (front ? "front" : "back") + "|" + delay);
+        return r;
+    }
+
+    // ----- מוזיקה (קבצי שמע בטלפון) -----
+
+    static final Pattern PLAY_SONG = Pattern.compile("^(תפעיל|הפעל|תפעילי|הפעילי|תנגן|נגן|תנגני|נגני|תשמיע|השמע|תשמיעי|השמיעי|תשים|שים|תשימי|שימי)"
+            + "( לי)?( את)?\\s*(ה)?(שיר|שירים|מוזיקה|מוסיקה|מנגינה|ניגון|אלבום|זמר)( של| בשם)?\\s*(.*)$");
+    static final Pattern PLAY_BARE = Pattern.compile("^(תנגן|נגן|תנגני|נגני)( לי)?( את)?\\s+(.+)$");
+
+    /** "תפעיל את השיר X", "תנגן X", "תפעיל מוזיקה". null = לא בקשה למוזיקה. */
+    Reply music(String t, String raw) {
+        Matcher m;
+        String q;
+        if ((m = PLAY_SONG.matcher(t)).find()) q = m.group(7).trim();
+        else if ((m = PLAY_BARE.matcher(t)).find() && !t.contains("הקלטה")) q = m.group(4).trim();
+        else return null;
+        if (q.length() == 0 || q.matches("^(כלשהו|כלשהי|משהו|רנדומלי|אקראי|אקראית|כלשהן)$")) {
+            android.content.Intent i = android.content.Intent.makeMainSelectorActivity(android.content.Intent.ACTION_MAIN,
+                    android.content.Intent.CATEGORY_APP_MUSIC).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (ctx.getPackageManager().resolveActivity(i, 0) == null) {
+                return fail("לא מצאתי נגן מוזיקה בטלפון. אפשר לבקש שיר בשמו: \"תפעיל את השיר ...\".");
+            }
+            return new Reply("פותח את נגן המוזיקה").act(Action.Kind.INTENT, null, uri(i));
+        }
+        String perm = android.os.Build.VERSION.SDK_INT >= 33 ? "android.permission.READ_MEDIA_AUDIO"
+                : android.Manifest.permission.READ_EXTERNAL_STORAGE;
+        if (android.os.Build.VERSION.SDK_INT >= 23 && !granted(perm)) {
+            return needPerm("כדי למצוא שירים בטלפון צריך הרשאה לקבצי השמע.", raw, perm);
+        }
+        List<Phone.Song> hits;
+        try {
+            hits = Phone.songs(ctx, q, 6);
+        } catch (Throwable e) {
+            return fail("לא הצלחתי לחפש שירים בטלפון.");
+        }
+        if (hits.isEmpty()) {
+            Reply r = fail("לא מצאתי בטלפון שיר בשם \"" + q + "\".");
+            r.act(Action.Kind.ASK, "פתח את נגן המוזיקה", "תפעיל מוזיקה");
+            return r;
+        }
+        if (hits.size() == 1 || hits.get(0).score > hits.get(1).score) return songReply(hits.get(0));
+        Reply r = new Reply("מצאתי כמה שירים. איזה להשמיע?");
+        r.title = "שירים: " + q;
+        for (Phone.Song s : hits) r.choices.add(new Action(Action.Kind.PLAY, s.label(), s.path));
+        StringBuilder sp = new StringBuilder("מצאתי כמה שירים: ");
+        for (int i = 0; i < hits.size() && i < 4; i++) sp.append(i > 0 ? ", " : "").append(hits.get(i).title);
+        r.speech = sp + ".";
+        return r;
+    }
+
+    Reply songReply(Phone.Song s) {
+        Reply r = new Reply(s.label());
+        r.title = "משמיע שיר";
+        r.speech = "";
+        r.act(Action.Kind.PLAY, null, s.path).act(Action.Kind.PLAY, "עצור", "").act(Action.Kind.PLAY, "השמע שוב", s.path);
+        android.content.Intent v = new android.content.Intent(android.content.Intent.ACTION_VIEW)
+                .setDataAndType(android.content.ContentUris.withAppendedId(
+                        android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, s.id), "audio/*")
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        r.act(Action.Kind.INTENT, "פתח בנגן", uri(v));
+        Files.log("משמיע שיר: " + s.title);
         return r;
     }
 
@@ -750,14 +859,25 @@ abstract class AssistantPhone extends AssistantPeople {
         if (z == null) return new Reply("לא ניתן לחשב את הזמנים למיקום הזה.");
         StringBuilder sb = new StringBuilder();
         String when = tomorrow ? "מחר" : "היום";
-        sb.append(Zmanim.NAMES[idx]).append(" ").append(when).append(": ").append(Zmanim.hm(z[idx]));
-        // לק"ש ותפילה - גם לפי השיטה השנייה
-        if (idx == Zmanim.SHMA) sb.append("\n").append(Zmanim.NAMES[Zmanim.SHMA_MGA]).append(": ").append(Zmanim.hm(z[Zmanim.SHMA_MGA]));
-        if (idx == Zmanim.TFILA) sb.append("\n").append(Zmanim.NAMES[Zmanim.TFILA_MGA]).append(": ").append(Zmanim.hm(z[Zmanim.TFILA_MGA]));
+        // ק"ש ותפילה - שתי השיטות לפי סדר הזמנים: מג"א (המוקדם) ואחריו גר"א
+        if (idx == Zmanim.SHMA_MGA) idx = Zmanim.SHMA;
+        if (idx == Zmanim.TFILA_MGA) idx = Zmanim.TFILA;
+        int mga = idx == Zmanim.SHMA ? Zmanim.SHMA_MGA : idx == Zmanim.TFILA ? Zmanim.TFILA_MGA : -1;
+        if (mga >= 0) {
+            sb.append(Zmanim.NAMES[mga]).append(" ").append(when).append(": ").append(Zmanim.hm(z[mga]));
+            sb.append("\n").append(Zmanim.NAMES[idx]).append(" ").append(when).append(": ").append(Zmanim.hm(z[idx]));
+        } else {
+            sb.append(Zmanim.NAMES[idx]).append(" ").append(when).append(": ").append(Zmanim.hm(z[idx]));
+        }
         if (idx == Zmanim.TZEIT) sb.append("\n").append(Zmanim.NAMES[Zmanim.TZEIT_RT]).append(": ").append(Zmanim.hm(z[Zmanim.TZEIT_RT]));
         Reply r = new Reply(sb.toString());
         r.title = c.name;
-        r.speech = Zmanim.NAMES[idx].replaceAll("\\(.*\\)", "") + " " + when + " ב" + Zmanim.hm(z[idx]);
+        if (mga >= 0) {
+            r.speech = (idx == Zmanim.SHMA ? "סוף זמן קריאת שמע " : "סוף זמן תפילה ") + when + ": לפי המגן אברהם ב"
+                    + Zmanim.hm(z[mga]) + ", ולפי הגר\"א ב" + Zmanim.hm(z[idx]) + ".";
+        } else {
+            r.speech = Zmanim.NAMES[idx].replaceAll("\\(.*\\)", "") + " " + when + " ב" + Zmanim.hm(z[idx]);
+        }
         r.act(Action.Kind.ASK, "כל זמני " + (tomorrow ? "מחר" : "היום"), tomorrow ? "זמני מחר" : "זמני היום");
         return r;
     }
@@ -804,6 +924,16 @@ abstract class AssistantPhone extends AssistantPeople {
 
     Reply holiday(Holidays.Holiday h, String t) {
         long today = HebDate.rdOf(Calendar.getInstance());
+        // "מתי היה ראש השנה הקודם" - המופע שכבר עבר
+        if (t.matches(".*(?<![א-ת])(היה|היתה|הייתה|הקודם|הקודמת|שעבר|שעברה|האחרון|האחרונה)(?![א-ת]).*")) {
+            long p = Holidays.prev(h, today);
+            Calendar pc = HebDate.toCalendar(p);
+            long ago = today - p;
+            Reply r = new Reply(h.name + " הקודם: " + dayName(pc) + ", " + HebDate.of(pc) + "\n" + gregText(pc)
+                    + "\nלפני " + ago + " ימים");
+            r.speech = h.name + " הקודם היה ב" + dayName(pc) + ", " + HebDate.of(pc) + ", לפני " + ago + " ימים.";
+            return r;
+        }
         long s = Holidays.next(h, today);
         Calendar c = HebDate.toCalendar(s);
         long left = s - today;
@@ -922,7 +1052,12 @@ abstract class AssistantPhone extends AssistantPeople {
         boolean ring = t.contains("צלצול");
         int stream = ring ? android.media.AudioManager.STREAM_RING : android.media.AudioManager.STREAM_MUSIC;
         int pct = Device.volume(ctx, stream, dir);
-        return new Reply((ring ? "עוצמת הצלצול: " : "עוצמת הקול: ") + pct + "%");
+        volumeAt = System.currentTimeMillis();
+        volumeDir = dir > 0 ? 1 : -1;
+        volumeRing = ring;
+        Reply r = new Reply((ring ? "עוצמת הצלצול: " : "עוצמת הקול: ") + pct + "%");
+        r.act(Action.Kind.ASK, "חזק יותר", "תגביה").act(Action.Kind.ASK, "חלש יותר", "תנמיך");
+        return r;
     }
 
     // ---------- מחשבון ----------

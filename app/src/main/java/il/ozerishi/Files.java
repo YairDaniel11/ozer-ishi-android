@@ -60,7 +60,31 @@ final class Files {
         File priv = c.getExternalFilesDir(null);
         if (priv != null) roots.add(priv);
         for (File r : roots) walk(r, 0, out, seen);
+        // Kiwix ואפליקציות דומות שומרות ב-Android/media/<חבילה> (את Android כולה לא סורקים - איטי)
+        for (File r : roots) {
+            File media = new File(r, "Android/media");
+            if (media.isDirectory()) walk(media, 1, out, seen);
+        }
         return out;
+    }
+
+    /**
+     * אנדרואיד 11+: קובץ ZIM אינו קובץ מדיה, ולכן בלי "גישה לכל הקבצים" האפליקציה לא רואה אותו.
+     * true = צריך לבקש את ההרשאה הזו.
+     */
+    static boolean needAllFiles() {
+        if (android.os.Build.VERSION.SDK_INT < 30) return false;
+        try {
+            return !android.os.Environment.isExternalStorageManager();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** מסך ההגדרות שבו מאשרים "גישה לכל הקבצים" לאפליקציה. */
+    static android.content.Intent allFilesIntent(Context c) {
+        return new android.content.Intent("android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION",
+                android.net.Uri.parse("package:" + c.getPackageName())).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
     }
 
     // ---------- מטמון רשימת קובצי ה-ZIM ----------

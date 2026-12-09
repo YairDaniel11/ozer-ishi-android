@@ -4,7 +4,7 @@ import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
-import android.media.ToneGenerator;
+import android.media.AudioTrack;
 
 import java.io.File;
 import java.io.IOException;
@@ -53,6 +53,9 @@ final class Recognizer {
     private volatile boolean busy;
     /** תיקיית המודל מהטעינה האחרונה - כדי לטעון מחדש אחרי שחרור מהזיכרון. */
     private volatile File modelDir;
+    /** מיקום המודל בתוך ה-APK (טעינה ישירה), או null = מהתיקייה. */
+    private volatile ModelInstaller.Packed packed;
+    private volatile android.content.Context app;
 
     Recognizer(Listener l) {
         listener = l;
@@ -64,7 +67,14 @@ final class Recognizer {
 
     /** טעינת המודל ברקע (כ-30 שניות ב-Qin, ולכן כבר בפתיחת האפליקציה). */
     void load(final File dir) {
+        load(dir, null, null);
+    }
+
+    /** packed != null: טעינה ישירה מה-APK; אם נכשלת - מחלצים לתיקייה (צריך ctx) וטוענים משם. */
+    void load(final File dir, ModelInstaller.Packed pk, android.content.Context ctx) {
         modelDir = dir;
+        if (pk != null) packed = pk;
+        if (ctx != null) app = ctx.getApplicationContext();
         worker.execute(new Runnable() {
             @Override public void run() { loadNow(); }
         });
@@ -94,9 +104,22 @@ final class Recognizer {
             return false;
         }
         long t0 = System.currentTimeMillis();
-        long h;
+        long h = 0;
+        ModelInstaller.Packed pk = packed;
+        boolean direct = false;
         try {
-            h = Native.asrLoad(dir.getAbsolutePath(), 2);
+            if (pk != null) {
+                h = Native.asrLoadApk(pk.apk, pk.off, pk.len, 2);
+                if (h != 0) {
+                    direct = true;
+                    if (app != null) ModelInstaller.dropExtracted(app);
+                } else {
+                    Files.log("טעינה ישירה מה-APK נכשלה: " + Native.asrError() + " - מחלץ את המודל");
+                    packed = null;
+                    if (app != null) ModelInstaller.install(app, null);
+                }
+            }
+            if (h == 0) h = Native.asrLoad(dir.getAbsolutePath(), 2);
         } catch (Throwable t) {
             listener.onError("טעינת מנוע ההכתבה נכשלה: " + t);
             return false;
@@ -107,7 +130,7 @@ final class Recognizer {
         }
         handle = h;
         loaded = true;
-        Files.log("מודל ההכתבה נטען ב-" + (System.currentTimeMillis() - t0) + "ms");
+        Files.log("מודל ההכתבה נטען ב-" + (System.currentTimeMillis() - t0) + "ms" + (direct ? " (ישירות מה-APK)" : ""));
         listener.onState(State.READY);
         return true;
     }
@@ -182,6 +205,8 @@ final class Recognizer {
             if (!loaded && !loadNow()) { listener.onError("מודל ההכתבה עדיין לא מוכן"); return; }
             if (!recording) return;
             if (!Native.asrReset(handle)) { listener.onError("שגיאה במודל ההכתבה: " + Native.asrError()); return; }
+            // הצפצוף לפני פתיחת המיקרופון: בחלק מהמכשירים אין צליל יציאה כשההקלטה כבר פתוחה
+            if (beep) beep();
             int min = AudioRecord.getMinBufferSize(SR, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
             AudioRecord rec;
             try {
@@ -195,7 +220,6 @@ final class Recognizer {
                 listener.onError("לא ניתן לפתוח את המיקרופון (אין הרשאה או שהוא תפוס)");
                 return;
             }
-            if (beep) beep();
             final LinkedBlockingQueue<short[]> q = new LinkedBlockingQueue<>();
             Thread mic = micThread(rec, q);
             listener.onState(State.LISTENING);
@@ -208,13 +232,32 @@ final class Recognizer {
         }
     }
 
+    /** צליל קצר (880Hz, 0.13 שנייה) שנוצר כאן ומושמע ב-AudioTrack - ToneGenerator שותק בחלק מהמכשירים (ב-Qin). */
     private static void beep() {
+        AudioTrack t = null;
         try {
-            ToneGenerator tg = new ToneGenerator(AudioManager.STREAM_MUSIC, 60);
-            tg.startTone(ToneGenerator.TONE_PROP_BEEP, 120);
-            Thread.sleep(160);
-            tg.release();
-        } catch (Throwable ignored) {
+            int sr = 16000, n = sr * 13 / 100;
+            short[] pcm = new short[n];
+            int fade = sr / 100;
+            for (int i = 0; i < n; i++) {
+                double env = Math.min(1.0, Math.min(i, n - 1 - i) / (double) fade);
+                pcm[i] = (short) (Math.sin(2 * Math.PI * 880 * i / sr) * 0.45 * 32767 * env);
+            }
+            t = new AudioTrack(AudioManager.STREAM_MUSIC, sr, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT,
+                    n * 2, AudioTrack.MODE_STATIC);
+            t.write(pcm, 0, n);
+            t.play();
+            Thread.sleep(n * 1000L / sr + 60);
+        } catch (Throwable e) {
+            Files.log("צפצוף נכשל: " + e);
+        } finally {
+            if (t != null) {
+                try {
+                    t.stop();
+                } catch (Throwable ignored) {
+                }
+                t.release();
+            }
         }
     }
 

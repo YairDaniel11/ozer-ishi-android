@@ -197,6 +197,14 @@ final class HebNum {
                                 end += full.words;
                                 if (end < w.length && (w[end].equals("דקות") || w[end].equals("דקה"))) end++;
                             }
+                        } else if (hour <= 12) {
+                            // "שבע ארבעים וחמש", "שמונה עשרים" - דקות בלי ו' (10 עד 59)
+                            Num mm = parse(w, end);
+                            if (mm != null && mm.value >= 10 && mm.value <= 59) {
+                                minute = mm.value;
+                                end += mm.words;
+                                if (end < w.length && (w[end].equals("דקות") || w[end].equals("דקה"))) end++;
+                            }
                         }
                     }
                 }

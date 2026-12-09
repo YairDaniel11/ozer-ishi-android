@@ -10,8 +10,12 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <cerrno>
 #include <cstring>
 #include <ctime>
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <unistd.h>
 #include <string>
 #include <vector>
 #include "onnxruntime_c_api.h"
@@ -195,7 +199,8 @@ struct Asr {
 
 Asr* FromHandle(jlong h) { return reinterpret_cast<Asr*>(static_cast<intptr_t>(h)); }
 
-OrtSession* OpenSession(const std::string& path, int threads) {
+// data != nullptr: המודל מהזיכרון (אזור ממופה מתוך ה-APK); אחרת מהנתיב.
+OrtSession* OpenSessionImpl(const std::string& path, const void* data, size_t len, int threads) {
     OrtSessionOptions* so = nullptr;
     if (!Ok(Api()->CreateSessionOptions(&so))) return nullptr;
     OrtSession* s = nullptr;
@@ -204,12 +209,38 @@ OrtSession* OpenSession(const std::string& path, int threads) {
         Ok(Api()->SetSessionGraphOptimizationLevel(so, ORT_ENABLE_ALL)) &&
         Ok(Api()->DisableCpuMemArena(so)) &&
         Ok(Api()->DisableMemPattern(so))) {
-        if (!Ok(Api()->CreateSession(g_asrEnv, path.c_str(), so, &s))) {
+        bool ok = data != nullptr
+                ? Ok(Api()->CreateSessionFromArray(g_asrEnv, data, len, so, &s))
+                : Ok(Api()->CreateSession(g_asrEnv, path.c_str(), so, &s));
+        if (!ok) {
             g_asrError = path + ": " + g_asrError;
             s = nullptr;
         }
     }
     Api()->ReleaseSessionOptions(so);
+    return s;
+}
+
+OrtSession* OpenSession(const std::string& path, int threads) {
+    return OpenSessionImpl(path, nullptr, 0, threads);
+}
+
+// מודל שארוז ב-APK בלי דחיסה (noCompress): ממפים רק את האזור שלו לקריאה, יוצרים ממנו session
+// ומשחררים את המיפוי (ORT מעתיק את מה שהוא צריך בזמן היצירה). כך אין עותק נוסף של המודל באחסון.
+OrtSession* OpenSessionAt(int fd, int64_t off, int64_t len, const std::string& name, int threads) {
+    if (off < 0 || len <= 0) { g_asrError = name + ": bad offset"; return nullptr; }
+    long pg = sysconf(_SC_PAGESIZE);
+    if (pg <= 0) pg = 4096;
+    const int64_t aligned = off - (off % pg);
+    const size_t delta = static_cast<size_t>(off - aligned);
+    const size_t mapLen = static_cast<size_t>(len) + delta;
+    void* p = mmap(nullptr, mapLen, PROT_READ, MAP_PRIVATE, fd, static_cast<off_t>(aligned));
+    if (p == MAP_FAILED) {
+        g_asrError = name + ": mmap failed: " + std::strerror(errno);
+        return nullptr;
+    }
+    OrtSession* s = OpenSessionImpl(name, static_cast<const char*>(p) + delta, static_cast<size_t>(len), threads);
+    munmap(p, mapLen);
     return s;
 }
 
@@ -424,21 +455,8 @@ void FreeAsr(Asr* a) {
     delete a;
 }
 
-}  // namespace
-
-extern "C" {
-
-JNIEXPORT jlong JNICALL
-Java_il_ozerishi_Native_asrLoad(JNIEnv* env, jclass, jstring jdir, jint threads) {
-    g_asrError.clear();
-    if (Api() == nullptr) { g_asrError = "ORT API version mismatch"; return 0; }
-    const std::string dir = JStr(env, jdir);
-    if (g_asrEnv == nullptr && !Ok(Api()->CreateEnv(ORT_LOGGING_LEVEL_WARNING, "ozer-asr", &g_asrEnv))) return 0;
-    Asr* a = new Asr();
-    bool ok = Ok(Api()->CreateCpuMemoryInfo(OrtArenaAllocator, OrtMemTypeDefault, &a->mem));
-    if (ok) ok = (a->enc = OpenSession(dir + "/encoder.int8.onnx", threads)) != nullptr;
-    if (ok) ok = (a->dec = OpenSession(dir + "/decoder.int8.onnx", 1)) != nullptr;
-    if (ok) ok = (a->joi = OpenSession(dir + "/joiner.int8.onnx", 1)) != nullptr;
+// אחרי שנפתחו שלושת ה-sessions: קריאת הכניסות והמטא-דאטה, ואיפוס הזרם. מחזיר מזהה או 0.
+jlong FinishLoad(Asr* a, bool ok) {
     if (ok) ok = ReadInputs(a->enc, a->encIn) && ReadOutputNames(a->enc, a->encOut);
     if (ok && (a->encIn.empty() || a->encIn[0].name != "x" || a->encOut.size() != a->encIn.size())) {
         g_asrError = "unexpected encoder inputs/outputs";
@@ -460,6 +478,55 @@ Java_il_ozerishi_Native_asrLoad(JNIEnv* env, jclass, jstring jdir, jint threads)
     if (!ok) { FreeAsr(a); return 0; }
     LOGI("asr loaded: T=%d shift=%d vocab=%d states=%zu", a->T, a->chunkShift, a->vocab, a->states.size());
     return static_cast<jlong>(reinterpret_cast<intptr_t>(a));
+}
+
+bool InitEnv() {
+    if (Api() == nullptr) { g_asrError = "ORT API version mismatch"; return false; }
+    return g_asrEnv != nullptr || Ok(Api()->CreateEnv(ORT_LOGGING_LEVEL_WARNING, "ozer-asr", &g_asrEnv));
+}
+
+}  // namespace
+
+extern "C" {
+
+JNIEXPORT jlong JNICALL
+Java_il_ozerishi_Native_asrLoad(JNIEnv* env, jclass, jstring jdir, jint threads) {
+    g_asrError.clear();
+    if (!InitEnv()) return 0;
+    const std::string dir = JStr(env, jdir);
+    Asr* a = new Asr();
+    bool ok = Ok(Api()->CreateCpuMemoryInfo(OrtArenaAllocator, OrtMemTypeDefault, &a->mem));
+    if (ok) ok = (a->enc = OpenSession(dir + "/encoder.int8.onnx", threads)) != nullptr;
+    if (ok) ok = (a->dec = OpenSession(dir + "/decoder.int8.onnx", 1)) != nullptr;
+    if (ok) ok = (a->joi = OpenSession(dir + "/joiner.int8.onnx", 1)) != nullptr;
+    return FinishLoad(a, ok);
+}
+
+/** טעינה ישירות מה-APK: off/len = מיקום encoder, decoder, joiner בקובץ (AssetFileDescriptor). */
+JNIEXPORT jlong JNICALL
+Java_il_ozerishi_Native_asrLoadApk(JNIEnv* env, jclass, jstring japk, jlongArray joff, jlongArray jlen, jint threads) {
+    g_asrError.clear();
+    if (!InitEnv()) return 0;
+    if (joff == nullptr || jlen == nullptr || env->GetArrayLength(joff) < 3 || env->GetArrayLength(jlen) < 3) {
+        g_asrError = "bad arguments";
+        return 0;
+    }
+    jlong off[3], len[3];
+    env->GetLongArrayRegion(joff, 0, 3, off);
+    env->GetLongArrayRegion(jlen, 0, 3, len);
+    const std::string apk = JStr(env, japk);
+    int fd = open(apk.c_str(), O_RDONLY);
+    if (fd < 0) {
+        g_asrError = "open apk failed: " + std::string(std::strerror(errno));
+        return 0;
+    }
+    Asr* a = new Asr();
+    bool ok = Ok(Api()->CreateCpuMemoryInfo(OrtArenaAllocator, OrtMemTypeDefault, &a->mem));
+    if (ok) ok = (a->enc = OpenSessionAt(fd, off[0], len[0], "encoder", threads)) != nullptr;
+    if (ok) ok = (a->dec = OpenSessionAt(fd, off[1], len[1], "decoder", 1)) != nullptr;
+    if (ok) ok = (a->joi = OpenSessionAt(fd, off[2], len[2], "joiner", 1)) != nullptr;
+    close(fd);
+    return FinishLoad(a, ok);
 }
 
 JNIEXPORT jboolean JNICALL

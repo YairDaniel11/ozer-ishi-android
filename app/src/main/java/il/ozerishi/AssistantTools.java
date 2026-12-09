@@ -403,9 +403,11 @@ abstract class AssistantTools extends AssistantPhone {
         int[] z = Zmanim.of(now, city);
         if (z != null) {
             sb.append("\n\nזמני היום (").append(city.name).append("):\nהנץ ").append(Zmanim.hm(z[Zmanim.NETZ]))
-                    .append(" · סוף זמן ק\"ש (גר\"א) ").append(Zmanim.hm(z[Zmanim.SHMA]))
+                    .append(" · סוף זמן ק\"ש: מג\"א ").append(Zmanim.hm(z[Zmanim.SHMA_MGA]))
+                    .append(", גר\"א ").append(Zmanim.hm(z[Zmanim.SHMA]))
                     .append(" · שקיעה ").append(Zmanim.hm(z[Zmanim.SHKIA]));
-            sp.append("סוף זמן קריאת שמע ").append(Zmanim.hm(z[Zmanim.SHMA])).append(", שקיעה ").append(Zmanim.hm(z[Zmanim.SHKIA])).append(". ");
+            sp.append("סוף זמן קריאת שמע לפי המגן אברהם ").append(Zmanim.hm(z[Zmanim.SHMA_MGA]))
+                    .append(", לפי הגר\"א ").append(Zmanim.hm(z[Zmanim.SHMA])).append(", שקיעה ").append(Zmanim.hm(z[Zmanim.SHKIA])).append(". ");
             if (dow == Calendar.FRIDAY) {
                 String candle = Zmanim.hm(z[Zmanim.SHKIA] - Zmanim.candleMinutes(city, Prefs.candles(ctx)));
                 sb.append("\nהדלקת נרות: ").append(candle);

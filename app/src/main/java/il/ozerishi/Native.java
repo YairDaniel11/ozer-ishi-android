@@ -14,6 +14,9 @@ final class Native {
     /** טוען encoder/decoder/joiner .int8.onnx מהתיקייה. מחזיר מזהה, או 0 בשגיאה (ראו asrError). */
     static native long asrLoad(String dir, int threads);
 
+    /** טוען את המודל ישירות מה-APK (בלי עותק בתיקייה הפרטית). off/len = encoder, decoder, joiner. 0 בשגיאה. */
+    static native long asrLoadApk(String apk, long[] off, long[] len, int threads);
+
     static native boolean asrReset(long handle);
 
     /** מוסיף n דגימות 16kHz; finished=true מסיים את הזרם. false = שגיאה. */

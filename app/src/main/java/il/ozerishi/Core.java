@@ -275,6 +275,13 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         brain.execute(new Runnable() {
             @Override public void run() {
                 try {
+                    // רגיל: המודל נטען ישירות מתוך ה-APK, ורק tokens.txt (קטן) מחולץ - בלי עותק נוסף של 70MB
+                    ModelInstaller.Packed pk = ModelInstaller.packed(app);
+                    if (pk != null) {
+                        ModelInstaller.installTokens(app);
+                        recognizer.load(ModelInstaller.dir(app), pk, app);
+                        return;
+                    }
                     if (!ModelInstaller.installed(app)) {
                         setStatus("מכין את מודל ההכתבה (פעם ראשונה בלבד)...");
                         long t0 = System.currentTimeMillis();

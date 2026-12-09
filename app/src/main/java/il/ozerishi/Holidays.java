@@ -85,6 +85,16 @@ final class Holidays {
         return start(h, y + 1);
     }
 
+    /** המופע האחרון של החג שכבר התחיל לפני היום (לא כולל מופע שמתחיל היום). */
+    static long prev(Holiday h, long today) {
+        int y = HebDate.yearOf(today);
+        for (int k = 0; k < 3; k++) {
+            long s = start(h, y - k);
+            if (s < today) return s;
+        }
+        return start(h, y - 2);
+    }
+
     /** יום העומר (1..49) ביום הנתון, או 0. */
     static int omer(long rd) {
         int y = HebDate.yearOf(rd);

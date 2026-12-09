@@ -20,8 +20,57 @@ abstract class AssistantPeople extends AssistantBase {
 
     // ---------- שעון מעורר וטיימר ----------
 
+    static final String[] WEEK_DAYS = {"ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"};
+    private static final String DAY_RX = "(ראשון|שני|שלישי|רביעי|חמישי|שישי|שבת)";
+
+    /**
+     * ימי חזרה של שעון מעורר: "רק בימי ראשון", "בימי ראשון ושלישי", "כל יום", "בימי חול".
+     * מחזיר [ימים כמו Calendar.SUNDAY..SATURDAY], ו-rest[0] = הטקסט בלי הביטוי. null = שעון חד-פעמי.
+     */
+    static List<Integer> alarmDays(String s, String[] rest) {
+        rest[0] = s;
+        Matcher m = Pattern.compile("(?<![א-ת])(רק |ו?גם )?(בכל יום|כל יום|בימי|ימי|בימים|ימים|ביום|בכל|כל)( ה)? ?((ו|, ?)?" + DAY_RX + "(?![א-ת])[ ,]*)+").matcher(s);
+        List<Integer> days = new ArrayList<>();
+        // "ביום ראשון" לבד = פעם אחת (לא חזרה); "רק ביום ראשון" / "בימי ראשון" / "כל יום ראשון" = חזרה
+        if (m.find() && (!m.group(2).equals("ביום") || m.group(1) != null)) {
+            Matcher d = Pattern.compile("(?<![א-ת])ו?" + DAY_RX + "(?![א-ת])").matcher(m.group());
+            while (d.find()) {
+                for (int i = 0; i < WEEK_DAYS.length; i++) if (WEEK_DAYS[i].equals(d.group(1)) && !days.contains(i + 1)) days.add(i + 1);
+            }
+            if (!days.isEmpty()) {
+                rest[0] = (s.substring(0, m.start()) + " " + s.substring(m.end())).trim();
+                java.util.Collections.sort(days);
+                return days;
+            }
+        }
+        if ((m = Pattern.compile("(?<![א-ת])(רק |בכל |כל |ב)?(ימי חול|ימות החול|ימי השבוע)(?![א-ת])").matcher(s)).find()) {
+            for (int i = 1; i <= 6; i++) days.add(i);
+        } else if ((m = Pattern.compile("(?<![א-ת])(כל יום|בכל יום|כל בוקר|בכל בוקר|כל הימים|כל יום ויום)( חוץ משבת| בלי שבת)?(?![א-ת])").matcher(s)).find()) {
+            for (int i = 1; i <= (m.group(2) != null ? 6 : 7); i++) days.add(i);
+        } else {
+            return null;
+        }
+        rest[0] = (s.substring(0, m.start()) + " " + s.substring(m.end())).trim();
+        return days;
+    }
+
+    /** "בימי ראשון ושלישי", "כל יום", "בימי חול". */
+    static String daysText(List<Integer> days) {
+        if (days.size() == 7) return "כל יום";
+        if (days.size() == 6 && !days.contains(7)) return "בימי חול (ראשון עד שישי)";
+        StringBuilder sb = new StringBuilder(days.size() == 1 ? "בכל יום " : "בימי ");
+        for (int i = 0; i < days.size(); i++) {
+            if (i > 0) sb.append(i == days.size() - 1 ? " ו" : ", ");
+            sb.append(WEEK_DAYS[days.get(i) - 1]);
+        }
+        return sb.toString();
+    }
+
     Reply alarm(String rest) {
         Calendar now = Calendar.getInstance();
+        String[] left = {rest};
+        List<Integer> days = alarmDays(rest, left);
+        rest = left[0].replaceAll("\\s*[,:]\\s*", " ").trim();
         HebNum.When w = HebNum.parseWhen(rest, now, true);
         if (w == null) w = HebNum.parseWhen("ב " + rest, now, true);
         if (w == null) {
@@ -31,10 +80,14 @@ abstract class AssistantPeople extends AssistantBase {
         }
         String label = w.rest.trim().replaceFirst("^(כדי |ש|ל)\\s+", "").trim();
         String hm = new SimpleDateFormat("HH:mm", Locale.ROOT).format(w.at.getTime());
-        boolean tomorrow = w.at.get(Calendar.DAY_OF_YEAR) != now.get(Calendar.DAY_OF_YEAR);
-        Reply r = new Reply("שעון מעורר: " + (tomorrow ? "מחר " : "") + "ב-" + hm + (label.length() > 0 ? "\n" + label : ""));
-        r.speech = "קובע שעון מעורר ל" + (tomorrow ? "מחר ב" : "") + hm;
-        r.act(Action.Kind.ALARM, null, w.at.getTimeInMillis() + "|" + label);
+        boolean tomorrow = days == null && w.at.get(Calendar.DAY_OF_YEAR) != now.get(Calendar.DAY_OF_YEAR);
+        String repeat = days != null ? daysText(days) : null;
+        Reply r = new Reply("שעון מעורר: " + (tomorrow ? "מחר " : "") + "ב-" + hm + (repeat != null ? ", " + repeat : "")
+                + (label.length() > 0 ? "\n" + label : ""));
+        r.speech = "קובע שעון מעורר ל" + (tomorrow ? "מחר ב" : "") + hm + (repeat != null ? ", " + repeat : "");
+        StringBuilder ds = new StringBuilder();
+        if (days != null) for (int d : days) ds.append(ds.length() > 0 ? "," : "").append(d);
+        r.act(Action.Kind.ALARM, null, w.at.getTimeInMillis() + "|" + label + "|" + ds);
         return r;
     }
 
@@ -264,6 +317,18 @@ abstract class AssistantPeople extends AssistantBase {
     Reply lookup(String q, boolean explicit) {
         if (wiki.count(ctx) == 0) {
             if (!explicit) return null;
+            if (Files.needAllFiles()) {
+                Reply r = new Reply("כדי למצוא את קבצי ה-ZIM צריך לאשר לעוזר \"גישה לכל הקבצים\" (באנדרואיד 11 ומעלה "
+                        + "קובץ ZIM אינו תמונה או שיר, ולכן בלי האישור הזה האפליקציה לא רואה אותו).");
+                r.error = true;
+                r.act(Action.Kind.INTENT, "מתן גישה לקבצים", uri(Files.allFilesIntent(ctx)));
+                return r;
+            }
+            if (android.os.Build.VERSION.SDK_INT >= 23 && android.os.Build.VERSION.SDK_INT < 33
+                    && !granted(android.Manifest.permission.READ_EXTERNAL_STORAGE)) {
+                return needPerm("כדי למצוא את קבצי ה-ZIM צריך הרשאה לקבצים.", "מה זה " + q,
+                        android.Manifest.permission.READ_EXTERNAL_STORAGE);
+            }
             Reply r = new Reply("לא נמצאו קבצי אנציקלופדיה (ZIM) במכשיר. אפשר להעתיק קובץ .zim לתיקייה Ozer בזיכרון הטלפון.");
             r.error = true;
             return r;

@@ -29,6 +29,81 @@ final class Phone {
 
     // ---------- יומן שיחות ----------
 
+    /** שיר (קובץ שמע) מ-MediaStore. score = כמה טוב הוא מתאים לחיפוש. */
+    static final class Song {
+        final long id;
+        final String title, artist, path;
+        int score;
+
+        Song(long id, String title, String artist, String path) {
+            this.id = id;
+            this.title = title;
+            this.artist = artist;
+            this.path = path;
+        }
+
+        String label() {
+            return artist != null && artist.length() > 0 && !artist.startsWith("<") ? title + " - " + artist : title;
+        }
+    }
+
+    /**
+     * שירים שמתאימים למילים (בשם השיר, האמן, האלבום או שם הקובץ), הטוב קודם. כל מילה בחיפוש צריכה להתאים
+     * (בלי תלות בניקוד ובאותיות סופיות, ושגיאה של אות אחת מותרת במילה ארוכה). זורק SecurityException בלי הרשאה.
+     */
+    static List<Song> songs(Context c, String query, int max) {
+        List<String> qw = new ArrayList<>();
+        for (String w : Commands.tokens(query)) {
+            String k = Commands.key1(w);
+            if (k.length() > 0 && !k.matches("^(של|את|ה|ו)$")) qw.add(k);
+        }
+        List<Song> out = new ArrayList<>();
+        if (qw.isEmpty()) return out;
+        String[] cols = {android.provider.MediaStore.Audio.Media._ID, android.provider.MediaStore.Audio.Media.TITLE,
+                android.provider.MediaStore.Audio.Media.ARTIST, android.provider.MediaStore.Audio.Media.ALBUM,
+                android.provider.MediaStore.Audio.Media.DATA};
+        Cursor cur = c.getContentResolver().query(android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cols,
+                android.provider.MediaStore.Audio.Media.DURATION + ">20000", null, null);
+        if (cur == null) return out;
+        try {
+            while (cur.moveToNext()) {
+                String title = cur.getString(1), artist = cur.getString(2), album = cur.getString(3), path = cur.getString(4);
+                if (path == null) continue;
+                String file = new java.io.File(path).getName().replaceFirst("\\.[^.]+$", "");
+                if (title == null || title.length() == 0) title = file;
+                List<String> hay = new ArrayList<>();
+                for (String part : new String[]{title, artist, album, file}) {
+                    if (part == null) continue;
+                    for (String w : Commands.tokens(part)) hay.add(Commands.key1(w));
+                }
+                int score = 0;
+                boolean all = true;
+                for (String q : qw) {
+                    int best = 0;
+                    for (String h : hay) {
+                        if (h.equals(q)) best = Math.max(best, 3);
+                        else if (q.length() >= 3 && h.length() >= 3 && Commands.within1(h, q)) best = Math.max(best, 2);
+                        else if (q.length() >= 3 && h.startsWith(q)) best = Math.max(best, 1);
+                    }
+                    if (best == 0) all = false;
+                    score += best;
+                }
+                if (!all) continue;
+                if (Commands.key(title).equals(Commands.key(query))) score += 5; // שם השיר בדיוק
+                Song s = new Song(cur.getLong(0), title, artist, path);
+                s.score = score;
+                out.add(s);
+            }
+        } finally {
+            cur.close();
+        }
+        java.util.Collections.sort(out, new java.util.Comparator<Song>() {
+            @Override public int compare(Song a, Song b) { return b.score - a.score; }
+        });
+        while (out.size() > max) out.remove(out.size() - 1);
+        return out;
+    }
+
     static final class Call {
         final String number, name;
         final long time;

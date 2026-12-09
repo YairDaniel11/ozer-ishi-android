@@ -117,6 +117,31 @@ public class HebNumTest {
     }
 
     @Test
+    public void minutesWithoutVav() {
+        // מהיומן: "שעון מעורר לשבע ארבעים וחמש בבוקר" נקבע ל-7:00
+        HebNum.When w = HebNum.parseWhen("ב שבע ארבעים וחמש בבוקר", now());
+        assertTime(at(2026, 12, 8, 7, 45), w);
+        assertEquals("", w.rest.trim());
+        assertTime(at(2026, 12, 7, 20, 20), HebNum.parseWhen("ב שמונה עשרים בערב", now()));
+    }
+
+    @Test
+    public void alarmRepeatDays() {
+        String[] rest = new String[1];
+        java.util.List<Integer> d = AssistantPeople.alarmDays("7 בבוקר רק בימי ראשון", rest);
+        assertEquals(java.util.Arrays.asList(1), d);
+        assertEquals("7 בבוקר", rest[0]);
+        assertEquals(java.util.Arrays.asList(1, 3), AssistantPeople.alarmDays("בימי ראשון ושלישי בשש", rest));
+        assertEquals("בשש", rest[0]);
+        assertEquals(7, AssistantPeople.alarmDays("שש וחצי כל יום", rest).size());
+        assertEquals(6, AssistantPeople.alarmDays("שש בימי חול", rest).size());
+        assertEquals(null, AssistantPeople.alarmDays("שש וחצי בבוקר", rest));
+        assertEquals(null, AssistantPeople.alarmDays("ביום ראשון בשש", rest));
+        assertEquals("בכל יום ראשון", AssistantPeople.daysText(java.util.Arrays.asList(1)));
+        assertEquals("בימי ראשון ושלישי", AssistantPeople.daysText(java.util.Arrays.asList(1, 3)));
+    }
+
+    @Test
     public void vavHeardInsteadOfBet() {
         // מהיומן: "תזכיר לי ושתיים בצהריים לקפוץ"
         HebNum.When w = HebNum.parseWhen("ושתיים בצהריים לקפוץ", now());

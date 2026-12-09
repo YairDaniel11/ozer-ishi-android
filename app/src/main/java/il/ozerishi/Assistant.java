@@ -101,7 +101,19 @@ final class Assistant extends AssistantCommands {
                 + "|(איך|במה) (אתה )?(יכול|תוכל) לעזור( לי)?|במה תוכל לעזור( לי)?|תעזור לי|מה השימושים שלך)$")) {
             return intro();
         }
+        // מיד אחרי שינוי עוצמה: "תגביה", "עוד קצת", "פחות" - ממשיכים אותו (לא "עוד" לבד - הוא "המשך")
+        if (System.currentTimeMillis() - volumeAt < 3 * 60 * 1000L) {
+            if (t.matches("^(עוד קצת|עוד יותר|עוד פעם|יותר|קצת יותר|עוד אחד|תגביה|הגבה|תגביהי|תגבה|להגביה|תעלה|למעלה|חזק|יותר חזק|עוד למעלה|תגביר עוד|עוד חזק)( (את )?(ה)?(קול|עוצמה|ווליום))?$")) {
+                return volume(volumeRing ? "צלצול" : "", t.matches(".*(תגביה|הגבה|תגביהי|תגבה|להגביה|תעלה|למעלה|חזק|תגביר).*") ? 1 : volumeDir);
+            }
+            if (t.matches("^(פחות|קצת פחות|תנמיך|תנמיך עוד|למטה|עוד למטה|תוריד|חלש|יותר חלש|עוד חלש|נמוך|יותר נמוך)( (את )?(ה)?(קול|עוצמה|ווליום))?$")) {
+                return volume(volumeRing ? "צלצול" : "", -1);
+            }
+        }
         if (t.matches("^(המשך|תמשיך|עוד|הלאה|ועוד|המשך לקרוא|תמשיך לקרוא)$")) return more();
+        // "מתי פרשת וישב", "מתי היה יום שישי של פרשת וישב"
+        Reply pd = parashaDate(t);
+        if (pd != null) return pd;
         Reply ext = extra(t, raw);
         if (ext != null) return ext;
         if (t.matches(".*(מה השעה|מה השעה עכשיו|כמה השעה|השעה עכשיו).*")) return time();
@@ -212,8 +224,8 @@ final class Assistant extends AssistantCommands {
         if (t.matches(".*(מצב רטט|רק רטט|תעביר לרטט|העבר לרטט).*")) return ringer(android.media.AudioManager.RINGER_MODE_VIBRATE);
         if (t.matches(".*(מצב שקט|השתק את הטלפון|תשתיק את הטלפון|השתק|תשתיק).*")) return ringer(android.media.AudioManager.RINGER_MODE_SILENT);
         if (t.matches(".*(הכי חזק|עוצמה מקסימלית|עוצמה מלאה).*")) return volume(t, 2);
-        if (t.matches(".*(הגבר|תגביר|הגבירי|תגבירי|יותר חזק|חזק יותר|תעלה את ה?(קול|עוצמה)|להגביר).*")) return volume(t, 1);
-        if (t.matches(".*(הנמך|תנמיך|הנמיכי|תנמיכי|יותר חלש|חלש יותר|תוריד את ה?(קול|עוצמה)|להנמיך).*")) return volume(t, -1);
+        if (t.matches(".*(הגבר|תגביר|הגבירי|תגבירי|תגביה|הגבה|תגביהי|הגביהי|להגביה|יותר חזק|חזק יותר|תעלה את ה?(קול|עוצמה|ווליום|מוזיקה|מוסיקה)|להגביר).*")) return volume(t, 1);
+        if (t.matches(".*(הנמך|תנמיך|הנמיכי|תנמיכי|יותר חלש|חלש יותר|תוריד את ה?(קול|עוצמה|ווליום|מוזיקה|מוסיקה)|להנמיך).*")) return volume(t, -1);
         // WiFi, בלוטות', פתיחת אפליקציות
         Reply radio = radios(t);
         if (radio != null) return radio;
