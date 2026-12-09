@@ -476,8 +476,16 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         });
     }
 
-    @Override public void onFinal(final String text) {
-        Files.log("זוהה: \"" + text + "\"");
+    @Override public void onFinal(final String raw) {
+        // תיקוני שמיעה - כאן, במקום אחד, לכל דיבור: בקשה לעוזר, הכתבה, והכתבה לשדה של אפליקציה אחרת
+        String fixed = raw;
+        try {
+            fixed = HearingFixes.apply(app, raw);
+        } catch (Throwable t) {
+            Files.log("תיקוני שמיעה נכשלו: " + t);
+        }
+        final String text = fixed == null ? raw : fixed;
+        Files.log("זוהה: \"" + raw + "\"" + (text == null || text.equals(raw) ? "" : " -> אחרי תיקוני שמיעה: \"" + text + "\""));
         main.post(new Runnable() {
             @Override public void run() {
                 partial = "";
