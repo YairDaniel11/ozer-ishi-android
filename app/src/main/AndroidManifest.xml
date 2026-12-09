@@ -136,6 +136,18 @@
             android:taskAffinity="il.ozerishi.dictate"
             android:theme="@android:style/Theme.Holo.Light.Dialog.NoActionBar"
             android:label="הכתבה" />
+        <!-- הכתבה בשביל אפליקציות אחרות ("לחצן מיקרופון"): בלי noHistory, כדי שאפשר יהיה להחזיר תוצאה -->
+        <activity
+            android:name=".VoiceInputActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Holo.Light.Dialog.NoActionBar"
+            android:label="הכתבה בעוזר אישי">
+            <intent-filter>
+                <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
         <!-- exported: גלגל ההגדרות ליד "עוזר דיגיטלי" בהגדרות המערכת פותח את המסך הזה -->
         <activity
             android:name=".SettingsActivity"

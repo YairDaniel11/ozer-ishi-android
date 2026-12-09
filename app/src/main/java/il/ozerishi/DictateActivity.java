@@ -2,9 +2,11 @@ package il.ozerishi;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.speech.RecognizerIntent;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.Window;
@@ -14,23 +16,29 @@ import android.widget.TextView;
 /**
  * הכתבה לתוך שדה הכתיבה של אפליקציה אחרת: נפתח מקיצור המקש (Keys) כשהסמן עומד בשדה טקסט.
  * חלון קטן מקשיב, ובסוף הדיבור (או באישור / ✱) הטקסט נכנס לשדה במקום הסמן. חזור = ביטול.
+ * אותו חלון משמש גם אפליקציות אחרות שמבקשות הכתבה (RecognizerIntent.ACTION_RECOGNIZE_SPEECH,
+ * דרך VoiceInputActivity): אז הטקסט חוזר אליהן כתוצאה ולא מודבק.
  */
 public class DictateActivity extends Activity implements Core.Screen {
     private Core core;
     private Ui ui;
     private TextView text, hint;
     private boolean cancelled, delivered;
+    /** נפתח בבקשת הכתבה מאפליקציה אחרת - מחזירים תוצאה במקום להדביק */
+    private boolean forResult;
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         requestWindowFeature(Window.FEATURE_NO_TITLE);
+        forResult = RecognizerIntent.ACTION_RECOGNIZE_SPEECH.equals(getIntent().getAction());
+        if (forResult) setResult(RESULT_CANCELED);
         core = Core.get(this);
         ui = new Ui(this);
         LinearLayout box = ui.column();
         box.setBackgroundDrawable(ui.shape(ui.surface, 24));
         box.setPadding(ui.dp(20), ui.dp(16), ui.dp(20), ui.dp(16));
-        box.addView(ui.text("הכתבה לשדה", 18, ui.primary, true));
+        box.addView(ui.text(forResult ? "הכתבה" : "הכתבה לשדה", 18, ui.primary, true));
         text = ui.text("", 20, ui.onSurface, false);
         text.setMinHeight(ui.dp(64));
         text.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
@@ -82,7 +90,7 @@ public class DictateActivity extends Activity implements Core.Screen {
     private void cancel() {
         cancelled = true;
         if (core.recognizer.isRecording()) core.recognizer.stop();
-        Keys.dropTarget();
+        if (!forResult) Keys.dropTarget();
         finish();
     }
 
@@ -91,7 +99,7 @@ public class DictateActivity extends Activity implements Core.Screen {
         if (!delivered && !cancelled) {
             cancelled = true;
             if (core.recognizer.isRecording()) core.recognizer.stop();
-            Keys.dropTarget();
+            if (!forResult) Keys.dropTarget();
         }
         core.detach(this);
         super.onDestroy();
@@ -126,8 +134,18 @@ public class DictateActivity extends Activity implements Core.Screen {
             return;
         }
         delivered = true;
-        Files.log("הכתבה לשדה: \"" + t + "\"");
-        Keys.insert(t);
+        if (forResult) {
+            Files.log("הכתבה לאפליקציה אחרת: \"" + t + "\"");
+            java.util.ArrayList<String> list = new java.util.ArrayList<String>();
+            list.add(t);
+            Intent data = new Intent();
+            data.putStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS, list);
+            if (Build.VERSION.SDK_INT >= 14) data.putExtra(RecognizerIntent.EXTRA_CONFIDENCE_SCORES, new float[]{1f});
+            setResult(RESULT_OK, data);
+        } else {
+            Files.log("הכתבה לשדה: \"" + t + "\"");
+            Keys.insert(t);
+        }
         finish();
     }
 
