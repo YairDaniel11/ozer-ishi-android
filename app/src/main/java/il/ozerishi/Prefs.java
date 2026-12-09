@@ -136,6 +136,43 @@ final class Prefs {
     static int nightSaved(Context c) { return sp(c).getInt("night_saved", -1); }
     static void setNightSaved(Context c, int v) { sp(c).edit().putInt("night_saved", v).apply(); }
 
+    // ---------- מצב שבת ----------
+
+    /** השתקה אוטומטית בכניסת שבת וחג והחזרת הצלצול בצאתם (כבוי כברירת מחדל). */
+    static boolean shabbat(Context c) { return sp(c).getBoolean("shabbat", false); }
+    static void setShabbat(Context c, boolean v) { sp(c).edit().putBoolean("shabbat", v).apply(); }
+
+    /** כמה דקות לפני הדלקת הנרות להשתיק: אינדקס ב-SHABBAT_BEFORE. */
+    static final int[] SHABBAT_BEFORE = {0, 10, 20, 30};
+    static final String[] SHABBAT_BEFORE_NAMES = {"בזמן הדלקת הנרות", "10 דקות לפני הדלקת הנרות",
+            "20 דקות לפני הדלקת הנרות", "30 דקות לפני הדלקת הנרות"};
+    static int shabbatBefore(Context c) {
+        int i = sp(c).getInt("shabbat_before", 0);
+        return i >= 0 && i < SHABBAT_BEFORE.length ? i : 0;
+    }
+    static void setShabbatBefore(Context c, int v) { sp(c).edit().putInt("shabbat_before", v).apply(); }
+
+    /** 0 = שקט, 1 = רטט. */
+    static final String[] SHABBAT_MODE_NAMES = {"שקט", "רטט"};
+    static int shabbatMode(Context c) { return sp(c).getInt("shabbat_mode", 0) == 1 ? 1 : 0; }
+    static void setShabbatMode(Context c, int v) { sp(c).edit().putInt("shabbat_mode", v).apply(); }
+
+    /** התראה חצי שעה לפני הדלקת הנרות. */
+    static boolean shabbatRemind(Context c) { return sp(c).getBoolean("shabbat_remind", false); }
+    static void setShabbatRemind(Context c, boolean v) { sp(c).edit().putBoolean("shabbat_remind", v).apply(); }
+
+    /** מצב הצלצול לפני שמצב שבת השתיק (-1 = אין מה להחזיר). */
+    static int shabbatSaved(Context c) { return sp(c).getInt("shabbat_saved", -1); }
+    static void setShabbatSaved(Context c, int v) { sp(c).edit().putInt("shabbat_saved", v).apply(); }
+
+    /** סוף השבת/החג שבתוכו מצב שבת פעל (מילישניות; 0 = לא בתוך שבת). */
+    static long shabbatUntil(Context c) { return sp(c).getLong("shabbat_until", 0); }
+    static void setShabbatUntil(Context c, long v) { sp(c).edit().putLong("shabbat_until", v).apply(); }
+
+    /** תחילת השבת/החג שעליה כבר נשלחה תזכורת (כדי לא להתריע פעמיים). */
+    static long shabbatReminded(Context c) { return sp(c).getLong("shabbat_reminded", 0); }
+    static void setShabbatReminded(Context c, long v) { sp(c).edit().putLong("shabbat_reminded", v).apply(); }
+
     /** עוצמת ההתראות לפני צלצול "מצא את הטלפון" (-1 = אין מה לשחזר). */
     static int alarmSaved(Context c) { return sp(c).getInt("alarm_saved", -1); }
     static void setAlarmSaved(Context c, int v) { sp(c).edit().putInt("alarm_saved", v).apply(); }

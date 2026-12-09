@@ -212,10 +212,10 @@ public class SettingsActivity extends Activity {
 
         list.addView(ui.section("זמני היום"));
         choiceRow("עיר", Zmanim.cityNames(), Prefs.city(this), new Ui.OnChoose() {
-            @Override public void onChoose(int i) { Prefs.setCity(SettingsActivity.this, i); render(); }
+            @Override public void onChoose(int i) { Prefs.setCity(SettingsActivity.this, i); Shabbat.apply(SettingsActivity.this); render(); }
         });
         choiceRow("הדלקת נרות לפני השקיעה", Zmanim.CANDLE_NAMES, Prefs.candles(this), new Ui.OnChoose() {
-            @Override public void onChoose(int i) { Prefs.setCandles(SettingsActivity.this, i); render(); }
+            @Override public void onChoose(int i) { Prefs.setCandles(SettingsActivity.this, i); Shabbat.apply(SettingsActivity.this); render(); }
         });
 
         list.addView(ui.section("מציאת הטלפון"));
@@ -269,6 +269,57 @@ public class SettingsActivity extends Activity {
         if (Prefs.night(this)) {
             timeRow("מ-", true);
             timeRow("עד", false);
+        }
+
+        list.addView(ui.section("מצב שבת"));
+        toggleRow("מצב שבת: השתקה בכניסת שבת וחג, והחזרת הצלצול בצאתם", Prefs.shabbat(this), new Toggle() {
+            @Override public void set(boolean v) {
+                Prefs.setShabbat(SettingsActivity.this, v);
+                Shabbat.apply(SettingsActivity.this);
+                if (v && Build.VERSION.SDK_INT >= 24) {
+                    android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                    if (nm != null && !nm.isNotificationPolicyAccessGranted()) {
+                        try {
+                            startActivity(new Intent("android.settings.NOTIFICATION_POLICY_ACCESS_SETTINGS"));
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                }
+            }
+        });
+        if (Prefs.shabbat(this)) {
+            choiceRow("מתי להשתיק", Prefs.SHABBAT_BEFORE_NAMES, Prefs.shabbatBefore(this), new Ui.OnChoose() {
+                @Override public void onChoose(int i) {
+                    Prefs.setShabbatBefore(SettingsActivity.this, i);
+                    Shabbat.apply(SettingsActivity.this);
+                    render();
+                }
+            });
+            choiceRow("מצב הטלפון בשבת", Prefs.SHABBAT_MODE_NAMES, Prefs.shabbatMode(this), new Ui.OnChoose() {
+                @Override public void onChoose(int i) {
+                    Prefs.setShabbatMode(SettingsActivity.this, i);
+                    Shabbat.apply(SettingsActivity.this);
+                    render();
+                }
+            });
+            toggleRow("תזכורת חצי שעה לפני הדלקת הנרות", Prefs.shabbatRemind(this), new Toggle() {
+                @Override public void set(boolean v) {
+                    Prefs.setShabbatRemind(SettingsActivity.this, v);
+                    Shabbat.apply(SettingsActivity.this);
+                    if (v && Build.VERSION.SDK_INT >= 33) ask("android.permission.POST_NOTIFICATIONS");
+                }
+            });
+            String[] st = Shabbat.status(this);
+            row(st[0], st[1], new Runnable() {
+                @Override public void run() {
+                    ui.message("מצב שבת", "הזמנים לפי העיר והדלקת הנרות שבחרת ב\"זמני היום\". "
+                            + "צאת השבת והחג - צאת הכוכבים. חג שסמוך לשבת נחשב רצף אחד, והצלצול חוזר רק בסופו. "
+                            + "ימים טובים לפי ארץ ישראל.\n"
+                            + "אם מצב לילה פועל: הוא לא יחזיר צלצול באמצע שבת, ואם השבת יוצאת בשעות הלילה - "
+                            + "הצלצול יחזור בסוף הלילה.\n"
+                            + "באנדרואיד 12 ומעלה ההשתקה עלולה להתאחר בכמה דקות - אפשר לבחור להשתיק מוקדם יותר.");
+                }
+            });
         }
 
         list.addView(ui.section("אנציקלופדיה"));

@@ -171,6 +171,17 @@
         <receiver
             android:name=".Guard$NightReceiver"
             android:exported="false" />
+        <!-- מצב שבת: ההתראה המתוזמנת, הפעלת הטלפון, שינוי שעה/אזור זמן ועדכון האפליקציה -->
+        <receiver
+            android:name=".Shabbat$Receiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <service
             android:name=".Background"
             android:exported="false"

@@ -279,8 +279,11 @@ final class Guard {
                 }
             }
         } else if (!night && saved >= 0) {
-            // מחזירים רק אם המשתמש לא שינה בעצמו בינתיים
-            String err = audio.getRingerMode() == AudioManager.RINGER_MODE_SILENT ? Device.ringer(c, saved) : null;
+            // מחזירים רק אם המשתמש לא שינה בעצמו בינתיים.
+            // בשבת/חג (מצב שבת) - לא יותר מהרמה של מצב שבת; הצלצול המקורי יחזור בצאת השבת
+            int back = Shabbat.limit(c, saved);
+            int curMode = audio.getRingerMode();
+            String err = curMode == AudioManager.RINGER_MODE_SILENT && back != curMode ? Device.ringer(c, back) : null;
             if (err == null) {
                 Prefs.setNightSaved(c, -1);
                 Files.log("מצב לילה: סיום");

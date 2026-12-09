@@ -324,6 +324,31 @@ abstract class AssistantPhone extends AssistantPeople {
             return r;
         }
 
+        // ---- מצב שבת ----
+        if (t.matches(".*(מצב שבת|מצב השבת).*") && !t.matches("^(מה זה|מה זאת|מה פירוש).*")) {
+            boolean off = t.matches(".*(כבה|תכבה|בטל|תבטל|הפסק|תפסיק|לכבות|לבטל).*");
+            boolean on = !off && t.matches(".*(הפעל|תפעיל|הדלק|תדליק|להפעיל).*");
+            if (on || off) {
+                Prefs.setShabbat(ctx, on);
+                Shabbat.apply(ctx);
+            }
+            if (off) return new Reply("מצב שבת כבוי.");
+            String[] st = Shabbat.status(ctx);
+            Reply r = new Reply((Prefs.shabbat(ctx) ? "מצב שבת פועל" : "מצב שבת כבוי") + ".\n" + st[0] + ": " + st[1]
+                    + "\nאת הפרטים משנים בהגדרות > מצב שבת.");
+            r.speech = (Prefs.shabbat(ctx) ? "מצב שבת פועל. " : "מצב שבת כבוי. ") + st[0] + ": " + st[1].replace(" · ", ", ");
+            if (!Prefs.shabbat(ctx)) {
+                r.act(Action.Kind.ASK, "הפעל", "הפעל מצב שבת");
+            } else if (android.os.Build.VERSION.SDK_INT >= 24) {
+                android.app.NotificationManager nm = (android.app.NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+                if (nm != null && !nm.isNotificationPolicyAccessGranted()) {
+                    r.text += "\nצריך לאשר לאפליקציה גישה ל\"נא לא להפריע\" (פעם אחת).";
+                    r.act(Action.Kind.OPEN, "פתח הגדרות", "android.settings.NOTIFICATION_POLICY_ACCESS_SETTINGS");
+                }
+            }
+            return r;
+        }
+
         // ---- סטופר ----
         boolean sw = t.matches(".*(סטופר|סטאפר|סטופּר|סטופער|שעון עצר|שעון העצר).*") && !t.matches("^(מה זה|מה זאת|מי ).*");
         boolean swQuery = t.matches("^(כמה זמן עבר|כמה זמן עבר בסטופר|מה הזמן בסטופר)$")

@@ -705,6 +705,7 @@ public class MainActivity extends Activity implements Core.Screen {
             case CITY:
                 int idx = Integer.parseInt(a.arg);
                 Prefs.setCity(this, idx);
+                Shabbat.apply(this); // זמני מצב שבת לפי העיר החדשה
                 core.deliver(new Assistant.Reply("מעכשיו זמני היום לפי " + Zmanim.city(idx).name + "."));
                 break;
             default:
