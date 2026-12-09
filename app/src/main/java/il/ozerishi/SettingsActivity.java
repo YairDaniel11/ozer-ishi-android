@@ -241,6 +241,12 @@ public class SettingsActivity extends Activity {
         choiceRow("הדלקת נרות לפני השקיעה", Zmanim.CANDLE_NAMES, Prefs.candles(this), new Ui.OnChoose() {
             @Override public void onChoose(int i) { Prefs.setCandles(SettingsActivity.this, i); Shabbat.apply(SettingsActivity.this); render(); }
         });
+        choiceRow("יום זיכרון/הולדת ב\"אדר\" בשנה מעוברת", Prefs.ADAR_NAMES, Prefs.adarRule(this), new Ui.OnChoose() {
+            @Override public void onChoose(int i) { Prefs.setAdarRule(SettingsActivity.this, i); Reminders.recomputeYearly(SettingsActivity.this); render(); }
+        });
+        choiceRow("יום ל' בחודש שהשנה יש בו 29 יום", Prefs.DAY30_NAMES, Prefs.day30Rule(this), new Ui.OnChoose() {
+            @Override public void onChoose(int i) { Prefs.setDay30Rule(SettingsActivity.this, i); Reminders.recomputeYearly(SettingsActivity.this); render(); }
+        });
 
         list.addView(ui.section("מציאת הטלפון"));
         toggleRow("צלצול חזק כשאותו מספר מתקשר 3 פעמים תוך 5 דקות (גם במצב שקט)", Prefs.findCalls(this), new Toggle() {
@@ -364,6 +370,9 @@ public class SettingsActivity extends Activity {
         });
         zimValue = (TextView) zimRow.getChildAt(1);
         scanZims(wiki, false);
+
+        list.addView(ui.section("אפליקציות נלוות"));
+        for (int k = 0; k < Link.PKGS.length; k++) companionRow(k);
 
         list.addView(ui.section("גיבוי ושחזור"));
         File bf = Backup.file(this);
@@ -493,6 +502,182 @@ public class SettingsActivity extends Activity {
         View f = getCurrentFocus();
         for (int i = 0; i < list.getChildCount(); i++) if (list.getChildAt(i) == f) return i;
         return -1;
+    }
+
+    // ---------- אפליקציות נלוות ----------
+
+    /** שורה לאפליקציה נלווית: מותקנת? גרסה, מחוברת (info דרך Link, ברקע), ולחיצה לתפריט. */
+    private void companionRow(final int k) {
+        final String pkg = Link.PKGS[k];
+        final String ver = Link.version(this, pkg);
+        LinearLayout r = row(Link.NAMES[k], ver == null ? "לא מותקנת · לחיצה להורדה" : "גרסה " + ver + " · בודק חיבור...", new Runnable() {
+            @Override public void run() { companionMenu(k); }
+        });
+        if (ver == null) return;
+        final TextView value = (TextView) r.getChildAt(1);
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final String st;
+                if (!Link.available(SettingsActivity.this, pkg)) {
+                    st = "גרסה " + ver + " · בלי ממשק חיבור לעוזר (צריך לעדכן אותה)";
+                } else {
+                    Link.Result res = Link.ping(SettingsActivity.this, pkg);
+                    String sum = res.str("summary");
+                    st = res.ok ? "גרסה " + ver + " · מחוברת" + (sum != null && sum.length() > 0 ? " · " + sum : "")
+                            : "גרסה " + ver + " · לא מחוברת: " + res.message(pkg);
+                }
+                runOnUiThread(new Runnable() {
+                    @Override public void run() { value.setText(st); }
+                });
+            }
+        }, "link-info").start();
+    }
+
+    private void companionMenu(final int k) {
+        final String pkg = Link.PKGS[k];
+        final boolean installed = Link.installed(this, pkg);
+        final List<String> items = new ArrayList<>();
+        final List<Runnable> acts = new ArrayList<>();
+        if (installed) {
+            items.add("פתיחה");
+            acts.add(new Runnable() {
+                @Override public void run() {
+                    Intent i = Link.launch(SettingsActivity.this, pkg);
+                    if (i != null) startActivity(i);
+                }
+            });
+        }
+        items.add(installed ? "דף ההורדה (לעדכון)" : "הורדה מ-GitHub");
+        acts.add(new Runnable() {
+            @Override public void run() {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(Link.downloadUrl(pkg))));
+                } catch (Throwable t) {
+                    ui.message("הורדה", "אין דפדפן במכשיר. הכתובת:\n" + Link.downloadUrl(pkg));
+                }
+            }
+        });
+        if (installed && Link.available(this, pkg)) {
+            if (k == 1) {
+                final int n = Core.get(this).assistant.notes.all().size();
+                if (n > 0) {
+                    items.add("העברת " + n + " הפתקים מהעוזר לפנקס");
+                    acts.add(new Runnable() {
+                        @Override public void run() { moveNotes(); }
+                    });
+                }
+            }
+            if (k == 2) {
+                final int n = yearlyReminders().size();
+                if (n > 0) {
+                    items.add("העברת " + n + " ימי זיכרון והולדת מהעוזר ללוח");
+                    acts.add(new Runnable() {
+                        @Override public void run() { moveYearly(); }
+                    });
+                }
+            }
+        }
+        final Boolean orig = Link.originalEnabled(this, k);
+        if (orig != null) {
+            if (!Link.hasSu()) {
+                items.add("מה עושים עם " + Link.ORIGINAL_NAMES[k]);
+                acts.add(new Runnable() {
+                    @Override public void run() {
+                        ui.message(Link.ORIGINAL_NAMES[k], "במכשיר הזה אין root, ולכן אי אפשר להשבית את " + Link.ORIGINAL_NAMES[k] + " אוטומטית.\n\n"
+                                + "מתקינים את ה" + Link.NAMES[k] + " של העוזר ומפסיקים להשתמש במקורי"
+                                + (k == 0 ? ": מכבים בו את כל השעונים, כדי שלא יצלצלו פעמיים." : k == 1 ? ": מעבירים את הפתקים בייבוא שבפנקס." : "."));
+                    }
+                });
+            } else if (orig && installed) {
+                items.add("החלפת " + Link.ORIGINAL_NAMES[k] + " (root)");
+                acts.add(new Runnable() {
+                    @Override public void run() { confirmReplace(k); }
+                });
+            } else if (!orig) {
+                items.add("החזרת " + Link.ORIGINAL_NAMES[k] + " (root)");
+                acts.add(new Runnable() {
+                    @Override public void run() { runRoot(k, false); }
+                });
+            }
+        }
+        ui.choose(Link.NAMES[k], items.toArray(new String[0]), -1, new Ui.OnChoose() {
+            @Override public void onChoose(int i) { acts.get(i).run(); }
+        });
+    }
+
+    private void confirmReplace(final int k) {
+        ui.choose("להחליף את " + Link.ORIGINAL_NAMES[k] + "?", new String[]{
+                "כן: גיבוי הנתונים שלו ל-Ozer/originals והשבתה (בלי מחיקה - אפשר להחזיר)", "ביטול"}, -1, new Ui.OnChoose() {
+            @Override public void onChoose(int i) { if (i == 0) runRoot(k, true); }
+        });
+    }
+
+    private void runRoot(final int k, final boolean replace) {
+        android.widget.Toast.makeText(this, "מריץ עם root...", android.widget.Toast.LENGTH_SHORT).show();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final String log = replace ? Link.replaceOriginal(SettingsActivity.this, k) : Link.restoreOriginal(k);
+                final Boolean now = Link.originalEnabled(SettingsActivity.this, k);
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (isFinishing()) return;
+                        boolean ok = now != null && now != replace;
+                        String head = ok ? (replace ? Link.ORIGINAL_NAMES[k] + " הושבת. הגיבוי ב-Ozer/originals.\n"
+                                + "את הייבוא עצמו עושים בהגדרות של ה" + Link.NAMES[k] + "." : Link.ORIGINAL_NAMES[k] + " הוחזר.")
+                                : "הפעולה לא הצליחה.";
+                        ui.message(Link.NAMES[k], head + "\n\nיומן:\n" + log);
+                        render();
+                    }
+                });
+            }
+        }, "root").start();
+    }
+
+    /** תזכורות שנתיות עבריות בעוזר (ימי זיכרון והולדת). */
+    private List<Reminders.Item> yearlyReminders() {
+        List<Reminders.Item> out = new ArrayList<>();
+        for (Reminders.Item i : Reminders.all(this)) if (Reminders.yearly(i.rule.replaceFirst("@.*", "")) != null) out.add(i);
+        return out;
+    }
+
+    private void moveNotes() {
+        final Notes notes = Core.get(this).assistant.notes;
+        new Thread(new Runnable() {
+            @Override public void run() {
+                List<Notes.Note> all = notes.all();
+                Collections.reverse(all); // הישן קודם, כדי שהסדר בפנקס יישמר
+                int ok = 0;
+                for (Notes.Note n : all) if (NotesLink.add(SettingsActivity.this, n.text, null).ok) ok++;
+                if (ok == all.size()) notes.clear(); // עותק אחרון נשמר ב-notes.bak.txt
+                final String msg = ok == all.size() ? "הועברו " + ok + " פתקים לפנקס. עותק נשמר בקובץ notes.bak.txt."
+                        : "הועברו " + ok + " מתוך " + all.size() + " פתקים. הפתקים בעוזר לא נמחקו.";
+                runOnUiThread(new Runnable() {
+                    @Override public void run() { if (!isFinishing()) ui.message("פנקס", msg); }
+                });
+            }
+        }, "move-notes").start();
+    }
+
+    private void moveYearly() {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                int ok = 0, all = 0;
+                for (Reminders.Item i : yearlyReminders()) {
+                    int[] y = Reminders.yearly(i.rule.replaceFirst("@.*", ""));
+                    String title = i.text.replaceFirst("\\s*\\([^)]*\\)$", "");
+                    String kind = title.startsWith("יום הולדת") ? LuachLink.BIRTHDAY : LuachLink.YAHRZEIT;
+                    all++;
+                    if (LuachLink.addHebrewYearly(SettingsActivity.this, title, kind, y[1], Reminders.kindName(y[0])).ok) {
+                        Reminders.remove(SettingsActivity.this, i.id);
+                        ok++;
+                    }
+                }
+                final String msg = "הועברו " + ok + " מתוך " + all + " ללוח." + (ok < all ? " מה שלא הועבר נשאר בתזכורות של העוזר." : "");
+                runOnUiThread(new Runnable() {
+                    @Override public void run() { if (!isFinishing()) ui.message("לוח", msg); }
+                });
+            }
+        }, "move-yearly").start();
     }
 
     // ---------- שורות ----------

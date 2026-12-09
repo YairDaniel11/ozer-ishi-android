@@ -39,6 +39,14 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
 
+    <!-- ממשק החיבור לאפליקציות הנלוות (שעון, פנקס, לוח, מקליט): מוצהר בכל חמש האפליקציות באותו שם,
+         כך שסדר ההתקנה לא משנה. signature - רק אפליקציות שנחתמו במפתח של העוזר. -->
+    <permission
+        android:name="il.ozerishi.permission.LINK"
+        android:label="חיבור לעוזר אישי"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="il.ozerishi.permission.LINK" />
+
     <!-- מכשירי מקשים בלי מסך מגע, וגם מכשירים בלי טלפון -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
@@ -57,6 +65,18 @@
         <package android:name="com.meir.minyanimkrovim" />
         <!-- "פקודות שלי": הפעלת מאקרו במאקרו דרואיד, ובחירת קיצור דרך מאפליקציות -->
         <package android:name="com.arlosoft.macrodroid" />
+        <!-- האפליקציות הנלוות (Link), והמקוריות שהן מחליפות (מצב בהגדרות > אפליקציות נלוות) -->
+        <package android:name="il.ozerishi.clock" />
+        <package android:name="il.ozerishi.notes" />
+        <package android:name="il.ozerishi.luach" />
+        <package android:name="il.ozerishi.recorder" />
+        <package android:name="com.android.deskclock" />
+        <package android:name="com.sprd.note" />
+        <package android:name="com.sec.jewishcalendar" />
+        <package android:name="com.android.soundrecorder" />
+        <intent>
+            <action android:name="android.intent.action.SHOW_ALARMS" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.CREATE_SHORTCUT" />
         </intent>

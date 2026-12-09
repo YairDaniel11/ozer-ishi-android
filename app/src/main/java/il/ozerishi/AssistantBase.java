@@ -125,6 +125,13 @@ abstract class AssistantBase {
     /** "שחזר הגדרות" - מחכה לאישור (ההגדרות הנוכחיות יוחלפו). */
     boolean pendingRestore;
 
+    /** פעולה כללית שמחכה לאישור (מחיקת הפתק האחרון, מחיקת כל השעונים...). */
+    interface Later {
+        Reply run();
+    }
+
+    Later pendingLater;
+
     /** תוכן לוח ההעתקה - MainActivity מעדכן לפני כל בקשה (קריאה מהלוח אפשרית רק בתהליכון הראשי). */
     static volatile String clip;
 
@@ -301,6 +308,11 @@ abstract class AssistantBase {
                 pendingRestore = false;
                 return restoreConfirmed();
             }
+            if (pendingLater != null) {
+                Later l = pendingLater;
+                pendingLater = null;
+                return l.run();
+            }
             return new Reply("אין פעולה שמחכה לאישור.");
         } finally {
             clearPending();
@@ -317,12 +329,13 @@ abstract class AssistantBase {
         pendingSmsText = null;
         pendingDeleteCmd = null;
         pendingRestore = false;
+        pendingLater = null;
         namingId = 0;
     }
 
     boolean hasPending() {
         return pendingCall != null || pendingSmsNumber != null || pendingClearNotes || pendingClearReminders || pendingDeleteCmd != null
-                || pendingRestore;
+                || pendingRestore || pendingLater != null;
     }
 
     /** פיסוק מדובר: "פסיק" -> ",", "נקודה" -> ".", "רד שורה" -> שורה חדשה. */

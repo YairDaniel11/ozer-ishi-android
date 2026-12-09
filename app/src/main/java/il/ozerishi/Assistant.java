@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
  * מקבל טקסט ומחזיר Reply: מה להציג, מה להקריא, ופעולות/בחירות אפשריות.
  * לא נוגע בממשק - MainActivity מציג ומבצע.
  */
-final class Assistant extends AssistantCommands {
+final class Assistant extends AssistantLinks {
 
     Assistant(Context c) {
         super(c);
@@ -301,6 +301,9 @@ final class Assistant extends AssistantCommands {
         if (backup != null) return backup;
         Reply minyan = minyan(t);
         if (minyan != null) return minyan;
+        // האפליקציות הנלוות (שעון, פנקס, לוח, מקליט) - לפני הקניות והכלים, כדי ש"הוסף לפתק האחרון..." לא ייתפס כקניות
+        Reply comp = companion(t, raw);
+        if (comp != null) return comp;
         Reply list = shopping(t, raw);
         if (list != null) return list;
         Reply dev = phoneTools(t, raw);

@@ -94,6 +94,19 @@ final class Prefs {
     static int candles(Context c) { return sp(c).getInt("candles", 0); }
     static void setCandles(Context c, int v) { sp(c).edit().putInt("candles", v).apply(); }
 
+    // ---------- תזכורות שנתיות עבריות (יום זיכרון, יום הולדת) ----------
+    // ההכרעה למשתמש: ברירת המחדל מזכירה בשני המועדים, ולא מכריעה בשבילו.
+
+    /** "אדר" סתם בשנה מעוברת. */
+    static final String[] ADAR_NAMES = {"גם באדר א' וגם באדר ב'", "באדר א'", "באדר ב'"};
+    static int adarRule(Context c) { return sp(c).getInt("adar_rule", 0); }
+    static void setAdarRule(Context c, int v) { sp(c).edit().putInt("adar_rule", v).apply(); }
+
+    /** יום ל' בחודש שבשנה הזו יש בו רק 29 יום (חשוון, כסלו, אדר א'). */
+    static final String[] DAY30_NAMES = {"גם בכ\"ט וגם בא' בחודש הבא", "בכ\"ט (היום האחרון בחודש)", "בא' בחודש הבא"};
+    static int day30Rule(Context c) { return sp(c).getInt("day30_rule", 0); }
+    static void setDay30Rule(Context c, int v) { sp(c).edit().putInt("day30_rule", v).apply(); }
+
     // ---------- מציאת הטלפון ומצב לילה ----------
 
     /** אותו מספר מתקשר 3 פעמים תוך 5 דקות -> צלצול חזק גם במצב שקט. */

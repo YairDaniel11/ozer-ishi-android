@@ -264,21 +264,43 @@ final class Capture {
     }
 
     static File lastMemo(Context c) {
-        return newest(memoDir(c), ".m4a");
+        List<File> l = memos(c, 1);
+        return l.isEmpty() ? null : l.get(0);
+    }
+
+    /**
+     * תיקיות ההקלטות: של העוזר (ושל המקליט הנלווה - אותה תיקייה, Ozer/recordings),
+     * ו-/sdcard/recordings של המקליט המקורי של המכשיר.
+     */
+    static List<File> memoDirs(Context c) {
+        List<File> dirs = new ArrayList<>();
+        dirs.add(memoDir(c));
+        File shared = new File(Environment.getExternalStorageDirectory(), "Ozer/recordings");
+        File orig = new File(Environment.getExternalStorageDirectory(), "recordings");
+        for (File d : new File[]{shared, orig}) {
+            boolean dup = false;
+            for (File x : dirs) dup |= x.getAbsolutePath().equals(d.getAbsolutePath());
+            if (!dup && d.isDirectory()) dirs.add(d);
+        }
+        return dirs;
+    }
+
+    private static boolean isAudio(String name) {
+        String n = name.toLowerCase(Locale.ROOT);
+        return n.endsWith(".m4a") || n.endsWith(".amr") || n.endsWith(".3gpp") || n.endsWith(".3gp") || n.endsWith(".wav")
+                || n.endsWith(".aac") || n.endsWith(".ogg") || n.endsWith(".mp3");
     }
 
     static List<File> memos(Context c, int max) {
-        File[] all = memoDir(c).listFiles();
-        List<File> out = new ArrayList<>();
-        if (all == null) return out;
-        Arrays.sort(all, new Comparator<File>() {
+        List<File> all = new ArrayList<>();
+        for (File d : memoDirs(c)) {
+            File[] l = d.listFiles();
+            if (l != null) for (File f : l) if (f.isFile() && isAudio(f.getName())) all.add(f);
+        }
+        java.util.Collections.sort(all, new Comparator<File>() {
             @Override public int compare(File a, File b) { return Long.compare(b.lastModified(), a.lastModified()); }
         });
-        for (File f : all) {
-            if (f.getName().endsWith(".m4a")) out.add(f);
-            if (out.size() >= max) break;
-        }
-        return out;
+        return all.size() > max ? new ArrayList<>(all.subList(0, max)) : all;
     }
 
     private static File newest(File dir, String ext) {

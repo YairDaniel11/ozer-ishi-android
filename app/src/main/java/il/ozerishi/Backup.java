@@ -83,6 +83,8 @@ final class Backup {
             s("commands"),
             // זמני היום
             i("city", Zmanim.CITIES.length), i("candles", Zmanim.CANDLE_NAMES.length),
+            // תזכורות שנתיות עבריות
+            i("adar_rule", Prefs.ADAR_NAMES.length), i("day30_rule", Prefs.DAY30_NAMES.length),
             // מציאת הטלפון
             b("find_calls"), b("find_sms"), s("find_code"), b("find_loc"),
             // מצב לילה (דקות מחצות)
