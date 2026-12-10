@@ -2,7 +2,11 @@ package il.ozerishi;
 
 import android.content.Context;
 
-/** הלוח (il.ozerishi.luach): אירועים עבריים ולועזיים. החוזה - docs/ecosystem.md 2.4. */
+/**
+ * הלוח (il.ozerishi.luach): אירועים עבריים ולועזיים. החוזה - docs/link.md במאגר ozer-luach-android
+ * (הלוח מקבל גם את הצורה של ecosystem 2.4 שבה העוזר שולח את add). מופע ב-json:
+ * {id, uid, title, label (טקסט מוכן להצגה, עם שנים ושעה), type, kind, date (yyyy-MM-dd), hebrew/heb, time, years}.
+ */
 final class LuachLink {
     private LuachLink() {}
 
@@ -12,13 +16,13 @@ final class LuachLink {
 
     private static Link.Result call(Context c, String m, Object... kv) { return Link.call(c, Link.LUACH, m, Link.args(kv)); }
 
-    /** date = "yyyy-MM-dd". מחזיר heb, holiday, parasha, json = האירועים ביום [{id, title, type}]. */
+    /** date = "yyyy-MM-dd". מחזיר hebrew/heb, weekday, holiday, parasha, omer, holy, daf, json = המופעים של היום. */
     static Link.Result day(Context c, String date) { return call(c, "day", "date", date); }
 
-    /** [{id, title, type, date, heb}] בטווח (כולל). */
+    /** count, json = המופעים בטווח (עד 400 יום), לפי תאריך. */
     static Link.Result events(Context c, String from, String to) { return call(c, "events", "from", from, "to", to); }
 
-    /** [{id, title, type, date, heb}] - n המופעים הקרובים, type = null לכל הסוגים. */
+    /** count, json = המופע הקרוב של כל אירוע (n עד 50). type = yahrzeit / birthday / other, או null לכולם. */
     static Link.Result upcoming(Context c, int n, String type) { return call(c, "upcoming", "n", n, "type", type); }
 
     /**

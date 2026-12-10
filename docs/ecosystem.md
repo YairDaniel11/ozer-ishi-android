@@ -103,7 +103,7 @@
 ### 2.4 פרטי החוזה (צד העוזר נבנה לפיהם, 10.12.2026)
 > העוזר כבר קורא לממשק הזה (`Link`, `ClockLink`, `NotesLink`, `LuachLink`, `RecorderLink`). כל אפליקציה שמממשת צד שרת - לפי הטבלאות כאן, ומתעדת ב-`docs/link.md` שלה. סטייה - לעדכן כאן ובעוזר יחד.
 
-> **עדכון:** השעון והפנקס כבר מימשו את הממשק, וה-`docs/link.md` שלהם הוא מקור האמת. העוזר הותאם אליהם. ההבדלים מהטבלאות למטה: בשעון `days` הוא מסכת ביטים (ראשון=1 ... שבת=64, 0 = פעם אחת), `zman_text` לתיאור, `delete`/`timer_cancel` עם `all=true`, ו-`timer_list` מחזיר `left`/`state`. בפנקס `index` מתחיל ב-1, הרשימה מחזירה `display`/`preview` ולא `body`, `get` של פתק שלא קיים מחזיר `ok=false`, והפתיחה היא `setClassName("il.ozerishi.notes", "il.ozerishi.notes.OpenNote")`. הלוח והמקליט - עדיין לפי הטבלאות כאן.
+> **עדכון (10.12.2026):** כל ארבע האפליקציות מימשו את הממשק, וה-`docs/link.md` של כל אחת הוא מקור האמת. העוזר הותאם לכולן. ההבדלים מהטבלאות למטה: בשעון `days` הוא מסכת ביטים (ראשון=1 ... שבת=64, 0 = פעם אחת), `zman_text` לתיאור, `delete`/`timer_cancel` עם `all=true`, ו-`timer_list` מחזיר `left`/`state`. בפנקס `index` מתחיל ב-1, הרשימה מחזירה `display`/`preview` ולא `body`, `get` של פתק שלא קיים מחזיר `ok=false`, והפתיחה היא `setClassName("il.ozerishi.notes", "il.ozerishi.notes.OpenNote")`. בלוח - הצורה של הטבלה כאן מתקבלת כמו שהיא; כל מופע מחזיר גם `label` מוכן להצגה (עם שנים ושעה) ו-`date` בפורמט `yyyy-MM-dd`. במקליט `delete` לפי `id` (שם הקובץ) ולא לפי נתיב; באנדרואיד 11+ `start` מהרקע מחזיר `need_activity=true` ופותחים את `il.ozerishi.recorder.action.RECORD`; `stop` יכול להחזיר `state=saving` או רק `uri`; ויש גם `bookmark`.
 
 **כללי:**
 - `ContentResolver.call(Uri.parse("content://<חבילה>.link"), method, null, extras)`. כל הפרמטרים ב-`extras` (`arg` לא בשימוש).

@@ -693,6 +693,18 @@ abstract class AssistantLinks extends AssistantCommands {
         }
     }
 
+    /** הטקסט שהלוח מכין להצגה (עם מספר השנים והשעה); בגרסה בלי label - הכותרת. */
+    static String luachLabel(JSONObject o) {
+        String l = o.optString("label", "");
+        return l.length() > 0 ? l : o.optString("title", "");
+    }
+
+    /** "2027-01-17" -> "17.1.2027"; טקסט אחר - כמו שהוא. */
+    static String gregShort(String d) {
+        java.util.regex.Matcher m = Pattern.compile("^(\\d{4})-(\\d{2})-(\\d{2})$").matcher(d);
+        return m.find() ? Integer.parseInt(m.group(3)) + "." + Integer.parseInt(m.group(2)) + "." + m.group(1) : d;
+    }
+
     Reply upcoming(String kind) {
         String label = LuachLink.BIRTHDAY.equals(kind) ? "ימי הולדת" : LuachLink.YAHRZEIT.equals(kind) ? "ימי זיכרון" : "אירועים";
         List<String> lines = new ArrayList<>();
@@ -700,8 +712,9 @@ abstract class AssistantLinks extends AssistantCommands {
             Link.Result res = LuachLink.upcoming(ctx, 5, kind);
             if (res.ok) {
                 for (JSONObject o : res.list()) {
-                    String heb = o.optString("heb", "");
-                    lines.add(o.optString("title") + " - " + (heb.length() > 0 ? heb + ", " : "") + o.optString("date", ""));
+                    String heb = o.optString("hebrew", o.optString("heb", ""));
+                    String date = gregShort(o.optString("date", ""));
+                    lines.add(luachLabel(o) + " - " + (heb.length() > 0 ? heb + (date.length() > 0 ? ", " : "") : "") + date);
                 }
             } else if (!res.unsupported()) {
                 return linkFail(res, Link.LUACH);
@@ -738,8 +751,9 @@ abstract class AssistantLinks extends AssistantCommands {
             Link.Result res = LuachLink.day(ctx, new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(day.getTime()));
             if (res.ok) {
                 if (res.str("holiday") != null && res.str("holiday").length() > 0) extra += "\n" + res.str("holiday");
-                if (res.str("parasha") != null && res.str("parasha").length() > 0) extra += "\nפרשת " + res.str("parasha");
-                for (JSONObject o : res.list()) items.add(o.optString("title"));
+                String par = res.str("parasha");
+                if (par != null && par.length() > 0) extra += "\n" + (par.startsWith("פרשת") ? par : "פרשת " + par);
+                for (JSONObject o : res.list()) items.add(luachLabel(o));
             } else if (!res.unsupported()) {
                 return linkFail(res, Link.LUACH);
             }
@@ -772,7 +786,7 @@ abstract class AssistantLinks extends AssistantCommands {
             Link.Result res = LuachLink.day(ctx, new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new java.util.Date()));
             if (!res.ok) return r;
             List<String> ev = new ArrayList<>();
-            for (JSONObject o : res.list()) ev.add(o.optString("title"));
+            for (JSONObject o : res.list()) ev.add(luachLabel(o));
             if (ev.isEmpty()) return r;
             r.text = r.text + "\n\nבלוח היום:\n• " + join(ev, "\n• ");
             if (r.speech != null) r.speech = r.speech + "בלוח היום: " + join(ev, ". ") + ". ";
@@ -798,8 +812,11 @@ abstract class AssistantLinks extends AssistantCommands {
             if (!RecorderLink.available(ctx)) return null; // הקלטה רגילה בעוזר
             String name = m != null && m.find(0) && m.group(4) != null ? m.group(4) : "פגישה";
             Link.Result res = RecorderLink.start(ctx, name);
-            if (!res.ok) return linkFail(res, Link.RECORDER);
+            boolean screen = !res.ok && res.data != null && res.data.getBoolean("need_activity");
+            if (!res.ok && !screen) return linkFail(res, Link.RECORDER);
             Reply r = new Reply("ההקלטה ממשיכה גם כשהמסך כבוי. לעצירה: \"עצור הקלטה\".");
+            // אנדרואיד 11+: מהרקע אין גישה למיקרופון - המסך של המקליט נפתח ומתחיל להקליט מיד
+            if (screen) r.act(Action.Kind.INTENT, null, uri(RecorderLink.recordIntent(name)));
             r.title = "מקליט " + name + " במקליט...";
             r.speech = "";
             r.act(Action.Kind.ASK, "עצור הקלטה", "עצור הקלטה").act(Action.Kind.ASK, "השהה", "השהה הקלטה");
@@ -810,11 +827,22 @@ abstract class AssistantLinks extends AssistantCommands {
             if (st == null || st.equals("idle")) return null; // ההקלטה של העוזר עצמו
             Link.Result res = RecorderLink.stop(ctx);
             if (!res.ok) return linkFail(res, Link.RECORDER);
-            String path = res.str("path");
+            if ("saving".equals(res.str("state"))) {
+                Reply r = new Reply("ההקלטה נעצרה ונשמרת עכשיו. היא תופיע ב\"ההקלטות שלי\".");
+                r.speech = "ההקלטה נעצרה.";
+                return r;
+            }
+            String path = res.str("path"), u = res.str("uri");
             long dur = res.num("duration_ms");
             Reply r = new Reply("ההקלטה נשמרה" + (dur > 0 ? " (" + leftText(dur) + ")" : "") + ".");
             r.speech = r.text;
-            if (path != null) r.act(Action.Kind.PLAY, "השמע", path);
+            if (path != null && path.length() > 0) r.act(Action.Kind.PLAY, "השמע", path);
+            else if (u != null && u.length() > 0) {
+                android.content.Intent v = new android.content.Intent(android.content.Intent.ACTION_VIEW)
+                        .setDataAndType(android.net.Uri.parse(u), "audio/*")
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                r.act(Action.Kind.INTENT, "השמע", uri(v));
+            }
             return r;
         }
         if (t.matches("^(השהה|תשהה|השהי|תשהי|עצור רגע)( את)? (ה)?הקלטה$")) {
@@ -827,12 +855,22 @@ abstract class AssistantLinks extends AssistantCommands {
             Link.Result res = RecorderLink.resume(ctx);
             return res.ok ? new Reply("ממשיך להקליט.") : linkFail(res, Link.RECORDER);
         }
+        if (t.matches("^(תסמן|סמן|סמני|תסמני|שים סימנייה|תשים סימנייה|סימנייה|סימניה|תוסיף סימנייה|הוסף סימנייה)( כאן| פה| בהקלטה)?$")) {
+            String st = recorderState();
+            if (!"recording".equals(st) && !"paused".equals(st)) return null;
+            Link.Result res = RecorderLink.bookmark(ctx);
+            if (!res.ok) return linkFail(res, Link.RECORDER);
+            Reply r = new Reply("סימנייה " + res.num("bookmarks") + " נוספה, אחרי " + leftText(res.num("elapsed_ms")) + " מתחילת ההקלטה.");
+            r.speech = "סימנתי.";
+            return r;
+        }
         if (t.matches("^(מה )?מצב (ה)?הקלטה$|^כמה זמן (אני )?(מקליט|הקלטתי)$")) {
             if (!RecorderLink.available(ctx)) return null;
             Link.Result s = RecorderLink.status(ctx);
             if (!s.ok) return linkFail(s, Link.RECORDER);
             String st = s.str("state");
             if (st == null || st.equals("idle")) return new Reply("אין הקלטה פעילה במקליט.");
+            if (st.equals("saving")) return new Reply("ההקלטה האחרונה נשמרת עכשיו.");
             return new Reply((st.equals("paused") ? "ההקלטה מושהית" : "מקליט") + " כבר " + leftText(s.num("elapsed_ms")) + ".");
         }
         return null;
