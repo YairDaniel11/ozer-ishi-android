@@ -183,7 +183,7 @@ final class Link {
             return new Result(false, "unsupported", null);
         } catch (Throwable t) {
             Files.log("Link " + pkg + "/" + method + ": " + t);
-            return new Result(false, "לא הצלחתי לפנות ל" + name(pkg) + ": " + t.getMessage(), null);
+            return new Result(false, "לא הצלחתי לפנות ל" + name(pkg) + ": " + Files.why(t), null);
         }
     }
 

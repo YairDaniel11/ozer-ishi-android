@@ -20,6 +20,12 @@ class ChipFlowLayout extends ViewGroup {
         gap = Math.round(8 * context.getResources().getDisplayMetrics().density);
     }
 
+    /** ילד עם רוחב MATCH_PARENT (למשל שורת אישור/ביטול) תופס שורה שלמה. */
+    private static boolean full(View c) {
+        ViewGroup.LayoutParams p = c.getLayoutParams();
+        return p != null && p.width == ViewGroup.LayoutParams.MATCH_PARENT;
+    }
+
     @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
         int maxW = MeasureSpec.getSize(widthSpec);
@@ -29,16 +35,17 @@ class ChipFlowLayout extends ViewGroup {
         for (int i = 0; i < count; i++) {
             View c = getChildAt(i);
             if (c.getVisibility() == GONE) continue;
-            c.measure(MeasureSpec.makeMeasureSpec(avail, MeasureSpec.AT_MOST),
+            boolean full = full(c);
+            c.measure(MeasureSpec.makeMeasureSpec(avail, full ? MeasureSpec.EXACTLY : MeasureSpec.AT_MOST),
                     MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
             int cw = c.getMeasuredWidth();
             int ch = c.getMeasuredHeight();
-            if (x > 0 && x + cw > avail) { // עוטפים לשורה חדשה
+            if (x > 0 && (full || x + cw > avail)) { // עוטפים לשורה חדשה
                 totalH += lineH + gap;
                 x = 0;
                 lineH = 0;
             }
-            x += cw + gap;
+            x += full ? avail + gap * 2 : cw + gap; // ילד ברוחב מלא - שורה משלו
             usedW = Math.max(usedW, x - gap);
             lineH = Math.max(lineH, ch);
         }
@@ -60,14 +67,15 @@ class ChipFlowLayout extends ViewGroup {
             if (c.getVisibility() == GONE) continue;
             int cw = c.getMeasuredWidth();
             int ch = c.getMeasuredHeight();
-            if (x > 0 && x + cw > avail) {
+            boolean full = full(c);
+            if (x > 0 && (full || x + cw > avail)) {
                 y += lineH + gap;
                 x = 0;
                 lineH = 0;
             }
             int left = rtl ? width - getPaddingRight() - x - cw : getPaddingLeft() + x;
             c.layout(left, y, left + cw, y + ch);
-            x += cw + gap;
+            x += full ? avail + gap * 2 : cw + gap;
             lineH = Math.max(lineH, ch);
         }
     }

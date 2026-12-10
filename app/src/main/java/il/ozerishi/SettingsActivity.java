@@ -994,7 +994,7 @@ public class SettingsActivity extends Activity {
         try {
             p = Backup.parse(text);
         } catch (IllegalArgumentException e) {
-            ui.message("שחזור הגדרות", e.getMessage());
+            ui.message("שחזור הגדרות", Files.why(e));
             return;
         }
         if (p.values.isEmpty()) {
@@ -1753,25 +1753,80 @@ public class SettingsActivity extends Activity {
     private void shortcutHelp() {
         final Intent acc = new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS);
         boolean hasScreen = acc.resolveActivity(getPackageManager()) != null;
-        String body = "כדי שהלחיצה הארוכה תעבוד מכל מקום בטלפון, צריך להפעיל את \"עוזר אישי\" בהגדרות הנגישות של הטלפון.\n\n"
+        final String cmds = "adb shell settings put secure enabled_accessibility_services il.ozerishi/il.ozerishi.Keys\n"
+                + "adb shell settings put secure accessibility_enabled 1";
+        LinearLayout inner = ui.column();
+        TextView t = ui.text("כדי שהלחיצה הארוכה תעבוד מכל מקום בטלפון, צריך להפעיל את \"עוזר אישי\" בהגדרות הנגישות של הטלפון.\n\n"
                 + "בתוך העוזר עצמו זה לא נחוץ: שם ✱ תמיד מתחיל להקשיב.\n\n"
-                + "אם אין במכשיר מסך נגישות (יש מכשירים כאלה, למשל Qin), אפשר להפעיל את השירות דרך מחשב עם adb:\n"
-                + "adb shell settings put secure enabled_accessibility_services il.ozerishi/il.ozerishi.Keys\n"
-                + "adb shell settings put secure accessibility_enabled 1\n\n"
-                + "בלי זה אפשר להשתמש בסמל שבשורת ההתראות (\"פעולה ברקע\" למעלה) - לחיצה עליו פותחת הקשבה.";
-        if (!hasScreen) {
-            ui.message("קיצור מקש", body, true);
-            return;
-        }
-        ui.confirm("קיצור מקש", body, "פתח את הגדרות הנגישות", "סגירה", new Runnable() {
-            @Override public void run() {
+                + "אם אין במכשיר מסך נגישות (יש מכשירים כאלה, למשל Qin), אפשר להפעיל את השירות דרך מחשב עם adb. "
+                + "את הפקודות אפשר להעתיק, או לשמור ולשלוח למחשב:", 15, ui.onSurfaceVariant, false);
+        t.setPadding(ui.dp(16), 0, ui.dp(16), ui.dp(8));
+        inner.addView(t);
+        TextView code = ui.text(cmds, 13, ui.onSurface, false);
+        code.setTypeface(android.graphics.Typeface.MONOSPACE);
+        code.setTextDirection(View.TEXT_DIRECTION_LTR);
+        code.setGravity(Gravity.LEFT);
+        code.setPadding(ui.dp(16), 0, ui.dp(16), ui.dp(8));
+        inner.addView(code);
+        TextView copy = ui.tonal("העתקה");
+        copy.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
                 try {
-                    startActivity(acc);
-                } catch (Throwable t) {
-                    ui.message("קיצור מקש", "לא ניתן לפתוח את הגדרות הנגישות במכשיר הזה.");
+                    android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("adb", cmds));
+                    android.widget.Toast.makeText(SettingsActivity.this, "הפקודות הועתקו", android.widget.Toast.LENGTH_SHORT).show();
+                } catch (Throwable e) {
+                    ui.message("קיצור מקש", "ההעתקה נכשלה. " + Files.why(e));
                 }
             }
-        }, null);
+        });
+        TextView send = ui.filled("שמירה ושליחה");
+        send.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { sendAdbCommands(cmds); }
+        });
+        inner.addView(ui.pair(copy, send));
+        if (hasScreen) {
+            TextView open = ui.tonal("פתח את הגדרות הנגישות");
+            open.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    try {
+                        startActivity(acc);
+                    } catch (Throwable e) {
+                        ui.message("קיצור מקש", "לא ניתן לפתוח את הגדרות הנגישות במכשיר הזה.");
+                    }
+                }
+            });
+            LinearLayout one = ui.pair(open);
+            one.setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(4));
+            inner.addView(one);
+        }
+        TextView tail = ui.text("בלי זה אפשר להשתמש בסמל שבשורת ההתראות (\"פעולה ברקע\" למעלה) - לחיצה עליו פותחת הקשבה.",
+                15, ui.onSurfaceVariant, false);
+        tail.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(8));
+        inner.addView(tail);
+        ui.sheet("קיצור מקש", inner);
+    }
+
+    /** שומר את פקודות ה-adb ל-Ozer/adb-shortcut.txt ופותח שיתוף (מייל, וואטסאפ, בלוטות'...) כדי להעביר למחשב. */
+    private void sendAdbCommands(String cmds) {
+        File f = new File(Files.dataDir(this), "adb-shortcut.txt");
+        try {
+            Files.writeUtf8(f, cmds + "\n", false);
+        } catch (Throwable e) {
+            f = null;
+        }
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("text/plain");
+        send.putExtra(Intent.EXTRA_SUBJECT, "פקודות adb - קיצור מקש של עוזר אישי");
+        send.putExtra(Intent.EXTRA_TEXT, cmds);
+        if (Build.VERSION.SDK_INT < 24 && f != null) send.putExtra(Intent.EXTRA_STREAM, Uri.fromFile(f));
+        try {
+            startActivity(Intent.createChooser(send, "שליחת הפקודות"));
+        } catch (Throwable e) {
+            ui.message("קיצור מקש", f != null ? "הפקודות נשמרו בקובץ:\n" + f.getAbsolutePath() : "אין אפליקציה לשיתוף.");
+            return;
+        }
+        if (f != null) android.widget.Toast.makeText(this, "נשמר גם בקובץ " + f.getAbsolutePath(), android.widget.Toast.LENGTH_LONG).show();
     }
 
     /** אודות: מספר הגרסה מודגש ובגדול בראש. */

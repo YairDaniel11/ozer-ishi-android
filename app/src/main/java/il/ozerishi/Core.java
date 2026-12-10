@@ -348,7 +348,7 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
                     recognizer.load(dir);
                 } catch (Throwable t) {
                     Files.log("חילוץ המודל נכשל: " + t);
-                    setStatus("ההכתבה לא זמינה: " + t.getMessage());
+                    setStatus("ההכתבה לא זמינה: " + Files.why(t));
                 }
             }
         });

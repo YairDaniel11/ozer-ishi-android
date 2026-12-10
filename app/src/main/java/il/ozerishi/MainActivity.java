@@ -575,8 +575,32 @@ public class MainActivity extends Activity implements Core.Screen {
     private View fillActions(ChipFlowLayout actions, final Assistant.Reply r) {
         View first = null;
         boolean primaryUsed = false;
-        for (final Assistant.Action a : r.actions) {
+        // שאלת אישור (כן/לא, שלח/ביטול): שני הכפתורים חצי-חצי על כל הרוחב - ביטול מימין, אישור משמאל
+        Assistant.Action yes = null, no = null;
+        for (Assistant.Action a : r.actions) {
             if (a.label == null) continue;
+            if (yes == null && a.kind == Assistant.Action.Kind.CONFIRM) yes = a;
+            else if (no == null && a.kind == Assistant.Action.Kind.CANCEL) no = a;
+        }
+        if (yes != null && no != null) {
+            final Assistant.Action y = yes, n = no;
+            TextView ok = ui.filled(y.label), cancel = ui.tonal(n.label);
+            ok.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { perform(y); }
+            });
+            cancel.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { perform(n); }
+            });
+            LinearLayout bar = ui.pair(cancel, ok);
+            bar.setPadding(0, 0, 0, 0);
+            actions.addView(bar, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            first = ok;
+            primaryUsed = true;
+        } else {
+            yes = no = null;
+        }
+        for (final Assistant.Action a : r.actions) {
+            if (a.label == null || a == yes || a == no) continue;
             boolean strong = !primaryUsed && (a.kind == Assistant.Action.Kind.CONFIRM || a.kind == Assistant.Action.Kind.MORE
                     || a.kind == Assistant.Action.Kind.CALL);
             TextView b = strong ? ui.filled(a.label) : ui.tonal(a.label);
@@ -1073,13 +1097,10 @@ public class MainActivity extends Activity implements Core.Screen {
         t.setPadding(0, 0, 0, ui.dp(4));
         card.addView(t);
         card.addView(ui.text("הפרטים נשמרו ביומן התקלות. שליחת היומן תעזור לתקן את הבעיה.", 16, ui.onErrorContainer, false));
-        ChipFlowLayout actions = new ChipFlowLayout(this);
-        actions.setPadding(0, ui.dp(12), 0, 0);
         TextView share = ui.filled("שליחת היומן");
         share.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { SettingsActivity.shareLog(MainActivity.this, ui); }
         });
-        actions.addView(share);
         TextView close = ui.tonal("סגירה");
         close.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -1088,7 +1109,8 @@ public class MainActivity extends Activity implements Core.Screen {
                 mic.requestFocus();
             }
         });
-        actions.addView(close);
+        LinearLayout actions = ui.pair(close, share); // סגירה מימין, שליחה משמאל
+        actions.setPadding(0, ui.dp(12), 0, 0);
         card.addView(actions, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         feed.addView(card, ui.margins(Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), 0, 10, 24, 2));
         updateEmpty();
@@ -1133,7 +1155,7 @@ public class MainActivity extends Activity implements Core.Screen {
         try {
             Reminders.add(this, System.currentTimeMillis() + sec * 1000L, "הטיימר הסתיים");
         } catch (Throwable t) {
-            flash("לא הצלחתי להפעיל טיימר: " + t.getMessage());
+            flash("לא הצלחתי להפעיל טיימר: " + Files.why(t));
         }
     }
 
@@ -1153,7 +1175,7 @@ public class MainActivity extends Activity implements Core.Screen {
             Reminders.add(this, at, text);
             flash("אין אפליקציית שעון מתאימה - נקבעה תזכורת במקום");
         } catch (Throwable t) {
-            flash("לא הצלחתי לקבוע: " + t.getMessage());
+            flash("לא הצלחתי לקבוע: " + Files.why(t));
         }
     }
 
@@ -1171,7 +1193,7 @@ public class MainActivity extends Activity implements Core.Screen {
         try {
             startActivity(i);
         } catch (Throwable t) {
-            flash("לא ניתן לחייג: " + t.getMessage());
+            flash("לא ניתן לחייג: " + Files.why(t));
         }
     }
 

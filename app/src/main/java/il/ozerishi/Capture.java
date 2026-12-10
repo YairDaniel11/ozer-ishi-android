@@ -155,7 +155,7 @@ final class Capture {
                             }
                             finish.done(f2, null);
                         } catch (Throwable t2) {
-                            finish.done(null, "לא הצלחתי לשמור את התמונה: " + t2.getMessage());
+                            finish.done(null, "לא הצלחתי לשמור את התמונה: " + Files.why(t2));
                         }
                     }
                 }

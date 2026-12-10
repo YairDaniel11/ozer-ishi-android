@@ -111,7 +111,7 @@ final class Wiki {
                 names.add(title != null && title.length() > 0 ? title : f.getName().replaceAll("\\.zim(aa)?$", ""));
                 Files.log("ZIM: " + f.getAbsolutePath());
             } catch (Throwable t) {
-                Files.log("לא ניתן לפתוח " + f.getName() + ": " + t.getMessage());
+                Files.log("לא ניתן לפתוח " + f.getName() + ": " + t);
             }
         }
     }

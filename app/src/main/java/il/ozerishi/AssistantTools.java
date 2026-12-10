@@ -181,7 +181,7 @@ abstract class AssistantTools extends AssistantPhone {
             }
             Files.writeUtf8(f, text + "\n", false);
         } catch (Throwable e) {
-            return fail("השמירה נכשלה: " + e.getMessage());
+            return fail("השמירה נכשלה: " + Files.why(e));
         }
         Files.log("הכתבה נשמרה: " + f.getAbsolutePath());
         int words = text.split("\\s+").length;
@@ -214,7 +214,7 @@ abstract class AssistantTools extends AssistantPhone {
         try {
             old = Files.readUtf8(last).replaceAll("\\s+$", "");
         } catch (java.io.IOException e) {
-            return fail("לא הצלחתי לפתוח את ההכתבה הקודמת: " + e.getMessage());
+            return fail("לא הצלחתי לפתוח את ההכתבה הקודמת: " + Files.why(e));
         }
         Reply r = listStart(false, null, true);
         dictFile = last;
@@ -243,7 +243,7 @@ abstract class AssistantTools extends AssistantPhone {
                 notes.add((listTitle != null ? listTitle + ": " : "רשימה: ") + android.text.TextUtils.join(", ", items));
             }
         } catch (Throwable e) {
-            return fail("השמירה נכשלה: " + e.getMessage());
+            return fail("השמירה נכשלה: " + Files.why(e));
         }
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < items.size(); i++) sb.append(i + 1).append(". ").append(items.get(i)).append('\n');
@@ -390,7 +390,7 @@ abstract class AssistantTools extends AssistantPhone {
                 return fail("לא מצאתי קובץ גיבוי (" + Backup.file(ctx).getAbsolutePath()
                         + "). אפשר לגבות עכשיו: \"גבה את ההגדרות\", או לבחור קובץ בהגדרות > גיבוי ושחזור.");
             } catch (IllegalArgumentException e) {
-                return fail("קובץ הגיבוי לא תקין: " + e.getMessage());
+                return fail("קובץ הגיבוי לא תקין: " + Files.why(e));
             } catch (Throwable e) {
                 Files.log("קריאת קובץ הגיבוי נכשלה: " + e);
                 return fail("לא הצלחתי לקרוא את קובץ הגיבוי.");

@@ -157,7 +157,11 @@ final class Updater {
             }
             if (code != 200) {
                 c.disconnect();
-                throw new IOException("השרת החזיר " + code);
+                throw new IOException(code == 403 || code == 418 || code == 451
+                        ? "השרת חסם את הבקשה (אולי בגלל סינון הרשת, או יותר מדי בדיקות בזמן קצר). כדאי לנסות מאוחר יותר."
+                        : code == 404 ? "הקובץ לא נמצא בשרת."
+                        : code >= 500 ? "תקלה זמנית בשרת. כדאי לנסות מאוחר יותר."
+                        : "השרת החזיר שגיאה (" + code + ").");
             }
             return c;
         }
@@ -297,7 +301,7 @@ final class Updater {
                 try {
                     found = check();
                 } catch (Throwable t) {
-                    err = t.getMessage() != null ? t.getMessage() : t.toString();
+                    err = Files.why(t);
                     Files.log("בדיקת עדכון: " + t);
                 }
                 final Info i = found;
@@ -307,7 +311,7 @@ final class Updater {
                         d.dialog.dismiss();
                         if (a.isFinishing()) return;
                         if (i == null) {
-                            ui.message("עדכון גרסה", "הבדיקה נכשלה: " + e);
+                            ui.message("עדכון גרסה", "הבדיקה נכשלה.\n" + e);
                         } else if (newer(i.tag, current(a))) {
                             offer(a, ui, i);
                         } else {
@@ -352,7 +356,7 @@ final class Updater {
                         }
                     }, cancel);
                 } catch (Throwable t) {
-                    err = t.getMessage() != null ? t.getMessage() : t.toString();
+                    err = Files.why(t);
                     Files.log("הורדת עדכון: " + t);
                 }
                 final File apk = f;
@@ -362,7 +366,7 @@ final class Updater {
                         busy = false;
                         try { d.dialog.dismiss(); } catch (Throwable ignored) { }
                         if (cancel.get() || a.isFinishing()) return;
-                        if (apk == null) ui.message("העדכון נכשל", "ההורדה נכשלה: " + e + "\nאפשר לנסות שוב מההגדרות > עדכון גרסה.");
+                        if (apk == null) ui.message("העדכון נכשל", "ההורדה נכשלה.\n" + e + "\nאפשר לנסות שוב מההגדרות > עדכון גרסה.");
                         else install(a, ui, apk);
                     }
                 });

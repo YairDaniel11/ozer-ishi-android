@@ -212,6 +212,11 @@ final class Assistant extends AssistantLinks {
         }
         if (t.matches("^(עזרה|מה אפשר( לעשות)?|איך משתמשים)$")) return help();
         // היכרות: "מי אתה", "מה היכולות שלך", "איך אתה יכול לעזור לי"
+        if (t.matches("^((תודה|תודות)( רבה| לך| רבה לך| ענקית)?|יישר כח|יישר כוח|ישר כח|ישר כוח|כל הכבוד|מצוין|יופי)$")) {
+            Reply r = new Reply(t.startsWith("כל הכבוד") || t.equals("מצוין") || t.equals("יופי") ? "שמח לעזור." : "בשמחה.");
+            r.speech = r.text;
+            return r;
+        }
         if (t.matches("^(מי אתה|מה אתה|ספר( לי)? על עצמך|תציג את עצמך|הצג את עצמך|מה שמך|איך קוראים לך"
                 + "|מה (ה)?יכולות שלך|מה היכולות|אילו יכולות יש לך|מה אתה יודע( לעשות)?|מה אתה יכול( לעשות)?"
                 + "|(איך|במה) (אתה )?(יכול|תוכל) לעזור( לי)?|במה תוכל לעזור( לי)?|תעזור לי|מה השימושים שלך)$")) {
@@ -286,6 +291,9 @@ final class Assistant extends AssistantLinks {
         if (near != null) return near;
         // חלק של משפט עם "ואז" שלא הובן: לא מנחשים ערך - המשפט כולו יטופל כרגיל
         if (stepping && commandDepth == 0) return null;
+        // "תפעיל את <שם>" בלי המילה "שיר" - אם יש שיר כזה בטלפון, משמיעים אותו
+        Reply song = playByNameOnly(t);
+        if (song != null) return song;
         // לא זוהתה בקשה: אולי זה שם של ערך
         Reply r = lookup(t, false);
         if (r != null) return r;

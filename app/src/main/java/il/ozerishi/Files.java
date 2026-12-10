@@ -206,6 +206,41 @@ final class Files {
         }
     }
 
+    /**
+     * תיאור שגיאה בעברית למשתמש (ההודעה המקורית, לרוב באנגלית, נשמרת רק ביומן).
+     * הודעה שכבר כתובה בעברית (חריגה שלנו) מוחזרת כמו שהיא.
+     */
+    static String why(Throwable t) {
+        if (t == null) return "תקלה לא צפויה.";
+        log("שגיאה: " + t); // המקור (באנגלית) - ליומן בלבד
+        String m = t.getMessage();
+        if (m != null && m.matches("(?s).*[\\u05D0-\\u05EA].*")) return m;
+        String low = (String.valueOf(m) + " " + t.getClass().getName()).toLowerCase(java.util.Locale.ROOT);
+        if (t instanceof java.net.UnknownHostException)
+            return "אין חיבור לאינטרנט, או שהאתר חסום ברשת.";
+        if (t instanceof java.net.SocketTimeoutException)
+            return "השרת לא ענה בזמן. כדאי לנסות שוב.";
+        if (t instanceof java.net.ConnectException || t instanceof java.net.NoRouteToHostException)
+            return "לא הצלחתי להתחבר לשרת. כדאי לבדוק את החיבור לאינטרנט.";
+        if (t instanceof javax.net.ssl.SSLException)
+            return "החיבור המאובטח לשרת נכשל. אולי התאריך או השעה בטלפון לא נכונים, או שהרשת חוסמת.";
+        if (t instanceof java.io.FileNotFoundException)
+            return "הקובץ לא נמצא.";
+        if (low.contains("enospc") || low.contains("no space"))
+            return "אין מספיק מקום פנוי בטלפון.";
+        if (t instanceof SecurityException || low.contains("eacces") || low.contains("permission denied"))
+            return "אין הרשאה לפעולה הזו.";
+        if (t instanceof OutOfMemoryError)
+            return "אין מספיק זיכרון פנוי.";
+        if (t instanceof android.content.ActivityNotFoundException)
+            return "אין בטלפון אפליקציה שיכולה לעשות את זה.";
+        if (t instanceof org.json.JSONException)
+            return "התשובה שהתקבלה לא תקינה.";
+        if (t instanceof java.io.IOException)
+            return "תקלה בקריאה או בכתיבה (הפרטים נשמרו ביומן התקלות).";
+        return "תקלה לא צפויה (הפרטים נשמרו ביומן התקלות).";
+    }
+
     static synchronized void log(String s) {
         android.util.Log.i("Ozer", s);
         if (logFile == null) return;

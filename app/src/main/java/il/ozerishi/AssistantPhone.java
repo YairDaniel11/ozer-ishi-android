@@ -707,12 +707,8 @@ abstract class AssistantPhone extends AssistantPeople {
         if (android.os.Build.VERSION.SDK_INT >= 23 && !granted(perm)) {
             return needPerm("כדי למצוא שירים בטלפון צריך הרשאה לקבצי השמע.", raw, perm);
         }
-        List<Phone.Song> hits;
-        try {
-            hits = Phone.songs(ctx, q, 6);
-        } catch (Throwable e) {
-            return fail("לא הצלחתי לחפש שירים בטלפון.");
-        }
+        List<Phone.Song> hits = findSongs(q);
+        if (hits == null) return songsBusy();
         if (hits.isEmpty()) {
             Reply r = fail("לא מצאתי בטלפון שיר בשם \"" + q + "\".");
             r.act(Action.Kind.ASK, "פתח את נגן המוזיקה", "תפעיל מוזיקה");
@@ -726,6 +722,60 @@ abstract class AssistantPhone extends AssistantPeople {
         for (int i = 0; i < hits.size() && i < 4; i++) sp.append(i > 0 ? ", " : "").append(hits.get(i).title);
         r.speech = sp + ".";
         return r;
+    }
+
+    /**
+     * חיפוש שירים עם הגבלת זמן: מאגר המדיה של המערכת נחסם לפעמים בזמן סריקה (למשל מיד אחרי שנגן נפתח),
+     * ואז כל הבקשות שאחרי נתקעו עד דקה. null = לא הסתיים בזמן; רשימה ריקה = אין התאמה (או שגיאה).
+     */
+    List<Phone.Song> findSongs(final String q) {
+        final List<List<Phone.Song>> box = new ArrayList<>();
+        final long t0 = System.currentTimeMillis();
+        Thread th = new Thread(new Runnable() {
+            @Override public void run() {
+                List<Phone.Song> r;
+                try {
+                    r = Phone.songs(ctx, q, 6);
+                } catch (Throwable e) {
+                    Files.log("חיפוש שירים נכשל: " + e);
+                    r = new ArrayList<>();
+                }
+                synchronized (box) {
+                    box.add(r);
+                    box.notifyAll();
+                }
+            }
+        }, "song-search");
+        th.start();
+        synchronized (box) {
+            long until = t0 + 8000;
+            while (box.isEmpty()) {
+                long w = until - System.currentTimeMillis();
+                if (w <= 0) break;
+                try { box.wait(w); } catch (InterruptedException e) { break; }
+            }
+            long ms = System.currentTimeMillis() - t0;
+            if (ms > 1500) Files.log("חיפוש שירים: " + ms + "ms" + (box.isEmpty() ? " - לא הסתיים בזמן" : ""));
+            return box.isEmpty() ? null : box.get(0);
+        }
+    }
+
+    Reply songsBusy() {
+        Reply r = fail("רשימת השירים בטלפון מתעדכנת כרגע. כדאי לנסות שוב בעוד רגע.");
+        r.act(Action.Kind.ASK, "פתח את נגן המוזיקה", "תפעיל מוזיקה");
+        return r;
+    }
+
+    /** מוצא אחרון: "תפעיל את X" כשאף כלל לא הבין - רק אם יש שיר מתאים בטלפון (אחרת null). */
+    Reply playByNameOnly(String t) {
+        Matcher m = Pattern.compile("^(תפעיל|הפעל|תפעילי|הפעילי|תשמיע|השמע|תשמיעי|השמיעי|תשים|שים)( לי)?( את)? (.{2,})$").matcher(t);
+        if (!m.find()) return null;
+        String perm = android.os.Build.VERSION.SDK_INT >= 33 ? "android.permission.READ_MEDIA_AUDIO"
+                : android.Manifest.permission.READ_EXTERNAL_STORAGE;
+        if (android.os.Build.VERSION.SDK_INT >= 23 && !granted(perm)) return null;
+        List<Phone.Song> hits = findSongs(m.group(4).trim());
+        if (hits == null || hits.isEmpty()) return null;
+        return music("תפעיל את השיר " + m.group(4).trim(), t);
     }
 
     Reply songReply(Phone.Song s) {
@@ -944,7 +994,7 @@ abstract class AssistantPhone extends AssistantPeople {
             // הצגה
             if (t.matches(".*(רשימת הקניות|רשימת קניות|ברשימה|הרשימה).*")) return showList(null);
         } catch (java.io.IOException e) {
-            Reply r = new Reply("לא הצלחתי לשמור את הרשימה: " + e.getMessage());
+            Reply r = new Reply("לא הצלחתי לשמור את הרשימה: " + Files.why(e));
             r.error = true;
             return r;
         }

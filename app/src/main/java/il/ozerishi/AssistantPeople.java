@@ -453,7 +453,7 @@ abstract class AssistantPeople extends AssistantBase {
             r.speech = "רשמתי: " + text;
             return r;
         } catch (java.io.IOException e) {
-            Reply r = new Reply("לא הצלחתי לשמור את הפתק: " + e.getMessage());
+            Reply r = new Reply("לא הצלחתי לשמור את הפתק: " + Files.why(e));
             r.error = true;
             return r;
         }
@@ -501,7 +501,7 @@ abstract class AssistantPeople extends AssistantBase {
             r.speech = "בסדר, אזכיר לך " + it.when(now) + ": " + it.text;
             return r;
         } catch (java.io.IOException e) {
-            Reply r = new Reply("לא הצלחתי לשמור את התזכורת: " + e.getMessage());
+            Reply r = new Reply("לא הצלחתי לשמור את התזכורת: " + Files.why(e));
             r.error = true;
             return r;
         }
@@ -584,7 +584,7 @@ abstract class AssistantPeople extends AssistantBase {
             r.speech = "בסדר, אזכיר לך " + it.when(now) + ", " + z.describe() + ": " + it.text;
             return r;
         } catch (java.io.IOException e) {
-            return fail("לא הצלחתי לשמור את התזכורת: " + e.getMessage());
+            return fail("לא הצלחתי לשמור את התזכורת: " + Files.why(e));
         }
     }
 
@@ -647,7 +647,7 @@ abstract class AssistantPeople extends AssistantBase {
             r.speech = "בסדר, אזכיר לך " + Reminders.ruleText(rule) + ": " + it.text;
             return r;
         } catch (java.io.IOException e) {
-            return fail("לא הצלחתי לשמור את התזכורת: " + e.getMessage());
+            return fail("לא הצלחתי לשמור את התזכורת: " + Files.why(e));
         }
     }
 

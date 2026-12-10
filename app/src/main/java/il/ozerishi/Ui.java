@@ -420,17 +420,32 @@ final class Ui {
                 if (onNo != null) onNo.run();
             }
         });
-        LinearLayout buttons = row();
-        buttons.setGravity(Gravity.END);
-        buttons.setPadding(dp(16), dp(4), dp(16), dp(4));
-        LinearLayout.LayoutParams gap = lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        gap.setMargins(0, 0, dp(8), 0);
-        buttons.addView(ok, gap);
-        buttons.addView(later);
-        inner.addView(buttons);
+        inner.addView(pair(later, ok));
         d.show();
         ok.requestFocus();
         return d;
+    }
+
+    /**
+     * שורת כפתורים של חלון אישור - כלל קבוע בכל המסכים: הכפתורים מתחלקים שווה על כל הרוחב,
+     * הביטול מימין (ראשון) והאישור/השמירה משמאל (אחרון). סדר הפרמטרים = מימין לשמאל.
+     */
+    LinearLayout pair(View... rightToLeft) {
+        LinearLayout bar = row();
+        if (Build.VERSION.SDK_INT >= 17) bar.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        bar.setPadding(dp(16), dp(4), dp(16), dp(4));
+        for (int i = rightToLeft.length - 1; i >= 0; i--) { // ב-LTR מוסיפים משמאל לימין
+            View b = rightToLeft[i];
+            if (b instanceof TextView) {
+                ((TextView) b).setGravity(Gravity.CENTER);
+                ((TextView) b).setSingleLine(false);
+                ((TextView) b).setMaxLines(2);
+            }
+            LinearLayout.LayoutParams p = lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            p.setMargins(i == rightToLeft.length - 1 ? 0 : dp(4), 0, i == 0 ? 0 : dp(4), 0);
+            bar.addView(b, p);
+        }
+        return bar;
     }
 
     static final class Progress {
@@ -460,7 +475,7 @@ final class Ui {
             });
             FrameLayout wrap = new FrameLayout(ctx);
             wrap.setPadding(dp(16), dp(4), dp(16), dp(4));
-            wrap.addView(stop, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END));
+            wrap.addView(stop, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.START)); // ביטול - מימין
             inner.addView(wrap);
         }
         p.dialog.show();
@@ -496,9 +511,10 @@ final class Ui {
                 cb.onText(e.getText().toString().trim());
             }
         });
-        LinearLayout buttons = row();
-        buttons.setGravity(Gravity.END);
-        buttons.setPadding(dp(16), dp(4), dp(16), dp(4));
+        TextView cancel = tonal("ביטול");
+        cancel.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { d.dismiss(); }
+        });
         if (altLabel != null) {
             TextView other = tonal(altLabel);
             other.setOnClickListener(new View.OnClickListener() {
@@ -507,14 +523,10 @@ final class Ui {
                     alt.run();
                 }
             });
-            LinearLayout.LayoutParams gap = lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            gap.setMargins(0, 0, dp(8), 0);
-            buttons.addView(ok, gap);
-            buttons.addView(other);
+            inner.addView(pair(cancel, other, ok));
         } else {
-            buttons.addView(ok);
+            inner.addView(pair(cancel, ok));
         }
-        inner.addView(buttons);
         d.show();
         e.requestFocus();
         return d;

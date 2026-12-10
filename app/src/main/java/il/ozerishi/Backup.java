@@ -245,7 +245,7 @@ final class Backup {
         try {
             root = new Json(text).document();
         } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException("זה לא קובץ גיבוי תקין (" + e.getMessage() + ").");
+            throw new IllegalArgumentException("זה לא קובץ גיבוי תקין (" + Files.why(e) + ").");
         }
         if (!(root instanceof Map)) throw new IllegalArgumentException("זה לא קובץ גיבוי של העוזר.");
         Map<?, ?> m = (Map<?, ?>) root;

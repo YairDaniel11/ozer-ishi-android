@@ -135,7 +135,7 @@ final class Recognizer {
         try {
             tokens = Tokens.load(new File(dir, "tokens.txt"));
         } catch (Throwable t) {
-            listener.onError("קובץ המילים של מודל ההכתבה פגום: " + t.getMessage());
+            listener.onError("קובץ המילים של מודל ההכתבה פגום: " + Files.why(t));
             return false;
         }
         long t0 = System.currentTimeMillis();

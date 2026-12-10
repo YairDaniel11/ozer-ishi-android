@@ -150,6 +150,20 @@ abstract class AssistantBase {
         t = t.replaceAll("(?i)(אס\\.? ?אם\\.? ?אס|אסאמאס|אס אמ אס|אסמס|s\\.?m\\.?s)", "סמס");
         t = t.replaceAll("[?!,.:;]+(\\s|$)", " ");
         t = t.replaceAll("\\s+", " ").trim();
+        return heardFixes(t);
+    }
+
+    /**
+     * טעויות שמיעה קבועות של מודל ההכתבה בתחילת בקשה (מהיומנים מהמכשיר). רק בהקשר ברור,
+     * כדי לא לשנות בקשות אמיתיות ("מה המרחק לירושלים" לא נוגעים).
+     */
+    static String heardFixes(String t) {
+        t = t.replaceAll("^(מרחק|מיחק|מחאג|מחאק|מחח|מחאח)(?= (את |כל |ה?טיימר|ה?שעון|ה?פתק|ה?תזכורת))", "מחק");
+        t = t.replaceAll("^אוסף(?= (ל|את |עוד ))", "הוסף");
+        t = t.replaceAll("^(שם|רשם|רשמ) (?=פתק)", "רשום ");
+        t = t.replaceAll("(^| )מורר(?= |$)", "$1מעורר");
+        t = t.replaceAll("(^| )פעמי(?= (ראשון|שני|שלישי|רביעי|חמישי|שישי|חול))", "$1בימי");
+        if (t.equals("עזרא")) t = "עזרה";
         return t;
     }
 
@@ -287,7 +301,7 @@ abstract class AssistantBase {
                     Files.log("SMS נשלח ל" + pendingSmsName);
                     return new Reply("ההודעה נשלחה ל" + pendingSmsName + ".");
                 } catch (Throwable e) {
-                    Reply r = new Reply("השליחה נכשלה: " + e.getMessage());
+                    Reply r = new Reply("השליחה נכשלה: " + Files.why(e));
                     r.error = true;
                     return r;
                 }

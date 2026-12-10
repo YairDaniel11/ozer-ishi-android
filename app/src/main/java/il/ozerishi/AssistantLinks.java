@@ -99,7 +99,7 @@ abstract class AssistantLinks extends AssistantCommands {
             boolean delete = m.group(1).contains("מחק") || m.group(1).equals("מרחק");
             return cancelAlarm(m.group(6), delete);
         }
-        if (t.matches("^(בטל|תבטל|בטלי|עצור|תעצור|עצרי|הפסק|תפסיק|כבה|תכבה)( את)? (כל )?(ה)?(טיימר|טיימרים)$")) return cancelTimer();
+        if (t.matches("^(בטל|תבטל|בטלי|עצור|תעצור|עצרי|הפסק|תפסיק|כבה|תכבה|מחק|תמחק|מחקי|הסר|תסיר)( את)? (כל )?(ה)?(טיימר|טיימרים)$")) return cancelTimer();
         if (t.matches("^(כמה|כמה זמן|מה) (נשאר|נותר|עוד נשאר)( ב| ל| עד ה| עד סוף ה)?(ה)?טיימר$|^(מה )?מצב (ה)?טיימר$|^(מה|מתי) (ה)?טיימר (נגמר|ייגמר|מסתיים)$")) {
             return timerLeft();
         }
@@ -257,8 +257,9 @@ abstract class AssistantLinks extends AssistantCommands {
         if (!ClockLink.available(ctx)) return noClock("לדלג על שעון מעורר");
         Link.Result res = ClockLink.list(ctx);
         if (!res.ok) return linkFail(res, Link.CLOCK);
+        // אחרי חצות ולפני 4 בבוקר, "מחר" בפי המשתמש הוא הבוקר הקרוב - כלומר היום בתאריך
         Calendar tomorrow = Calendar.getInstance();
-        tomorrow.add(Calendar.DAY_OF_MONTH, 1);
+        if (tomorrow.get(Calendar.HOUR_OF_DAY) >= 4) tomorrow.add(Calendar.DAY_OF_MONTH, 1);
         long day = HebDate.rdOf(tomorrow);
         List<String> done = new ArrayList<>();
         for (JSONObject o : res.list()) {
@@ -297,7 +298,13 @@ abstract class AssistantLinks extends AssistantCommands {
         }
         r.actions.remove(a);
         long next = res.num("next_at");
-        if (next > 0) r.text = r.text + "\nיצלצל " + whenText(next) + ".";
+        if (next > 0) {
+            boolean once = parts.length < 3 || parts[2].trim().length() == 0;
+            java.util.regex.Matcher hm = Pattern.compile("ב-\\d\\d?:\\d\\d").matcher(r.text);
+            // פעם אחת: "שעון מעורר: היום ב-06:30" (בלי לחזור על השעה); חוזר: מוסיפים מתי הצלצול הקרוב
+            if (once && hm.find()) r.text = r.text.substring(0, hm.start()) + whenText(next) + r.text.substring(hm.end());
+            else r.text = r.text + "\nהצלצול הקרוב: " + whenText(next) + ".";
+        }
         return openButton(r, Link.CLOCK, "פתח את השעון");
     }
 
@@ -378,24 +385,42 @@ abstract class AssistantLinks extends AssistantCommands {
 
     Reply timerLeft() {
         long now = System.currentTimeMillis();
-        List<Long> ends = new ArrayList<>();
+        List<long[]> all = new ArrayList<>(); // {סוף או זמן שנותר, 1 = מושהה}
         if (ClockLink.available(ctx)) {
             Link.Result res = ClockLink.timerList(ctx);
             if (res.ok) for (JSONObject o : res.list()) {
-                if ("fired".equals(o.optString("state"))) continue;
+                String state = o.optString("state");
+                if ("fired".equals(state)) continue;
+                long left = o.optLong("left", 0) * 1000L;
+                if ("paused".equals(state)) {
+                    if (left > 0) all.add(new long[]{left, 1});
+                    continue;
+                }
                 long end = o.optLong("end_at", 0);
-                if (end <= 0 && o.optLong("left", 0) > 0) end = now + o.optLong("left") * 1000L; // מושהה
-                if (end > now) ends.add(end);
+                if (end <= 0 && left > 0) end = now + left;
+                if (end > now) all.add(new long[]{end, 0});
             }
         }
-        for (Reminders.Item i : internalTimers()) ends.add(i.at);
-        if (ends.isEmpty()) return new Reply("אין טיימר פעיל.");
-        Collections.sort(ends);
+        for (Reminders.Item i : internalTimers()) all.add(new long[]{i.at, 0});
+        if (all.isEmpty()) return new Reply("אין טיימר פעיל.");
+        Collections.sort(all, new java.util.Comparator<long[]>() { // הרצים קודם, לפי הסיום
+            @Override public int compare(long[] a, long[] b) {
+                if (a[1] != b[1]) return a[1] < b[1] ? -1 : 1;
+                long x = a[1] == 1 ? a[0] : a[0] - now, y = b[1] == 1 ? b[0] : b[0] - now;
+                return x < y ? -1 : x > y ? 1 : 0;
+            }
+        });
         StringBuilder sb = new StringBuilder();
-        for (long e : ends) sb.append(sb.length() > 0 ? "\n" : "").append("נשארו ").append(leftText(e - now)).append(" (עד ").append(hm(e)).append(")");
+        for (long[] e : all) {
+            sb.append(sb.length() > 0 ? "\n" : "");
+            if (e[1] == 1) sb.append("מושהה - נשארו ").append(leftText(e[0]));
+            else sb.append("נשארו ").append(leftText(e[0] - now)).append(" (עד ").append(hm(e[0])).append(")");
+        }
         Reply r = new Reply(sb.toString());
-        r.title = ends.size() == 1 ? "טיימר" : ends.size() + " טיימרים";
-        r.speech = "נשארו " + leftText(ends.get(0) - now) + (ends.size() > 1 ? ", ועוד " + (ends.size() - 1) + " טיימרים" : "");
+        r.title = all.size() == 1 ? "טיימר" : all.size() + " טיימרים";
+        long[] f = all.get(0);
+        r.speech = (f[1] == 1 ? "הטיימר מושהה, נשארו " + leftText(f[0]) : "נשארו " + leftText(f[0] - now))
+                + (all.size() > 1 ? ", ועוד " + (all.size() - 1) + (all.size() == 2 ? " טיימר" : " טיימרים") : "");
         return r.act(Action.Kind.ASK, "בטל טיימר", "בטל טיימר");
     }
 
@@ -520,7 +545,7 @@ abstract class AssistantLinks extends AssistantCommands {
             r.speech = "הוספתי לפתק האחרון: " + text;
             return r;
         } catch (java.io.IOException e) {
-            return fail("לא הצלחתי לשמור: " + e.getMessage());
+            return fail("לא הצלחתי לשמור: " + Files.why(e));
         }
     }
 
@@ -539,7 +564,7 @@ abstract class AssistantLinks extends AssistantCommands {
                 try {
                     return notes.remove(n.note) ? new Reply("הפתק נמחק (עותק נשמר בקובץ notes.deleted.txt).") : fail("לא מצאתי את הפתק.");
                 } catch (java.io.IOException e) {
-                    return fail("המחיקה נכשלה: " + e.getMessage());
+                    return fail("המחיקה נכשלה: " + Files.why(e));
                 }
             }
         };
@@ -664,7 +689,7 @@ abstract class AssistantLinks extends AssistantCommands {
             r.speech = "בסדר, אזכיר לך כל שנה ב" + date + ": " + what;
             return r;
         } catch (java.io.IOException e) {
-            return fail("לא הצלחתי לשמור את התזכורת: " + e.getMessage());
+            return fail("לא הצלחתי לשמור את התזכורת: " + Files.why(e));
         }
     }
 
