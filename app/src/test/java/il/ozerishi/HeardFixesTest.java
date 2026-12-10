@@ -24,6 +24,20 @@ public class HeardFixesTest {
         assertEquals("עזרה", n("עזרא"));
     }
 
+    @Test public void alarmPhrasings() {
+        assertEquals("תעיר אותי עוד עשר דקות", n("תעשה לי שעון מעורר עוד עשר דקות"));
+        assertEquals("תעיר אותי לשש", n("תקבע לי שעון לשש"));
+        assertEquals("תעיר אותי בשש וחצי", n("קבע שעון מעורר בשש וחצי"));
+        assertEquals("שעון מעורר לשש", n("שעון מעורר לשש"));
+    }
+
+    @Test public void spelledName() {
+        assertEquals("אדז", AssistantBase.spelled("אלף ד' ז'"));
+        assertEquals("אבג", AssistantBase.spelled("א ב ג"));
+        assertEquals("משה כהן", AssistantBase.spelled("משה כהן"));
+        assertEquals("אבא", AssistantBase.spelled("אבא"));
+    }
+
     @Test public void realRequestsUntouched() {
         assertEquals("מה המרחק לירושלים", n("מה המרחק לירושלים"));
         assertEquals("מרחק לירושלים", n("מרחק לירושלים"));

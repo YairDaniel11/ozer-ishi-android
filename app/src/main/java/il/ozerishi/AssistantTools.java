@@ -76,7 +76,8 @@ abstract class AssistantTools extends AssistantPhone {
     Reply listStep(String raw, String t) {
         List<String> items = listItems;
         if (dictMode) return dictStep(raw, t);
-        if (t.matches("^(סיים|סיימתי|תסיים|סיום|זהו|זה הכל|זה הכול|שמור|תשמור|שמור את הרשימה|סוף|סוף רשימה|סיים רשימה)$")) {
+        if (t.matches("^(סיים|סיימתי|תסיים|סיום|זהו|זה הכל|זה הכול|שמור|תשמור|שמור את הרשימה|סוף|סוף רשימה|סיים רשימה"
+                + "|נסיים|נסיים את הרשימה|לסיים|סיימנו|סיים את הרשימה|תסיים את הרשימה)$")) {
             return listFinish();
         }
         if (t.matches("^(בטל רשימה|בטל את הרשימה|תבטל את הרשימה|מחק את הרשימה|בטל הכל|בטל הכול|צא בלי לשמור)$")) {

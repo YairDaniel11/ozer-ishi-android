@@ -30,6 +30,12 @@ final class Assistant extends AssistantLinks {
     boolean offerListen;
     /** מטפלים עכשיו בחלק של משפט עם "ואז": בקשה לא מובנת מחזירה null במקום ניחוש. */
     boolean stepping;
+    /** אחרי "פתק חדש" (בלי תוכן): המשפט הבא, עד דקה, הוא תוכן הפתק. 0 = לא מחכים. */
+    long noteAskAt;
+
+    boolean noteAsking() {
+        return noteAskAt > 0 && System.currentTimeMillis() - noteAskAt <= 60000;
+    }
 
     boolean offering() {
         return offered != null && !offered.isEmpty() && System.currentTimeMillis() - offeredAt <= OFFER_MS;
@@ -37,7 +43,7 @@ final class Assistant extends AssistantLinks {
 
     @Override
     boolean wantsListen() {
-        return super.wantsListen() || offerListen && offering();
+        return super.wantsListen() || offerListen && offering() || noteAsking();
     }
 
     /** "הראשון" / "השני" / "האחרון" / "כן" / "ביטול" אחרי תשובה עם הצעות. null = זו לא תשובה לבחירה. */
@@ -129,6 +135,23 @@ final class Assistant extends AssistantLinks {
 
 
     /** הנקודה המרכזית: טקסט מהמשתמש -> תשובה. רץ בתהליכון רקע (ויקיפדיה ואנשי קשר יכולים לקחת זמן). */
+    /** "תתקשר עוד פעם": האדם האחרון בשיחה, או השיחה היוצאת האחרונה ביומן השיחות. */
+    Reply redial() {
+        if (lastPerson != null && !lastPerson.numbers.isEmpty()) return askCall(lastPerson.name, lastPerson.numbers.get(0));
+        if (!granted(android.Manifest.permission.READ_CALL_LOG)) {
+            return needPerm("כדי לחייג שוב למספר האחרון צריך הרשאה ליומן השיחות.", "תתקשר עוד פעם", android.Manifest.permission.READ_CALL_LOG);
+        }
+        String num = null;
+        try {
+            num = android.provider.CallLog.Calls.getLastOutgoingCall(ctx);
+        } catch (Throwable e) {
+            Files.log("חיוג חוזר: " + e);
+        }
+        if (num == null || num.trim().length() == 0) return fail("לא מצאתי שיחה יוצאת קודמת.");
+        String name = Phone.contactName(ctx, num);
+        return askCall(name != null ? name : num, num);
+    }
+
     Reply handle(String raw) {
         String t = normalize(raw);
         // "חזור על זה" - לפני בדיקת האישורים, כדי לא לבטל שאלה שמחכה לתשובה
@@ -189,6 +212,27 @@ final class Assistant extends AssistantLinks {
         // תשובה בקול לרשימת הצעות מהתשובה הקודמת ("הראשון", "השני", "כן", "ביטול")
         Reply picked = pickOffered(t);
         if (picked != null) return picked;
+        if (noteAsking()) {
+            noteAskAt = 0;
+            if (t.matches("^(ביטול|בטל|תבטל|לא|עזוב|תעזוב|לא משנה|אין צורך)$")) return new Reply("בסדר, לא רשמתי פתק.");
+            return addNote(t);
+        }
+        noteAskAt = 0;
+        // מיד אחרי הצגת רשימת הקניות: "מים, חלב, גבינה" - פריטים להוספה
+        if (lastReply != null && lastReply.title != null && lastReply.title.startsWith("רשימת קניות")
+                && System.currentTimeMillis() - offeredAt < 2 * 60 * 1000L && raw.contains(",")) {
+            List<String> items = ShoppingList.split(raw.replaceAll("[.!?]+", " ").trim());
+            boolean shortItems = items.size() >= 2;
+            for (String it : items) if (it.trim().split("\\s+").length > 3) shortItems = false;
+            if (shortItems) {
+                try {
+                    shop.add(items);
+                    return showList("נוסף לרשימת הקניות");
+                } catch (java.io.IOException e) {
+                    return fail("לא הצלחתי לשמור את הרשימה: " + Files.why(e));
+                }
+            }
+        }
 
         Matcher m;
         // חירום - לפני הכול (גם לפני "עזרה")
@@ -246,11 +290,14 @@ final class Assistant extends AssistantLinks {
             int days = t.contains("מחר") ? -1 : t.contains("שבוע") ? 7 : 0;
             return agenda(days);
         }
+        if (t.matches("^(תתקשר|התקשר|חייג|תחייג)( אליו| אליה)? (שוב|עוד פעם|פעם נוספת|בשנית)$|^(חיוג חוזר|חייג שוב)$")) {
+            return redial();
+        }
         if (t.matches("^(תתקשר|התקשר|חייג) אליו$") && lastPerson != null && !lastPerson.numbers.isEmpty()) {
             return askCall(lastPerson.name, lastPerson.numbers.get(0));
         }
         if ((m = Pattern.compile("^(תתקשר|התקשר|חייג|תחייג|צלצל|תצלצל|תתקשרי|התקשרי)( אל| ל| ל-|)\\s*(.+)$").matcher(t)).find()) {
-            return call(stripL(m.group(3)));
+            return call(spelled(stripL(m.group(3))));
         }
         if ((m = Pattern.compile("^(מה )?(ה)?(מספר|טלפון|מספר הטלפון|הטלפון|המספר)( של| ל)\\s*(.+)$").matcher(t)).find()) {
             return number(m.group(5));
@@ -258,6 +305,19 @@ final class Assistant extends AssistantLinks {
 
         if ((m = Pattern.compile("^(תזכיר לי|הזכר לי|תזכורת|תזכירי לי|תעשה לי תזכורת|קבע תזכורת)\\s*(.*)$").matcher(t)).find()) {
             return remind(m.group(2));
+        }
+        // "מחק תזכורת" בלי לומר איזו: אחת - נמחקת; כמה - בוחרים מרשימה
+        if (t.matches("^(מחק|בטל|תמחק|תבטל|הסר|תסיר|מחקי|בטלי)( את)? (ה)?תזכורת$")) {
+            List<Reminders.Item> all = Reminders.all(ctx);
+            if (all.isEmpty()) return new Reply("אין תזכורות פתוחות.");
+            if (all.size() == 1) return deleteReminder("1");
+            java.util.Calendar now = java.util.Calendar.getInstance();
+            Reply r = new Reply("איזו תזכורת למחוק?");
+            for (int i = 0; i < all.size(); i++) {
+                Reminders.Item it = all.get(i);
+                r.choices.add(new Action(Action.Kind.ASK, it.text + " - " + it.when(now), "מחק תזכורת " + (i + 1)));
+            }
+            return r;
         }
         // "מרחק" - כך המזהה שומע לפעמים "מחק"
         if ((m = Pattern.compile("^(מחק|מרחק|בטל|תמחק|תבטל|הסר|תסיר|מחקי|בטלי)( את)? (ה)?תזכורת( מספר)?\\s+(.+)$").matcher(t)).find()) {
@@ -272,6 +332,14 @@ final class Assistant extends AssistantLinks {
             return new Reply("למחוק את כל התזכורות?").act(Action.Kind.CONFIRM, "כן, למחוק", null).act(Action.Kind.CANCEL, "לא", null);
         }
 
+        if (t.matches("^(תעשה |תיצור |צור |תפתח |פתח |תכתוב |כתוב |תרשום |רשום )?(לי )?(פתק|פתק חדש|פתק בבקשה)( חדש)?$")) {
+            noteAskAt = System.currentTimeMillis();
+            Reply r = new Reply("מה לרשום בפתק?");
+            r.title = "פתק חדש";
+            r.speech = "מה לרשום?";
+            r.act(Action.Kind.ASK, "הכתבה ארוכה", "הכתבה");
+            return r;
+        }
         if ((m = Pattern.compile("^(רשום|תרשום|תרשמי|רשמי|פתק|תכתוב|כתוב|שמור פתק|תשמור|רשום פתק|פתק חדש)( ש| לי| פתק|:)?\\s*(.+)$").matcher(t)).find()
                 && !m.group(3).matches("^(ים|ים שלי)$")) {
             return addNote(m.group(3));

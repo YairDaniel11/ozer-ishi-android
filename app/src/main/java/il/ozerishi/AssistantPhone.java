@@ -946,8 +946,10 @@ abstract class AssistantPhone extends AssistantPeople {
             if (t.matches("^(תיצור|צור|תכין|הכן|תעשה|עשה|תפתח|פתח|תתחיל|התחל)( לי)? " + LIST + "( חדשה)?$")) {
                 List<String> old = shop.items();
                 if (!old.isEmpty() && !t.endsWith("חדשה")) {
-                    Reply r = new Reply("כבר יש רשימת קניות עם " + old.size() + " פריטים.");
-                    r.act(Action.Kind.ASK, "הצג", "הצג את רשימת הקניות").act(Action.Kind.ASK, "רשימה חדשה", "צור רשימת קניות חדשה");
+                    Reply r = new Reply("כבר יש רשימת קניות עם " + old.size() + " פריטים.\n"
+                            + "אפשר להציג אותה, להתחיל רשימת קניות חדשה, או רשימה רגילה שבה כל משפט הוא שורה (\"רשימה חדשה\").");
+                    r.act(Action.Kind.ASK, "הצג", "הצג את רשימת הקניות").act(Action.Kind.ASK, "רשימת קניות חדשה", "צור רשימת קניות חדשה")
+                            .act(Action.Kind.ASK, "רשימה רגילה", "רשימה חדשה");
                     return r;
                 }
                 shop.replace(new ArrayList<String>());
@@ -1068,6 +1070,17 @@ abstract class AssistantPhone extends AssistantPeople {
                     + Zmanim.hm(z[mga]) + ", ולפי הגר\"א ב" + Zmanim.hm(z[idx]) + ".";
         } else {
             r.speech = Zmanim.NAMES[idx].replaceAll("\\(.*\\)", "") + " " + when + " ב" + Zmanim.hm(z[idx]);
+            // היום: כמה זמן עבר / נשאר ("לפני כמה זמן הייתה השקיעה")
+            if (!tomorrow) {
+                Calendar now = Calendar.getInstance();
+                int diff = z[idx] - (now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE));
+                if (diff != 0 && Math.abs(diff) <= 12 * 60) {
+                    String rel = AssistantLinks.leftText(Math.abs(diff) * 60000L);
+                    rel = diff > 0 ? "בעוד " + rel : "לפני " + rel;
+                    r.text = r.text + " (" + rel + ")";
+                    r.speech = r.speech + ", " + rel;
+                }
+            }
         }
         r.act(Action.Kind.ASK, "כל זמני " + (tomorrow ? "מחר" : "היום"), tomorrow ? "זמני מחר" : "זמני היום");
         return r;
