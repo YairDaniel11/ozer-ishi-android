@@ -563,10 +563,34 @@ abstract class AssistantPhone extends AssistantPeople {
                 .putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME, begin + 60 * 60 * 1000L)
                 .putExtra(android.provider.CalendarContract.Events.TITLE, title);
         Calendar c = w.at;
+        // "עוד יומיים" בלי שעה: HebNum משאיר את השעה של עכשיו - אז זה אירוע של כל היום
+        boolean hasTime = c.get(Calendar.HOUR_OF_DAY) != now.get(Calendar.HOUR_OF_DAY) || c.get(Calendar.MINUTE) != now.get(Calendar.MINUTE)
+                || rest.matches(".*(עכשיו|בשעה|\\d:\\d).*");
         String hm = new SimpleDateFormat("HH:mm", Locale.ROOT).format(c.getTime());
-        Reply r = new Reply(title + "\n" + dayName(c) + ", " + gregText(c) + " ב-" + hm + "\n\nנפתח לוח השנה עם האירוע - נשאר רק לשמור.");
+        String when = dayName(c) + ", " + gregText(c) + (hasTime ? " ב-" + hm : "");
+        // הלוח (il.ozerishi.luach) - ב-Qin אין אפליקציית יומן שמקבלת ACTION_INSERT (יומן 11.12.2026)
+        if (LuachLink.available(ctx)) {
+            String iso = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(c.getTime());
+            Link.Result res = LuachLink.addOnce(ctx, title, iso, hasTime ? c.get(Calendar.HOUR_OF_DAY) + ":" + String.format(Locale.ROOT, "%02d", c.get(Calendar.MINUTE)) : null);
+            if (res.ok) {
+                Reply r = new Reply(title + "\n" + when);
+                r.title = "נשמר בלוח";
+                r.speech = "שמרתי בלוח: " + title + ", " + dayName(c) + (hasTime ? " ב" + hm : "");
+                android.content.Intent open = LuachLink.openAt(ctx, iso);
+                if (open != null) r.act(Action.Kind.INTENT, "פתח את הלוח", uri(open));
+                return r;
+            }
+            if (!res.unsupported()) return fail(res.message(Link.LUACH));
+        }
+        if (!hasTime) {
+            i.putExtra(android.provider.CalendarContract.EXTRA_EVENT_ALL_DAY, true);
+        }
+        if (ctx.getPackageManager().resolveActivity(i, 0) == null) {
+            return fail("אין בטלפון אפליקציית יומן שאפשר להוסיף אליה אירוע. אפשר להתקין את \"לוח\" מ\"אפליקציות נלוות\" בהגדרות, והאירוע יישמר בו.");
+        }
+        Reply r = new Reply(title + "\n" + when + "\n\nנפתח לוח השנה עם האירוע - נשאר רק לשמור.");
         r.title = "אירוע חדש ביומן";
-        r.speech = "פותח את לוח השנה: " + title + ", " + dayName(c) + " ב" + hm;
+        r.speech = "פותח את לוח השנה: " + title + ", " + dayName(c) + (hasTime ? " ב" + hm : "");
         r.act(Action.Kind.INTENT, null, uri(i));
         return r;
     }
@@ -594,11 +618,11 @@ abstract class AssistantPhone extends AssistantPeople {
 
     // ----- מוזיקה (קבצי שמע בטלפון) -----
 
-    static final Pattern PLAY_SONG = Pattern.compile("^(תפעיל|הפעל|תפעילי|הפעילי|תנגן|נגן|תנגני|נגני|תשמיע|השמע|תשמיעי|השמיעי|תשים|שים|תשימי|שימי)"
+    static final Pattern PLAY_SONG = Pattern.compile("^(תפעיל|הפעל|תפעילי|הפעילי|תנגן|נגן|תנגני|נגני|תשמיע|השמע|תשמיעי|השמיעי|תשים|שים|תשימי|שימי|תדליק|הדלק|תדליקי)"
             + "( לי)?( את)?\\s*(ה)?(שיר|שירים|מוזיקה|מוסיקה|מנגינה|ניגון|אלבום|זמר)( של| בשם)?\\s*(.*)$");
     static final Pattern PLAY_BARE = Pattern.compile("^(תנגן|נגן|תנגני|נגני)( לי)?( את)?\\s+(.+)$");
 
-    private static final String PLAY_VERB = "^(תפעיל|הפעל|תפעילי|הפעילי|תנגן|נגן|תנגני|נגני|תשמיע|השמע|תשמיעי|השמיעי|תשים|שים|תשימי|שימי)( לי)?( את)?\\s*";
+    private static final String PLAY_VERB = "^(תפעיל|הפעל|תפעילי|הפעילי|תנגן|נגן|תנגני|נגני|תשמיע|השמע|תשמיעי|השמיעי|תשים|שים|תשימי|שימי|תדליק|הדלק|תדליקי)( לי)?( את)?\\s*";
     static final Pattern PLAY_ALL = Pattern.compile(PLAY_VERB + "(כל )?(ה)?(שירים|מוזיקה|מוסיקה)( שיש)?( בטלפון)?$");
     static final Pattern PLAY_ARTIST = Pattern.compile(PLAY_VERB + "(כל )?(ה)?(שירים (של|מאת)|זמר|אמן|הזמר|האמן)\\s+(.+)$");
     static final Pattern PLAY_FOLDER = Pattern.compile(PLAY_VERB + "(כל )?(ה)?(שירים )?(ב|מ|מה|שב)?(תיקייה|תיקיה|תיקיית|תקייה|תקיה|אלבום|האלבום|התיקייה|התיקיה)( של| בשם)?\\s+(.+)$");
@@ -768,14 +792,26 @@ abstract class AssistantPhone extends AssistantPeople {
 
     /** מוצא אחרון: "תפעיל את X" כשאף כלל לא הבין - רק אם יש שיר מתאים בטלפון (אחרת null). */
     Reply playByNameOnly(String t) {
-        Matcher m = Pattern.compile("^(תפעיל|הפעל|תפעילי|הפעילי|תשמיע|השמע|תשמיעי|השמיעי|תשים|שים)( לי)?( את)? (.{2,})$").matcher(t);
-        if (!m.find()) return null;
+        Matcher m = Pattern.compile("^(תפעיל|הפעל|תפעילי|הפעילי|תשמיע|השמע|תשמיעי|השמיעי|תשים|שים|תדליק|הדלק|תדליקי)( לי)?( את)? (.{2,})$").matcher(t);
+        String q;
+        boolean bare = false;
+        if (m.find()) {
+            q = m.group(4).trim();
+        } else {
+            // "איתי לוי מתגעגע", "ששון שאולוב סוכנת כפולה תפעיל" - בלי פועל, או עם הפועל בסוף:
+            // רק אם יש שיר שכל המילים מתאימות לו (שם האמן ושם השיר)
+            q = t.replaceFirst("\\s+(תפעיל|תפעילי|תשמיע|תנגן|תדליק)( לי)?( את זה| אותו)?$", "").trim();
+            int n = q.split("\\s+").length;
+            if (n < 2 || n > 8) return null;
+            bare = true;
+        }
         String perm = android.os.Build.VERSION.SDK_INT >= 33 ? "android.permission.READ_MEDIA_AUDIO"
                 : android.Manifest.permission.READ_EXTERNAL_STORAGE;
         if (android.os.Build.VERSION.SDK_INT >= 23 && !granted(perm)) return null;
-        List<Phone.Song> hits = findSongs(m.group(4).trim());
+        List<Phone.Song> hits = findSongs(q);
         if (hits == null || hits.isEmpty()) return null;
-        return music("תפעיל את השיר " + m.group(4).trim(), t);
+        if (bare && hits.get(0).score < 2 * Commands.tokens(q).size()) return null;
+        return music("תפעיל את השיר " + q, t);
     }
 
     Reply songReply(Phone.Song s) {

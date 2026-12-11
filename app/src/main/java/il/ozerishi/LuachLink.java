@@ -34,4 +34,29 @@ final class LuachLink {
     }
 
     static Link.Result delete(Context c, long id) { return call(c, "delete", "id", id); }
+
+    /** אירוע חד-פעמי. date = "yyyy-MM-dd", time = "H:mm" או null (כל היום). מחזיר id, next (yyyy-MM-dd). */
+    static Link.Result addOnce(Context c, String title, String date, String time) {
+        return call(c, "add", "title", title, "kind", "general", "type", "once", "date", date, "time", time, "source", "ozer");
+    }
+
+    /**
+     * פתיחת הלוח ביום מסוים: ה-MainActivity של הלוח מקבל extra "rd" (מספר יום, RD: 1.1.0001 = 1)
+     * גם בפתיחה וגם ב-onNewIntent. iso = "yyyy-MM-dd"; לא תקין - פתיחה רגילה. null אם הלוח לא מותקן.
+     */
+    static android.content.Intent openAt(Context c, String iso) {
+        android.content.Intent i = Link.launch(c, Link.LUACH);
+        if (i == null) return null;
+        long rd = rd(iso);
+        if (rd > 0) i.putExtra("rd", rd);
+        return i;
+    }
+
+    static long rd(String iso) {
+        if (iso == null || !iso.matches("\\d{4}-\\d{2}-\\d{2}")) return -1;
+        java.util.Calendar u = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"));
+        u.clear();
+        u.set(Integer.parseInt(iso.substring(0, 4)), Integer.parseInt(iso.substring(5, 7)) - 1, Integer.parseInt(iso.substring(8, 10)));
+        return u.getTimeInMillis() / 86400000L + 719163L; // 1.1.1970 = RD 719163
+    }
 }

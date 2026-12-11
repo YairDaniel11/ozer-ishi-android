@@ -1434,7 +1434,8 @@ public class MainActivity extends Activity implements Core.Screen {
                 long now = android.os.SystemClock.uptimeMillis();
                 if (now - backAt > 2500) {
                     backAt = now;
-                    flash("לחץ שוב על חזור כדי לצאת");
+                    // הודעה קופצת בתחתית המסך (לא בשורת המצב העליונה)
+                    android.widget.Toast.makeText(this, "לחץ שוב על חזור כדי לצאת", android.widget.Toast.LENGTH_SHORT).show();
                     swallowUp = code;
                     return true;
                 }

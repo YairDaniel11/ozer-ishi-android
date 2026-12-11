@@ -672,7 +672,9 @@ abstract class AssistantLinks extends AssistantCommands {
                 Reply r = new Reply(what + "\nכל שנה ב" + date + (res.str("date") != null ? "\nהקרוב: " + res.str("date") : ""));
                 r.title = "נשמר בלוח";
                 r.speech = "שמרתי בלוח: " + what + ", " + date;
-                return openButton(r, Link.LUACH, "פתח את הלוח");
+                Intent open = LuachLink.openAt(ctx, res.str("next"));
+                if (open != null) r.act(Action.Kind.INTENT, "פתח את הלוח", uri(open));
+                return r;
             }
             if (!res.unsupported()) return linkFail(res, Link.LUACH);
         }

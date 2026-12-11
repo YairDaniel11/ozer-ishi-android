@@ -416,6 +416,7 @@ final class Reminders {
                 } catch (Throwable ignored) {
                 }
                 Background.apply(c);
+                RootKeys.apply(c);
                 return;
             }
             int id = intent.getIntExtra("id", 0);

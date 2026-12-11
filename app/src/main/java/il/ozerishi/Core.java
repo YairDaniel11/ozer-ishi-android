@@ -73,6 +73,7 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         trackForeground(c);
         // אינדקס השירים נבנה ברקע - כדי ש"תפעיל את השיר..." הראשון לא יחכה לו
         Phone.warmSongs(c);
+        RootKeys.apply(c);
         // תשובות ממאקרו דרואיד ("פקודות שלי") מגיעות כתשובה רגילה בשיחה
         MacroDroid.init(c, new MacroDroid.Sink() {
             @Override public void reply(Assistant.Reply r) { deliver(r); }

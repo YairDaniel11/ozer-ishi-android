@@ -210,6 +210,16 @@ final class Files {
      * תיאור שגיאה בעברית למשתמש (ההודעה המקורית, לרוב באנגלית, נשמרת רק ביומן).
      * הודעה שכבר כתובה בעברית (חריגה שלנו) מוחזרת כמו שהיא.
      */
+    /** מאפס את היומן (אחרי שליחה). */
+    static synchronized void resetLog() {
+        if (logFile == null) return;
+        try {
+            writeUtf8(logFile, "", false);
+        } catch (Throwable ignored) {
+        }
+        log("היומן אופס אחרי שליחה");
+    }
+
     static String why(Throwable t) {
         if (t == null) return "תקלה לא צפויה.";
         log("שגיאה: " + t); // המקור (באנגלית) - ליומן בלבד

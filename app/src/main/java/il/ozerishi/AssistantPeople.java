@@ -268,8 +268,8 @@ abstract class AssistantPeople extends AssistantBase {
 
     /** "... ואז תקיש 1 ואז 3", "... שלוחה 5", "... הקש כוכבית 2". */
     static final Pattern TONES = Pattern.compile(
-            "^(.+?)\\s+((ואז |ואחר כך |אחר כך |ו)?(תקיש|הקש|תקישי|הקישי|תלחץ|לחץ|תלחצי|לחצי|שלוחה|הקשה|הקשות|מקשים)(\\s.*)?)$");
-    private static final String TONE_SEP = "^(ואז|אז|ואחר|אחר|כך|תקיש|ותקיש|הקש|והקש|תקישי|הקישי|לחץ|ולחץ|תלחץ|ותלחץ|לחצי|תלחצי|"
+            "^(.+?)\\s+((ואז |ואחר כך |אחר כך |ו)?(תקיש|תקי|הקש|תקישי|הקישי|תלחץ|לחץ|תלחצי|לחצי|שלוחה|הקשה|הקשות|מקשים)(\\s.*)?)$");
+    private static final String TONE_SEP = "^(ואז|אז|ואחר|אחר|כך|תקיש|תקי|ותקיש|הקש|והקש|תקישי|הקישי|לחץ|ולחץ|תלחץ|ותלחץ|לחצי|תלחצי|"
             + "שלוחה|ושלוחה|הקשה|הקשות|מקשים|על|את|לי|ו|ו-)$";
 
     /**
@@ -279,6 +279,8 @@ abstract class AssistantPeople extends AssistantBase {
     static String tones(String s) {
         StringBuilder out = new StringBuilder();
         List<String> run = new ArrayList<>();
+        // טעויות שמיעה של "סולמית" (יומן 11.12.2026), ו"2-1" = שתי ספרות
+        s = s.replaceAll("סולם אית|סולנית|סולמיט|סולמת", "סולמית").replaceAll("(\\d)-(\\d)", "$1 $2");
         for (String w : s.replaceAll("([*#])", " $1 ").trim().split("\\s+")) {
             if (w.length() == 0) continue;
             String sym = w.matches("^(ו|ה)?(כוכבית|כוכב|\\*)$") ? "*" : w.matches("^(ו|ה)?(סולמית|סולמיות|#)$") ? "#" : null;

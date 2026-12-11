@@ -49,6 +49,12 @@ final class Recognizer {
     private long handle;
     private Tokens tokens;
     private volatile boolean recording;
+    /**
+     * הבקשה מתחילה בחיוג ("תתקשר לבנק, תקיש 2 1 1..."): מספרים מוכתבים לאט, עם הפסקות -
+     * מחכים יותר שקט לפני סיום (יומן 11.12.2026: היה צריך לדבר מהר מאוד).
+     */
+    private volatile boolean longPause;
+    private static final int DIAL_SILENCE = 30; // 3 שניות
     private volatile boolean loaded;
     private volatile boolean busy;
     /** תיקיית המודל מהטעינה האחרונה - כדי לטעון מחדש אחרי שחרור מהזיכרון. */
@@ -207,6 +213,7 @@ final class Recognizer {
         if (busy) return;
         busy = true;
         recording = true;
+        longPause = false;
         worker.execute(new Runnable() {
             @Override public void run() { listen(beep); }
         });
@@ -343,7 +350,7 @@ final class Recognizer {
                             silent++;
                             noise = noise * 0.95 + rms * 0.05;
                         }
-                        if (!manual && speech && silent >= end) break;
+                        if (!manual && speech && silent >= (longPause ? Math.max(end, DIAL_SILENCE) : end)) break;
                         if (!speech && count >= (manual ? 2 * MAX_SILENCE_START : MAX_SILENCE_START)) break;
                     }
                 } catch (Throwable t) {
@@ -416,7 +423,9 @@ final class Recognizer {
                     int[] t = Native.asrTokens(handle);
                     if (t.length != shown) {
                         shown = t.length;
-                        listener.onPartial(tokens.text(t));
+                        String part = tokens.text(t);
+                        if (!longPause && part.trim().matches("^(תתקשר|התקשר|חייג|תחייג|צלצל|תצלצל|תתקשרי|התקשרי|להתקשר)(\\s.*|$)")) longPause = true;
+                        listener.onPartial(part);
                     }
                 }
                 if (fin) break;

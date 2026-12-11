@@ -296,6 +296,10 @@ final class Prefs {
     static int shortcutKey(Context c) { return Math.min(sp(c).getInt("shortcut_key", 0), KEY_CODES.length - 1); }
     static void setShortcutKey(Context c, int v) { sp(c).edit().putInt("shortcut_key", v).apply(); }
 
+    /** קיצור מקש עם root (RootKeys): שם המקש כפי ש-getevent מדווח ("KEY_VOLUMEDOWN"), ריק = כבוי. */
+    static String rootKey(Context c) { return sp(c).getString("root_key", ""); }
+    static void setRootKey(Context c, String v) { sp(c).edit().putString("root_key", v == null ? "" : v).apply(); }
+
     /** עדכון גרסה: בדיקה אוטומטית כשיש רשת. */
     static boolean autoUpdate(Context c) { return sp(c).getBoolean("auto_update", true); }
     static void setAutoUpdate(Context c, boolean v) { sp(c).edit().putBoolean("auto_update", v).apply(); }

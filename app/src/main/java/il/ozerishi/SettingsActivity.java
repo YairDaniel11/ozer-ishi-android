@@ -152,8 +152,12 @@ public class SettingsActivity extends Activity {
         choiceRow("לחיצה ארוכה מכל מקום פותחת הקשבה", Prefs.KEY_NAMES, Prefs.shortcutKey(this), new Ui.OnChoose() {
             @Override public void onChoose(int i) {
                 Prefs.setShortcutKey(SettingsActivity.this, i);
+                if (i == 0) {
+                    Prefs.setRootKey(SettingsActivity.this, "");
+                    RootKeys.apply(SettingsActivity.this);
+                }
                 render();
-                if (i != 0 && !Keys.running()) shortcutHelp();
+                if (i != 0 && !Keys.running() && Prefs.rootKey(SettingsActivity.this).length() == 0) shortcutHelp();
             }
         });
         toggleRow("כשהסמן בשדה כתיבה באפליקציה אחרת - הקיצור מכתיב לתוך השדה", Prefs.fieldDictation(this), new Toggle() {
@@ -1713,10 +1717,19 @@ public class SettingsActivity extends Activity {
         send.putExtra(Intent.EXTRA_SUBJECT, "יומן עוזר אישי " + versionName(a));
         send.putExtra(Intent.EXTRA_TEXT, "עוזר אישי " + versionName(a) + "\n" + Build.MANUFACTURER + " " + Build.MODEL
                 + ", אנדרואיד " + Build.VERSION.RELEASE + "\n\n" + text);
-        // file:// מותר רק עד אנדרואיד 6
-        if (Build.VERSION.SDK_INT < 24 && f != null && f.isFile()) send.putExtra(Intent.EXTRA_STREAM, Uri.fromFile(f));
+        // file:// מותר רק עד אנדרואיד 6. מצרפים עותק - היומן עצמו מתאפס מיד אחרי השליחה
+        if (Build.VERSION.SDK_INT < 24 && f != null && f.isFile()) {
+            try {
+                File copy = new File(f.getParentFile(), "log-sent.txt");
+                Files.writeUtf8(copy, Files.readUtf8(f), false);
+                send.putExtra(Intent.EXTRA_STREAM, Uri.fromFile(copy));
+            } catch (Throwable ignored) {
+            }
+        }
         try {
             a.startActivity(Intent.createChooser(send, "שליחת יומן"));
+            // בכל שליחה - יומן חדש, כדי שהשליחה הבאה תכיל רק את מה שקרה מאז (בקשת המשתמש, 11.12.2026)
+            Files.resetLog();
         } catch (Throwable t) {
             ui.message("שליחת יומן", "אין אפליקציה לשיתוף. הקובץ נמצא ב-" + (f != null ? f.getAbsolutePath() : "?"));
         }
@@ -1800,11 +1813,48 @@ public class SettingsActivity extends Activity {
             one.setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(4));
             inner.addView(one);
         }
+        if (Link.hasSu()) {
+            TextView rt = ui.text("במכשיר עם root אפשר גם בלי נגישות: העוזר קורא את המקשים ישירות מהמערכת. "
+                    + "אחרי הלחיצה כאן - לחץ פעם אחת על המקש הרצוי (תוך 10 שניות; בפעם הראשונה צריך לאשר root).",
+                    15, ui.onSurfaceVariant, false);
+            rt.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(4));
+            inner.addView(rt);
+            TextView learn = ui.filled("עם root, בלי נגישות");
+            learn.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { learnRootKey(); }
+            });
+            LinearLayout one = ui.pair(learn);
+            one.setPadding(ui.dp(16), ui.dp(4), ui.dp(16), ui.dp(4));
+            inner.addView(one);
+        }
         TextView tail = ui.text("בלי זה אפשר להשתמש בסמל שבשורת ההתראות (\"פעולה ברקע\" למעלה) - לחיצה עליו פותחת הקשבה.",
                 15, ui.onSurfaceVariant, false);
         tail.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(8));
         inner.addView(tail);
         ui.sheet("קיצור מקש", inner);
+    }
+
+    /** לימוד מקש לקיצור עם root: מחכה ללחיצה אחת, שומר את שם המקש ומפעיל את RootKeys. */
+    private void learnRootKey() {
+        android.widget.Toast.makeText(this, "לחץ עכשיו פעם אחת על המקש", android.widget.Toast.LENGTH_LONG).show();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final String key = RootKeys.learn(10000);
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (key == null) {
+                            ui.message("קיצור מקש", "לא זוהתה לחיצה. אולי ה-root לא אושר לעוזר. אפשר לנסות שוב.");
+                            return;
+                        }
+                        Prefs.setRootKey(SettingsActivity.this, key);
+                        RootKeys.apply(SettingsActivity.this);
+                        ui.message("קיצור מקש", "המקש נלמד (" + key + "). מעכשיו לחיצה ארוכה עליו מכל מקום פותחת הקשבה - בלי נגישות.\n\n"
+                                + "לביטול: \"לחיצה ארוכה מכל מקום\" > כבוי.");
+                        render();
+                    }
+                });
+            }
+        }, "learn-key").start();
     }
 
     /** שומר את פקודות ה-adb ל-Ozer/adb-shortcut.txt ופותח שיתוף (מייל, וואטסאפ, בלוטות'...) כדי להעביר למחשב. */

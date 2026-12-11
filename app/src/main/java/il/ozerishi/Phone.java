@@ -66,32 +66,26 @@ final class Phone {
         }
         List<Song> out = new ArrayList<>();
         if (by != BY_ALL && qw.isEmpty()) return out;
-        String[] cols = {android.provider.MediaStore.Audio.Media._ID, android.provider.MediaStore.Audio.Media.TITLE,
-                android.provider.MediaStore.Audio.Media.ARTIST, android.provider.MediaStore.Audio.Media.ALBUM,
-                android.provider.MediaStore.Audio.Media.DATA};
-        Cursor cur = c.getContentResolver().query(android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cols,
-                android.provider.MediaStore.Audio.Media.DURATION + ">20000", null, null);
-        if (cur == null) return out;
-        try {
-            while (cur.moveToNext()) {
-                String title = cur.getString(1), artist = cur.getString(2), album = cur.getString(3), path = cur.getString(4);
-                if (path == null) continue;
-                java.io.File f = new java.io.File(path);
-                if (title == null || title.length() == 0) title = f.getName().replaceFirst("\\.[^.]+$", "");
-                String[] fields = by == BY_ARTIST ? new String[]{artist}
-                        : by == BY_FOLDER ? new String[]{f.getParentFile() == null ? null : f.getParentFile().getName(), album}
-                        : new String[0];
-                String hit = null;
-                for (String field : fields) {
-                    if (field == null || field.startsWith("<")) continue; // "<unknown>"
-                    if (allWords(qw, field)) { hit = field; break; }
-                }
-                if (by != BY_ALL && hit == null) continue;
-                if (name != null && name[0] == null) name[0] = hit;
-                out.add(new Song(cur.getLong(0), title, artist, path));
+        List<Indexed> all = songIndex(c);
+        for (Indexed e : all) {
+            String[] fields = by == BY_ARTIST ? new String[]{e.artist}
+                    : by == BY_FOLDER ? new String[]{e.folder, e.album}
+                    : new String[0];
+            String hit = null;
+            for (String field : fields) {
+                if (field == null || field.startsWith("<")) continue; // "<unknown>"
+                if (allWords(qw, field)) { hit = field; break; }
             }
-        } finally {
-            cur.close();
+            if (by != BY_ALL && hit == null) continue;
+            if (name != null && name[0] == null) name[0] = hit;
+            out.add(new Song(e.id, e.title, e.artist, e.path));
+        }
+        // אמן שלא רשום בשדה האמן (הרבה קבצים: "איתי לוי - מתגעגע" עם אמן <unknown> או באנגלית) - לפי שם השיר והקובץ
+        if (by == BY_ARTIST && out.isEmpty()) {
+            for (Indexed e : all) {
+                if (allWords(qw, e.title) || allWords(qw, e.file)) out.add(new Song(e.id, e.title, e.artist, e.path));
+            }
+            // name[0] נשאר ריק: הנגן לא יכיר אמן כזה, אז הרשימה מושמעת בתוך העוזר
         }
         java.util.Collections.sort(out, new java.util.Comparator<Song>() {
             @Override public int compare(Song a, Song b) { return a.path.compareTo(b.path); }
@@ -120,11 +114,15 @@ final class Phone {
     /** שיר באינדקס: המילים המקופלות של השם, האמן, האלבום ושם הקובץ - מחושבות פעם אחת. */
     private static final class Indexed {
         final long id;
-        final String title, artist, path, titleKey;
+        final String title, artist, path, titleKey, album, folder, file;
         final String[] hay;
 
-        Indexed(long id, String title, String artist, String path, String titleKey, String[] hay) {
+        Indexed(long id, String title, String artist, String path, String titleKey, String[] hay, String album) {
             this.id = id;
+            this.album = album;
+            java.io.File f = new java.io.File(path);
+            this.folder = f.getParentFile() == null ? null : f.getParentFile().getName();
+            this.file = f.getName().replaceFirst("\\.[^.]+$", "");
             this.title = title;
             this.artist = artist;
             this.path = path;
@@ -183,7 +181,7 @@ final class Phone {
                             if (!hay.contains(k)) hay.add(k);
                         }
                     }
-                    list.add(new Indexed(cur.getLong(0), title, artist, path, Commands.key(title), hay.toArray(new String[0])));
+                    list.add(new Indexed(cur.getLong(0), title, artist, path, Commands.key(title), hay.toArray(new String[0]), album));
                 }
             } finally {
                 cur.close();
@@ -221,9 +219,9 @@ final class Phone {
         List<Song> out = new ArrayList<>();
         if (qw.isEmpty()) return out;
         String qKey = Commands.key(query);
+        int allowMiss = qw.size() >= 3 ? 1 : 0; // שם שנשמע לא נכון ("סלסון" במקום "ששון") - מילה אחת יכולה לחסור
         for (Indexed e : songIndex(c)) {
-            int score = 0;
-            boolean all = true;
+            int score = 0, miss = 0;
             for (String q : qw) {
                 int best = 0;
                 for (String h : e.hay) {
@@ -231,10 +229,10 @@ final class Phone {
                     else if (q.length() >= 3 && h.length() >= 3 && Commands.within1(h, q)) best = Math.max(best, 2);
                     else if (q.length() >= 3 && h.startsWith(q)) best = Math.max(best, 1);
                 }
-                if (best == 0) { all = false; break; }
+                if (best == 0 && ++miss > allowMiss) break;
                 score += best;
             }
-            if (!all) continue;
+            if (miss > allowMiss) continue;
             if (e.titleKey.equals(qKey)) score += 5; // שם השיר בדיוק
             Song s = new Song(e.id, e.title, e.artist, e.path);
             s.score = score;

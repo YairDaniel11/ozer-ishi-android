@@ -232,6 +232,10 @@
             android:exported="false"
             android:grantUriPermissions="true" />
         <!-- קיצור מקש מכל מקום וצילום מסך (שירות נגישות) -->
+        <!-- קיצור מקש עם root, בלי נגישות (su -c getevent) -->
+        <service
+            android:name=".RootKeys"
+            android:exported="false" />
         <service
             android:name=".Keys"
             android:exported="true"
