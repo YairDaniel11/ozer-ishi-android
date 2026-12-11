@@ -65,6 +65,8 @@
         <package android:name="com.meir.minyanimkrovim" />
         <!-- "פקודות שלי": הפעלת מאקרו במאקרו דרואיד, ובחירת קיצור דרך מאפליקציות -->
         <package android:name="com.arlosoft.macrodroid" />
+        <!-- "מתי האוטובוס בתחנה..." - האפליקציה "מובידוס" (אם מותקנת) -->
+        <package android:name="ari.moovidos.com" />
         <!-- האפליקציות הנלוות (Link), והמקוריות שהן מחליפות (מצב בהגדרות > אפליקציות נלוות) -->
         <package android:name="il.ozerishi.clock" />
         <package android:name="il.ozerishi.notes" />

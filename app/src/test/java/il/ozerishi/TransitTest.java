@@ -1,0 +1,49 @@
+package il.ozerishi;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import java.util.regex.Matcher;
+
+import org.junit.Test;
+
+/** זיהוי בקשות התחבורה (מובידוס): מספרי תחנה/קו ומוצא/יעד של מסלול. */
+public class TransitTest {
+
+    @Test public void numbers() {
+        assertEquals("2186", AssistantLinks.leadingNumber("2186"));
+        assertEquals("71", AssistantLinks.leadingNumber("71 לגילה"));
+        assertEquals("71", AssistantLinks.leadingNumber("שבעים ואחת"));
+        assertEquals("2186", AssistantLinks.leadingNumber("שתיים אחת שמונה שש"));
+        assertNull(AssistantLinks.leadingNumber("הבאה"));
+        assertNull(AssistantLinks.leadingNumber(""));
+    }
+
+    @Test public void routeFromTo() {
+        Matcher m = AssistantLinks.ROUTE.matcher("איך מגיעים מירושלים לבני ברק");
+        assertTrue(m.find());
+        assertEquals("ירושלים", m.group(6));
+        assertEquals("בני ברק", m.group(8));
+        m = AssistantLinks.ROUTE.matcher("איך מגיעים ממאה שערים לרמות");
+        assertTrue(m.find());
+        assertEquals("מאה שערים", m.group(6));
+        assertEquals("רמות", m.group(8));
+    }
+
+    @Test public void routeToOnly() {
+        Matcher m = AssistantLinks.ROUTE.matcher("איך מגיעים למאה שערים");
+        assertTrue(m.find());
+        assertNull(m.group(6));
+        assertEquals("מאה שערים", m.group(8));
+        m = AssistantLinks.ROUTE.matcher("באיזה אוטובוס נוסעים לגילה");
+        assertTrue(m.find());
+        assertEquals("גילה", m.group(8));
+    }
+
+    @Test public void notRoute() {
+        assertFalse(AssistantLinks.ROUTE.matcher("מה המרחק לירושלים").find());
+        assertFalse(AssistantLinks.ROUTE.matcher("איך קוראים לך").find());
+    }
+}

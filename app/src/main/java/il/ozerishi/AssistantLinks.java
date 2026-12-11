@@ -888,4 +888,192 @@ abstract class AssistantLinks extends AssistantCommands {
         if (i == null) return null; // לא מותקנת - כמו קודם (פתיחת אפליקציה לפי שם)
         return new Reply("פותח את ה" + m.group(4)).act(Action.Kind.INTENT, null, uri(i));
     }
+
+    // =====================================================================
+    // תחבורה ציבורית - מובידוס (ari.moovidos.com). החוזה: INTENT_API.md שלה, וראה Moovidos
+    // =====================================================================
+
+    /** מספר (תחנה/קו) מתחילת הטקסט: ספרות או מילים ("אלפיים מאה שמונים ושש" / "שבעים ואחת"). null אם אין. */
+    static String leadingNumber(String s) {
+        if (s == null) return null;
+        String[] w = s.trim().split("\\s+");
+        if (w.length == 0 || w[0].length() == 0) return null;
+        HebNum.Digits d = HebNum.digits(w, 0);
+        return d == null ? null : d.digits;
+    }
+
+    static final Pattern ROUTE = Pattern.compile("^(איך|באיזה קו|באיזה אוטובוס|איזה אוטובוס|איזה קו)( אני)? "
+            + "(מגיעים|מגיע|אגיע|נגיע|להגיע|נוסעים|נוסע|אסע|ניסע|לנסוע|ליסוע|לוקחים|לקחת)"
+            + "( באוטובוס| בתחבורה ציבורית| בתחבורה)? (מ(\\S.*?) )?(ל|אל |עד )(\\S.+)$");
+
+    Reply transit(String t) {
+        if (t.matches("^(תזכיר|הזכר|תזכירי|תרשום|רשום|תרשמי|רשמי|כתוב|תכתוב|פתק|שלח|תשלח|מה זה|מה פירוש).*")) return null;
+        Matcher m;
+        String stop = null, line = null;
+        if ((m = Pattern.compile("(?<![א-ת])(ב|מ|ל|ה|מה|בה|לה)?תחנה( מספר)? (.+)$").matcher(t)).find()) stop = leadingNumber(m.group(3));
+        if ((m = Pattern.compile("(?<![א-ת])(ה|ב|ל)?קו( מספר)? (.+)$").matcher(t)).find()) line = leadingNumber(m.group(3));
+        Matcher route = ROUTE.matcher(t);
+        boolean isRoute = route.find();
+        boolean bus = t.matches(".*(?<![א-ת])(ה)?(אוטובוס|אוטובוסים|תחבורה ציבורית)(?![א-ת]).*");
+        boolean lineQ = line != null && (t.matches(".*(מתי|לאן|איפה|מסלול|כיוון|כיוונים|תחנות|עובר|נוסע|יוצא|מגיע).*")
+                || t.matches("^(ה)?קו( מספר)? \\S+( \\S+)?$"));
+        if (stop == null && !lineQ && !isRoute && !bus) return null;
+        if (!Moovidos.installed(ctx)) {
+            if (isRoute && stop == null && line == null && !bus) return null; // "איך מגיעים ל..." - אולי שאלה אחרת
+            return fail("כדי לדעת זמני אוטובוסים ומסלולים צריך להתקין את האפליקציה \"מובידוס\".");
+        }
+        try {
+            if (stop != null) return moovStop(stop, line);
+            if (isRoute) {
+                String from = route.group(6), to = route.group(8).trim();
+                if (from == null) {
+                    Reply r = new Reply("פותח במובידוס תכנון מסלול ל" + to + " מהמיקום הנוכחי.");
+                    r.act(Action.Kind.INTENT, null, uri(Moovidos.open("route?to=" + Moovidos.enc(to))));
+                    return r;
+                }
+                return moovRoute(from.trim(), to);
+            }
+            if (lineQ) return moovLine(line);
+        } catch (org.json.JSONException e) {
+            return fail("משהו השתבש בתשובה של מובידוס.");
+        }
+        Reply r = new Reply("באיזו תחנה? אפשר לומר למשל: \"מתי האוטובוס בתחנה 2186\", \"מתי קו 71 בתחנה 2186\" או \"איך מגיעים מרמות לגילה\".");
+        r.act(Action.Kind.INTENT, "פתח את מובידוס", uri(Moovidos.open("search?q=")));
+        return r;
+    }
+
+    private Reply moovFail(Moovidos.Answer a, Intent open) {
+        Reply r = fail(Moovidos.errorText(a.error));
+        if (open != null && !"denied".equals(a.error)) r.act(Action.Kind.INTENT, "פתח במובידוס", uri(open));
+        return r;
+    }
+
+    private static String busIn(int m) {
+        return m <= 0 ? "עכשיו" : inMinutes(m);
+    }
+
+    Reply moovStop(String code, String line) throws org.json.JSONException {
+        JSONObject q = new JSONObject().put("type", "stop").put("code", code).put("departures", 3);
+        Intent open = Moovidos.open("stop/" + code);
+        Moovidos.Answer a = Moovidos.query(ctx, q, 60000);
+        if (!a.ok) return moovFail(a, open);
+        JSONObject d = a.data;
+        String name = d.optString("name", "");
+        // כל היציאות מכל הקווים והכיוונים, לפי הזמן
+        final List<Object[]> deps = new ArrayList<>();
+        org.json.JSONArray lines = d.optJSONArray("lines");
+        for (int i = 0; lines != null && i < lines.length(); i++) {
+            JSONObject l = lines.getJSONObject(i);
+            String ln = l.optString("line");
+            if (line != null && !line.equals(ln)) continue;
+            org.json.JSONArray dirs = l.optJSONArray("directions");
+            for (int j = 0; dirs != null && j < dirs.length(); j++) {
+                JSONObject dir = dirs.getJSONObject(j);
+                org.json.JSONArray ds = dir.optJSONArray("departures");
+                for (int k = 0; ds != null && k < ds.length(); k++) {
+                    JSONObject x = ds.getJSONObject(k);
+                    deps.add(new Object[]{ln, dir.optString("headsign"), x.optString("time"), x.optInt("in_minutes")});
+                }
+            }
+        }
+        Collections.sort(deps, new Comparator<Object[]>() {
+            @Override public int compare(Object[] x, Object[] y) { return ((Integer) x[3]) - ((Integer) y[3]); }
+        });
+        String where = "תחנה " + code + (name.length() > 0 ? " - " + name : "");
+        if (deps.isEmpty()) {
+            Reply r = fail(line != null ? "לא מצאתי יציאות של קו " + line + " ב" + where + "." : "לא מצאתי יציאות קרובות ב" + where + ".");
+            r.act(Action.Kind.INTENT, "פתח במובידוס", uri(open));
+            return r;
+        }
+        StringBuilder sb = new StringBuilder(), say = new StringBuilder();
+        for (int i = 0; i < deps.size() && i < 8; i++) {
+            Object[] x = deps.get(i);
+            if (sb.length() > 0) sb.append('\n');
+            String head = ((String) x[1]).length() > 0 ? " ל" + x[1] : "";
+            sb.append("קו ").append(x[0]).append(head).append(" · ").append(x[2]).append(" · ").append(busIn((Integer) x[3]));
+            if (i < 3) say.append(say.length() > 0 ? ". " : "").append("קו ").append(x[0]).append(head).append(", ").append(busIn((Integer) x[3]));
+        }
+        Reply r = new Reply(sb.toString());
+        r.title = (line != null ? "קו " + line + " ב" : "") + where;
+        r.speech = (name.length() > 0 ? "בתחנה " + name : "בתחנה " + code) + ": " + say + ".";
+        r.act(Action.Kind.INTENT, "פתח במובידוס", uri(open));
+        JSONObject dial = d.optJSONObject("dial");
+        String tel = dial == null ? null : dial.optString("uri", null);
+        if (tel != null && tel.length() > 0 && !"null".equals(tel)) {
+            r.act(Action.Kind.INTENT, "חייג למוקד הקווים", uri(new Intent(Intent.ACTION_DIAL, android.net.Uri.parse(tel))));
+        }
+        return r;
+    }
+
+    Reply moovLine(String line) throws org.json.JSONException {
+        Intent open = Moovidos.open("line/" + line);
+        Moovidos.Answer a = Moovidos.query(ctx, new JSONObject().put("type", "line").put("line", line), 60000);
+        if (!a.ok) return moovFail(a, open);
+        org.json.JSONArray routes = a.data.optJSONArray("routes");
+        if (routes == null || routes.length() == 0) return moovFail(new Moovidos.Answer(false, null, "not_found"), open);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < routes.length(); i++) {
+            JSONObject ro = routes.getJSONObject(i);
+            List<String> heads = new ArrayList<>();
+            org.json.JSONArray dirs = ro.optJSONArray("directions");
+            for (int j = 0; dirs != null && j < dirs.length(); j++) {
+                String h = dirs.getJSONObject(j).optString("headsign");
+                if (h.length() > 0 && !heads.contains(h)) heads.add("ל" + h);
+            }
+            if (sb.length() > 0) sb.append('\n');
+            sb.append("קו ").append(line);
+            if (ro.optString("agency").length() > 0) sb.append(" (").append(ro.optString("agency")).append(')');
+            sb.append(": ").append(android.text.TextUtils.join(", ", heads));
+        }
+        Reply r = new Reply(sb.toString() + "\n\nלזמנים בתחנה: \"מתי קו " + line + " בתחנה\" ומספר התחנה.");
+        r.title = "קו " + line;
+        r.speech = sb.toString().replace('\n', ' ') + ".";
+        r.act(Action.Kind.INTENT, "פתח במובידוס", uri(open));
+        return r;
+    }
+
+    Reply moovRoute(String from, String to) throws org.json.JSONException {
+        Intent open = Moovidos.open("route?from=" + Moovidos.enc(from) + "&to=" + Moovidos.enc(to));
+        JSONObject q = new JSONObject().put("type", "route").put("from", from).put("to", to).put("limit", 3);
+        Moovidos.Answer a = Moovidos.query(ctx, q, 60000);
+        if (!a.ok) return moovFail(a, open);
+        org.json.JSONArray js = a.data.optJSONArray("journeys");
+        if (js == null || js.length() == 0) {
+            Reply r = fail("מובידוס לא מצאה מסלול מ" + from + " ל" + to + ".");
+            r.act(Action.Kind.INTENT, "פתח במובידוס", uri(open));
+            return r;
+        }
+        StringBuilder sb = new StringBuilder(), say = new StringBuilder();
+        for (int i = 0; i < js.length() && i < 3; i++) {
+            JSONObject j = js.getJSONObject(i);
+            if (sb.length() > 0) sb.append("\n\n");
+            sb.append(j.optString("departure")).append(" - ").append(j.optString("arrival"))
+                    .append(" (").append(j.optInt("duration_minutes")).append(" דקות");
+            int tr = j.optInt("transfers");
+            sb.append(tr == 0 ? ", בלי החלפות)" : tr == 1 ? ", החלפה אחת)" : ", " + tr + " החלפות)");
+            org.json.JSONArray legs = j.optJSONArray("legs");
+            for (int k = 0; legs != null && k < legs.length(); k++) {
+                JSONObject g = legs.getJSONObject(k);
+                JSONObject gt = g.optJSONObject("to");
+                String toName = gt == null ? "" : gt.optString("name");
+                String step;
+                if ("walk".equals(g.optString("type"))) {
+                    step = "הליכה " + g.optInt("minutes") + " דקות" + (toName.length() > 0 ? " עד " + toName : "");
+                } else {
+                    JSONObject gf = g.optJSONObject("from");
+                    step = "קו " + g.optString("line") + (g.optString("headsign").length() > 0 ? " לכיוון " + g.optString("headsign") : "")
+                            + (gf != null ? " מ" + gf.optString("name") : "") + " ב-" + g.optString("departure")
+                            + (toName.length() > 0 ? " עד " + toName : "");
+                }
+                sb.append("\n• ").append(step);
+                if (i == 0) say.append(". ").append(step);
+            }
+        }
+        JSONObject j0 = js.getJSONObject(0);
+        Reply r = new Reply(sb.toString());
+        r.title = "מ" + from + " ל" + to;
+        r.speech = "יציאה ב-" + j0.optString("departure") + ", הגעה ב-" + j0.optString("arrival") + say + ".";
+        r.act(Action.Kind.INTENT, "פתח במובידוס", uri(open));
+        return r;
+    }
 }

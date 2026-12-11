@@ -71,6 +71,8 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         speaker.setRate(Prefs.RATES[Prefs.rate(c)]);
         if (Prefs.openMode(c) == Prefs.OPEN_CONTINUE) load();
         trackForeground(c);
+        // אינדקס השירים נבנה ברקע - כדי ש"תפעיל את השיר..." הראשון לא יחכה לו
+        Phone.warmSongs(c);
         // תשובות ממאקרו דרואיד ("פקודות שלי") מגיעות כתשובה רגילה בשיחה
         MacroDroid.init(c, new MacroDroid.Sink() {
             @Override public void reply(Assistant.Reply r) { deliver(r); }
