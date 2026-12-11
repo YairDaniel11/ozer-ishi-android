@@ -98,6 +98,9 @@ footer p{margin:0}
 .extl{display:inline-block;color:#2b1a10;text-decoration:none;border:1px solid #d8c8b4;background:#fff;border-radius:10px;padding:6px 14px;font-size:16px}
 .extl svg{vertical-align:middle;margin-left:8px}
 .extl span{vertical-align:middle}
+.extl .mt{width:22px;height:22px;vertical-align:middle;margin-left:8px}
+.mtn{width:30px;height:30px;vertical-align:middle}
+.ext .extl{margin-left:6px}
 .extl:hover{background:#f3e3d3}
 .secsub{max-width:760px;margin-right:auto;margin-left:auto}
 @media (max-width:820px){
