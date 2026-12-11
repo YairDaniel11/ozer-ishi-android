@@ -204,6 +204,9 @@ public class SettingsActivity extends Activity {
         choiceRow("הפסקה שמסיימת את ההקשבה", Prefs.PAUSE_NAMES, Prefs.pause(this), new Ui.OnChoose() {
             @Override public void onChoose(int i) { Prefs.setPause(SettingsActivity.this, i); render(); }
         });
+        toggleRow("סינון דיבור של אנשים אחרים בסביבה (רק מי שקרוב למיקרופון)", Prefs.nearOnly(this), new Toggle() {
+            @Override public void set(boolean v) { Prefs.setNearOnly(SettingsActivity.this, v); }
+        });
         toggleRow("שליחה מיד אחרי הדיבור", Prefs.autoSend(this), new Toggle() {
             @Override public void set(boolean v) { Prefs.setAutoSend(SettingsActivity.this, v); }
         });
@@ -645,43 +648,23 @@ public class SettingsActivity extends Activity {
     }
 
     private void moveNotes() {
-        final Notes notes = Core.get(this).assistant.notes;
-        new Thread(new Runnable() {
-            @Override public void run() {
-                List<Notes.Note> all = notes.all();
-                Collections.reverse(all); // הישן קודם, כדי שהסדר בפנקס יישמר
-                int ok = 0;
-                for (Notes.Note n : all) if (NotesLink.add(SettingsActivity.this, n.text, null).ok) ok++;
-                if (ok == all.size()) notes.clear(); // עותק אחרון נשמר ב-notes.bak.txt
-                final String msg = ok == all.size() ? "הועברו " + ok + " פתקים לפנקס. עותק נשמר בקובץ notes.bak.txt."
-                        : "הועברו " + ok + " מתוך " + all.size() + " פתקים. הפתקים בעוזר לא נמחקו.";
-                runOnUiThread(new Runnable() {
-                    @Override public void run() { if (!isFinishing()) ui.message("פנקס", msg); }
-                });
-            }
-        }, "move-notes").start();
+        move(true);
     }
 
     private void moveYearly() {
+        move(false);
+    }
+
+    /** העברה (Migrate) ברקע, והודעה בסיום. */
+    private void move(final boolean notes) {
         new Thread(new Runnable() {
             @Override public void run() {
-                int ok = 0, all = 0;
-                for (Reminders.Item i : yearlyReminders()) {
-                    int[] y = Reminders.yearly(i.rule.replaceFirst("@.*", ""));
-                    String title = i.text.replaceFirst("\\s*\\([^)]*\\)$", "");
-                    String kind = title.startsWith("יום הולדת") ? LuachLink.BIRTHDAY : LuachLink.YAHRZEIT;
-                    all++;
-                    if (LuachLink.addHebrewYearly(SettingsActivity.this, title, kind, y[1], Reminders.kindName(y[0])).ok) {
-                        Reminders.remove(SettingsActivity.this, i.id);
-                        ok++;
-                    }
-                }
-                final String msg = "הועברו " + ok + " מתוך " + all + " ללוח." + (ok < all ? " מה שלא הועבר נשאר בתזכורות של העוזר." : "");
+                final String msg = notes ? Migrate.moveNotes(SettingsActivity.this) : Migrate.moveYearly(SettingsActivity.this);
                 runOnUiThread(new Runnable() {
-                    @Override public void run() { if (!isFinishing()) ui.message("לוח", msg); }
+                    @Override public void run() { if (!isFinishing()) ui.message(notes ? "פנקס" : "לוח", msg); }
                 });
             }
-        }, "move-yearly").start();
+        }, "move").start();
     }
 
     // ---------- שורות ----------

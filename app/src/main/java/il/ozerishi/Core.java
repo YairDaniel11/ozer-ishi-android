@@ -357,6 +357,111 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         });
     }
 
+    // ---------- תמלול קבצים (מהעוזר: "תמלל את ההקלטה האחרונה"; מהמקליט: LinkProvider.transcribe) ----------
+
+    private final java.util.ArrayDeque<File> toTranscribe = new java.util.ArrayDeque<>();
+    private boolean transcribing;
+
+    /** הקובץ שבו יישמר התמלול: Ozer/תמלולים/<שם ההקלטה>.txt */
+    File transcriptFile(File audio) {
+        File dir = new File(Files.dataDir(app), "תמלולים");
+        return new File(dir, audio.getName().replaceFirst("\\.[^.]+$", "") + ".txt");
+    }
+
+    /** מוסיף לתור תמלול; התוצאה נכנסת לשיחה ונשמרת ב-transcriptFile. מחזיר את מקומו בתור (0 = מתחיל עכשיו). */
+    int transcribe(final File audio) {
+        final int pos;
+        synchronized (toTranscribe) {
+            pos = toTranscribe.size();
+            toTranscribe.add(audio);
+        }
+        Files.log("תמלול בתור: " + audio.getAbsolutePath());
+        main.post(new Runnable() {
+            @Override public void run() { pumpTranscribe(); }
+        });
+        return pos;
+    }
+
+    private void pumpTranscribe() {
+        if (transcribing) return;
+        final File f;
+        synchronized (toTranscribe) {
+            f = toTranscribe.peek();
+        }
+        if (f == null) return;
+        transcribing = true;
+        if (recognizer.hasModel()) {
+            startTranscribe(f);
+            return;
+        }
+        boot();
+        whenReady(new Runnable() {
+            @Override public void run() { startTranscribe(f); }
+        });
+    }
+
+    private void startTranscribe(final File f) {
+        final String name = f.getName().replaceFirst("\\.[^.]+$", "");
+        final long t0 = System.currentTimeMillis();
+        boolean started = recognizer.transcribeFile(f, new Recognizer.FileSink() {
+            @Override public void progress(int pct, String partial) {
+                setStatus("מתמלל את \"" + name + "\"" + (pct >= 0 ? "... " + pct + "%" : "..."));
+            }
+
+            @Override public void done(String text, double seconds) {
+                String t = text == null ? "" : text.trim();
+                File out = transcriptFile(f);
+                String saved = null;
+                try {
+                    out.getParentFile().mkdirs();
+                    Files.writeUtf8(out, t, false);
+                    saved = out.getAbsolutePath();
+                } catch (Throwable e) {
+                    Files.log("שמירת התמלול נכשלה: " + e);
+                }
+                Files.log(String.format(java.util.Locale.ROOT, "תמלול: %s, %.0f שניות שמע, %d שניות עבודה",
+                        f.getName(), seconds, (System.currentTimeMillis() - t0) / 1000));
+                Assistant.Reply r = new Assistant.Reply(t.length() > 0 ? t : "(לא זוהה דיבור בהקלטה)");
+                r.title = "תמלול: " + name;
+                r.speech = t.length() > 0 ? "התמלול של " + name + " מוכן." : "לא זוהה דיבור בהקלטה " + name + ".";
+                if (t.length() > 0) {
+                    r.act(Assistant.Action.Kind.COPY, "העתק", t).act(Assistant.Action.Kind.SHARE, "שתף", t);
+                }
+                if (saved != null) r.act(Assistant.Action.Kind.VIEW, "פתח את הקובץ", saved);
+                LinkProvider.announce(app, f, out, t, saved == null ? "לא הצלחתי לשמור את קובץ התמלול." : null);
+                finishTranscribe(r);
+            }
+
+            @Override public void error(String message) {
+                Assistant.Reply r = new Assistant.Reply("לא הצלחתי לתמלל את \"" + name + "\": " + message);
+                r.error = true;
+                LinkProvider.announce(app, f, transcriptFile(f), null, message);
+                finishTranscribe(r);
+            }
+        });
+        if (!started) {
+            // הזיהוי עסוק (הקשבה) - מנסים שוב עוד רגע
+            transcribing = false;
+            main.postDelayed(new Runnable() {
+                @Override public void run() { pumpTranscribe(); }
+            }, 3000);
+        }
+    }
+
+    private void finishTranscribe(final Assistant.Reply r) {
+        deliver(r);
+        main.post(new Runnable() {
+            @Override public void run() {
+                synchronized (toTranscribe) {
+                    toTranscribe.poll();
+                }
+                transcribing = false;
+                setStatus("");
+                pumpTranscribe();
+            }
+        });
+    }
+
     /** פעולה שתרוץ כשמודל ההכתבה מוכן (או מיד אם כבר מוכן). */
     void whenReady(Runnable r) {
         if (recognizer.isLoaded()) r.run();

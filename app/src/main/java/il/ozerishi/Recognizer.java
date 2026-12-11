@@ -54,6 +54,8 @@ final class Recognizer {
      * מחכים יותר שקט לפני סיום (יומן 11.12.2026: היה צריך לדבר מהר מאוד).
      */
     private volatile boolean longPause;
+    /** סינון דיבור רחוק (Prefs.nearOnly) בהקשבה הנוכחית. */
+    private volatile boolean nearOnly;
     private static final int DIAL_SILENCE = 30; // 3 שניות
     private volatile boolean loaded;
     private volatile boolean busy;
@@ -104,6 +106,9 @@ final class Recognizer {
 
     boolean isLoaded() { return loaded; }
     boolean isBusy() { return busy; }
+
+    /** המודל כבר הוגדר (load נקרא) - גם אם שוחרר מהזיכרון, הזיהוי יטען אותו מחדש בעצמו. */
+    boolean hasModel() { return modelDir != null; }
     boolean isRecording() { return recording; }
 
     /** טעינת המודל ברקע (כ-30 שניות ב-Qin, ולכן כבר בפתיחת האפליקציה). */
@@ -224,6 +229,59 @@ final class Recognizer {
         recording = false;
     }
 
+    /** תוצאת תמלול של קובץ (לא נכנסת לשיחה כבקשה - הולכת ישר למי שביקש). נקרא מתהליכון הזיהוי. */
+    interface FileSink {
+        void progress(int pct, String partial);
+        void done(String text, double seconds);
+        void error(String message);
+    }
+
+    /**
+     * תמלול של קובץ שמע (כל פורמט שהמכשיר יודע לפענח): הפענוח בתהליכון נפרד מזרים 16kHz מונו לתור
+     * המוגבל, והזיהוי קורא ממנו - כך גם הקלטה ארוכה לא נטענת כולה לזיכרון. false = הזיהוי עסוק (הקשבה).
+     */
+    boolean transcribeFile(final File f, final FileSink sink) {
+        synchronized (this) {
+            if (busy) return false;
+            busy = true;
+        }
+        worker.execute(new Runnable() {
+            @Override public void run() {
+                Thread dec = null;
+                try {
+                    if (!loaded && !loadNow()) { sink.error("מודל ההכתבה לא נטען"); return; } 
+                    if (!Native.asrReset(handle)) { sink.error("שגיאה במודל ההכתבה: " + Native.asrError()); return; }
+                    final LinkedBlockingQueue<short[]> q = new LinkedBlockingQueue<>(300); // עד 30 שניות מחכות
+                    final String[] err = new String[1];
+                    dec = new Thread(new Runnable() {
+                        @Override public void run() {
+                            try {
+                                AudioDecode.stream(f, new AudioDecode.Out() {
+                                    @Override public void put(short[] pcm) throws InterruptedException { q.put(pcm); }
+                                });
+                            } catch (InterruptedException e) {
+                                return;
+                            } catch (Throwable t) {
+                                err[0] = t instanceof IOException && t.getMessage() != null ? t.getMessage() : Files.why(t);
+                            }
+                            try { q.put(END); } catch (InterruptedException ignored) { }
+                        }
+                    }, "audio-decode");
+                    dec.start();
+                    long us = AudioDecode.durationUs(f);
+                    process(q, sink, us > 0 ? us * SR / 1000000L : -1, err);
+                } catch (Throwable t) {
+                    sink.error(Files.why(t));
+                } finally {
+                    if (dec != null) dec.interrupt();
+                    busy = false;
+                    listener.onState(State.IDLE);
+                }
+            }
+        });
+        return true;
+    }
+
     /** תמלול קובץ WAV (16kHz מונו) - לבדיקה בלי מיקרופון. */
     void transcribe(final File wav) {
         if (busy) return;
@@ -272,11 +330,24 @@ final class Recognizer {
                 listener.onError("לא ניתן לפתוח את המיקרופון (אין הרשאה או שהוא תפוס)");
                 return;
             }
+            nearOnly = Prefs.nearOnly(audioCtx);
+            android.media.audiofx.NoiseSuppressor ns = null;
+            if (nearOnly) {
+                try {
+                    if (android.media.audiofx.NoiseSuppressor.isAvailable()) {
+                        ns = android.media.audiofx.NoiseSuppressor.create(rec.getAudioSessionId());
+                        if (ns != null) ns.setEnabled(true);
+                    }
+                } catch (Throwable t) {
+                    Files.log("מסנן רעשים: " + t);
+                }
+            }
             final LinkedBlockingQueue<short[]> q = new LinkedBlockingQueue<>();
             Thread mic = micThread(rec, q);
             listener.onState(State.LISTENING);
             mic.start();
             process(q);
+            if (ns != null) try { ns.release(); } catch (Throwable ignored) { }
         } finally {
             dropFocus();
             recording = false;
@@ -323,7 +394,7 @@ final class Recognizer {
                 final int end = endSilence;
                 final boolean manual = end <= 0;
                 final int max = manual ? MAX_BUFFERS_MANUAL : MAX_BUFFERS;
-                double noise = -1, peak = 0;
+                double noise = -1, peak = 0, level = 0;
                 try {
                     r.startRecording();
                     while (recording && count < max) {
@@ -331,9 +402,18 @@ final class Recognizer {
                         int n = r.read(buf, 0, buf.length);
                         if (n < 0) { Files.log("שגיאת קריאה מהמיקרופון: " + n); break; }
                         if (n == 0) continue;
+                        double rms = rms(buf, n);
+                        // סינון דיבור רחוק: מי שמדבר אל המיקרופון חזק בהרבה ממי שמדבר לידו.
+                        // רמת הדיבור של המשתמש = שיא שדועך לאט; קטע חלש מ-30% ממנה (כ-10dB) מונמך מאוד.
+                        if (nearOnly) {
+                            level = Math.max(level * 0.995, rms);
+                            if (speech && rms < level * 0.3) {
+                                for (int i = 0; i < n; i++) buf[i] = (short) (buf[i] / 8);
+                                rms = rms / 8; // וגם לא נחשב דיבור - שיחה ברקע לא מאריכה את ההקשבה
+                            }
+                        }
                         q.put(n == buf.length ? buf : Arrays.copyOf(buf, n));
                         count++;
-                        double rms = rms(buf, n);
                         if (rms > peak) peak = rms;
                         // רעש רקע: יורד מיד לקטע השקט ביותר, ועולה לאט רק בקטעים שקטים.
                         // (אם מתחילים לדבר מיד, הקטע הראשון הוא דיבור - לא לקבע אותו כרעש)
@@ -401,7 +481,12 @@ final class Recognizer {
     }
 
     private void process(LinkedBlockingQueue<short[]> q) {
-        int shown = -1;
+        process(q, null, -1, null);
+    }
+
+    /** sink != null: תמלול קובץ - ההתקדמות והתוצאה הולכות אליו ולא ל-listener. total = מספר הדגימות הצפוי (-1 = לא ידוע). */
+    private void process(LinkedBlockingQueue<short[]> q, FileSink sink, long total, String[] decodeError) {
+        int shown = -1, lastPct = -1;
         long samples = 0;
         boolean stopped = false;
         try {
@@ -411,11 +496,23 @@ final class Recognizer {
                 samples += pcm.length;
                 if (fin && !stopped) {
                     stopped = true;
-                    listener.onState(State.PROCESSING);
+                    if (sink == null) listener.onState(State.PROCESSING);
                 }
                 if (!Native.asrAccept(handle, fin ? null : pcm, fin ? 0 : pcm.length, fin)) {
-                    listener.onError("שגיאה בזיהוי: " + Native.asrError());
+                    if (sink != null) sink.error("שגיאה בזיהוי: " + Native.asrError());
+                    else listener.onError("שגיאה בזיהוי: " + Native.asrError());
                     return;
+                }
+                if (sink != null) {
+                    if (!fin) {
+                        int pct = total > 0 ? (int) Math.min(99, samples * 100 / total) : -1;
+                        if (pct != lastPct && (pct < 0 ? samples % (SR * 10) < 1600 : true)) {
+                            lastPct = pct;
+                            sink.progress(pct, tokens.text(Native.asrTokens(handle)));
+                        }
+                    }
+                    if (fin) break;
+                    continue;
                 }
                 // תמלול חלקי חי: הטוקנים מתווספים חלון-חלון (פענוח חמדני), ולכן רק כשהמספר השתנה
                 // בונים טקסט ושולחים למסך. בסוף (fin) לא צריך - onFinal מגיע מיד אחר כך.
@@ -431,12 +528,19 @@ final class Recognizer {
                 if (fin) break;
             }
         } catch (InterruptedException e) {
+            if (sink != null) sink.error("התמלול הופסק.");
             return;
         }
         long[] st = Native.asrStats(handle);
         double sec = samples / (double) SR;
         Files.log(String.format(Locale.ROOT, "הכתבה: %.1fs שמע, encoder %dms, מאפיינים %dms, RTF %.2f",
                 sec, st[1], st[4], (st[1] + st[2] + st[4]) / 1000.0 / Math.max(sec + 1.5, 0.01)));
+        if (sink != null) {
+            String text = tokens.text(Native.asrTokens(handle));
+            if (decodeError != null && decodeError[0] != null && samples < SR) sink.error(decodeError[0]);
+            else sink.done(text, sec);
+            return;
+        }
         listener.onFinal(tokens.text(Native.asrTokens(handle)));
     }
 

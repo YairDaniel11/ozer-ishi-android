@@ -98,7 +98,12 @@
 
 ### 2.3 הכיוון ההפוך: שירותי העוזר לאפליקציות
 - **הכתבה:** כל אפליקציה נלווית מבקשת `RecognizerIntent.ACTION_RECOGNIZE_SPEECH`. העוזר כבר עונה לזה (`VoiceInputActivity`), בלי קוד חיבור נוסף.
-- **שלב ב':** Provider `il.ozerishi.link` בעוזר, עם `transcribe(path)` לתמלול הקלטה ו-`summary` לסיכום היום. התמלול ארוך, ולכן התוצאה תחזור ב-broadcast מוגן.
+- **שלב ב' (נכתב 11.12.2026, `LinkProvider`):** Provider `il.ozerishi.link` בעוזר, `exported` עם `android:permission="il.ozerishi.permission.LINK"` (וגם בדיקה ידנית ב-`call()`). דרך `call()` בלבד:
+  - `info` - `ok`, `api`=1, `version`, `transcribe`=true. אפליקציה נלווית מציגה "תמלל" רק אם `transcribe` הוא true.
+  - `transcribe` - extras `path` (נתיב מלא לקובץ שמע: WAV, m4a/AAC, mp3, ogg - כל מה שהמכשיר מפענח; 16kHz מונו הכי מהיר). מחזיר מיד `ok`, `queued` (כמה לפניו בתור), `out` (נתיב קובץ ה-txt שייכתב: `Ozer/תמלולים/<שם>.txt`). התמלול רץ ברקע, בערך באורך ההקלטה ב-Qin, ונכנס גם לשיחה בעוזר.
+  - בסיום: broadcast `il.ozerishi.action.TRANSCRIBED` (רק למי שמחזיק בהרשאת LINK) עם `path`, `out`, `ok`, `text` (עד 4000 תווים) ו-`error` בכישלון.
+  - `transcript` - extras `path`: `ready`, `out`, ו-`text` כשמוכן (לבדיקה בלי broadcast).
+  - `summary` לסיכום היום - עוד לא.
 
 ### 2.4 פרטי החוזה (צד העוזר נבנה לפיהם, 10.12.2026)
 > העוזר כבר קורא לממשק הזה (`Link`, `ClockLink`, `NotesLink`, `LuachLink`, `RecorderLink`). כל אפליקציה שמממשת צד שרת - לפי הטבלאות כאן, ומתעדת ב-`docs/link.md` שלה. סטייה - לעדכן כאן ובעוזר יחד.

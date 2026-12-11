@@ -378,6 +378,8 @@ final class Assistant extends AssistantLinks {
         Reply minyan = minyan(t);
         if (minyan != null) return minyan;
         // תחבורה ציבורית דרך מובידוס: "מתי האוטובוס בתחנה 2186", "קו 71", "איך מגיעים מ... ל..."
+        Reply tr = transcribeCmd(t);
+        if (tr != null) return tr;
         Reply bus = transit(t);
         if (bus != null) return bus;
         // האפליקציות הנלוות (שעון, פנקס, לוח, מקליט) - לפני הקניות והכלים, כדי ש"הוסף לפתק האחרון..." לא ייתפס כקניות

@@ -3,6 +3,8 @@ package il.ozerishi;
 import android.content.Context;
 import android.content.Intent;
 
+import java.io.File;
+
 import org.json.JSONObject;
 
 import java.text.SimpleDateFormat;
@@ -889,6 +891,50 @@ abstract class AssistantLinks extends AssistantCommands {
         Intent i = Link.launch(ctx, pkg);
         if (i == null) return null; // לא מותקנת - כמו קודם (פתיחת אפליקציה לפי שם)
         return new Reply("פותח את ה" + m.group(4)).act(Action.Kind.INTENT, null, uri(i));
+    }
+
+    // =====================================================================
+    // תמלול הקלטות (Core.transcribe): "תמלל את ההקלטה האחרונה"
+    // =====================================================================
+
+    Reply transcribeCmd(String t) {
+        if (!t.matches("^(תמלל|תתמלל|לתמלל|תמללי|תעשה תמלול ל?|תעשה תמלול של|תמלול)( לי)?( את)? (ה)?(הקלטה|ההקלטה)( האחרונה| הקודמת)?$")
+                && !t.matches("^(תמלל|תתמלל|תמללי)( לי)?( את)? (ה)?(פגישה|הפגישה)( האחרונה)?$")) return null;
+        File last = lastRecording();
+        if (last == null) return fail("לא מצאתי הקלטה לתמלול. אפשר להקליט עם \"הקלט פגישה\" או \"תקליט\".");
+        int pos = Core.get(ctx).transcribe(last);
+        String name = last.getName().replaceFirst("\\.[^.]+$", "");
+        Reply r = new Reply("מתמלל את \"" + name + "\"" + (pos > 0 ? " (אחרי " + pos + " בתור)" : "")
+                + ". זה לוקח בערך כאורך ההקלטה; התמלול יופיע כאן ויישמר בתיקייה Ozer/תמלולים.\n"
+                + "בזמן התמלול אי אפשר לדבר אל העוזר - אפשר להקליד.");
+        r.title = "תמלול";
+        return r;
+    }
+
+    /** ההקלטה האחרונה: מהמקליט (אם מותקן) או מההקלטות של העוזר - החדשה מבין שתיהן. */
+    File lastRecording() {
+        File best = null;
+        try {
+            List<java.io.File> own = Capture.memos(ctx, 1);
+            if (!own.isEmpty()) best = own.get(0);
+        } catch (Throwable ignored) {
+        }
+        if (Link.available(ctx, Link.RECORDER)) {
+            Link.Result res = RecorderLink.list(ctx, 1, "all");
+            try {
+                if (res.ok && res.str("json") != null) {
+                    org.json.JSONArray a = new org.json.JSONArray(res.str("json"));
+                    if (a.length() > 0) {
+                        String p = a.getJSONObject(0).optString("path", "");
+                        File f = p.length() > 0 ? new File(p) : null;
+                        if (f != null && f.isFile() && (best == null || f.lastModified() > best.lastModified())) best = f;
+                    }
+                }
+            } catch (Throwable e) {
+                Files.log("רשימת ההקלטות של המקליט: " + e);
+            }
+        }
+        return best;
     }
 
     // =====================================================================

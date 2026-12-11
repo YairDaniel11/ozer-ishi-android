@@ -226,6 +226,12 @@
                 android:value="Keeps the offline speech model loaded for an instant voice assistant" />
         </service>
         <!-- מגיש את קובץ העדכון למתקין (אנדרואיד 7+) -->
+        <!-- שירותי העוזר לאפליקציות הנלוות (ecosystem 2.3 שלב ב'): info, transcribe, transcript. call() בלבד -->
+        <provider
+            android:name=".LinkProvider"
+            android:authorities="il.ozerishi.link"
+            android:exported="true"
+            android:permission="il.ozerishi.permission.LINK" />
         <provider
             android:name=".Updater$ApkProvider"
             android:authorities="il.ozerishi.apk"

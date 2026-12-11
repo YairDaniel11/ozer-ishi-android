@@ -213,6 +213,13 @@ final class Prefs {
     /** כמה שקט מסיים הכתבה (עשיריות שניה); 0 = רק בלחיצה על המיקרופון / ✱. */
     static final int[] PAUSES = {9, 15, 25};
     static final String[] PAUSE_NAMES = {"קצרה (כשנייה)", "בינונית (שנייה וחצי)", "ארוכה (2.5 שניות)"};
+    /**
+     * סינון דיבור רחוק: קטעים חלשים בהרבה מהדיבור של המשתמש (אנשים ליד) מונמכים לפני הזיהוי,
+     * ומסנן הרעשים של המכשיר (NoiseSuppressor) מופעל אם יש. ברירת מחדל: כבוי (לבדיקה).
+     */
+    static boolean nearOnly(Context c) { return sp(c).getBoolean("near_only", false); }
+    static void setNearOnly(Context c, boolean v) { sp(c).edit().putBoolean("near_only", v).apply(); }
+
     static int pause(Context c) { return Math.min(sp(c).getInt("pause", 1), PAUSES.length - 1); }
     static void setPause(Context c, int v) { sp(c).edit().putInt("pause", v).apply(); }
 
@@ -297,6 +304,10 @@ final class Prefs {
     static void setShortcutKey(Context c, int v) { sp(c).edit().putInt("shortcut_key", v).apply(); }
 
     /** קיצור מקש עם root (RootKeys): שם המקש כפי ש-getevent מדווח ("KEY_VOLUMEDOWN"), ריק = כבוי. */
+    /** הצעת העברת נתונים לאפליקציה נלווית (Migrate.offer) כבר הוצגה - לא שואלים שוב. */
+    static boolean migrateOffered(Context c, String pkg) { return sp(c).getBoolean("migrate_offered_" + pkg, false); }
+    static void setMigrateOffered(Context c, String pkg) { sp(c).edit().putBoolean("migrate_offered_" + pkg, true).apply(); }
+
     static String rootKey(Context c) { return sp(c).getString("root_key", ""); }
     static void setRootKey(Context c, String v) { sp(c).edit().putString("root_key", v == null ? "" : v).apply(); }
 
