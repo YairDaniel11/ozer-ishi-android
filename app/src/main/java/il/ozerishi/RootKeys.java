@@ -14,8 +14,8 @@ import java.util.regex.Pattern;
 
 /**
  * קיצור מקש עם root, בלי שירות נגישות: קורא את אירועי המקשים ישירות מהמערכת (su -c getevent)
- * ולחיצה ארוכה על המקש שנלמד פותחת את העוזר ומקשיבה. המקש עצמו ממשיך לעבוד כרגיל (לא "נבלע"),
- * ולכן עדיף מקש שלחיצה ארוכה עליו לא עושה כלום (למשל ✱). בלי הכתבה לתוך שדה - זה דורש נגישות.
+ * ולחיצה ארוכה על המקש שנלמד: בשדה כתיבה - הכתבה לתוך השדה (TypeIme), אחרת - פותחת את העוזר ומקשיבה.
+ * המקש עצמו ממשיך לעבוד כרגיל (לא "נבלע"), ולכן עדיף מקש שלחיצה ארוכה עליו לא עושה כלום.
  */
 public class RootKeys extends Service {
     private static final long LONG_MS = 600;
@@ -29,14 +29,7 @@ public class RootKeys extends Service {
     private final Runnable longPress = new Runnable() {
         @Override public void run() {
             if (Keys.running()) return; // שירות הנגישות כבר מטפל במקש
-            Intent i = new Intent(RootKeys.this, MainActivity.class);
-            i.setAction(Widget.ACTION_LISTEN);
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-            try {
-                startActivity(i);
-            } catch (Throwable t) {
-                Files.log("קיצור מקש (root): " + t);
-            }
+            TypeIme.begin(RootKeys.this); // שדה כתיבה בפוקוס - הכתבה אליו; אחרת - העוזר
         }
     };
 

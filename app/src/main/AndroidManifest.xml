@@ -242,6 +242,19 @@
         <service
             android:name=".RootKeys"
             android:exported="false" />
+        <!-- הכתבה לשדה עם root: שיטת קלט פנימית, העוזר עובר אליה זמנית (ime set) וחוזר למקלדת הקודמת -->
+        <service
+            android:name=".TypeIme"
+            android:exported="true"
+            android:label="עוזר אישי - הכתבה לשדה"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data
+                android:name="android.view.im"
+                android:resource="@xml/type_ime" />
+        </service>
         <service
             android:name=".Keys"
             android:exported="true"

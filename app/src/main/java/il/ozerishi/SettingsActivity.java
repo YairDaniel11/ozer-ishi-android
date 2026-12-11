@@ -1797,7 +1797,7 @@ public class SettingsActivity extends Activity {
             inner.addView(one);
         }
         if (Link.hasSu()) {
-            TextView rt = ui.text("במכשיר עם root אפשר גם בלי נגישות: העוזר קורא את המקשים ישירות מהמערכת. "
+            TextView rt = ui.text("במכשיר עם root אפשר גם בלי נגישות: העוזר קורא את המקשים ישירות מהמערכת, וגם מכתיב לתוך שדות כתיבה. "
                     + "אחרי הלחיצה כאן - לחץ פעם אחת על המקש הרצוי (תוך 10 שניות; בפעם הראשונה צריך לאשר root).",
                     15, ui.onSurfaceVariant, false);
             rt.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(4));
@@ -1831,7 +1831,7 @@ public class SettingsActivity extends Activity {
                         }
                         Prefs.setRootKey(SettingsActivity.this, key);
                         RootKeys.apply(SettingsActivity.this);
-                        ui.message("קיצור מקש", "המקש נלמד (" + key + "). מעכשיו לחיצה ארוכה עליו מכל מקום פותחת הקשבה - בלי נגישות.\n\n"
+                        ui.message("קיצור מקש", "המקש נלמד (" + key + "). מעכשיו לחיצה ארוכה עליו מכל מקום פותחת הקשבה, ובתוך שדה כתיבה - מכתיבה לתוכו. בלי נגישות.\n\n"
                                 + "לביטול: \"לחיצה ארוכה מכל מקום\" > כבוי.");
                         render();
                     }

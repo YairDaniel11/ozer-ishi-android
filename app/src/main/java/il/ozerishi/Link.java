@@ -229,7 +229,7 @@ final class Link {
         return su("pm enable " + ORIGINALS[i] + " 2>&1");
     }
 
-    private static String su(String script) {
+    static String su(String script) {
         StringBuilder out = new StringBuilder();
         try {
             Process p = Runtime.getRuntime().exec(new String[]{"su", "-c", script});
