@@ -195,7 +195,7 @@ public class SettingsActivity extends Activity {
                 if (!v) ModelInstaller.dropOptCache(SettingsActivity.this);
             }
         });
-        toggleRow("צפצוף כשמתחילים להקשיב", Prefs.beep(this), new Toggle() {
+        toggleRow("צפצוף בתחילת ההקשבה ובסופה", Prefs.beep(this), new Toggle() {
             @Override public void set(boolean v) { Prefs.setBeep(SettingsActivity.this, v); }
         });
         toggleRow("לעצור מוזיקה בזמן שהעוזר מקשיב", Prefs.pauseMusic(this), new Toggle() {

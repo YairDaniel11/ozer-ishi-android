@@ -24,9 +24,15 @@ final class Native {
     /** מוסיף n דגימות 16kHz; finished=true מסיים את הזרם. false = שגיאה. */
     static native boolean asrAccept(long handle, short[] pcm, int n, boolean finished);
 
+    /**
+     * סיום אחרי שקט, בלי ריפוד של 1.5 שניות: trailing = כמה דגימות שקט יש בסוף מה שכבר נשלח
+     * (מריצים רק את החלונות שמכסים את הדיבור). trailing < 0 = סוף הדיבור לפי הטוקן האחרון. false = שגיאה.
+     */
+    static native boolean asrFinish(long handle, int trailing);
+
     static native int[] asrTokens(long handle);
 
-    /** {חלונות, ms encoder, ms פענוח, ms חלון מקסימלי, ms מאפיינים, דגימות} */
+    /** {חלונות, ms encoder, ms פענוח, ms חלון מקסימלי, ms מאפיינים, דגימות, פריים הטוקן האחרון (-1 = אין), פריימים שעובדו} */
     static native long[] asrStats(long handle);
 
     static native String asrError();

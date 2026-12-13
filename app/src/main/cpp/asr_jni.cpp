@@ -79,6 +79,7 @@ struct Asr {
     std::vector<OrtValue*> states;
     FeatStream fs;                       // שמע ופריימים - רק מה שעוד נחוץ (זיכרון קבוע בכל אורך)
     int64_t processed = 0;               // הפריים הראשון של חלון ה-encoder הבא
+    int64_t lastTokenFrame = -1;         // הפריים (בקצב הקלט, 10ms) שבו נפלט הטוקן האחרון; -1 = אין
     std::vector<int64_t> hyp;            // מתחיל ב-2 blanks (context_size=2)
     std::vector<float> decOut;
     // מדידות
@@ -258,6 +259,7 @@ bool ResetStream(Asr* a) {
     ReleaseStates(a);
     a->fs.Reset();
     a->processed = 0;
+    a->lastTokenFrame = -1;
     a->hyp.assign(2, 0);
     a->chunks = 0;
     a->encNs = a->decodeNs = a->maxChunkNs = a->featNs = 0;
@@ -340,6 +342,7 @@ bool RunChunk(Asr* a) {
         if (jv[0]) Api()->ReleaseValue(jv[0]);
         if (jv[1]) Api()->ReleaseValue(jv[1]);
         if (ok && best != 0) {
+            a->lastTokenFrame = a->processed + t * a->chunkShift / dims[1];
             a->hyp.push_back(best);
             ok = RunDecoder(a);
         }
@@ -359,6 +362,34 @@ bool Pump(Asr* a) {
     a->fs.Compute(a->fb);
     a->featNs += NowNs() - t0;
     while (a->processed + a->T < a->fs.numFrames) {
+        if (!RunChunk(a)) return false;
+    }
+    a->fs.DropBefore(a->processed);
+    return true;
+}
+
+// כמה פריימים אחרי סוף הדיבור עוד צריכים לעבור ב-encoder: הטוקן של המילה האחרונה נפלט
+// לפעמים קצת אחרי סופה האקוסטי. 0.4 שניה - שמרני; לבדוק ב"גשר" שה-WER לא נפגע.
+const int64_t kTailFrames = 40;
+
+// סיום מהיר: speechEnd = הדגימה שבה הדיבור נגמר (אינדקס גלובלי). מריצים רק את החלונות שמכסים
+// את הדיבור ועוד kTailFrames, ומרפדים בשקט רק כמה שחסר לחלון האחרון (אם בכלל) - במקום 1.5
+// שניות ריפוד קבוע ועוד חלון או שניים על שקט בלבד. אם החלון האחרון שנדרש כבר רץ - מסיימים מיד.
+bool Finish(Asr* a, int64_t speechEnd) {
+    const int64_t t0 = NowNs();
+    int64_t need = speechEnd / kShift + kTailFrames;
+    if (a->lastTokenFrame >= 0 && need < a->lastTokenFrame + kTailFrames) need = a->lastTokenFrame + kTailFrames;
+    if (a->processed < need) {
+        // החלון האחרון שצריך מתחיל ב-lastStart, וצריך פריימים עד lastStart + T (כולל)
+        const int64_t chunks = (need - a->processed + a->chunkShift - 1) / a->chunkShift;
+        const int64_t lastStart = a->processed + (chunks - 1) * a->chunkShift;
+        const int64_t frames = lastStart + a->T + 1;
+        a->fs.AppendSilence(frames * kShift - kShift / 2 - a->fs.total);
+    }
+    a->fs.finished = true;
+    a->fs.Compute(a->fb);
+    a->featNs += NowNs() - t0;
+    while (a->processed < need && a->processed + a->T < a->fs.numFrames) {
         if (!RunChunk(a)) return false;
     }
     a->fs.DropBefore(a->processed);
@@ -488,6 +519,21 @@ Java_il_ozerishi_Native_asrAccept(JNIEnv* env, jclass, jlong h, jshortArray jpcm
     return Pump(a) ? JNI_TRUE : JNI_FALSE;
 }
 
+/**
+ * סיום אחרי שקט: trailing = כמה דגימות שקט יש בסוף מה שכבר נשלח (המיקרופון עצר בגלל שקט).
+ * trailing < 0: סוף הדיבור לפי הטוקן האחרון (סוף דיבור לפי המודל). ראו Finish.
+ */
+JNIEXPORT jboolean JNICALL
+Java_il_ozerishi_Native_asrFinish(JNIEnv*, jclass, jlong h, jint trailing) {
+    g_asrError.clear();
+    Asr* a = FromHandle(h);
+    if (!a) { g_asrError = "no asr"; return JNI_FALSE; }
+    if (a->fs.finished) return JNI_TRUE;
+    int64_t end = trailing >= 0 ? a->fs.total - trailing : (a->lastTokenFrame + 1) * kShift;
+    if (end < 0) end = 0;
+    return Finish(a, end) ? JNI_TRUE : JNI_FALSE;
+}
+
 /** הטוקנים שזוהו עד עכשיו (בלי ה-blanks ההתחלתיים). */
 JNIEXPORT jintArray JNICALL
 Java_il_ozerishi_Native_asrTokens(JNIEnv* env, jclass, jlong h) {
@@ -502,11 +548,11 @@ Java_il_ozerishi_Native_asrTokens(JNIEnv* env, jclass, jlong h) {
     return out;
 }
 
-/** {חלונות, ms encoder, ms פענוח, ms חלון מקסימלי, ms מאפיינים, דגימות} */
+/** {חלונות, ms encoder, ms פענוח, ms חלון מקסימלי, ms מאפיינים, דגימות, פריים הטוקן האחרון (-1), פריימים שעובדו} */
 JNIEXPORT jlongArray JNICALL
 Java_il_ozerishi_Native_asrStats(JNIEnv* env, jclass, jlong h) {
     Asr* a = FromHandle(h);
-    jlong v[6] = {0, 0, 0, 0, 0, 0};
+    jlong v[8] = {0, 0, 0, 0, 0, 0, -1, 0};
     if (a) {
         v[0] = a->chunks;
         v[1] = a->encNs / 1000000;
@@ -514,9 +560,11 @@ Java_il_ozerishi_Native_asrStats(JNIEnv* env, jclass, jlong h) {
         v[3] = a->maxChunkNs / 1000000;
         v[4] = a->featNs / 1000000;
         v[5] = static_cast<jlong>(a->fs.total);
+        v[6] = static_cast<jlong>(a->lastTokenFrame);
+        v[7] = static_cast<jlong>(a->processed);
     }
-    jlongArray out = env->NewLongArray(6);
-    if (out) env->SetLongArrayRegion(out, 0, 6, v);
+    jlongArray out = env->NewLongArray(8);
+    if (out) env->SetLongArrayRegion(out, 0, 8, v);
     return out;
 }
 

@@ -21,6 +21,8 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
     interface Screen {
         void onStatus(String status);
         void onRecognizerState(Recognizer.State s);
+        /** עוצמת הקול במיקרופון בזמן הקשבה, 0..1 (כ-10 פעמים בשנייה). */
+        void onLevel(float level);
         void onPartial(String text);
         void onFinal(String text);
         void onError(String message);
@@ -60,6 +62,8 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
     private String partial = "";
     private boolean booted;
     private final List<Runnable> onReady = new ArrayList<>();
+    /** מחכים רק לכך שהמודל יוגדר (boot), לא לסוף הטעינה. תהליכון ראשי. */
+    private final List<Runnable> onModel = new ArrayList<>();
 
     private Core(Context c) {
         app = c;
@@ -331,6 +335,7 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
                     if (pk != null) {
                         ModelInstaller.installTokens(app);
                         recognizer.load(ModelInstaller.dir(app), pk, app);
+                        modelKnown();
                         return;
                     }
                     if (!ModelInstaller.installed(app)) {
@@ -349,6 +354,7 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
                     }
                     File dir = ModelInstaller.dir(app);
                     recognizer.load(dir);
+                    modelKnown();
                 } catch (Throwable t) {
                     Files.log("חילוץ המודל נכשל: " + t);
                     setStatus("ההכתבה לא זמינה: " + Files.why(t));
@@ -466,6 +472,28 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
     void whenReady(Runnable r) {
         if (recognizer.isLoaded()) r.run();
         else onReady.add(r);
+    }
+
+    /**
+     * להתחלת הקשבה: מספיק שהמודל הוגדר (boot), גם אם עוד לא נטען או שוחרר - Recognizer.start
+     * פותח את המיקרופון מיד וטוען את המודל בזמן שהמשתמש מדבר. תהליכון ראשי.
+     */
+    void whenCanListen(Runnable r) {
+        if (recognizer.hasModel()) r.run();
+        else onModel.add(r);
+    }
+
+    private void modelKnown() {
+        main.post(new Runnable() {
+            @Override public void run() { runOnModel(); }
+        });
+    }
+
+    private void runOnModel() {
+        if (onModel.isEmpty()) return;
+        List<Runnable> run = new ArrayList<>(onModel);
+        onModel.clear();
+        for (Runnable r : run) r.run();
     }
 
     /**
@@ -589,7 +617,9 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
     @Override public void onState(final Recognizer.State s) {
         main.post(new Runnable() {
             @Override public void run() {
-                state = s;
+                // המודל סיים להיטען באמצע הקשבה: המסך נשאר "מקשיב" (רק מתעדכן שהמודל מוכן)
+                final boolean inListen = s == Recognizer.State.READY && recognizer.inListenSession();
+                if (!inListen) state = s;
                 if (s == Recognizer.State.LISTENING) partial = "";
                 if (s == Recognizer.State.LOADING) {
                     loadStart = android.os.SystemClock.uptimeMillis();
@@ -606,8 +636,17 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
                     List<Runnable> run = new ArrayList<>(onReady);
                     onReady.clear();
                     for (Runnable r : run) r.run();
+                    runOnModel();
                 }
-                if (view != null) view.onRecognizerState(s);
+                if (view != null) view.onRecognizerState(state);
+            }
+        });
+    }
+
+    @Override public void onLevel(final float level) {
+        main.post(new Runnable() {
+            @Override public void run() {
+                if (view != null && state == Recognizer.State.LISTENING) view.onLevel(level);
             }
         });
     }

@@ -24,6 +24,8 @@ public class DictateActivity extends Activity implements Core.Screen {
     private Ui ui;
     private TextView text, hint;
     private boolean cancelled, delivered;
+    /** כבר הגיע תמלול חלקי בהקשבה הנוכחית (ואז לא מוחקים אותו). */
+    private boolean heard;
     /** נפתח בבקשת הכתבה מאפליקציה אחרת - מחזירים תוצאה במקום להדביק */
     private boolean forResult;
 
@@ -54,14 +56,15 @@ public class DictateActivity extends Activity implements Core.Screen {
             text.setText("צריך הרשאת מיקרופון: פתח את העוזר פעם אחת ואשר אותה.");
             return;
         }
-        if (!core.recognizer.isLoaded()) text.setText("טוען את מודל ההכתבה...");
-        core.whenReady(new Runnable() {
+        // ההקשבה מתחילה מיד, גם אם המודל עוד נטען (הוא נטען בזמן שמדברים)
+        core.whenCanListen(new Runnable() {
             @Override public void run() { start(); }
         });
     }
 
     private void start() {
         if (isFinishing() || cancelled) return;
+        heard = false;
         Recognizer rec = core.recognizer;
         if (rec.isRecording() || rec.isBusy()) return;
         core.speaker.stop();
@@ -108,12 +111,12 @@ public class DictateActivity extends Activity implements Core.Screen {
     // ----- Core.Screen -----
 
     @Override public void onStatus(String s) {
-        if (!core.recognizer.isLoaded() && s != null && s.length() > 0) text.setText(s);
+        if (!core.recognizer.isLoaded() && !core.recognizer.isRecording() && s != null && s.length() > 0) text.setText(s);
     }
 
     @Override public void onRecognizerState(Recognizer.State s) {
         if (s == Recognizer.State.LISTENING) {
-            if (text.getText().length() == 0 || !core.recognizer.isLoaded()) text.setText("");
+            if (!heard) text.setText(core.recognizer.isLoaded() ? "" : "שומע אותך, מכין את ההכתבה...");
             hint.setText("מקשיב... · אישור / ✱ = סיום · חזור = ביטול");
         } else if (s == Recognizer.State.PROCESSING) {
             hint.setText("מעבד...");
@@ -122,7 +125,10 @@ public class DictateActivity extends Activity implements Core.Screen {
         }
     }
 
+    @Override public void onLevel(float level) { }
+
     @Override public void onPartial(String t) {
+        heard = t.length() > 0;
         text.setText(t);
     }
 

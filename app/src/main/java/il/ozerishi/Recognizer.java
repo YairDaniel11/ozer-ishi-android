@@ -26,6 +26,8 @@ final class Recognizer {
         void onPartial(String text);
         void onFinal(String text);
         void onError(String message);
+        /** עוצמת הקול במיקרופון, 0..1, כל 0.1 שניה בזמן ההקשבה (מד עוצמה). תהליכון המיקרופון. */
+        void onLevel(float level);
     }
 
     enum State { LOADING, READY, LISTENING, PROCESSING, IDLE }
@@ -43,6 +45,40 @@ final class Recognizer {
         endSilence = tenths;
     }
     private static final short[] END = new short[0];
+
+    /** בקשה שלמה ומוכרת ("מה השעה"): מספיק שקט של 0.7 שניה כדי לסיים. */
+    private static final int QUICK_SILENCE = 7;
+    /**
+     * בקשות קצרות ושלמות - כשזה כל הטקסט החלקי, לא מחכים לשקט המלא. רק ביטויים שכמעט אף פעם
+     * לא ממשיכים אחריהם (בלי "לא", שאחריו לעתים קרובות בא תיקון).
+     */
+    static final java.util.regex.Pattern QUICK = java.util.regex.Pattern.compile(
+            "(מה|כמה) (השעה|התאריך|התאריך העברי|התאריך היום|הפרשה|פרשת השבוע|היום בשבוע)"
+            + "|(איזה|איזו) (יום|תאריך|פרשה) (היום|השבוע)"
+            + "|פרשת השבוע|זמני היום|הדף היומי|דף יומי|מצב הסוללה"
+            + "|עצור|תעצור|ביטול|בטל|כן|אישור|סיים|עצור הכתבה|תודה|הבא|הקודם|המשך");
+    /**
+     * סוף דיבור לפי המודל: אחרי שכבר זוהה טקסט, 2 שניות של שמע שעברו במודל בלי אף טוקן חדש.
+     * גיבוי לזיהוי לפי עוצמה, שלא תמיד מזהה שקט כשיש רעש רקע קבוע (מאוורר, רחוב).
+     */
+    private static final int MODEL_END_FRAMES = 200;
+    /** אחרי הצפצוף: זורקים את 0.1 השניה הראשונה של ההקלטה (הד הצפצוף). */
+    private static final int BEEP_ECHO = SR / 10;
+
+    /** הקשבה אחת: התור מהמיקרופון, ומה שתהליכון המיקרופון ותהליכון העבודה מספרים זה לזה. */
+    private static final class Session {
+        final LinkedBlockingQueue<short[]> q = new LinkedBlockingQueue<>();
+        volatile boolean micFailed;
+        /** דגימות השקט בסוף כשהמיקרופון עצר בגלל שקט; -1 = עצר לפי המודל; 0 = ידני / מגבלת זמן. */
+        volatile int trailing;
+        /** הטקסט החלקי הוא בקשה שלמה ומוכרת (QUICK). */
+        volatile boolean quick;
+        /** המודל לא שומע מילים חדשות כבר MODEL_END_FRAMES. */
+        volatile boolean modelEnd;
+    }
+
+    /** מתחילת start ועד סוף ההקשבה (כולל טעינת המודל אם צריך). */
+    private volatile boolean inSession;
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Listener listener;
@@ -139,10 +175,15 @@ final class Recognizer {
 
     /** רק בתהליכון העבודה. כל הטעינות והשחרורים עוברים בו, ולכן אין ביניהם מרוץ. */
     private boolean loadNow() {
+        return loadNow(false);
+    }
+
+    /** quiet: טעינה בתוך הקשבה - המסך כבר מציג "מקשיב", בלי מצב LOADING. */
+    private boolean loadNow(boolean quiet) {
         if (loaded) return true;
         File dir = modelDir;
         if (dir == null) return false;
-        listener.onState(State.LOADING);
+        if (!quiet) listener.onState(State.LOADING);
         try {
             tokens = Tokens.load(new File(dir, "tokens.txt"));
         } catch (Throwable t) {
@@ -213,16 +254,26 @@ final class Recognizer {
         });
     }
 
-    /** מתחיל להקשיב. אם המודל עוד נטען - ההקשבה תתחיל מיד בסיום הטעינה. */
+    /**
+     * מתחיל להקשיב מיד. המיקרופון נפתח בתהליכון משלו, גם אם תהליכון העבודה עוד טוען את המודל
+     * (כ-30 שניות ב-Qin): השמע מצטבר בתור (דקה = כ-2MB), וכשהמודל מוכן process מעבד אותו ומדביק את
+     * הפער (RTF כ-0.7). זיהוי סוף הדיבור לפי עוצמה רץ בתהליכון המיקרופון ולא תלוי במודל.
+     */
     void start(final boolean beep) {
         if (busy) return;
         busy = true;
         recording = true;
         longPause = false;
+        inSession = true;
+        final Session s = new Session();
+        micThread(s, beep).start();
         worker.execute(new Runnable() {
-            @Override public void run() { listen(beep); }
+            @Override public void run() { listen(s); }
         });
     }
+
+    /** הקשבה פעילה (כולל טעינת המודל בתוכה). כך Core יודע שהמודל נטען באמצע הקשבה ולא מחליף את המצב במסך. */
+    boolean inListenSession() { return inSession; }
 
     /** עצירה ידנית: מסיים את ההקלטה, והטקסט הסופי יגיע ב-onFinal. */
     void stop() {
@@ -308,70 +359,40 @@ final class Recognizer {
         });
     }
 
-    private void listen(boolean beep) {
+    private void listen(Session s) {
         try {
-            if (!loaded && !loadNow()) { listener.onError("מודל ההכתבה עדיין לא מוכן"); return; }
-            if (!recording) return;
-            if (!Native.asrReset(handle)) { listener.onError("שגיאה במודל ההכתבה: " + Native.asrError()); return; }
-            // מוזיקה שמתנגנת נעצרת לפני הצפצוף, וחוזרת כשהמיקרופון נסגר
-            takeFocus();
-            // הצפצוף לפני פתיחת המיקרופון: בחלק מהמכשירים אין צליל יציאה כשההקלטה כבר פתוחה
-            if (beep) beep();
-            int min = AudioRecord.getMinBufferSize(SR, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
-            AudioRecord rec;
-            try {
-                rec = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, SR, AudioFormat.CHANNEL_IN_MONO,
-                        AudioFormat.ENCODING_PCM_16BIT, Math.max(min, SR * 2 * 2));
-            } catch (Throwable t) {
-                rec = null;
-            }
-            if (rec == null || rec.getState() != AudioRecord.STATE_INITIALIZED) {
-                if (rec != null) rec.release();
-                listener.onError("לא ניתן לפתוח את המיקרופון (אין הרשאה או שהוא תפוס)");
+            if (!loaded && !loadNow(true)) {
+                if (modelDir == null) listener.onError("מודל ההכתבה עדיין לא מוכן");
                 return;
             }
-            nearOnly = Prefs.nearOnly(audioCtx);
-            android.media.audiofx.NoiseSuppressor ns = null;
-            if (nearOnly) {
-                try {
-                    if (android.media.audiofx.NoiseSuppressor.isAvailable()) {
-                        ns = android.media.audiofx.NoiseSuppressor.create(rec.getAudioSessionId());
-                        if (ns != null) ns.setEnabled(true);
-                    }
-                } catch (Throwable t) {
-                    Files.log("מסנן רעשים: " + t);
-                }
-            }
-            final LinkedBlockingQueue<short[]> q = new LinkedBlockingQueue<>();
-            Thread mic = micThread(rec, q);
-            listener.onState(State.LISTENING);
-            mic.start();
-            process(q);
-            if (ns != null) try { ns.release(); } catch (Throwable ignored) { }
+            if (s.micFailed) return;
+            if (!Native.asrReset(handle)) { listener.onError("שגיאה במודל ההכתבה: " + Native.asrError()); return; }
+            process(s.q, null, -1, null, s);
         } finally {
+            recording = false; // אם יצאנו בשגיאה - גם המיקרופון נעצר
             dropFocus();
-            recording = false;
             busy = false;
+            inSession = false;
             listener.onState(State.IDLE);
         }
     }
 
-    /** צליל קצר (880Hz, 0.13 שנייה) שנוצר כאן ומושמע ב-AudioTrack - ToneGenerator שותק בחלק מהמכשירים (ב-Qin). */
-    private static void beep() {
+    /** צליל קצר שנוצר כאן ומושמע ב-AudioTrack - ToneGenerator שותק בחלק מהמכשירים (ב-Qin). */
+    private static void beep(int hz, int ms, double volume, int extraWaitMs) {
         AudioTrack t = null;
         try {
-            int sr = 16000, n = sr * 13 / 100;
+            int sr = 16000, n = sr * ms / 1000;
             short[] pcm = new short[n];
             int fade = sr / 100;
             for (int i = 0; i < n; i++) {
                 double env = Math.min(1.0, Math.min(i, n - 1 - i) / (double) fade);
-                pcm[i] = (short) (Math.sin(2 * Math.PI * 880 * i / sr) * 0.45 * 32767 * env);
+                pcm[i] = (short) (Math.sin(2 * Math.PI * hz * i / sr) * volume * 32767 * env);
             }
             t = new AudioTrack(AudioManager.STREAM_MUSIC, sr, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT,
                     n * 2, AudioTrack.MODE_STATIC);
             t.write(pcm, 0, n);
             t.play();
-            Thread.sleep(n * 1000L / sr + 60);
+            Thread.sleep(n * 1000L / sr + extraWaitMs);
         } catch (Throwable e) {
             Files.log("צפצוף נכשל: " + e);
         } finally {
@@ -385,23 +406,86 @@ final class Recognizer {
         }
     }
 
-    /** קורא מהמיקרופון לתור, ומזהה סוף דיבור לפי עוצמה (שקט אחרי דיבור). */
-    private Thread micThread(final AudioRecord r, final LinkedBlockingQueue<short[]> q) {
+    private static AudioRecord openRecord() {
+        int min = AudioRecord.getMinBufferSize(SR, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
+        AudioRecord rec;
+        try {
+            rec = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, SR, AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT, Math.max(min, SR * 2 * 2));
+        } catch (Throwable t) {
+            return null;
+        }
+        if (rec.getState() != AudioRecord.STATE_INITIALIZED) {
+            rec.release();
+            return null;
+        }
+        return rec;
+    }
+
+    /** עוצמה למד במסך: 0 עד 1 בסולם dB (רעש חדר שקט כ-0, דיבור קרוב למיקרופון כ-0.7-1). */
+    static float level01(double rms) {
+        double db = 20 * Math.log10(Math.max(rms, 1));
+        return (float) Math.max(0, Math.min(1, (db - 30) / 45));
+    }
+
+    /**
+     * פותח את המיקרופון וקורא ממנו לתור, ומזהה סוף דיבור לפי עוצמה (שקט אחרי דיבור), לפי בקשה
+     * שלמה (שקט קצר) או לפי המודל. בסוף תמיד מכניס END לתור.
+     */
+    private Thread micThread(final Session s, final boolean beep) {
         return new Thread(new Runnable() {
             @Override public void run() {
-                int count = 0, silent = 0, loud = 0;
+                final LinkedBlockingQueue<short[]> q = s.q;
+                AudioRecord r = null;
+                android.media.audiofx.NoiseSuppressor ns = null;
+                boolean started = false, endBeep = false;
+                int count = 0, silent = 0, silentSamples = 0, loud = 0;
                 boolean speech = false;
                 final int end = endSilence;
                 final boolean manual = end <= 0;
                 final int max = manual ? MAX_BUFFERS_MANUAL : MAX_BUFFERS;
                 double noise = -1, peak = 0, level = 0;
                 try {
+                    // מוזיקה שמתנגנת נעצרת לפני הצפצוף, וחוזרת כשהמיקרופון נסגר
+                    takeFocus();
+                    // ה-AudioRecord נוצר לפני הצפצוף (היצירה לוקחת זמן במכשירים ישנים), אבל ההקלטה
+                    // מתחילה רק אחריו: בחלק מהמכשירים אין צליל יציאה כשההקלטה כבר פתוחה.
+                    r = openRecord();
+                    if (r == null) {
+                        s.micFailed = true;
+                        listener.onError("לא ניתן לפתוח את המיקרופון (אין הרשאה או שהוא תפוס)");
+                        return;
+                    }
+                    nearOnly = Prefs.nearOnly(audioCtx);
+                    if (nearOnly) {
+                        try {
+                            if (android.media.audiofx.NoiseSuppressor.isAvailable()) {
+                                ns = android.media.audiofx.NoiseSuppressor.create(r.getAudioSessionId());
+                                if (ns != null) ns.setEnabled(true);
+                            }
+                        } catch (Throwable t) {
+                            Files.log("מסנן רעשים: " + t);
+                        }
+                    }
+                    // צפצוף של 0.13 שניה, ומיד אחריו מתחילים להקליט (במקום עוד 60ms ויצירת המיקרופון)
+                    if (beep) beep(880, 130, 0.45, 0);
+                    if (!recording) { // נעצר עוד לפני שהמיקרופון נפתח - אין מה לזהות
+                        s.micFailed = true;
+                        return;
+                    }
                     r.startRecording();
+                    started = true;
+                    listener.onState(State.LISTENING);
+                    int skip = beep ? BEEP_ECHO : 0;
                     while (recording && count < max) {
                         short[] buf = new short[BUF];
                         int n = r.read(buf, 0, buf.length);
                         if (n < 0) { Files.log("שגיאת קריאה מהמיקרופון: " + n); break; }
                         if (n == 0) continue;
+                        if (skip > 0) { // הד הצפצוף - לא נכנס לזיהוי
+                            skip -= n;
+                            continue;
+                        }
                         double rms = rms(buf, n);
                         // סינון דיבור רחוק: מי שמדבר אל המיקרופון חזק בהרבה ממי שמדבר לידו.
                         // רמת הדיבור של המשתמש = שיא שדועך לאט; קטע חלש מ-30% ממנה (כ-10dB) מונמך מאוד.
@@ -414,6 +498,7 @@ final class Recognizer {
                         }
                         q.put(n == buf.length ? buf : Arrays.copyOf(buf, n));
                         count++;
+                        listener.onLevel(level01(rms));
                         if (rms > peak) peak = rms;
                         // רעש רקע: יורד מיד לקטע השקט ביותר, ועולה לאט רק בקטעים שקטים.
                         // (אם מתחילים לדבר מיד, הקטע הראשון הוא דיבור - לא לקבע אותו כרעש)
@@ -424,23 +509,43 @@ final class Recognizer {
                         if (rms > thr) {
                             loud++;
                             silent = 0;
+                            silentSamples = 0;
                             if (loud >= 2) speech = true;
                         } else {
                             loud = 0;
                             silent++;
+                            silentSamples += n;
                             noise = noise * 0.95 + rms * 0.05;
                         }
-                        if (!manual && speech && silent >= (longPause ? Math.max(end, DIAL_SILENCE) : end)) break;
+                        if (!manual && speech) {
+                            int need = longPause ? Math.max(end, DIAL_SILENCE) : s.quick ? Math.min(end, QUICK_SILENCE) : end;
+                            if (silent >= need) {
+                                s.trailing = silentSamples;
+                                endBeep = beep;
+                                break;
+                            }
+                            if (s.modelEnd && !longPause) {
+                                s.trailing = -1;
+                                endBeep = beep;
+                                Files.log("סוף דיבור לפי המודל (רעש רקע שלא נחשב לשקט)");
+                                break;
+                            }
+                        }
                         if (!speech && count >= (manual ? 2 * MAX_SILENCE_START : MAX_SILENCE_START)) break;
                     }
                 } catch (Throwable t) {
                     Files.log("שגיאת מיקרופון: " + t);
                 } finally {
-                    Files.log(String.format(Locale.ROOT, "מיקרופון: רעש %.0f, שיא %.0f, דיבור %s",
+                    if (started) Files.log(String.format(Locale.ROOT, "מיקרופון: רעש %.0f, שיא %.0f, דיבור %s",
                             noise, peak, speech ? "זוהה" : "לא זוהה"));
                     recording = false;
-                    try { r.stop(); } catch (Throwable ignored) { }
-                    r.release();
+                    if (r != null) {
+                        try { r.stop(); } catch (Throwable ignored) { }
+                        r.release();
+                    }
+                    if (ns != null) try { ns.release(); } catch (Throwable ignored) { }
+                    // צפצוף סיום, נמוך וקצר יותר: אפשר להפסיק לדבר (רק בעצירה אוטומטית)
+                    if (endBeep) beep(587, 90, 0.3, 0);
                     dropFocus(); // המוזיקה ממשיכה כבר עכשיו, בזמן עיבוד הסוף
                     try { q.put(END); } catch (InterruptedException ignored) { }
                 }
@@ -481,14 +586,22 @@ final class Recognizer {
     }
 
     private void process(LinkedBlockingQueue<short[]> q) {
-        process(q, null, -1, null);
+        process(q, null, -1, null, null);
     }
 
-    /** sink != null: תמלול קובץ - ההתקדמות והתוצאה הולכות אליו ולא ל-listener. total = מספר הדגימות הצפוי (-1 = לא ידוע). */
     private void process(LinkedBlockingQueue<short[]> q, FileSink sink, long total, String[] decodeError) {
+        process(q, sink, total, decodeError, null);
+    }
+
+    /**
+     * sink != null: תמלול קובץ - ההתקדמות והתוצאה הולכות אליו ולא ל-listener. total = מספר הדגימות הצפוי (-1 = לא ידוע).
+     * s != null: הקשבה מהמיקרופון (סיום מהיר אחרי שקט, שקט קצר לבקשה מוכרת, סוף דיבור לפי המודל).
+     */
+    private void process(LinkedBlockingQueue<short[]> q, FileSink sink, long total, String[] decodeError, Session s) {
         int shown = -1, lastPct = -1;
-        long samples = 0;
+        long samples = 0, finAt = 0;
         boolean stopped = false;
+        String endMode = "ידני";
         try {
             while (true) {
                 short[] pcm = batch(q, q.take());
@@ -496,9 +609,16 @@ final class Recognizer {
                 samples += pcm.length;
                 if (fin && !stopped) {
                     stopped = true;
+                    finAt = System.currentTimeMillis();
                     if (sink == null) listener.onState(State.PROCESSING);
                 }
-                if (!Native.asrAccept(handle, fin ? null : pcm, fin ? 0 : pcm.length, fin)) {
+                if (s != null && s.micFailed) return;
+                // אחרי שקט: בלי ריפוד של 1.5 שניות, ורק החלונות שמכסים את הדיבור (asrFinish)
+                int trail = fin && s != null ? s.trailing : 0;
+                if (trail != 0) endMode = trail > 0 ? "שקט" : "מודל";
+                boolean ok = trail != 0 ? Native.asrFinish(handle, trail)
+                        : Native.asrAccept(handle, fin ? null : pcm, fin ? 0 : pcm.length, fin);
+                if (!ok) {
                     if (sink != null) sink.error("שגיאה בזיהוי: " + Native.asrError());
                     else listener.onError("שגיאה בזיהוי: " + Native.asrError());
                     return;
@@ -522,7 +642,12 @@ final class Recognizer {
                         shown = t.length;
                         String part = tokens.text(t);
                         if (!longPause && part.trim().matches("^(תתקשר|התקשר|חייג|תחייג|צלצל|תצלצל|תתקשרי|התקשרי|להתקשר)(\\s.*|$)")) longPause = true;
+                        if (s != null) s.quick = !longPause && QUICK.matcher(part.trim()).matches();
                         listener.onPartial(part);
+                    }
+                    if (s != null && t.length > 0 && !s.modelEnd && endSilence > 0 && !longPause) {
+                        long[] st = Native.asrStats(handle);
+                        if (st.length > 7 && st[6] >= 0 && st[7] - st[6] >= MODEL_END_FRAMES) s.modelEnd = true;
                     }
                 }
                 if (fin) break;
@@ -533,8 +658,12 @@ final class Recognizer {
         }
         long[] st = Native.asrStats(handle);
         double sec = samples / (double) SR;
-        Files.log(String.format(Locale.ROOT, "הכתבה: %.1fs שמע, encoder %dms, מאפיינים %dms, RTF %.2f",
-                sec, st[1], st[4], (st[1] + st[2] + st[4]) / 1000.0 / Math.max(sec + 1.5, 0.01)));
+        // st[5] = כל הדגימות שעברו במודל, כולל ריפוד השקט בסוף (לחישוב RTF)
+        double fed = st.length > 5 && st[5] > 0 ? st[5] / (double) SR : sec + 1.5;
+        Files.log(String.format(Locale.ROOT, "הכתבה: %.1fs שמע, %d חלונות, encoder %dms, פענוח %dms, מאפיינים %dms, RTF %.2f"
+                        + (sink == null ? ", סיום: %s, מסוף ההקלטה לטקסט %dms" : ""),
+                sec, st[0], st[1], st[2], st[4], (st[1] + st[2] + st[4]) / 1000.0 / Math.max(fed, 0.01),
+                endMode, finAt > 0 ? System.currentTimeMillis() - finAt : 0));
         if (sink != null) {
             String text = tokens.text(Native.asrTokens(handle));
             if (decodeError != null && decodeError[0] != null && samples < SR) sink.error(decodeError[0]);

@@ -147,8 +147,8 @@ public class TypeIme extends InputMethodService implements Core.Screen {
             return;
         }
         core.boot();
-        if (!core.recognizer.isLoaded()) text.setText("טוען את מודל ההכתבה...");
-        core.whenReady(new Runnable() {
+        // ההקשבה מתחילה מיד, גם אם המודל עוד נטען (הוא נטען בזמן שמדברים)
+        core.whenCanListen(new Runnable() {
             @Override public void run() { start(); }
         });
     }
@@ -213,18 +213,20 @@ public class TypeIme extends InputMethodService implements Core.Screen {
     // ----- Core.Screen -----
 
     @Override public void onStatus(String s) {
-        if (text != null && !core.recognizer.isLoaded() && s != null && s.length() > 0) text.setText(s);
+        if (text != null && !core.recognizer.isLoaded() && !core.recognizer.isRecording() && s != null && s.length() > 0) text.setText(s);
     }
 
     @Override public void onRecognizerState(Recognizer.State s) {
         if (hint == null) return;
         if (s == Recognizer.State.LISTENING) {
-            text.setText("");
+            text.setText(core.recognizer.isLoaded() ? "" : "שומע אותך, מכין את ההכתבה...");
             hint.setText("מקשיב... · אישור / ✱ = סיום · חזור = ביטול");
         } else if (s == Recognizer.State.PROCESSING) {
             hint.setText("מעבד...");
         }
     }
+
+    @Override public void onLevel(float level) { }
 
     @Override public void onPartial(String t) {
         if (text != null) text.setText(t);

@@ -44,6 +44,8 @@ public class MainActivity extends Activity implements Core.Screen {
     private String looks;
 
     private TextView status;
+    /** פס עוצמת קול דק מתחת לשורת המצב - רואים שהמיקרופון שומע. */
+    private View level;
     private LinearLayout feed;
     private ScrollView feedScroll;
     private EditText input;
@@ -89,7 +91,7 @@ public class MainActivity extends Activity implements Core.Screen {
             autotest();
             Updater.autoCheck(this, ui);
             if (Prefs.listenOnOpen(this)) {
-                core.whenReady(new Runnable() {
+                core.whenCanListen(new Runnable() {
                     @Override public void run() { if (!isFinishing()) toggleMic(); }
                 });
             }
@@ -162,6 +164,10 @@ public class MainActivity extends Activity implements Core.Screen {
         status = ui.text("", 13, ui.onSurfaceVariant, false);
         status.setVisibility(View.GONE);
         titles.addView(status);
+        level = new View(this);
+        level.setBackgroundColor(ui.primary);
+        level.setVisibility(View.INVISIBLE);
+        titles.addView(level, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(3), 0));
         top.addView(titles, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         stopSpeech = ui.icon(R.drawable.ic_stop, "עצור הקראה", ui.primaryContainer, ui.onPrimaryContainer, 44);
         stopSpeech.setVisibility(View.GONE);
@@ -1222,20 +1228,16 @@ public class MainActivity extends Activity implements Core.Screen {
             return;
         }
         if (rec.isBusy()) return;
-        if (rec.isReleased()) {
-            // המודל שוחרר כשהאפליקציה הייתה ברקע: טוענים מחדש, ומתחילים להקשיב כשיהיה מוכן
-            core.ensureLoaded();
-            flash("טוען את מודל ההכתבה... ההקשבה תתחיל כשיהיה מוכן");
-            core.whenReady(new Runnable() {
+        // גם כשהמודל עוד נטען או שוחרר: ההקשבה מתחילה מיד, והמודל נטען בזמן שמדברים.
+        // רק ברגע הראשון אחרי הפתיחה (לפני שהמודל הוגדר) - מחכים להגדרה, זה קצר מאוד.
+        if (!rec.hasModel()) {
+            String s = core.status();
+            flash(s.length() > 0 ? s : "מכין את ההכתבה...");
+            core.whenCanListen(new Runnable() {
                 @Override public void run() {
                     if (!isFinishing() && !core.recognizer.isRecording() && !core.recognizer.isBusy()) toggleMic();
                 }
             });
-            return;
-        }
-        if (!rec.isLoaded()) {
-            String s = core.status();
-            flash(s.length() > 0 ? s : "מודל ההכתבה עוד נטען...");
             return;
         }
         if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -1278,18 +1280,31 @@ public class MainActivity extends Activity implements Core.Screen {
             pulse.setRepeatCount(Animation.INFINITE);
             mic.startAnimation(pulse);
             input.setHint("מקשיב... דבר עכשיו");
+            onLevel(0f);
+            level.setVisibility(View.VISIBLE);
         } else {
+            level.setVisibility(View.INVISIBLE);
             mic.clearAnimation();
             input.setHint(processing ? "מעבד..." : idleHint());
         }
         // תמלול חלקי מוצג בצבע מעומעם עד שמגיע הטקסט הסופי
         input.setTextColor(listening || processing ? ui.onSurfaceVariant : ui.onSurface);
         if (listening || processing) {
-            status.setText(listening ? "מקשיב..." : "מעבד את הדיבור...");
+            // המודל עוד נטען: ההקלטה כבר רצה, והזיהוי יתחיל כשיהיה מוכן
+            boolean ready = core.recognizer.isLoaded();
+            status.setText(listening ? (ready ? "מקשיב..." : "שומע אותך, מכין את ההכתבה...")
+                    : (ready ? "מעבד את הדיבור..." : "מכין את ההכתבה..."));
             status.setVisibility(View.VISIBLE);
         } else {
             onStatus(core.status());
         }
+    }
+
+    @Override public void onLevel(float v) {
+        if (level == null) return;
+        // מתמלא מימין (עברית); מינימום קטן כדי שהפס ייראה גם בשקט
+        level.setPivotX(level.getWidth());
+        level.setScaleX(0.03f + 0.97f * Math.max(0f, Math.min(1f, v)));
     }
 
     /** תמלול חלקי חי בזמן הדיבור (מתחלף בטקסט הסופי ב-onFinal). */
@@ -1469,9 +1484,9 @@ public class MainActivity extends Activity implements Core.Screen {
             }, 250);
         }
         if (Widget.ACTION_LISTEN.equals(action) || Intent.ACTION_ASSIST.equals(action) || Intent.ACTION_VOICE_COMMAND.equals(action)) {
-            // נפתח מלחצן "עוזר"/"חיפוש קולי" - להתחיל להקשיב מיד (או כשהמודל יהיה מוכן)
+            // נפתח מלחצן "עוזר"/"חיפוש קולי" - להתחיל להקשיב מיד (המודל נטען בזמן שמדברים)
             intent.setAction(Intent.ACTION_MAIN);
-            core.whenReady(new Runnable() {
+            core.whenCanListen(new Runnable() {
                 @Override public void run() {
                     if (!isFinishing() && !core.recognizer.isRecording()) toggleMic();
                 }
