@@ -138,6 +138,12 @@ jobs:
       - name: Run unit tests
         run: gradle testDebugUnitTest -PnoNative --no-daemon
 
+      # חישוב המאפיינים (fbank) בהזרמה עם זיכרון קבוע: אותן מסגרות בדיוק כמו בחישוב על כל השמע
+      - name: Native fbank test
+        run: |
+          g++ -std=c++17 -O1 -Wall -I app/src/main/cpp app/src/test/cpp/fbank_test.cpp -o fbank_test
+          ./fbank_test
+
       - name: Upload test report
         if: failure()
         uses: actions/upload-artifact@v4
