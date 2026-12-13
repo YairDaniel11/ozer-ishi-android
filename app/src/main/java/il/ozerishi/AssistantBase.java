@@ -24,7 +24,8 @@ abstract class AssistantBase {
             /** arg = start / stop */ MEMO,
             /** arg = נתיב, או ריק לעצירה */ PLAY,
             LOCATE,
-            /** arg = אינדקס עיר */ CITY
+            /** arg = אינדקס עיר */ CITY,
+            /** "נסה שוב" אחרי שגיאה בהכתבה: מתחיל להקשיב שוב (ואם המודל לא נטען - מנסה לטעון) */ LISTEN
         }
 
         final Kind kind;

@@ -213,7 +213,7 @@ final class Recognizer {
             }
             if (h == 0) h = Native.asrLoad(dir.getAbsolutePath(), 2);
         } catch (Throwable t) {
-            listener.onError("טעינת מנוע ההכתבה נכשלה: " + t);
+            listener.onError("טעינת מנוע ההכתבה נכשלה: " + Files.why(t));
             return false;
         }
         if (h == 0) {

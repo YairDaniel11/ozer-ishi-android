@@ -346,7 +346,7 @@ final class Ui {
             if (sel || first == null) first = row;
         }
         final View focus = first;
-        d.show();
+        show(d);
         if (focus != null) focus.requestFocus();
         return d;
     }
@@ -380,7 +380,7 @@ final class Ui {
         wrap.setPadding(dp(16), dp(4), dp(16), dp(4));
         wrap.addView(ok, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END));
         inner.addView(wrap);
-        d.show();
+        show(d);
         if (fromTop) {
             sv.requestFocus();
             sv.post(new Runnable() {
@@ -390,6 +390,25 @@ final class Ui {
             ok.requestFocus();
         }
         return d;
+    }
+
+    /**
+     * מציג דיאלוג רק אם המסך עדיין פתוח. תשובה שמגיעה מתהליכון רקע אחרי שהמסך נסגר (למשל ייבוא/ייצוא
+     * בהגדרות) גרמה ל-BadTokenException וסגרה את האפליקציה; עכשיו ההודעה פשוט לא מוצגת ונרשמת ביומן.
+     */
+    private void show(Dialog d) {
+        if (ctx instanceof android.app.Activity) {
+            android.app.Activity a = (android.app.Activity) ctx;
+            if (a.isFinishing() || (android.os.Build.VERSION.SDK_INT >= 17 && a.isDestroyed())) {
+                Files.log("דיאלוג לא הוצג - המסך כבר נסגר");
+                return;
+            }
+        }
+        try {
+            d.show();
+        } catch (android.view.WindowManager.BadTokenException e) {
+            Files.log("דיאלוג לא הוצג - המסך כבר נסגר: " + Files.why(e));
+        }
     }
 
     /** שאלה עם שני כפתורים (למשל "עדכן כעת" / "אחר כך"). */
@@ -421,7 +440,7 @@ final class Ui {
             }
         });
         inner.addView(pair(later, ok));
-        d.show();
+        show(d);
         ok.requestFocus();
         return d;
     }
@@ -478,7 +497,7 @@ final class Ui {
             wrap.addView(stop, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.START)); // ביטול - מימין
             inner.addView(wrap);
         }
-        p.dialog.show();
+        show(p.dialog);
         return p;
     }
 
@@ -527,7 +546,7 @@ final class Ui {
         } else {
             inner.addView(pair(cancel, ok));
         }
-        d.show();
+        show(d);
         e.requestFocus();
         return d;
     }
@@ -586,7 +605,7 @@ final class Ui {
             @Override public void afterTextChanged(android.text.Editable e) { fill.run(); }
         });
         fill.run();
-        d.show();
+        show(d);
         // במקשים: המיקוד מתחיל ברשימה (חץ למעלה = הסינון); במגע - אפשר להקליד מיד
         View first = list.getChildCount() > 0 && list.getChildAt(0).isFocusable() ? list.getChildAt(0) : filter;
         first.requestFocus();
@@ -606,7 +625,7 @@ final class Ui {
         wrap.setPadding(dp(16), dp(4), dp(16), dp(4));
         wrap.addView(ok, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END));
         inner.addView(wrap);
-        d.show();
+        show(d);
         // מיקוד ראשון למעלה (ולא בכפתור הסגירה שבסוף), כדי שהחלון לא ייפתח גלול לסוף
         View first = firstFocusable(inner);
         (first != null ? first : ok).requestFocus();

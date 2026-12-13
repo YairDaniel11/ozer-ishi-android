@@ -816,6 +816,10 @@ public class MainActivity extends Activity implements Core.Screen {
             case ASK:
                 submit(a.arg, false);
                 break;
+            case LISTEN:
+                core.speaker.stop();
+                if (recState != Recognizer.State.LISTENING && recState != Recognizer.State.PROCESSING) toggleMic();
+                break;
             case ALARM:
                 setAlarm(a.arg);
                 break;
@@ -1364,8 +1368,18 @@ public class MainActivity extends Activity implements Core.Screen {
         }
     }
 
+    /**
+     * שגיאה בהכתבה (טעינה, מיקרופון, זיהוי): כרטיס שנשאר בשיחה עם "נסה שוב", ולא רק הודעה
+     * שנעלמת אחרי 2.5 שניות בשורת המצב (קל לפספס, במיוחד כשמדברים ולא מסתכלים על המסך).
+     */
     @Override public void onError(String message) {
         flash(message);
+        if (isFinishing()) return;
+        Assistant.Reply r = new Assistant.Reply(message);
+        r.error = true;
+        r.speech = ""; // שגיאה מוצגת, לא מוקראת (ההקראה הייתה מפריעה לניסיון החוזר)
+        r.act(Assistant.Action.Kind.LISTEN, "נסה שוב", null);
+        core.deliver(r);
     }
 
     @Override public void onStatus(String s) {
