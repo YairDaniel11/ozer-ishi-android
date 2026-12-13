@@ -94,6 +94,8 @@ final class Recognizer {
     private volatile boolean nearOnly;
     private static final int DIAL_SILENCE = 30; // 3 שניות
     private volatile boolean loaded;
+    /** ניסוי המנוע שהיה פעיל בטעינה האחרונה (Prefs.asrFlags) - לרישום ביומן. */
+    private int flags;
     private volatile boolean busy;
     /** תיקיית המודל מהטעינה האחרונה - כדי לטעון מחדש אחרי שחרור מהזיכרון. */
     private volatile File modelDir;
@@ -196,6 +198,8 @@ final class Recognizer {
         boolean direct = false;
         try {
             Native.asrSetCache(app != null ? ModelInstaller.optCache(app) : null);
+            flags = app != null ? Prefs.asrFlags(app) : 0;
+            Native.asrSetFlags(flags);
             if (pk != null) {
                 h = Native.asrLoadApk(pk.apk, pk.off, pk.len, 2);
                 if (h != 0) {
@@ -224,6 +228,7 @@ final class Recognizer {
         } catch (Throwable ignored) {
         }
         Files.log("מודל ההכתבה נטען ב-" + (System.currentTimeMillis() - t0) + "ms" + (direct ? " (ישירות מה-APK)" : "")
+                + (flags != 0 ? " · ניסוי: " + Prefs.ASR_FLAG_NAMES[flags] : "")
                 + (ci / 10 > 0 ? " · " + ci / 10 + "/3 מהמטמון המהיר" : "")
                 + (ci % 10 > 0 ? " · " + ci % 10 + "/3 נשמרו למטמון (הטעינה הבאה תהיה מהירה)" : ""));
         listener.onState(State.READY);
@@ -666,7 +671,8 @@ final class Recognizer {
         Files.log(String.format(Locale.ROOT, "הכתבה: %.1fs שמע, %d חלונות, encoder %dms, פענוח %dms, מאפיינים %dms, RTF %.2f"
                         + (sink == null ? ", סיום: %s, מסוף ההקלטה לטקסט %dms" : ""),
                 sec, st[0], st[1], st[2], st[4], (st[1] + st[2] + st[4]) / 1000.0 / Math.max(fed, 0.01),
-                endMode, finAt > 0 ? System.currentTimeMillis() - finAt : 0));
+                endMode, finAt > 0 ? System.currentTimeMillis() - finAt : 0)
+                + (st.length > 9 && st[8] > 0 ? ", decoder " + st[8] + " (" + st[9] + " מהמטמון)" : ""));
         if (sink != null) {
             String text = tokens.text(Native.asrTokens(handle));
             if (decodeError != null && decodeError[0] != null && samples < SR) sink.error(decodeError[0]);

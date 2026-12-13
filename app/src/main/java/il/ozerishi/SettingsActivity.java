@@ -220,6 +220,9 @@ public class SettingsActivity extends Activity {
         row("ייבוא תיקוני שמיעה", "מוסיף מקובץ שמישהו שיתף (מה שכבר קיים - לא משתנה)", new Runnable() {
             @Override public void run() { importHearing(); }
         });
+        choiceRow("ניסוי מנוע ההכתבה (למדידה, פועל מהטעינה הבאה)", Prefs.ASR_FLAG_NAMES, Prefs.asrFlags(this), new Ui.OnChoose() {
+            @Override public void onChoose(int i) { Prefs.setAsrFlags(SettingsActivity.this, i); render(); }
+        });
 
         list.addView(ui.section("שיחה"));
         choiceRow("בכל פתיחה", Prefs.OPEN_NAMES, Prefs.openMode(this), new Ui.OnChoose() {

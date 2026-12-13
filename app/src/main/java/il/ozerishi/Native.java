@@ -17,6 +17,9 @@ final class Native {
     /** טוען את המודל ישירות מה-APK (בלי עותק בתיקייה הפרטית). off/len = encoder, decoder, joiner. 0 בשגיאה. */
     static native void asrSetCache(String dir);
     static native int asrCacheInfo();
+
+    /** ניסויי מנוע למדידה במכשיר (Prefs.asrFlags), לפני הטעינה: 1 = memory pattern ל-encoder, 2 = בלי prepacking. */
+    static native void asrSetFlags(int flags);
     static native long asrLoadApk(String apk, long[] off, long[] len, int threads);
 
     static native boolean asrReset(long handle);
@@ -32,7 +35,10 @@ final class Native {
 
     static native int[] asrTokens(long handle);
 
-    /** {חלונות, ms encoder, ms פענוח, ms חלון מקסימלי, ms מאפיינים, דגימות, פריים הטוקן האחרון (-1 = אין), פריימים שעובדו} */
+    /**
+     * {חלונות, ms encoder, ms פענוח, ms חלון מקסימלי, ms מאפיינים, דגימות, פריים הטוקן האחרון (-1 = אין),
+     * פריימים שעובדו, הרצות decoder, פלטי decoder מהמטמון}
+     */
     static native long[] asrStats(long handle);
 
     static native String asrError();

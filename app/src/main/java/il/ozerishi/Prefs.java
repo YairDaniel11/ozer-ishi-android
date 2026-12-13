@@ -54,6 +54,11 @@ final class Prefs {
     static void setTextSize(Context c, int v) { sp(c).edit().putInt("size", v).apply(); }
 
     static boolean beep(Context c) { return sp(c).getBoolean("beep", true); }
+
+    /** ניסויי מנוע ההכתבה למדידה במכשיר הזה (לא בגיבוי). סיביות כמו ב-Native.asrSetFlags. */
+    static final String[] ASR_FLAG_NAMES = {"רגיל", "זיכרון מתוכנן ל-encoder", "בלי אריזת משקלים (prepacking)", "שניהם"};
+    static int asrFlags(Context c) { return Math.max(0, Math.min(sp(c).getInt("asr_flags", 0), ASR_FLAG_NAMES.length - 1)); }
+    static void setAsrFlags(Context c, int v) { sp(c).edit().putInt("asr_flags", v).apply(); }
     static void setBeep(Context c, boolean v) { sp(c).edit().putBoolean("beep", v).apply(); }
 
     /** לעצור מוזיקה (של אפליקציות אחרות) בזמן שהעוזר מקשיב - מיקוד שמע זמני. */

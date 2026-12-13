@@ -104,13 +104,14 @@ final class Backup {
      * recent_calls - שיחות נכנסות אחרונות (זיהוי "מצא את הטלפון");
      * asked_perm - שאלה חד-פעמית על הרשאות;
      * asr_load_ms - זמן טעינת המודל שנמדד במכשיר הזה;
+     * asr_flags - ניסוי מנוע למדידה במכשיר הזה (לא הגדרה שעוברת למכשיר אחר);
      * update_check, update_later_tag, update_later_at - מתי נבדק עדכון ואיזו גרסה נדחתה;
      * root_key - שם מקש של המכשיר הזה (getevent), ו-root לא בהכרח קיים במכשיר שמשחזרים אליו;
      * migrate_offered_<חבילה> - הצעת העברת נתונים שכבר הוצגה (קידומת: מסתיים ב-_).
      */
     static final String[] EXCLUDED = {
             "crash_at", "crash_shown", "night_saved", "shabbat_saved", "alarm_saved", "shabbat_until",
-            "shabbat_reminded", "recent_calls", "asked_perm", "asr_load_ms", "update_check",
+            "shabbat_reminded", "recent_calls", "asked_perm", "asr_load_ms", "asr_flags", "update_check",
             "update_later_tag", "update_later_at", "root_key", "migrate_offered_",
     };
 

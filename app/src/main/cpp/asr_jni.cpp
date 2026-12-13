@@ -16,8 +16,11 @@
 #include <ctime>
 #include <fcntl.h>
 #include <sys/mman.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #include <string>
+#include <unordered_map>
+#include <utility>
 #include <vector>
 #include "onnxruntime_c_api.h"
 #include "fbank.h"
@@ -81,7 +84,18 @@ struct Asr {
     int64_t processed = 0;               // הפריים הראשון של חלון ה-encoder הבא
     int64_t lastTokenFrame = -1;         // הפריים (בקצב הקלט, 10ms) שבו נפלט הטוקן האחרון; -1 = אין
     std::vector<int64_t> hyp;            // מתחיל ב-2 blanks (context_size=2)
-    std::vector<float> decOut;
+    std::vector<float> decOut;           // בגודל joinerDim תמיד (jDec מצביע עליו)
+    // joiner: קלטים ופלט שנוצרים פעם אחת (במקום 3 הקצאות לכל פריים של encoder_out)
+    std::vector<float> encFrame, logits;
+    OrtValue* jEnc = nullptr;
+    OrtValue* jDec = nullptr;
+    OrtValue* jLogit = nullptr;
+    bool joinerPrealloc = true;          // false אם ה-joiner לא קיבל פלט מוקצה מראש (נופלים לדרך הישנה)
+    // decoder: הפלט תלוי רק בשני הטוקנים האחרונים, לכן שומרים תוצאות (עד kDecCache זוגות)
+    std::unordered_map<uint64_t, std::vector<float>> decCache;
+    int decRuns = 0, decHits = 0;
+    // מודל בפורמט ORT שנטען ישירות מהמיפוי: המיפוי חייב להישאר כל עוד ה-session קיים
+    std::vector<std::pair<void*, size_t>> maps;
     // מדידות
     int chunks = 0;
     int64_t encNs = 0, decodeNs = 0, maxChunkNs = 0, featNs = 0;
@@ -94,6 +108,32 @@ Asr* FromHandle(jlong h) { return reinterpret_cast<Asr*>(static_cast<intptr_t>(h
 std::string g_cacheDir;
 int g_cacheHits = 0, g_cacheSaved = 0;
 
+// ניסויים למדידה במכשיר (Native.asrSetFlags, לפני הטעינה). 0 = כמו קודם.
+const int kFlagEncMemPattern = 1;   // memory pattern ל-encoder בלבד (פחות הקצאות בכל חלון, יותר זיכרון קבוע)
+const int kFlagNoPrepack = 2;       // session.disable_prepacking: בלי עותק "ארוז" של המשקלים (פחות זיכרון, אולי איטי)
+int g_flags = 0;
+const size_t kDecCache = 512;
+
+// מה נפתח עכשיו (הטעינה רצה בתהליכון אחד): encoder? ומודל בפורמט ORT שנשאר ממופה?
+struct Opening {
+    bool encoder = false;
+    bool ortBytes = false;
+} g_opening;
+
+// מודל בפורמט ORT (במקום ONNX): בבתים 4-8 מופיע "ORTM" (flatbuffers file identifier)
+bool IsOrtFormat(const void* data, size_t len) {
+    return data != nullptr && len >= 8 && std::memcmp(static_cast<const char*>(data) + 4, "ORTM", 4) == 0;
+}
+
+bool IsOrtFile(const std::string& path) {
+    char b[8];
+    FILE* f = fopen(path.c_str(), "rb");
+    if (f == nullptr) return false;
+    const bool ok = fread(b, 1, 8, f) == 8;
+    fclose(f);
+    return ok && IsOrtFormat(b, 8);
+}
+
 // data != nullptr: המודל מהזיכרון (אזור ממופה מתוך ה-APK); אחרת מהנתיב.
 // save != "": לשמור לשם את המודל אחרי האופטימיזציה.
 OrtSession* CreateWith(const std::string& path, const void* data, size_t len, int threads,
@@ -105,7 +145,13 @@ OrtSession* CreateWith(const std::string& path, const void* data, size_t len, in
         Ok(Api()->SetInterOpNumThreads(so, 1)) &&
         Ok(Api()->SetSessionGraphOptimizationLevel(so, level)) &&
         Ok(Api()->DisableCpuMemArena(so)) &&
-        Ok(Api()->DisableMemPattern(so)) &&
+        Ok((g_opening.encoder && (g_flags & kFlagEncMemPattern)) ? Api()->EnableMemPattern(so)
+                                                                 : Api()->DisableMemPattern(so)) &&
+        (!(g_flags & kFlagNoPrepack) || Ok(Api()->AddSessionConfigEntry(so, "session.disable_prepacking", "1"))) &&
+        // פורמט ORT ממופה: המשקלים נקראים ישירות מהמיפוי (דפים של הקובץ, שהמערכת יכולה לפנות) בלי עותק
+        (!g_opening.ortBytes ||
+         (Ok(Api()->AddSessionConfigEntry(so, "session.use_ort_model_bytes_directly", "1")) &&
+          Ok(Api()->AddSessionConfigEntry(so, "session.use_ort_model_bytes_for_initializers", "1")))) &&
         (save.empty() || Ok(Api()->SetOptimizedModelFilePath(so, save.c_str())))) {
         bool ok = data != nullptr
                 ? Ok(Api()->CreateSessionFromArray(g_asrEnv, data, len, so, &s))
@@ -122,7 +168,10 @@ OrtSession* CreateWith(const std::string& path, const void* data, size_t len, in
 bool Exists(const std::string& p) { return access(p.c_str(), R_OK) == 0; }
 
 OrtSession* OpenSessionImpl(const std::string& path, const void* data, size_t len, int threads) {
-    if (g_cacheDir.empty()) return CreateWith(path, data, len, threads, ORT_ENABLE_ALL, "");
+    // פורמט ORT כבר עבר אופטימיזציה בבנייה - אין מה לשמור במטמון
+    if (g_cacheDir.empty() || g_opening.ortBytes || IsOrtFormat(data, len)) {
+        return CreateWith(path, data, len, threads, ORT_ENABLE_ALL, "");
+    }
     // "encoder", ".../encoder.int8.onnx" -> "encoder"
     std::string name = path.substr(path.find_last_of('/') == std::string::npos ? 0 : path.find_last_of('/') + 1);
     name = name.substr(0, name.find('.'));
@@ -155,7 +204,8 @@ OrtSession* OpenSession(const std::string& path, int threads) {
 
 // מודל שארוז ב-APK בלי דחיסה (noCompress): ממפים רק את האזור שלו לקריאה, יוצרים ממנו session
 // ומשחררים את המיפוי (ORT מעתיק את מה שהוא צריך בזמן היצירה). כך אין עותק נוסף של המודל באחסון.
-OrtSession* OpenSessionAt(int fd, int64_t off, int64_t len, const std::string& name, int threads) {
+// מודל בפורמט ORT: המיפוי נשאר (a->maps) וה-session משתמש בו ישירות - בלי עותק בזיכרון.
+OrtSession* OpenSessionAt(Asr* a, int fd, int64_t off, int64_t len, const std::string& name, int threads) {
     if (off < 0 || len <= 0) { g_asrError = name + ": bad offset"; return nullptr; }
     long pg = sysconf(_SC_PAGESIZE);
     if (pg <= 0) pg = 4096;
@@ -167,8 +217,27 @@ OrtSession* OpenSessionAt(int fd, int64_t off, int64_t len, const std::string& n
         g_asrError = name + ": mmap failed: " + std::strerror(errno);
         return nullptr;
     }
-    OrtSession* s = OpenSessionImpl(name, static_cast<const char*>(p) + delta, static_cast<size_t>(len), threads);
-    munmap(p, mapLen);
+    const char* data = static_cast<const char*>(p) + delta;
+    // משקלים ישירות מהמיפוי רק כשהם מיושרים (ב-APK קבצים לא דחוסים מיושרים ל-4 בתים בלבד);
+    // אחרת ORT מעתיק כרגיל - פורמט ORT עדיין חוסך את פענוח ה-protobuf והאופטימיזציה.
+    g_opening.ortBytes = IsOrtFormat(data, static_cast<size_t>(len)) && reinterpret_cast<uintptr_t>(data) % 16 == 0;
+    OrtSession* s = OpenSessionImpl(name, data, static_cast<size_t>(len), threads);
+    if (s != nullptr && g_opening.ortBytes) a->maps.emplace_back(p, mapLen);
+    else munmap(p, mapLen);
+    g_opening.ortBytes = false;
+    return s;
+}
+
+// מתיקייה: ONNX נטען מהנתיב כרגיל; פורמט ORT - ממופה כמו מה-APK (בלי עותק בזיכרון)
+OrtSession* OpenSessionPath(Asr* a, const std::string& path, int threads) {
+    if (!IsOrtFile(path)) return OpenSession(path, threads);
+    int fd = open(path.c_str(), O_RDONLY);
+    if (fd < 0) { g_asrError = path + ": open failed: " + std::strerror(errno); return nullptr; }
+    struct stat st;
+    OrtSession* s = nullptr;
+    if (fstat(fd, &st) == 0 && st.st_size > 0) s = OpenSessionAt(a, fd, 0, st.st_size, path, threads);
+    else g_asrError = path + ": stat failed";
+    close(fd);
     return s;
 }
 
@@ -237,6 +306,14 @@ void ReleaseStates(Asr* a) {
 
 bool RunDecoder(Asr* a) {
     int64_t y[2] = {a->hyp[a->hyp.size() - 2], a->hyp[a->hyp.size() - 1]};
+    const uint64_t key = (static_cast<uint64_t>(y[0]) << 32) ^ static_cast<uint64_t>(y[1] & 0xffffffff);
+    auto hit = a->decCache.find(key);
+    if (hit != a->decCache.end()) {
+        std::copy(hit->second.begin(), hit->second.end(), a->decOut.begin());
+        a->decHits++;
+        return true;
+    }
+    a->decRuns++;
     int64_t shape[2] = {1, 2};
     OrtValue* in = nullptr;
     OrtValue* out = nullptr;
@@ -248,7 +325,12 @@ bool RunDecoder(Asr* a) {
     if (ok) {
         float* d = nullptr;
         ok = Ok(Api()->GetTensorMutableData(out, reinterpret_cast<void**>(&d)));
-        if (ok) a->decOut.assign(d, d + a->joinerDim);
+        if (ok) {
+            // decOut לא משנה גודל: jDec מצביע על הזיכרון שלו
+            std::copy(d, d + a->joinerDim, a->decOut.begin());
+            if (a->decCache.size() >= kDecCache) a->decCache.clear();
+            a->decCache.emplace(key, a->decOut);
+        }
     }
     if (out) Api()->ReleaseValue(out);
     if (in) Api()->ReleaseValue(in);
@@ -263,6 +345,7 @@ bool ResetStream(Asr* a) {
     a->hyp.assign(2, 0);
     a->chunks = 0;
     a->encNs = a->decodeNs = a->maxChunkNs = a->featNs = 0;
+    a->decRuns = a->decHits = 0;
     OrtAllocator* alloc = nullptr;
     if (!Ok(Api()->GetAllocatorWithDefaultOptions(&alloc))) return false;
     for (size_t i = 1; i < a->encIn.size(); ++i) {
@@ -281,6 +364,54 @@ bool ResetStream(Asr* a) {
         std::memset(data, 0, count * el);
     }
     return RunDecoder(a);
+}
+
+// קלטים ופלט קבועים ל-joiner. אחרי קריאת המטא-דאטה (joinerDim, vocab), לפני ResetStream.
+bool PrepareJoiner(Asr* a) {
+    a->decOut.assign(a->joinerDim, 0.f);
+    a->encFrame.assign(a->joinerDim, 0.f);
+    a->logits.assign(a->vocab, 0.f);
+    int64_t jShape[2] = {1, a->joinerDim}, lShape[2] = {1, a->vocab};
+    return Ok(Api()->CreateTensorWithDataAsOrtValue(a->mem, a->encFrame.data(), a->joinerDim * sizeof(float),
+                                                    jShape, 2, ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &a->jEnc)) &&
+           Ok(Api()->CreateTensorWithDataAsOrtValue(a->mem, a->decOut.data(), a->joinerDim * sizeof(float),
+                                                    jShape, 2, ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &a->jDec)) &&
+           Ok(Api()->CreateTensorWithDataAsOrtValue(a->mem, a->logits.data(), a->vocab * sizeof(float),
+                                                    lShape, 2, ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &a->jLogit));
+}
+
+// joiner על פריים אחד של encoder_out מול פלט ה-decoder הנוכחי; best = הטוקן עם הציון הגבוה (0 = blank)
+bool Joiner(Asr* a, const float* frame, int* best) {
+    const char* jIn[2] = {"encoder_out", "decoder_out"};
+    const char* jOut = "logit";
+    std::copy(frame, frame + a->joinerDim, a->encFrame.begin());
+    const OrtValue* in[2] = {a->jEnc, a->jDec};
+    const float* l = nullptr;
+    OrtValue* lg = nullptr;
+    if (a->joinerPrealloc) {
+        lg = a->jLogit; // פלט מוקצה מראש: ORT כותב לתוך logits
+        if (Ok(Api()->Run(a->joi, nullptr, jIn, in, 2, &jOut, 1, &lg)) && lg == a->jLogit) {
+            l = a->logits.data();
+        } else {
+            LOGI("joiner: preallocated output failed (%s), using allocated output", g_asrError.c_str());
+            g_asrError.clear();
+            if (lg != nullptr && lg != a->jLogit) Api()->ReleaseValue(lg);
+            a->joinerPrealloc = false;
+        }
+    }
+    if (l == nullptr) {
+        lg = nullptr;
+        if (!Ok(Api()->Run(a->joi, nullptr, jIn, in, 2, &jOut, 1, &lg))) return false;
+        float* d = nullptr;
+        if (!Ok(Api()->GetTensorMutableData(lg, reinterpret_cast<void**>(&d)))) { Api()->ReleaseValue(lg); return false; }
+        std::copy(d, d + a->vocab, a->logits.begin());
+        Api()->ReleaseValue(lg);
+        l = a->logits.data();
+    }
+    int b = 0;
+    for (int k = 1; k < a->vocab; ++k) if (l[k] > l[b]) b = k;
+    *best = b;
+    return true;
 }
 
 // מריץ את ה-encoder על חלון אחד ומפענח
@@ -321,26 +452,9 @@ bool RunChunk(Asr* a) {
     if (info) Api()->ReleaseTensorTypeAndShapeInfo(info);
     if (ok && dims[2] != a->joinerDim) { g_asrError = "encoder_out dim mismatch"; ok = false; }
 
-    int64_t jShape[2] = {1, a->joinerDim};
-    const char* jIn[2] = {"encoder_out", "decoder_out"};
-    const char* jOut = "logit";
     for (int64_t t = 0; ok && t < dims[1]; ++t) {
-        OrtValue* jv[2] = {nullptr, nullptr};
-        OrtValue* lg = nullptr;
-        ok = Ok(Api()->CreateTensorWithDataAsOrtValue(a->mem, e + t * a->joinerDim, a->joinerDim * sizeof(float),
-                                                      jShape, 2, ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &jv[0])) &&
-             Ok(Api()->CreateTensorWithDataAsOrtValue(a->mem, a->decOut.data(), a->joinerDim * sizeof(float),
-                                                      jShape, 2, ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &jv[1])) &&
-             Ok(Api()->Run(a->joi, nullptr, jIn, jv, 2, &jOut, 1, &lg));
         int best = 0;
-        if (ok) {
-            float* l = nullptr;
-            ok = Ok(Api()->GetTensorMutableData(lg, reinterpret_cast<void**>(&l)));
-            if (ok) for (int k = 1; k < a->vocab; ++k) if (l[k] > l[best]) best = k;
-        }
-        if (lg) Api()->ReleaseValue(lg);
-        if (jv[0]) Api()->ReleaseValue(jv[0]);
-        if (jv[1]) Api()->ReleaseValue(jv[1]);
+        ok = Joiner(a, e + t * a->joinerDim, &best);
         if (ok && best != 0) {
             a->lastTokenFrame = a->processed + t * a->chunkShift / dims[1];
             a->hyp.push_back(best);
@@ -402,7 +516,12 @@ void FreeAsr(Asr* a) {
     if (a->enc) Api()->ReleaseSession(a->enc);
     if (a->dec) Api()->ReleaseSession(a->dec);
     if (a->joi) Api()->ReleaseSession(a->joi);
+    if (a->jEnc) Api()->ReleaseValue(a->jEnc);
+    if (a->jDec) Api()->ReleaseValue(a->jDec);
+    if (a->jLogit) Api()->ReleaseValue(a->jLogit);
     if (a->mem) Api()->ReleaseMemoryInfo(a->mem);
+    // אחרי שחרור ה-sessions: מודלים בפורמט ORT השתמשו במיפוי עצמו
+    for (const auto& m : a->maps) munmap(m.first, m.second);
     delete a;
 }
 
@@ -425,9 +544,10 @@ jlong FinishLoad(Asr* a, bool ok) {
             ok = false;
         }
     }
-    if (ok) ok = ResetStream(a);
+    if (ok) ok = PrepareJoiner(a) && ResetStream(a);
     if (!ok) { FreeAsr(a); return 0; }
-    LOGI("asr loaded: T=%d shift=%d vocab=%d states=%zu", a->T, a->chunkShift, a->vocab, a->states.size());
+    LOGI("asr loaded: T=%d shift=%d vocab=%d states=%zu flags=%d ort-format-maps=%zu", a->T, a->chunkShift, a->vocab,
+         a->states.size(), g_flags, a->maps.size());
     return static_cast<jlong>(reinterpret_cast<intptr_t>(a));
 }
 
@@ -447,6 +567,12 @@ Java_il_ozerishi_Native_asrSetCache(JNIEnv* env, jclass, jstring jdir) {
     g_cacheHits = g_cacheSaved = 0;
 }
 
+/** ניסויים למדידה (סיביות kFlag*), לפני asrLoad/asrLoadApk. 0 = כמו קודם. */
+JNIEXPORT void JNICALL
+Java_il_ozerishi_Native_asrSetFlags(JNIEnv*, jclass, jint flags) {
+    g_flags = flags;
+}
+
 /** כמה מודלים נטענו מהמטמון * 10 + כמה נשמרו אליו בטעינה האחרונה. */
 JNIEXPORT jint JNICALL
 Java_il_ozerishi_Native_asrCacheInfo(JNIEnv*, jclass) {
@@ -460,9 +586,11 @@ Java_il_ozerishi_Native_asrLoad(JNIEnv* env, jclass, jstring jdir, jint threads)
     const std::string dir = JStr(env, jdir);
     Asr* a = new Asr();
     bool ok = Ok(Api()->CreateCpuMemoryInfo(OrtArenaAllocator, OrtMemTypeDefault, &a->mem));
-    if (ok) ok = (a->enc = OpenSession(dir + "/encoder.int8.onnx", threads)) != nullptr;
-    if (ok) ok = (a->dec = OpenSession(dir + "/decoder.int8.onnx", 1)) != nullptr;
-    if (ok) ok = (a->joi = OpenSession(dir + "/joiner.int8.onnx", 1)) != nullptr;
+    g_opening.encoder = true;
+    if (ok) ok = (a->enc = OpenSessionPath(a, dir + "/encoder.int8.onnx", threads)) != nullptr;
+    g_opening.encoder = false;
+    if (ok) ok = (a->dec = OpenSessionPath(a, dir + "/decoder.int8.onnx", 1)) != nullptr;
+    if (ok) ok = (a->joi = OpenSessionPath(a, dir + "/joiner.int8.onnx", 1)) != nullptr;
     return FinishLoad(a, ok);
 }
 
@@ -486,9 +614,11 @@ Java_il_ozerishi_Native_asrLoadApk(JNIEnv* env, jclass, jstring japk, jlongArray
     }
     Asr* a = new Asr();
     bool ok = Ok(Api()->CreateCpuMemoryInfo(OrtArenaAllocator, OrtMemTypeDefault, &a->mem));
-    if (ok) ok = (a->enc = OpenSessionAt(fd, off[0], len[0], "encoder", threads)) != nullptr;
-    if (ok) ok = (a->dec = OpenSessionAt(fd, off[1], len[1], "decoder", 1)) != nullptr;
-    if (ok) ok = (a->joi = OpenSessionAt(fd, off[2], len[2], "joiner", 1)) != nullptr;
+    g_opening.encoder = true;
+    if (ok) ok = (a->enc = OpenSessionAt(a, fd, off[0], len[0], "encoder", threads)) != nullptr;
+    g_opening.encoder = false;
+    if (ok) ok = (a->dec = OpenSessionAt(a, fd, off[1], len[1], "decoder", 1)) != nullptr;
+    if (ok) ok = (a->joi = OpenSessionAt(a, fd, off[2], len[2], "joiner", 1)) != nullptr;
     close(fd);
     return FinishLoad(a, ok);
 }
@@ -552,7 +682,7 @@ Java_il_ozerishi_Native_asrTokens(JNIEnv* env, jclass, jlong h) {
 JNIEXPORT jlongArray JNICALL
 Java_il_ozerishi_Native_asrStats(JNIEnv* env, jclass, jlong h) {
     Asr* a = FromHandle(h);
-    jlong v[8] = {0, 0, 0, 0, 0, 0, -1, 0};
+    jlong v[10] = {0, 0, 0, 0, 0, 0, -1, 0, 0, 0};
     if (a) {
         v[0] = a->chunks;
         v[1] = a->encNs / 1000000;
@@ -562,9 +692,11 @@ Java_il_ozerishi_Native_asrStats(JNIEnv* env, jclass, jlong h) {
         v[5] = static_cast<jlong>(a->fs.total);
         v[6] = static_cast<jlong>(a->lastTokenFrame);
         v[7] = static_cast<jlong>(a->processed);
+        v[8] = a->decRuns;
+        v[9] = a->decHits;
     }
-    jlongArray out = env->NewLongArray(8);
-    if (out) env->SetLongArrayRegion(out, 0, 8, v);
+    jlongArray out = env->NewLongArray(10);
+    if (out) env->SetLongArrayRegion(out, 0, 10, v);
     return out;
 }
 
