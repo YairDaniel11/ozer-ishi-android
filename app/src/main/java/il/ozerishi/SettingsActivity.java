@@ -26,10 +26,11 @@ public class SettingsActivity extends Activity {
     static final String OPEN_COMMANDS = "commands";
     static final String OPEN_HEARING = "hearing";
     private static final int REQ_SHORTCUT = 21;
-    private static final int REQ_HEARING_FILE = 22;
+    static final int REQ_HEARING_FILE = 22;
     private static final int REQ_BACKUP_FILE = 23;
 
-    private Ui ui;
+    Ui ui;
+    private final SettingsHearing hearing = new SettingsHearing(this);
     private LinearLayout list;
     private View firstRow;
 
@@ -44,7 +45,7 @@ public class SettingsActivity extends Activity {
             });
         } else if (b == null && OPEN_HEARING.equals(getIntent().getStringExtra(EXTRA_OPEN))) {
             list.post(new Runnable() {
-                @Override public void run() { if (!isFinishing()) manageHearing(); }
+                @Override public void run() { if (!isFinishing()) hearing.manageHearing(); }
             });
         }
     }
@@ -80,7 +81,7 @@ public class SettingsActivity extends Activity {
     }
 
     /** בונה את כל המסך מחדש (אחרי שינוי מראה - בצבעים החדשים, בלי לאבד את המקום). */
-    private void render() {
+    void render() {
         final int focusedIndex = focusedRowIndex();
         ui = new Ui(this);
         ui.styleWindow(this);
@@ -213,12 +214,12 @@ public class SettingsActivity extends Activity {
         toggleRow("להתחיל להקשיב כשהאפליקציה נפתחת", Prefs.listenOnOpen(this), new Toggle() {
             @Override public void set(boolean v) { Prefs.setListenOnOpen(SettingsActivity.this, v); }
         });
-        hearingRow();
+        hearing.hearingRow();
         row("ייצוא תיקוני השמיעה", "שומר קובץ " + HearingFixes.FILE + " בתיקיית העוזר ומשתף אותו (פורום, GitHub)", new Runnable() {
-            @Override public void run() { exportHearing(); }
+            @Override public void run() { hearing.exportHearing(); }
         });
         row("ייבוא תיקוני שמיעה", "מוסיף מקובץ שמישהו שיתף (מה שכבר קיים - לא משתנה)", new Runnable() {
-            @Override public void run() { importHearing(); }
+            @Override public void run() { hearing.importHearing(); }
         });
         choiceRow("ניסוי מנוע ההכתבה (למדידה, פועל מהטעינה הבאה)", Prefs.ASR_FLAG_NAMES, Prefs.asrFlags(this), new Ui.OnChoose() {
             @Override public void onChoose(int i) { Prefs.setAsrFlags(SettingsActivity.this, i); render(); }
@@ -672,7 +673,7 @@ public class SettingsActivity extends Activity {
 
     // ---------- שורות ----------
 
-    private LinearLayout row(String title, String value, final Runnable onClick) {
+    LinearLayout row(String title, String value, final Runnable onClick) {
         LinearLayout r = ui.column();
         r.setFocusable(true);
         r.setClickable(true);
@@ -750,154 +751,6 @@ public class SettingsActivity extends Activity {
             dots.addView(d, p);
         }
         r.addView(dots);
-    }
-
-    // ---------- תיקוני שמיעה ----------
-
-    /** שורה עם תיקוני השמיעה; לחיצה - הרשימה. */
-    private void hearingRow() {
-        List<HearingFixes.Fix> all = HearingFixes.load(this);
-        StringBuilder sum = new StringBuilder();
-        for (HearingFixes.Fix x : all) {
-            if (sum.length() > 60) {
-                sum.append(" ...");
-                break;
-            }
-            if (sum.length() > 0) sum.append(" · ");
-            sum.append(x.heard).append(" ← ").append(x.meant);
-        }
-        row("תיקוני שמיעה", all.isEmpty()
-                ? "מילה שהעוזר שומע לא נכון שוב ושוב (\"מרחק\" במקום \"מחק\") - ומה התכוונת. לחיצה להוספה"
-                : sum.toString(), new Runnable() {
-            @Override public void run() { manageHearing(); }
-        });
-    }
-
-    private void manageHearing() {
-        final List<HearingFixes.Fix> all = HearingFixes.load(this);
-        String[] items = new String[all.size() + 1];
-        items[0] = "+ תיקון חדש";
-        for (int i = 0; i < all.size(); i++) items[i + 1] = all.get(i).heard + "  ←  " + all.get(i).meant;
-        ui.choose("תיקוני שמיעה", items, -1, new Ui.OnChoose() {
-            @Override public void onChoose(int i) {
-                if (i == 0) askHearing(-1, "", "");
-                else hearingMenu(i - 1, all.get(i - 1));
-            }
-        });
-    }
-
-    private void hearingMenu(final int index, final HearingFixes.Fix x) {
-        String[] items = {"עריכה", "מחיקה"};
-        ui.choose(x.heard + "  ←  " + x.meant, items, -1, new Ui.OnChoose() {
-            @Override public void onChoose(int i) {
-                if (i == 0) {
-                    askHearing(index, x.heard, x.meant);
-                    return;
-                }
-                ui.confirm("מחיקת תיקון", "למחוק את התיקון \"" + x.heard + "\" ← \"" + x.meant + "\"?", "מחק", "ביטול", new Runnable() {
-                    @Override public void run() {
-                        HearingFixes.remove(SettingsActivity.this, index);
-                        render();
-                    }
-                }, null);
-            }
-        });
-    }
-
-    /** שני שדות בזה אחר זה: מה העוזר שומע, ומה אמרת באמת. index = -1 לתיקון חדש. */
-    private void askHearing(final int index, String heard, final String meant) {
-        ui.input("מה העוזר שומע (למשל: מרחק)", heard, new Ui.OnText() {
-            @Override public void onText(final String h) {
-                if (h.length() == 0) return;
-                ui.input("מה אמרת באמת (למשל: מחק)", meant, new Ui.OnText() {
-                    @Override public void onText(String m) {
-                        if (m.length() == 0) return;
-                        String err = index < 0 ? HearingFixes.add(SettingsActivity.this, h, m)
-                                : HearingFixes.set(SettingsActivity.this, index, h, m);
-                        if (err != null) {
-                            ui.message("תיקוני שמיעה", err);
-                            return;
-                        }
-                        render();
-                        manageHearing();
-                    }
-                });
-            }
-        });
-    }
-
-    /** שומר את הרשימה כקובץ טקסט בתיקיית העוזר ומשתף (כמו שליחת היומן: הטקסט עצמו, וקובץ רק עד אנדרואיד 6). */
-    private void exportHearing() {
-        List<HearingFixes.Fix> all = HearingFixes.load(this);
-        if (all.isEmpty()) {
-            ui.message("ייצוא תיקוני שמיעה", "עוד אין תיקוני שמיעה.");
-            return;
-        }
-        String text = HearingFixes.exportText(all);
-        File f = HearingFixes.file(this);
-        boolean saved = false;
-        try {
-            Files.writeUtf8(f, text, false);
-            saved = true;
-            android.widget.Toast.makeText(this, "נשמר ב-" + f.getAbsolutePath(), android.widget.Toast.LENGTH_LONG).show();
-        } catch (Throwable t) {
-            Files.log("שמירת תיקוני שמיעה לקובץ נכשלה: " + t);
-        }
-        Intent send = new Intent(Intent.ACTION_SEND);
-        send.setType("text/plain");
-        send.putExtra(Intent.EXTRA_SUBJECT, "תיקוני שמיעה - עוזר אישי");
-        send.putExtra(Intent.EXTRA_TEXT, text);
-        // file:// מותר רק עד אנדרואיד 6
-        if (Build.VERSION.SDK_INT < 24 && saved) send.putExtra(Intent.EXTRA_STREAM, Uri.fromFile(f));
-        try {
-            startActivity(Intent.createChooser(send, "שיתוף תיקוני השמיעה"));
-        } catch (Throwable t) {
-            ui.message("ייצוא תיקוני שמיעה", saved ? "אין אפליקציה לשיתוף. הקובץ נמצא ב-" + f.getAbsolutePath()
-                    : "אין אפליקציה לשיתוף, והשמירה לקובץ נכשלה.");
-        }
-    }
-
-    /** ייבוא: מהקובץ הקבוע בתיקיית העוזר, או מקובץ שבוחרים. */
-    private void importHearing() {
-        final File f = HearingFixes.file(this);
-        String[] items = {"מהקובץ " + HearingFixes.FILE + " בתיקיית העוזר", "בחירת קובץ"};
-        ui.choose("ייבוא תיקוני שמיעה", items, -1, new Ui.OnChoose() {
-            @Override public void onChoose(int i) {
-                if (i == 0) {
-                    if (!f.isFile()) {
-                        ui.message("ייבוא תיקוני שמיעה", "לא מצאתי את הקובץ " + f.getAbsolutePath()
-                                + ". אפשר להעתיק לשם קובץ ששיתפו, או לבחור קובץ.");
-                        return;
-                    }
-                    try {
-                        importHearingText(Files.readUtf8(f));
-                    } catch (Throwable t) {
-                        ui.message("ייבוא תיקוני שמיעה", "לא הצלחתי לקרוא את הקובץ.");
-                    }
-                    return;
-                }
-                Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
-                pick.setType("text/*");
-                pick.addCategory(Intent.CATEGORY_OPENABLE);
-                try {
-                    startActivityForResult(Intent.createChooser(pick, "בחירת קובץ תיקוני שמיעה"), REQ_HEARING_FILE);
-                } catch (Throwable t) {
-                    ui.message("ייבוא תיקוני שמיעה", "אין במכשיר אפליקציה לבחירת קבצים. אפשר להעתיק את הקובץ ל-"
-                            + f.getAbsolutePath() + " ולבחור \"מהקובץ בתיקיית העוזר\".");
-                }
-            }
-        });
-    }
-
-    private void importHearingText(String text) {
-        int[] r = HearingFixes.importText(this, text);
-        String msg;
-        if (r[1] == 0) msg = "לא נמצאו בקובץ שורות בצורה \"שומע => מתכוון\".";
-        else if (r[0] == 0) msg = "כל " + r[1] + " התיקונים שבקובץ כבר קיימים.";
-        else msg = "נוספו " + r[0] + " תיקונים" + (r[1] > r[0] ? " (" + (r[1] - r[0]) + " כבר היו)." : ".");
-        Files.log("ייבוא תיקוני שמיעה: נוספו " + r[0] + " מתוך " + r[1]);
-        render();
-        ui.message("ייבוא תיקוני שמיעה", msg);
     }
 
     // ---------- גיבוי ושחזור ----------
@@ -1549,7 +1402,7 @@ public class SettingsActivity extends Activity {
                 } catch (Throwable ignored) {
                 }
             }
-            importHearingText(text);
+            hearing.importHearingText(text);
             return;
         }
         if (req == REQ_BACKUP_FILE) {
