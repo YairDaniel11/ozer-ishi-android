@@ -20,11 +20,14 @@
 #include <string>
 #include <vector>
 #include "onnxruntime_c_api.h"
+#include "fbank.h"
 
 #define LOG_TAG "OzerAsr"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
 
 namespace {
+
+using namespace ozerasr;
 
 const OrtApi* Api() {
     static const OrtApi* api = OrtGetApiBase()->GetApi(ORT_API_VERSION);
@@ -54,119 +57,6 @@ std::string JStr(JNIEnv* env, jstring s) {
     return out;
 }
 
-// ---------- fbank (kaldi) ----------
-
-const double kPi = 3.14159265358979323846;
-const int kSr = 16000, kWin = 400, kShift = 160, kFft = 512, kMel = 80;
-
-double MelScale(double f) { return 1127.0 * std::log(1.0 + f / 700.0); }
-
-struct Fbank {
-    std::vector<float> povey;            // kWin
-    std::vector<float> bank;             // kMel * (kFft/2)
-    std::vector<int> binLo, binHi;       // לכל פילטר: [lo, hi) - התדרים שמשקלם אינו אפס
-    std::vector<float> cosT, sinT;       // twiddles kFft/2
-    std::vector<int> rev;                // bit reversal kFft
-
-    Fbank() {
-        povey.resize(kWin);
-        for (int i = 0; i < kWin; ++i)
-            povey[i] = static_cast<float>(std::pow(0.5 - 0.5 * std::cos(2.0 * kPi * i / (kWin - 1)), 0.85));
-        const int nb = kFft / 2;
-        bank.assign(static_cast<size_t>(kMel) * nb, 0.f);
-        const double ml = MelScale(20.0), mh = MelScale(kSr / 2.0 - 400.0);
-        const double dm = (mh - ml) / (kMel + 1);
-        for (int b = 0; b < kMel; ++b) {
-            const double l = ml + b * dm, c = ml + (b + 1) * dm, r = ml + (b + 2) * dm;
-            for (int i = 0; i < nb; ++i) {
-                const double m = MelScale(static_cast<double>(kSr) / kFft * i);
-                if (m > l && m < r)
-                    bank[static_cast<size_t>(b) * nb + i] =
-                            static_cast<float>(m <= c ? (m - l) / (c - l) : (r - m) / (r - c));
-            }
-        }
-        // לכל פילטר רק טווח קטן של תדרים אינו אפס - שומרים את הטווח כדי לא לעבור על כל 256 התדרים
-        binLo.assign(kMel, 0);
-        binHi.assign(kMel, 0);
-        for (int b = 0; b < kMel; ++b) {
-            const float* w = &bank[static_cast<size_t>(b) * nb];
-            int lo = 0, hi = nb;
-            while (lo < nb && w[lo] == 0.f) ++lo;
-            while (hi > lo && w[hi - 1] == 0.f) --hi;
-            binLo[b] = lo;
-            binHi[b] = hi;
-        }
-        cosT.resize(nb); sinT.resize(nb);
-        for (int i = 0; i < nb; ++i) {
-            cosT[i] = static_cast<float>(std::cos(-2.0 * kPi * i / kFft));
-            sinT[i] = static_cast<float>(std::sin(-2.0 * kPi * i / kFft));
-        }
-        rev.resize(kFft);
-        int bits = 0;
-        while ((1 << bits) < kFft) ++bits;
-        for (int i = 0; i < kFft; ++i) {
-            int r = 0;
-            for (int k = 0; k < bits; ++k) if (i & (1 << k)) r |= 1 << (bits - 1 - k);
-            rev[i] = r;
-        }
-    }
-
-    // פריים i מתוך wav[0..n): out[kMel]
-    void Frame(const float* wav, int n, int i, float* out) const {
-        float x[kWin];
-        const int st = i * kShift + kShift / 2 - kWin / 2;
-        double mean = 0;
-        for (int j = 0; j < kWin; ++j) {
-            int s = st + j;
-            if (s < 0) s = -s - 1;
-            if (s >= n) s = 2 * n - 1 - s;
-            if (s < 0) s = 0;  // הגנה לקלט קצר מאוד
-            x[j] = wav[s];
-            mean += x[j];
-        }
-        mean /= kWin;
-        for (int j = 0; j < kWin; ++j) x[j] -= static_cast<float>(mean);
-        for (int j = kWin - 1; j > 0; --j) x[j] -= 0.97f * x[j - 1];
-        x[0] -= 0.97f * x[0];
-        float re[kFft], im[kFft];
-        for (int j = 0; j < kFft; ++j) {
-            const int r = rev[j];
-            re[j] = r < kWin ? x[r] * povey[r] : 0.f;
-            im[j] = 0.f;
-        }
-        for (int len = 2; len <= kFft; len <<= 1) {
-            const int half = len >> 1, step = kFft / len;
-            for (int s = 0; s < kFft; s += len) {
-                for (int k = 0; k < half; ++k) {
-                    const float wr = cosT[k * step], wi = sinT[k * step];
-                    const int a = s + k, b = a + half;
-                    const float tr = re[b] * wr - im[b] * wi;
-                    const float ti = re[b] * wi + im[b] * wr;
-                    re[b] = re[a] - tr; im[b] = im[a] - ti;
-                    re[a] += tr; im[a] += ti;
-                }
-            }
-        }
-        const int nb = kFft / 2;
-        float pw[kFft / 2];
-        for (int k = 0; k < nb; ++k) pw[k] = re[k] * re[k] + im[k] * im[k];
-        const float eps = 1.1920929e-07f;  // FLT_EPSILON
-        for (int b = 0; b < kMel; ++b) {
-            const float* w = &bank[static_cast<size_t>(b) * nb];
-            double e = 0;
-            for (int k = binLo[b]; k < binHi[b]; ++k) e += w[k] * pw[k];
-            out[b] = std::log(std::max(static_cast<float>(e), eps));
-        }
-    }
-
-    static int FramesReady(int n, bool finished) {
-        int nf = (n + kShift / 2) / kShift;
-        if (finished) return nf;
-        while (nf > 0 && (nf - 1) * kShift + kShift / 2 - kWin / 2 + kWin > n) --nf;
-        return nf;
-    }
-};
-
 // ---------- model ----------
 
 struct TensorSpec {
@@ -187,10 +77,8 @@ struct Asr {
 
     // מצב זרם
     std::vector<OrtValue*> states;
-    std::vector<float> wav;
-    std::vector<float> feats;            // numFrames * kMel
-    int numFrames = 0, processed = 0;
-    bool finished = false;
+    FeatStream fs;                       // שמע ופריימים - רק מה שעוד נחוץ (זיכרון קבוע בכל אורך)
+    int64_t processed = 0;               // הפריים הראשון של חלון ה-encoder הבא
     std::vector<int64_t> hyp;            // מתחיל ב-2 blanks (context_size=2)
     std::vector<float> decOut;
     // מדידות
@@ -368,10 +256,8 @@ bool RunDecoder(Asr* a) {
 
 bool ResetStream(Asr* a) {
     ReleaseStates(a);
-    a->wav.clear();
-    a->feats.clear();
-    a->numFrames = a->processed = 0;
-    a->finished = false;
+    a->fs.Reset();
+    a->processed = 0;
     a->hyp.assign(2, 0);
     a->chunks = 0;
     a->encNs = a->decodeNs = a->maxChunkNs = a->featNs = 0;
@@ -400,7 +286,7 @@ bool RunChunk(Asr* a) {
     const int64_t t0 = NowNs();
     int64_t xShape[3] = {1, a->T, kMel};
     OrtValue* x = nullptr;
-    if (!Ok(Api()->CreateTensorWithDataAsOrtValue(a->mem, &a->feats[static_cast<size_t>(a->processed) * kMel],
+    if (!Ok(Api()->CreateTensorWithDataAsOrtValue(a->mem, const_cast<float*>(a->fs.FrameAt(a->processed)),
                                                   static_cast<size_t>(a->T) * kMel * sizeof(float), xShape, 3,
                                                   ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &x))) return false;
     std::vector<const char*> inNames, outNames;
@@ -470,17 +356,12 @@ bool RunChunk(Asr* a) {
 
 bool Pump(Asr* a) {
     const int64_t t0 = NowNs();
-    const int n = static_cast<int>(a->wav.size());
-    const int ready = Fbank::FramesReady(n, a->finished);
-    if (ready > a->numFrames) {
-        a->feats.resize(static_cast<size_t>(ready) * kMel);
-        for (int i = a->numFrames; i < ready; ++i) a->fb.Frame(a->wav.data(), n, i, &a->feats[static_cast<size_t>(i) * kMel]);
-        a->numFrames = ready;
-    }
+    a->fs.Compute(a->fb);
     a->featNs += NowNs() - t0;
-    while (a->processed + a->T < a->numFrames) {
+    while (a->processed + a->T < a->fs.numFrames) {
         if (!RunChunk(a)) return false;
     }
+    a->fs.DropBefore(a->processed);
     return true;
 }
 
@@ -594,17 +475,15 @@ Java_il_ozerishi_Native_asrAccept(JNIEnv* env, jclass, jlong h, jshortArray jpcm
     g_asrError.clear();
     Asr* a = FromHandle(h);
     if (!a) { g_asrError = "no asr"; return JNI_FALSE; }
-    if (a->finished) return JNI_TRUE;
+    if (a->fs.finished) return JNI_TRUE;
     if (jpcm != nullptr && n > 0) {
         std::vector<jshort> buf(static_cast<size_t>(n));
         env->GetShortArrayRegion(jpcm, 0, n, buf.data());
-        const size_t old = a->wav.size();
-        a->wav.resize(old + static_cast<size_t>(n));
-        for (int i = 0; i < n; ++i) a->wav[old + i] = buf[i] / 32768.0f;
+        a->fs.Append(buf.data(), n);
     }
     if (fin) {
-        a->wav.resize(a->wav.size() + static_cast<size_t>(kSr) * 3 / 2, 0.f);
-        a->finished = true;
+        a->fs.AppendSilence(static_cast<int64_t>(kSr) * 3 / 2);
+        a->fs.finished = true;
     }
     return Pump(a) ? JNI_TRUE : JNI_FALSE;
 }
@@ -634,7 +513,7 @@ Java_il_ozerishi_Native_asrStats(JNIEnv* env, jclass, jlong h) {
         v[2] = a->decodeNs / 1000000;
         v[3] = a->maxChunkNs / 1000000;
         v[4] = a->featNs / 1000000;
-        v[5] = static_cast<jlong>(a->wav.size());
+        v[5] = static_cast<jlong>(a->fs.total);
     }
     jlongArray out = env->NewLongArray(6);
     if (out) env->SetLongArrayRegion(out, 0, 6, v);
