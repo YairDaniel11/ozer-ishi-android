@@ -75,6 +75,7 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         speaker.setRate(Prefs.RATES[Prefs.rate(c)]);
         if (Prefs.openMode(c) == Prefs.OPEN_CONTINUE) load();
         trackForeground(c);
+        trackMemory(c);
         // אינדקס השירים נבנה ברקע - כדי ש"תפעיל את השיר..." הראשון לא יחכה לו
         Phone.warmSongs(c);
         RootKeys.apply(c);
@@ -183,6 +184,32 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
             @Override public void onActivitySaveInstanceState(android.app.Activity a, android.os.Bundle b) { }
             @Override public void onActivityDestroyed(android.app.Activity a) { }
         });
+    }
+
+    /**
+     * המערכת מבקשת לפנות זיכרון כשהאפליקציה ברקע (TRIM_MEMORY_BACKGROUND ומעלה, או onLowMemory):
+     * משחררים את המודל מיד ולא מחכים ל-10 הדקות, כדי שהמערכת לא תסגור את כל התהליך
+     * (אז גם השיחה והאינדקסים נבנים מחדש). 10 הדקות נשארות גבול עליון כשהמערכת לא מבקשת.
+     */
+    private void trackMemory(Context c) {
+        c.registerComponentCallbacks(new android.content.ComponentCallbacks2() {
+            @Override public void onTrimMemory(int level) {
+                if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) releaseNow(level);
+            }
+
+            @Override public void onLowMemory() {
+                releaseNow(android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE);
+            }
+
+            @Override public void onConfigurationChanged(android.content.res.Configuration cfg) { }
+        });
+    }
+
+    private void releaseNow(int level) {
+        if (started > 0 || Prefs.background(app) || !recognizer.isLoaded()) return;
+        Files.log("המערכת ביקשה לפנות זיכרון (רמה " + level + ") - משחרר את מודל ההכתבה עכשיו");
+        main.removeCallbacks(releaseModel);
+        releaseModel.run();
     }
 
     private void scheduleRelease() {
