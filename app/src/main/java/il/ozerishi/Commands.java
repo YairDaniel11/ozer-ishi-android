@@ -304,7 +304,9 @@ final class Commands {
             String k = kw.get(s + i), n = name.get(i);
             if (k.equals(n)) continue;
             if (i == 0 && afterVerb && (k.equals(key1("ה") + n) || enter && k.equals(key1("ל") + n))) continue;
-            if (fuzzy && errors == 0 && n.length() >= 3 && k.length() >= 3 && within1(k, n)) {
+            // נשמע אותו דבר (ט/ת, כ/ח/ק, א/ע/ה, ס/ש, ב/ו, ו/י חסרות) - לא נחשב שגיאה
+            if (fuzzy && n.length() >= 3 && k.length() >= 3 && HebSound.same(k, n)) continue;
+            if (fuzzy && errors == 0 && n.length() >= 3 && k.length() >= 3 && (within1(k, n) || HebSound.near(k, n))) {
                 errors++;
                 continue;
             }

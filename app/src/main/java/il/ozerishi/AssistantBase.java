@@ -56,6 +56,8 @@ abstract class AssistantBase {
         String sep;
         /** הצעות שאפשר לבחור בקול ("הראשון", "השני", "כן") - כמו choices, אבל מוצגות ככפתורים (למשל "לא הבנתי"). */
         List<Action> offer;
+        /** תשובת "לא הבנתי את הבקשה" (לא נשמר בהיסטוריה) - להצעת תיקון שמיעה אם הבקשה הבאה מוקלדת. */
+        boolean notUnderstood;
 
         Reply(String text) {
             this.text = text;
@@ -214,10 +216,12 @@ abstract class AssistantBase {
         if (near.isEmpty()) {
             Reply none = new Reply("לא הבנתי את הבקשה. אפשר לנסות ניסוח אחר, או לומר \"עזרה\".");
             none.error = true;
+            none.notUnderstood = true;
             return none;
         }
         Reply r = new Reply("לא הבנתי את הבקשה. אולי התכוונת ל:\n• " + join(near, "\n• "));
         r.error = true;
+        r.notUnderstood = true;
         r.speech = "לא הבנתי. אולי התכוונת ל: " + join(near, ", או ")
                 + (near.size() > 1 ? ". אמור 'הראשון' או 'השני'." : ". אמור 'כן' כדי לבחור.");
         r.offer = new ArrayList<>();

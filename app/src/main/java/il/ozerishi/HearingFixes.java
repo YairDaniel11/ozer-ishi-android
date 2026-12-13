@@ -206,6 +206,71 @@ final class HearingFixes {
         return f;
     }
 
+    // ---------- הצעה אוטומטית ----------
+
+    /** הפקודה שמוסיפה את התיקון (ככה גם הכפתור "לשמור" עובר דרך העוזר, כמו בקול). */
+    static String command(Fix f) {
+        return "תיקון שמיעה " + f.heard + " זה " + f.meant;
+    }
+
+    /**
+     * אחרי "לא הבנתי" לבקשה בקול, המשתמש הקליד או בחר את הבקשה הנכונה: הזוג ששווה להציע לשמור, או null.
+     * המילים הזהות בהתחלה ובסוף לא חלק מהתיקון ("מה השאה עכשיו" / "מה השעה עכשיו" -> השאה => השעה).
+     * רק כשההבדל קצר (עד 3 מילים בכל צד) ודומה בכתיבה או בצליל - אחרת זו בקשה אחרת ולא שמיעה שגויה.
+     */
+    static Fix suggest(List<Fix> all, String heard, String meant) {
+        String[] h = words2(heard), m = words2(meant);
+        if (h.length == 0 || m.length == 0) return null;
+        int a = 0;
+        while (a < h.length && a < m.length && key(h[a]).equals(key(m[a]))) a++;
+        int bh = h.length, bm = m.length;
+        while (bh > a && bm > a && key(h[bh - 1]).equals(key(m[bm - 1]))) { bh--; bm--; }
+        if (bh - a < 1 || bm - a < 1 || bh - a > 3 || bm - a > 3) return null;
+        String hs = join(h, a, bh), ms = join(m, a, bm);
+        String fh = il.ozerishi.zim.HebText.fold(hs), fm = il.ozerishi.zim.HebText.fold(ms);
+        int max = Math.max(fh.length(), fm.length());
+        if (!HebSound.same(hs, ms) && lev(fh, fm) > Math.max(1, max / 2)) return null;
+        // מילה אחת שנשמעת כמו כל מילה - קצרה מדי כדי לתקן בבטחה ("את"/"עד")
+        if (max < 3) return null;
+        Fix f = new Fix(hs, ms);
+        if (problem(all, -1, f.heard, f.meant) != null) return null;
+        // הכפתור שולח את הפקודה: חייב לחזור בדיוק לאותו זוג
+        Fix back = parseCommand(command(f));
+        if (back == null || !key(back.heard).equals(key(f.heard)) || !key(back.meant).equals(key(f.meant))) return null;
+        return f;
+    }
+
+    private static String[] words2(String s) {
+        String c = clean(s).replaceAll("[?!,.:;]+(\\s|$)", " ").trim();
+        return c.length() == 0 ? new String[0] : c.split("\\s+");
+    }
+
+    private static String join(String[] w, int from, int to) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = from; i < to; i++) {
+            if (sb.length() > 0) sb.append(' ');
+            sb.append(w[i]);
+        }
+        return sb.toString();
+    }
+
+    /** מרחק עריכה מלא (המחרוזות כאן קצרות). */
+    static int lev(String a, String b) {
+        int[] prev = new int[b.length() + 1], cur = new int[b.length() + 1];
+        for (int j = 0; j <= b.length(); j++) prev[j] = j;
+        for (int i = 1; i <= a.length(); i++) {
+            cur[0] = i;
+            for (int j = 1; j <= b.length(); j++) {
+                int cost = a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1;
+                cur[j] = Math.min(Math.min(cur[j - 1] + 1, prev[j] + 1), prev[j - 1] + cost);
+            }
+            int[] t = prev;
+            prev = cur;
+            cur = t;
+        }
+        return prev[b.length()];
+    }
+
     // ---------- עם Context ----------
 
     static List<Fix> load(Context c) {

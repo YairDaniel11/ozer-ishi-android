@@ -53,6 +53,11 @@ public class MainActivity extends Activity implements Core.Screen {
     private View hint;
     private View empty;
     private boolean voiceInput;
+    /** הבקשה האחרונה שנשלחה (לזיהוי "לא הבנתי" לבקשה בקול ואז תיקון בהקלדה). */
+    private String lastAsked;
+    /** בקשה בקול שקיבלה "לא הבנתי" - אם הבקשה הבאה מוקלדת/נבחרת ומובנת, מציעים לשמור תיקון שמיעה. */
+    private String missHeard;
+    private HearingFixes.Fix pendingFix;
     /** להתחיל להקשיב כשההקראה תסתיים (אחרי שאלת כן/לא). */
     private boolean listenAfterSpeech;
     /** מתי נלחץ "חזור" במסך הפתיחה (לחיצה שנייה תוך 2.5 שניות יוצאת). */
@@ -676,6 +681,17 @@ public class MainActivity extends Activity implements Core.Screen {
         listenWhenIdle = false;
         core.speaker.stop();
         voiceInput = byVoice;
+        // "לא הבנתי" לבקשה בקול, ועכשיו הבקשה הנכונה בהקלדה או מכפתור: אולי זה מה שהעוזר שמע לא נכון
+        pendingFix = null;
+        if (!byVoice && missHeard != null) {
+            try {
+                pendingFix = HearingFixes.suggest(HearingFixes.load(this), missHeard, text.trim());
+            } catch (Throwable t) {
+                Files.log("הצעת תיקון שמיעה: " + t);
+            }
+        }
+        missHeard = null;
+        lastAsked = text.trim();
         input.setText("");
         // "המשך" של ערך פתוח מצטרף לכרטיס הקיים, בלי בועת בקשה
         // לוח ההעתקה נקרא רק כשמבקשים אותו (באנדרואיד 12+ כל קריאה מציגה הודעה)
@@ -685,6 +701,23 @@ public class MainActivity extends Activity implements Core.Screen {
         updateEmpty();
         scrollToEnd();
         core.ask(text.trim(), !cont);
+    }
+
+    /** אחרי תשובה: לזכור "לא הבנתי" לבקשה בקול, או להציע לשמור תיקון שמיעה כשהבקשה המתוקנת הובנה. */
+    private void offerHearingFix(Assistant.Reply r) {
+        if (r.notUnderstood) {
+            pendingFix = null;
+            missHeard = voiceInput ? lastAsked : null;
+            return;
+        }
+        HearingFixes.Fix f = pendingFix;
+        pendingFix = null;
+        if (f == null || r.error) return;
+        Assistant.Reply o = new Assistant.Reply("לשמור שכששומעים \"" + f.heard + "\" הכוונה ל\"" + f.meant + "\"?");
+        o.speech = ""; // רק כפתור, בלי הקראה
+        o.act(Assistant.Action.Kind.ASK, "כן, לשמור", HearingFixes.command(f));
+        Files.log("הצעת תיקון שמיעה");
+        core.deliver(o);
     }
 
     /** הרמז בשדה ההקלדה; בשורה נמוכה - קצר, כדי שייכנס בשורה אחת. */
@@ -705,6 +738,7 @@ public class MainActivity extends Activity implements Core.Screen {
 
     @Override public void onReply(Assistant.Reply r) {
         final View first = r.append ? appendToLast(r) : addReply(r, true);
+        offerHearingFix(r);
         updateEmpty();
         onStatus(core.status()); // מציג/מסתיר את שורת "מצב הכתבה פעיל"
         if (!r.append) scrollToNewReply();

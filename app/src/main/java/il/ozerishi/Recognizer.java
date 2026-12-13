@@ -422,10 +422,13 @@ final class Recognizer {
         return rec;
     }
 
-    /** עוצמה למד במסך: 0 עד 1 בסולם dB (רעש חדר שקט כ-0, דיבור קרוב למיקרופון כ-0.7-1). */
+    /**
+     * עוצמה למד במסך: 0 עד 1 בסולם dB. לפי יומן מ-Qin: רעש חדר כ-RMS 110-160 (כ-42dB) -> כמעט 0,
+     * שיא דיבור כ-2000-5800 (66-75dB) -> 0.65-0.9.
+     */
     static float level01(double rms) {
         double db = 20 * Math.log10(Math.max(rms, 1));
-        return (float) Math.max(0, Math.min(1, (db - 30) / 45));
+        return (float) Math.max(0, Math.min(1, (db - 44) / 34));
     }
 
     /**

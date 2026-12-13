@@ -14,7 +14,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** חיפוש אנשי קשר לפי שם מדובר: התאמה מלאה, מילים, תחילית, ושגיאת הקלדה/זיהוי של אות אחת. */
+/**
+ * חיפוש אנשי קשר לפי שם מדובר: התאמה מלאה, מילים, תחילית, שם שנשמע אותו דבר (ט/ת, כ/ח/ק, א/ע/ה, ס/ש, ב/ו,
+ * ו/י חסרות או עודפות - HebSound), ושגיאת הקלדה/זיהוי של אות אחת.
+ */
 final class Contacts {
     private Contacts() {}
 
@@ -85,7 +88,9 @@ final class Contacts {
             for (String b : nw) {
                 if (b.equals(a)) best = Math.max(best, 3);
                 else if (b.startsWith(a) && a.length() >= 2) best = Math.max(best, 2);
-                else if (a.length() >= 3 && editDistance(a, b) <= 1) best = Math.max(best, 1);
+                // נשמע אותו דבר ("שרה"/"סרא", "יחזקאל"/"יחזכל") - כמעט כמו התאמה מלאה
+                else if (a.length() >= 2 && HebSound.same(a, b)) best = Math.max(best, 2);
+                else if (a.length() >= 3 && (editDistance(a, b) <= 1 || HebSound.near(a, b))) best = Math.max(best, 1);
             }
             if (best == 0) return 0; // כל מילה בשאילתה חייבת להתאים
             if (best >= 2) exact += best; else fuzzy++;
