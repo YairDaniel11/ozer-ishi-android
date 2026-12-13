@@ -6,6 +6,18 @@ on:
   pull_request:
     branches: [ main ]
   workflow_dispatch:
+    # ניסויי ביצועים: בנייה ידנית (Actions > Build APK > Run workflow) - ה-APK רק ב-Artifacts, בלי Release.
+    # צריך מדידה במכשיר (זמן טעינה, RTF, זיכרון) מול בנייה רגילה לפני שמשנים ברירת מחדל.
+    inputs:
+      ort_config:
+        description: "תצורת הבנייה של ONNX Runtime (Release = קוד מהיר יותר, ספרייה גדולה יותר)"
+        type: choice
+        options: [ MinSizeRel, Release ]
+        default: MinSizeRel
+      ort_format:
+        description: "להמיר את מודל ההכתבה לפורמט ORT (נטען ממופה, בלי עותק בזיכרון)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -17,6 +29,8 @@ env:
   ORT_VERSION: v1.16.0
   NDK_VERSION: 25.2.9519653   # NDK r25c - האחרון שתומך ב-API 19
   ASR_REV: ee769a2a13b887f91572eec349458bfb0fe79e7a   # גרסה קבועה של מודל ההכתבה ב-Hugging Face
+  # ב-push/pull_request אין inputs - נשאר MinSizeRel, כמו תמיד
+  ORT_CONFIG: ${{ inputs.ort_config || 'MinSizeRel' }}
 
 jobs:
   # בניית ORT לכל ארכיטקטורה במקביל:
@@ -51,7 +65,8 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ort-out
-          key: ort-${{ env.ORT_VERSION }}-${{ matrix.abi }}-api${{ matrix.api }}-ndk${{ env.NDK_VERSION }}-v2
+          # Release מקבל מטמון משלו; המפתח של MinSizeRel לא השתנה (המטמון הקיים ממשיך לשמש)
+          key: ort-${{ env.ORT_VERSION }}-${{ matrix.abi }}-api${{ matrix.api }}-ndk${{ env.NDK_VERSION }}-v2${{ env.ORT_CONFIG == 'Release' && '-release' || '' }}
 
       - name: Build ONNX Runtime
         if: steps.ort-cache.outputs.cache-hit != 'true'
@@ -69,7 +84,7 @@ jobs:
           cd ort-src
           python3 tools/ci_build/build.py \
             --build_dir ../ort-build \
-            --config MinSizeRel \
+            --config "$ORT_CONFIG" \
             --android \
             --android_sdk_path "$ANDROID_HOME" \
             --android_ndk_path "$NDK_HOME" \
@@ -84,7 +99,7 @@ jobs:
             --cmake_extra_defines "FETCHCONTENT_SOURCE_DIR_EIGEN=$EIGEN_DIR"
           cd ..
           mkdir -p "ort-out/lib/$ABI" ort-out/include
-          cp ort-build/MinSizeRel/libonnxruntime.so "ort-out/lib/$ABI/"
+          cp "ort-build/$ORT_CONFIG/libonnxruntime.so" "ort-out/lib/$ABI/"
           cp ort-src/include/onnxruntime/core/session/*.h ort-out/include/
           "$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded "ort-out/lib/$ABI/libonnxruntime.so"
           rm -rf ort-src ort-build eigen-src
@@ -180,9 +195,11 @@ jobs:
 
       # מודל ההכתבה (ivrit-ai/zipformer2-66m-streaming-he, CC-BY-4.0) נארז בתוך ה-APK.
       # מורידים מגרסה קבועה ב-Hugging Face ובודקים SHA256.
+      # restore ו-save נפרדים: המטמון נשמר מיד אחרי ההורדה, לפני המרה אפשרית לפורמט ORT,
+      # כך שבמטמון תמיד יש את קבצי ה-ONNX המקוריים
       - name: Restore ASR model from cache
         id: asr-cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: app/src/main/assets/asr
           key: asr-${{ env.ASR_REV }}-v1
@@ -206,6 +223,32 @@ jobs:
           sha256sum -c SHA256SUMS
           rm SHA256SUMS
           ls -la
+
+      - name: Save ASR model to cache
+        if: steps.asr-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: app/src/main/assets/asr
+          key: ${{ steps.asr-cache.outputs.cache-primary-key }}
+
+      # ניסוי (הפעלה ידנית בלבד): המרה לפורמט ORT באותה גרסה של ORT שבאפליקציה (1.16).
+      # שמות הקבצים נשארים .onnx - הקוד המקורי מזהה את הפורמט לפי התוכן ("ORTM"), כך שלא צריך לשנות
+      # את ModelInstaller/noCompress. המודל ממופה ישירות רק כשהוא מיושר; אחרת ORT מעתיק אותו כרגיל.
+      - name: Convert ASR model to ORT format (experiment)
+        if: inputs.ort_format
+        run: |
+          python3 -m pip install --quiet "onnxruntime==1.16.3"
+          rm -rf ort-conv && mkdir ort-conv
+          cp app/src/main/assets/asr/*.onnx ort-conv/
+          python3 -m onnxruntime.tools.convert_onnx_models_to_ort ort-conv \
+            --optimization_style Fixed --target_platform arm
+          for m in encoder decoder joiner; do
+            [ -f "ort-conv/$m.int8.ort" ] || { echo "conversion failed: $m"; exit 1; }
+            head -c 8 "ort-conv/$m.int8.ort" | tail -c 4 | grep -q ORTM || { echo "not ORT format: $m"; exit 1; }
+            cp "ort-conv/$m.int8.ort" "app/src/main/assets/asr/$m.int8.onnx"
+          done
+          rm -rf ort-conv
+          ls -la app/src/main/assets/asr
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
