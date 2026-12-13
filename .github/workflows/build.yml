@@ -21,7 +21,10 @@ env:
 jobs:
   # בניית ORT לכל ארכיטקטורה במקביל:
   #  armeabi-v7a / API 19 - המכשיר (Qin 1S+)
+  #  arm64-v8a / API 21   - טלפונים וטאבלטים חדשים שמריצים רק 64 ביט (בלי זה: "האפליקציה לא תואמת")
   #  x86_64 / API 21      - בדיקה במחשב ב"גשר" (ארכיטקטורות 64 ביט מתחילות ב-API 21)
+  # ב-64 ביט הספרייה מיושרת לדפים של 16KB (אנדרואיד 15+ במכשירים חדשים); NDK r25c מיישר ל-4KB כברירת מחדל.
+  # LDFLAGS מצטרף לדגלי הקישור של ה-toolchain (CMake קורא אותו בהגדרה הראשונה) ולא מחליף אותם.
   ort:
     runs-on: ubuntu-22.04
     strategy:
@@ -29,8 +32,13 @@ jobs:
         include:
           - abi: armeabi-v7a
             api: 19
+            ldflags: ""
+          - abi: arm64-v8a
+            api: 21
+            ldflags: "-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384"
           - abi: x86_64
             api: 21
+            ldflags: "-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384"
     steps:
       - name: Install NDK
         run: |
@@ -43,13 +51,14 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ort-out
-          key: ort-${{ env.ORT_VERSION }}-${{ matrix.abi }}-api${{ matrix.api }}-ndk${{ env.NDK_VERSION }}-v1
+          key: ort-${{ env.ORT_VERSION }}-${{ matrix.abi }}-api${{ matrix.api }}-ndk${{ env.NDK_VERSION }}-v2
 
       - name: Build ONNX Runtime
         if: steps.ort-cache.outputs.cache-hit != 'true'
         env:
           ABI: ${{ matrix.abi }}
           API: ${{ matrix.api }}
+          LDFLAGS: ${{ matrix.ldflags }}
         run: |
           python3 -m pip install --quiet "cmake>=3.26,<3.30" ninja
           # בלי submodules: התלויות יורדות דרך cmake/deps.txt (FetchContent)
@@ -91,7 +100,15 @@ jobs:
       - name: Show ORT library info
         run: |
           ls -la "ort-out/lib/${{ matrix.abi }}"
-          "$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -d "ort-out/lib/${{ matrix.abi }}/libonnxruntime.so" | grep -E "NEEDED|SONAME" || true
+          READELF="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          "$READELF" -d "ort-out/lib/${{ matrix.abi }}/libonnxruntime.so" | grep -E "NEEDED|SONAME" || true
+          "$READELF" -lW "ort-out/lib/${{ matrix.abi }}/libonnxruntime.so" | grep -E "^ +LOAD" || true
+          # 64 ביט: כל מקטע LOAD חייב יישור של 16KB לפחות, אחרת הספרייה לא תיטען במכשירי 16KB
+          if [ -n "${{ matrix.ldflags }}" ]; then
+            "$READELF" -lW "ort-out/lib/${{ matrix.abi }}/libonnxruntime.so" | awk '/^ +LOAD/ { print $NF }' \
+              | while read -r a; do [ $((a)) -ge 16384 ] || exit 1; done \
+              || { echo "libonnxruntime.so is not 16KB aligned"; exit 1; }
+          fi
 
       - name: Upload ORT
         uses: actions/upload-artifact@v4
@@ -203,6 +220,24 @@ jobs:
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon --continue
 
+      # ספריות 64 ביט: יישור 16KB (אחרת לא נטענות במכשירים חדשים עם דפים של 16KB)
+      - name: Check 16KB alignment of 64-bit libraries
+        run: |
+          READELF="$ANDROID_HOME/ndk/${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          rm -rf apk-libs && mkdir apk-libs
+          unzip -q -o app/build/outputs/apk/debug/*.apk 'lib/*' -d apk-libs
+          bad=0
+          for so in apk-libs/lib/arm64-v8a/*.so apk-libs/lib/x86_64/*.so; do
+            [ -f "$so" ] || continue
+            min=$("$READELF" -lW "$so" | awk '/^ +LOAD/ { print $NF }' | while read -r a; do echo $((a)); done | sort -n | head -1)
+            echo "$so: LOAD align $min"
+            [ "${min:-0}" -ge 16384 ] || bad=1
+          done
+          ls apk-libs/lib
+          [ -d apk-libs/lib/arm64-v8a ] || { echo "no arm64-v8a libraries in the APK"; exit 1; }
+          rm -rf apk-libs
+          [ "$bad" = 0 ] || { echo "a 64-bit library is not 16KB aligned"; exit 1; }
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
@@ -219,5 +254,5 @@ jobs:
           gh release create "$TAG" app/build/outputs/apk/debug/*.apk \
             --target "${{ github.sha }}" \
             --title "$TAG" \
-            --notes "עוזר אישי - עוזר קולי בעברית, אופליין. מינימום אנדרואיד 4.4. כולל את מודל ההכתבה, armeabi-v7a (מכשיר) ו-x86_64 (בדיקה ב'גשר')." \
+            --notes "עוזר אישי - עוזר קולי בעברית, אופליין. מינימום אנדרואיד 4.4. כולל את מודל ההכתבה, armeabi-v7a (Qin), arm64-v8a (מכשירים חדשים) ו-x86_64 (בדיקה ב'גשר')." \
             --latest

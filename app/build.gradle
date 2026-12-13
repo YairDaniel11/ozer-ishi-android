@@ -14,8 +14,9 @@ android {
         versionName "v1.2"
 
         ndk {
-            // armeabi-v7a למכשיר; x86_64 לבדיקה במחשב ("גשר")
-            abiFilters 'armeabi-v7a', 'x86_64'
+            // armeabi-v7a למכשיר (Qin); arm64-v8a לטלפונים וטאבלטים חדשים שמריצים רק 64 ביט
+            // (בלעדיה ההתקנה נכשלת ב"לא תואם"); x86_64 לבדיקה במחשב ("גשר")
+            abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86_64'
         }
         externalNativeBuild {
             cmake {
