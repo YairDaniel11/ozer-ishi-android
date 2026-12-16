@@ -38,7 +38,8 @@ jobs:
   #  arm64-v8a / API 21   - טלפונים וטאבלטים חדשים שמריצים רק 64 ביט (בלי זה: "האפליקציה לא תואמת")
   #  x86_64 / API 21      - בדיקה במחשב ב"גשר" (ארכיטקטורות 64 ביט מתחילות ב-API 21)
   # ב-64 ביט הספרייה מיושרת לדפים של 16KB (אנדרואיד 15+ במכשירים חדשים); NDK r25c מיישר ל-4KB כברירת מחדל.
-  # LDFLAGS מצטרף לדגלי הקישור של ה-toolchain (CMake קורא אותו בהגדרה הראשונה) ולא מחליף אותם.
+  # דגלי היישור עוברים כ-CMAKE_SHARED_LINKER_FLAGS: קובץ ה-toolchain של r25c מצרף את ערך המטמון הזה לדגלים שלו,
+  # אבל מסתיר את מה ש-CMake קורא מ-LDFLAGS (נבדק ב-CI: עם LDFLAGS בלבד יצא LOAD מיושר ל-4KB).
   ort:
     runs-on: ubuntu-22.04
     strategy:
@@ -71,7 +72,7 @@ jobs:
         with:
           path: ort-out
           # Release מקבל מטמון משלו; המפתח של MinSizeRel לא השתנה (המטמון הקיים ממשיך לשמש)
-          key: ort-${{ env.ORT_VERSION }}-${{ matrix.abi }}-api${{ matrix.api }}-ndk${{ env.NDK_VERSION }}-v2${{ env.ORT_CONFIG == 'Release' && '-release' || '' }}
+          key: ort-${{ env.ORT_VERSION }}-${{ matrix.abi }}-api${{ matrix.api }}-ndk${{ env.NDK_VERSION }}-v2${{ matrix.ldflags != '' && '-16k' || '' }}${{ env.ORT_CONFIG == 'Release' && '-release' || '' }}
 
       - name: Build ONNX Runtime
         if: steps.ort-cache.outputs.cache-hit != 'true'
@@ -87,6 +88,8 @@ jobs:
           # הארכיון של Eigen ב-GitLab השתנה ולא עובר בדיקת SHA1 שב-deps.txt, לכן מורידים ישירות
           git clone --depth 1 --branch 3.4 https://gitlab.com/libeigen/eigen.git eigen-src
           EIGEN_DIR="$PWD/eigen-src"
+          DEFINES=("FETCHCONTENT_SOURCE_DIR_EIGEN=$EIGEN_DIR")
+          [ -z "$LDFLAGS" ] || DEFINES+=("CMAKE_SHARED_LINKER_FLAGS=$LDFLAGS")
           cd ort-src
           python3 tools/ci_build/build.py \
             --build_dir ../ort-build \
@@ -103,7 +106,7 @@ jobs:
             --compile_no_warning_as_error \
             --cmake_generator Ninja \
             $EXTRA \
-            --cmake_extra_defines "FETCHCONTENT_SOURCE_DIR_EIGEN=$EIGEN_DIR"
+            --cmake_extra_defines "${DEFINES[@]}"
           cd ..
           mkdir -p "ort-out/lib/$ABI" ort-out/include
           cp "ort-build/$ORT_CONFIG/libonnxruntime.so" "ort-out/lib/$ABI/"
