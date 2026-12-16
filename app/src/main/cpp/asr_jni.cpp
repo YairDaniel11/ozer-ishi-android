@@ -24,6 +24,7 @@
 #include <vector>
 #include "onnxruntime_c_api.h"
 #include "fbank.h"
+#include "beam.h"
 
 #define LOG_TAG "OzerAsr"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
@@ -96,6 +97,12 @@ struct Asr {
     int decRuns = 0, decHits = 0;
     // מודל בפורמט ORT שנטען ישירות מהמיפוי: המיפוי חייב להישאר כל עוד ה-session קיים
     std::vector<std::pair<void*, size_t>> maps;
+    // הטיה לשמות ולפקודות (Native.asrSetHotwords): beam > 1 וגרף לא ריק -> modified beam search, אחרת greedy
+    ContextGraph ctx;
+    int beam = 1;
+    std::vector<Hyp> hyps;
+    std::vector<std::vector<float>> beamLp;   // log-softmax לכל השערה בפריים הנוכחי
+    bool Beam() const { return beam > 1 && !ctx.Empty(); }
     // מדידות
     int chunks = 0;
     int64_t encNs = 0, decodeNs = 0, maxChunkNs = 0, featNs = 0;
@@ -304,8 +311,9 @@ void ReleaseStates(Asr* a) {
     a->states.clear();
 }
 
-bool RunDecoder(Asr* a) {
-    int64_t y[2] = {a->hyp[a->hyp.size() - 2], a->hyp[a->hyp.size() - 1]};
+// פלט ה-decoder לשני הטוקנים האחרונים (y0, y1) אל a->decOut, דרך המטמון
+bool DecoderFor(Asr* a, int64_t y0, int64_t y1) {
+    int64_t y[2] = {y0, y1};
     const uint64_t key = (static_cast<uint64_t>(y[0]) << 32) ^ static_cast<uint64_t>(y[1] & 0xffffffff);
     auto hit = a->decCache.find(key);
     if (hit != a->decCache.end()) {
@@ -337,6 +345,10 @@ bool RunDecoder(Asr* a) {
     return ok;
 }
 
+bool RunDecoder(Asr* a) {
+    return DecoderFor(a, a->hyp[a->hyp.size() - 2], a->hyp[a->hyp.size() - 1]);
+}
+
 bool ResetStream(Asr* a) {
     ReleaseStates(a);
     a->fs.Reset();
@@ -346,6 +358,8 @@ bool ResetStream(Asr* a) {
     a->chunks = 0;
     a->encNs = a->decodeNs = a->maxChunkNs = a->featNs = 0;
     a->decRuns = a->decHits = 0;
+    a->hyps.assign(1, Hyp());
+    a->hyps[0].ys.assign(2, 0);
     OrtAllocator* alloc = nullptr;
     if (!Ok(Api()->GetAllocatorWithDefaultOptions(&alloc))) return false;
     for (size_t i = 1; i < a->encIn.size(); ++i) {
@@ -380,38 +394,63 @@ bool PrepareJoiner(Asr* a) {
                                                     lShape, 2, ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &a->jLogit));
 }
 
-// joiner על פריים אחד של encoder_out מול פלט ה-decoder הנוכחי; best = הטוקן עם הציון הגבוה (0 = blank)
-bool Joiner(Asr* a, const float* frame, int* best) {
+// joiner על פריים אחד של encoder_out מול פלט ה-decoder שב-a->decOut; מחזיר את ה-logits (בגודל vocab)
+const float* JoinerLogits(Asr* a, const float* frame) {
     const char* jIn[2] = {"encoder_out", "decoder_out"};
     const char* jOut = "logit";
     std::copy(frame, frame + a->joinerDim, a->encFrame.begin());
     const OrtValue* in[2] = {a->jEnc, a->jDec};
-    const float* l = nullptr;
     OrtValue* lg = nullptr;
     if (a->joinerPrealloc) {
         lg = a->jLogit; // פלט מוקצה מראש: ORT כותב לתוך logits
-        if (Ok(Api()->Run(a->joi, nullptr, jIn, in, 2, &jOut, 1, &lg)) && lg == a->jLogit) {
-            l = a->logits.data();
-        } else {
-            LOGI("joiner: preallocated output failed (%s), using allocated output", g_asrError.c_str());
-            g_asrError.clear();
-            if (lg != nullptr && lg != a->jLogit) Api()->ReleaseValue(lg);
-            a->joinerPrealloc = false;
-        }
+        if (Ok(Api()->Run(a->joi, nullptr, jIn, in, 2, &jOut, 1, &lg)) && lg == a->jLogit) return a->logits.data();
+        LOGI("joiner: preallocated output failed (%s), using allocated output", g_asrError.c_str());
+        g_asrError.clear();
+        if (lg != nullptr && lg != a->jLogit) Api()->ReleaseValue(lg);
+        a->joinerPrealloc = false;
     }
-    if (l == nullptr) {
-        lg = nullptr;
-        if (!Ok(Api()->Run(a->joi, nullptr, jIn, in, 2, &jOut, 1, &lg))) return false;
-        float* d = nullptr;
-        if (!Ok(Api()->GetTensorMutableData(lg, reinterpret_cast<void**>(&d)))) { Api()->ReleaseValue(lg); return false; }
-        std::copy(d, d + a->vocab, a->logits.begin());
-        Api()->ReleaseValue(lg);
-        l = a->logits.data();
-    }
+    lg = nullptr;
+    if (!Ok(Api()->Run(a->joi, nullptr, jIn, in, 2, &jOut, 1, &lg))) return nullptr;
+    float* d = nullptr;
+    if (!Ok(Api()->GetTensorMutableData(lg, reinterpret_cast<void**>(&d)))) { Api()->ReleaseValue(lg); return nullptr; }
+    std::copy(d, d + a->vocab, a->logits.begin());
+    Api()->ReleaseValue(lg);
+    return a->logits.data();
+}
+
+// greedy: best = הטוקן עם הציון הגבוה (0 = blank)
+bool Joiner(Asr* a, const float* frame, int* best) {
+    const float* l = JoinerLogits(a, frame);
+    if (l == nullptr) return false;
     int b = 0;
     for (int k = 1; k < a->vocab; ++k) if (l[k] > l[b]) b = k;
     *best = b;
     return true;
+}
+
+// beam: joiner לכל השערה (עם פלט ה-decoder שלה), ואז צעד אחד של modified beam search
+bool BeamFrame(Asr* a, const float* frame, int64_t inputFrame) {
+    const size_t n = a->hyps.size();
+    if (a->beamLp.size() < n) a->beamLp.resize(n);
+    std::vector<const float*> ptrs(n);
+    for (size_t i = 0; i < n; ++i) {
+        const std::vector<int64_t>& ys = a->hyps[i].ys;
+        if (!DecoderFor(a, ys[ys.size() - 2], ys[ys.size() - 1])) return false;
+        const float* l = JoinerLogits(a, frame);
+        if (l == nullptr) return false;
+        a->beamLp[i].assign(l, l + a->vocab);
+        LogSoftmax(a->beamLp[i].data(), a->vocab);
+        ptrs[i] = a->beamLp[i].data();
+    }
+    BeamStep(a->ctx, a->hyps, ptrs, a->vocab, a->beam, inputFrame);
+    return true;
+}
+
+// אחרי חלון ב-beam: ההשערה הטובה נחשפת כמו ב-greedy (hyp, lastTokenFrame)
+void BeamPublish(Asr* a, bool final) {
+    const Hyp& b = BestHyp(a->ctx, a->hyps, final);
+    a->hyp = b.ys;
+    a->lastTokenFrame = b.lastFrame;
 }
 
 // מריץ את ה-encoder על חלון אחד ומפענח
@@ -452,15 +491,22 @@ bool RunChunk(Asr* a) {
     if (info) Api()->ReleaseTensorTypeAndShapeInfo(info);
     if (ok && dims[2] != a->joinerDim) { g_asrError = "encoder_out dim mismatch"; ok = false; }
 
+    const bool beam = a->Beam();
     for (int64_t t = 0; ok && t < dims[1]; ++t) {
+        const int64_t frame = a->processed + t * a->chunkShift / dims[1];
+        if (beam) {
+            ok = BeamFrame(a, e + t * a->joinerDim, frame);
+            continue;
+        }
         int best = 0;
         ok = Joiner(a, e + t * a->joinerDim, &best);
         if (ok && best != 0) {
-            a->lastTokenFrame = a->processed + t * a->chunkShift / dims[1];
+            a->lastTokenFrame = frame;
             a->hyp.push_back(best);
             ok = RunDecoder(a);
         }
     }
+    if (ok && beam) BeamPublish(a, false);
     Api()->ReleaseValue(eo);
     const int64_t t2 = NowNs();
     a->processed += a->chunkShift;
@@ -507,6 +553,7 @@ bool Finish(Asr* a, int64_t speechEnd) {
         if (!RunChunk(a)) return false;
     }
     a->fs.DropBefore(a->processed);
+    if (a->Beam()) BeamPublish(a, true);
     return true;
 }
 
@@ -646,7 +693,9 @@ Java_il_ozerishi_Native_asrAccept(JNIEnv* env, jclass, jlong h, jshortArray jpcm
         a->fs.AppendSilence(static_cast<int64_t>(kSr) * 3 / 2);
         a->fs.finished = true;
     }
-    return Pump(a) ? JNI_TRUE : JNI_FALSE;
+    if (!Pump(a)) return JNI_FALSE;
+    if (fin && a->Beam()) BeamPublish(a, true);
+    return JNI_TRUE;
 }
 
 /**
@@ -678,11 +727,12 @@ Java_il_ozerishi_Native_asrTokens(JNIEnv* env, jclass, jlong h) {
     return out;
 }
 
-/** {חלונות, ms encoder, ms פענוח, ms חלון מקסימלי, ms מאפיינים, דגימות, פריים הטוקן האחרון (-1), פריימים שעובדו} */
+/** {חלונות, ms encoder, ms פענוח, ms חלון מקסימלי, ms מאפיינים, דגימות, פריים הטוקן האחרון (-1), פריימים שעובדו,
+ *   הרצות decoder, פגיעות במטמון ה-decoder, גודל ה-beam (1 = greedy), ביטויים בגרף ההקשר} */
 JNIEXPORT jlongArray JNICALL
 Java_il_ozerishi_Native_asrStats(JNIEnv* env, jclass, jlong h) {
     Asr* a = FromHandle(h);
-    jlong v[10] = {0, 0, 0, 0, 0, 0, -1, 0, 0, 0};
+    jlong v[12] = {0, 0, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0};
     if (a) {
         v[0] = a->chunks;
         v[1] = a->encNs / 1000000;
@@ -694,10 +744,46 @@ Java_il_ozerishi_Native_asrStats(JNIEnv* env, jclass, jlong h) {
         v[7] = static_cast<jlong>(a->processed);
         v[8] = a->decRuns;
         v[9] = a->decHits;
+        v[10] = a->Beam() ? a->beam : 1;
+        v[11] = a->ctx.phrases;
     }
-    jlongArray out = env->NewLongArray(10);
-    if (out) env->SetLongArrayRegion(out, 0, 10, v);
+    jlongArray out = env->NewLongArray(12);
+    if (out) env->SetLongArrayRegion(out, 0, 12, v);
     return out;
+}
+
+/**
+ * ביטויים להטיה (שמות, פקודות): flat = כל הטוקנים ברצף, lens = אורך כל ביטוי. boost לכל טוקן, beam = רוחב החיפוש.
+ * beam <= 1 או אין ביטויים -> greedy כמו קודם. נכנס לתוקף מההקלטה הבאה (asrReset); לקרוא בין הקלטות.
+ */
+JNIEXPORT jboolean JNICALL
+Java_il_ozerishi_Native_asrSetHotwords(JNIEnv* env, jclass, jlong h, jintArray jflat, jintArray jlens, jfloat boost,
+                                       jint beam) {
+    g_asrError.clear();
+    Asr* a = FromHandle(h);
+    if (!a) { g_asrError = "no asr"; return JNI_FALSE; }
+    std::vector<std::vector<int>> list;
+    if (jflat != nullptr && jlens != nullptr) {
+        const jsize nf = env->GetArrayLength(jflat), nl = env->GetArrayLength(jlens);
+        std::vector<jint> flat(static_cast<size_t>(nf)), lens(static_cast<size_t>(nl));
+        if (nf > 0) env->GetIntArrayRegion(jflat, 0, nf, flat.data());
+        if (nl > 0) env->GetIntArrayRegion(jlens, 0, nl, lens.data());
+        size_t pos = 0;
+        for (jint len : lens) {
+            if (len <= 0 || pos + static_cast<size_t>(len) > flat.size()) break;
+            std::vector<int> p;
+            for (jint i = 0; i < len; ++i) {
+                const int t = flat[pos + static_cast<size_t>(i)];
+                if (t > 0 && t < a->vocab) p.push_back(t);
+            }
+            pos += static_cast<size_t>(len);
+            if (static_cast<jint>(p.size()) == len) list.push_back(p);
+        }
+    }
+    a->ctx.Build(list, boost > 0 ? boost : 0.f);
+    a->beam = beam > 1 ? std::min(beam, 16) : 1;
+    LOGI("hotwords: %d phrases, %zu nodes, beam %d, boost %.2f", a->ctx.phrases, a->ctx.nodes.size(), a->beam, boost);
+    return JNI_TRUE;
 }
 
 JNIEXPORT jstring JNICALL

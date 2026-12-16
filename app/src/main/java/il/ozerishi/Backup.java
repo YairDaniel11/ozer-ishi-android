@@ -74,7 +74,7 @@ final class Backup {
             // תשובות וקול
             i("output", Prefs.OUT_NAMES.length), i("rate", Prefs.RATES.length),
             // הכתבה
-            b("fastLoad"), b("beep"), b("near_only"), b("pause_music"), i("pause", Prefs.PAUSES.length), b("autosend"), b("listen_open"),
+            b("fastLoad"), b("beep"), b("near_only"), b("pause_music"), i("pause", Prefs.PAUSES.length), i("hotwords", Prefs.HOTWORDS_NAMES.length), b("autosend"), b("listen_open"),
             s("hearingFixes"),
             // שיחה ואנשי קשר
             i("open_mode", Prefs.OPEN_NAMES.length), s("musicApp"), i("calls", Prefs.CALLS.length), b("auto_call"),

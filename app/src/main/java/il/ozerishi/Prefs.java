@@ -56,6 +56,13 @@ final class Prefs {
     static boolean beep(Context c) { return sp(c).getBoolean("beep", true); }
 
     /** ניסויי מנוע ההכתבה למדידה במכשיר הזה (לא בגיבוי). סיביות כמו ב-Native.asrSetFlags. */
+    /** העדפת שמות ופקודות בזיהוי (Hotwords): כבוי (greedy), רגיל, חזק. */
+    static final String[] HOTWORDS_NAMES = {"כבוי", "רגיל", "חזק"};
+    static final float[] HOTWORDS_BOOST = {0f, 1.5f, 2.5f};
+    static final int HOTWORDS_BEAM = 4;
+    static int hotwords(Context c) { return Math.max(0, Math.min(sp(c).getInt("hotwords", 1), HOTWORDS_NAMES.length - 1)); }
+    static void setHotwords(Context c, int v) { sp(c).edit().putInt("hotwords", v).apply(); }
+
     static final String[] ASR_FLAG_NAMES = {"רגיל", "זיכרון מתוכנן ל-encoder", "בלי אריזת משקלים (prepacking)", "שניהם"};
     static int asrFlags(Context c) { return Math.max(0, Math.min(sp(c).getInt("asr_flags", 0), ASR_FLAG_NAMES.length - 1)); }
     static void setAsrFlags(Context c, int v) { sp(c).edit().putInt("asr_flags", v).apply(); }

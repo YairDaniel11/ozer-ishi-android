@@ -96,6 +96,11 @@ final class Recognizer {
     private volatile boolean loaded;
     /** ניסוי המנוע שהיה פעיל בטעינה האחרונה (Prefs.asrFlags) - לרישום ביומן. */
     private int flags;
+    /** העדפת שמות ופקודות: הביטויים המקודדים {flat, lens}, מתי נאספו, ומה נשלח למנוע. תהליכון העבודה בלבד. */
+    private int[][] hwEnc;
+    private long hwAt;
+    private String hwApplied = "";
+    static final long HOTWORDS_REFRESH_MS = 5 * 60 * 1000L;
     private volatile boolean busy;
     /** תיקיית המודל מהטעינה האחרונה - כדי לטעון מחדש אחרי שחרור מהזיכרון. */
     private volatile File modelDir;
@@ -222,6 +227,7 @@ final class Recognizer {
         }
         handle = h;
         loaded = true;
+        hwEnc = null; // מילון חדש - מקודדים מחדש בהקלטה הבאה
         int ci = 0;
         try {
             ci = Native.asrCacheInfo();
@@ -306,6 +312,7 @@ final class Recognizer {
                 Thread dec = null;
                 try {
                     if (!loaded && !loadNow()) { sink.error("מודל ההכתבה לא נטען"); return; } 
+                    applyHotwords(false); // הקלטה ארוכה: greedy, מהיר יותר
                     if (!Native.asrReset(handle)) { sink.error("שגיאה במודל ההכתבה: " + Native.asrError()); return; }
                     final LinkedBlockingQueue<short[]> q = new LinkedBlockingQueue<>(300); // עד 30 שניות מחכות
                     final String[] err = new String[1];
@@ -353,6 +360,8 @@ final class Recognizer {
                     LinkedBlockingQueue<short[]> q = new LinkedBlockingQueue<>();
                     for (int i = 0; i < pcm.length; i += BUF) q.add(Arrays.copyOfRange(pcm, i, Math.min(pcm.length, i + BUF)));
                     q.add(END);
+                    applyHotwords(true);
+                    if (!Native.asrReset(handle)) { listener.onError("שגיאה במודל ההכתבה: " + Native.asrError()); return; }
                     process(q);
                 } catch (IOException e) {
                     listener.onError("לא ניתן לקרוא את " + wav.getName());
@@ -364,6 +373,40 @@ final class Recognizer {
         });
     }
 
+    /**
+     * שולח למנוע את הביטויים המועדפים (שמות אנשי קשר, פקודות, תיקוני שמיעה, אפליקציות) לפי ההגדרה.
+     * on=false - בלי העדפה (greedy). אוסף מחדש כל 5 דקות לכל היותר. תהליכון העבודה, לפני asrReset.
+     */
+    private void applyHotwords(boolean on) {
+        if (app == null || tokens == null || handle == 0) return;
+        final int pref = on ? Prefs.hotwords(app) : 0;
+        final long now = System.currentTimeMillis();
+        if (pref > 0 && (hwEnc == null || now - hwAt > HOTWORDS_REFRESH_MS)) {
+            try {
+                List<String> phrases = Hotwords.collect(app);
+                int[] dropped = {0};
+                hwEnc = Hotwords.encode(phrases, tokens, dropped);
+                hwAt = now;
+                Files.log("העדפת שמות ופקודות: " + hwEnc[1].length + " ביטויים"
+                        + (dropped[0] > 0 ? " (" + dropped[0] + " לא במילון)" : "") + ", "
+                        + (System.currentTimeMillis() - now) + "ms");
+            } catch (Throwable t) {
+                Files.log("איסוף השמות והפקודות נכשל: " + Files.why(t));
+                hwEnc = new int[][]{new int[0], new int[0]};
+                hwAt = now;
+            }
+        }
+        final String key = pref + ":" + hwAt + ":" + handle;
+        if (key.equals(hwApplied)) return;
+        hwApplied = key;
+        try {
+            if (pref > 0) Native.asrSetHotwords(handle, hwEnc[0], hwEnc[1], Prefs.HOTWORDS_BOOST[pref], Prefs.HOTWORDS_BEAM);
+            else Native.asrSetHotwords(handle, null, null, 0f, 1);
+        } catch (Throwable t) {
+            Files.log("העדפת שמות ופקודות נכשלה: " + Files.why(t));
+        }
+    }
+
     private void listen(Session s) {
         try {
             if (!loaded && !loadNow(true)) {
@@ -371,6 +414,7 @@ final class Recognizer {
                 return;
             }
             if (s.micFailed) return;
+            applyHotwords(true);
             if (!Native.asrReset(handle)) { listener.onError("שגיאה במודל ההכתבה: " + Native.asrError()); return; }
             process(s.q, null, -1, null, s);
         } finally {
@@ -672,7 +716,8 @@ final class Recognizer {
                         + (sink == null ? ", סיום: %s, מסוף ההקלטה לטקסט %dms" : ""),
                 sec, st[0], st[1], st[2], st[4], (st[1] + st[2] + st[4]) / 1000.0 / Math.max(fed, 0.01),
                 endMode, finAt > 0 ? System.currentTimeMillis() - finAt : 0)
-                + (st.length > 9 && st[8] > 0 ? ", decoder " + st[8] + " (" + st[9] + " מהמטמון)" : ""));
+                + (st.length > 9 && st[8] > 0 ? ", decoder " + st[8] + " (" + st[9] + " מהמטמון)" : "")
+                + (st.length > 11 && st[10] > 1 ? ", beam " + st[10] + " עם " + st[11] + " ביטויים" : ""));
         if (sink != null) {
             String text = tokens.text(Native.asrTokens(handle));
             if (decodeError != null && decodeError[0] != null && samples < SR) sink.error(decodeError[0]);
@@ -687,6 +732,8 @@ final class Recognizer {
     /** tokens.txt: "חלק-מילה מזהה" בכל שורה; '▁' מסמן רווח. */
     static final class Tokens {
         private final List<String> pieces = new ArrayList<>();
+        private final java.util.Map<String, Integer> ids = new java.util.HashMap<>();
+        private int maxLen = 1;
 
         static Tokens load(File f) throws IOException {
             Tokens t = new Tokens();
@@ -699,7 +746,56 @@ final class Recognizer {
                 t.pieces.set(id, line.substring(0, sp));
             }
             if (t.pieces.size() < 100) throw new IOException("רק " + t.pieces.size() + " מילים");
+            t.index();
             return t;
+        }
+
+        /** לבדיקות: מילון מרשימה (המזהה = המיקום). */
+        static Tokens of(String... list) {
+            Tokens t = new Tokens();
+            for (String p : list) t.pieces.add(p);
+            t.index();
+            return t;
+        }
+
+        private void index() {
+            for (int i = 1; i < pieces.size(); i++) { // 0 = blank
+                String p = pieces.get(i);
+                if (p.length() == 0 || p.startsWith("<")) continue;
+                if (!ids.containsKey(p)) ids.put(p, i);
+                maxLen = Math.max(maxLen, p.length());
+            }
+        }
+
+        /**
+         * ביטוי -> טוקנים, בהתאמה הארוכה ביותר משמאל לכל מילה ('▁' בתחילתה). קירוב לחלוקה של המודל
+         * (אין כאן את מודל ה-BPE עצמו), ולכן ביטוי שהמודל מחלק אחרת לא יקבל העדפה. null = אי אפשר לקודד.
+         */
+        int[] encode(String phrase) {
+            String p = Hotwords.clean(phrase);
+            if (p.length() == 0) return null;
+            List<Integer> out = new ArrayList<>();
+            for (String w : p.split(" ")) {
+                String s = '▁' + w;
+                int i = 0;
+                while (i < s.length()) {
+                    int found = -1, end = -1;
+                    for (int j = Math.min(s.length(), i + maxLen); j > i; j--) {
+                        Integer id = ids.get(s.substring(i, j));
+                        if (id != null) {
+                            found = id;
+                            end = j;
+                            break;
+                        }
+                    }
+                    if (found < 0) return null;
+                    out.add(found);
+                    i = end;
+                }
+            }
+            int[] r = new int[out.size()];
+            for (int k = 0; k < r.length; k++) r[k] = out.get(k);
+            return r;
         }
 
         String text(int[] ids) {

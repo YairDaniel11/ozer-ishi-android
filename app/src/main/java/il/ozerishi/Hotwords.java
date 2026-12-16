@@ -1,0 +1,118 @@
+package il.ozerishi;
+
+import android.Manifest;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.database.Cursor;
+import android.provider.ContactsContract;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * ביטויים שמזהה ההכתבה מעדיף (hotwords): שמות אנשי קשר, הפקודות של המשתמש, מה שתוקן ב"תיקוני שמיעה",
+ * שמות אפליקציות ומילות הפקודה של העוזר. המנוע (beam.h) נותן בונוס לרצף טוקנים שמתאים לביטוי שלם.
+ */
+final class Hotwords {
+    private Hotwords() { }
+
+    /** כמה ביטויים לכל היותר (גרף גדול מאט את הפענוח ותופס זיכרון). */
+    static final int MAX = 3000;
+
+    /** מילות הפקודה של העוזר עצמו (מה שהבקשות מתחילות בו). */
+    static final String[] BUILTIN = {
+            "תתקשר", "התקשר", "חייג", "תחייג", "שלח הודעה", "תשלח הודעה", "מי התקשר", "אנשי קשר",
+            "שעון מעורר", "טיימר", "תזכורת", "מה השעה", "תאריך עברי", "זמני היום", "פרשת השבוע",
+            "הקלטה", "הכתבה", "רשימת קניות", "רשימה חדשה", "מחק", "פנס", "סוללה", "מצלמה", "צלם",
+            "תפעיל", "הפעל", "תפתח", "פתח", "עצור", "המשך", "ביטול", "אישור", "עזרה", "תיקון שמיעה"};
+
+    /** אותיות עבריות, ספרות ורווחים בלבד (ניקוד, גרשיים ופיסוק יורדים; מקף = רווח). */
+    static String clean(String s) {
+        if (s == null) return "";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            if ((ch >= 'א' && ch <= 'ת') || (ch >= '0' && ch <= '9')) sb.append(ch);
+            else if (ch == ' ' || ch == '-' || ch == '_' || ch == '\t') sb.append(' ');
+        }
+        return sb.toString().trim().replaceAll(" +", " ");
+    }
+
+    private static boolean hebrew(String s) {
+        for (int i = 0; i < s.length(); i++) if (s.charAt(i) >= 'א' && s.charAt(i) <= 'ת') return true;
+        return false;
+    }
+
+    /** שם מלא, ובנוסף כל מילה בו (אומרים "תתקשר ל<שם פרטי>"). מילה של אות אחת - לא. */
+    static void addName(Set<String> out, String name) {
+        String n = clean(name);
+        if (n.length() < 2 || !hebrew(n)) return;
+        out.add(n);
+        String[] w = n.split(" ");
+        if (w.length > 1) for (String x : w) if (x.length() >= 2 && hebrew(x)) out.add(x);
+    }
+
+    /** כל הביטויים מהמכשיר. רץ בתהליכון רקע (שאילתת אנשי קשר). */
+    static List<String> collect(Context c) {
+        Set<String> out = new LinkedHashSet<>();
+        for (String b : BUILTIN) out.add(b);
+        try {
+            for (Commands.Cmd cmd : Commands.load(c)) for (String n : cmd.names) addName(out, n);
+        } catch (Throwable t) {
+            Files.log("הטיית הזיהוי: קריאת הפקודות נכשלה: " + Files.why(t));
+        }
+        try {
+            for (HearingFixes.Fix f : HearingFixes.load(c)) addName(out, f.meant);
+        } catch (Throwable t) {
+            Files.log("הטיית הזיהוי: קריאת תיקוני השמיעה נכשלה: " + Files.why(t));
+        }
+        if (c.checkCallingOrSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
+            Cursor cur = null;
+            try {
+                cur = c.getContentResolver().query(ContactsContract.Contacts.CONTENT_URI,
+                        new String[]{ContactsContract.Contacts.DISPLAY_NAME}, null, null, null);
+                while (cur != null && cur.moveToNext() && out.size() < MAX) addName(out, cur.getString(0));
+            } catch (Throwable t) {
+                Files.log("הטיית הזיהוי: קריאת אנשי הקשר נכשלה: " + Files.why(t));
+            } finally {
+                if (cur != null) cur.close();
+            }
+        }
+        try {
+            for (Phone.App a : Phone.apps(c)) {
+                if (out.size() >= MAX) break;
+                if (!a.pkg.equals(c.getPackageName())) addName(out, a.label);
+            }
+        } catch (Throwable t) {
+            Files.log("הטיית הזיהוי: רשימת האפליקציות נכשלה: " + Files.why(t));
+        }
+        List<String> l = new ArrayList<>(out);
+        return l.size() > MAX ? new ArrayList<>(l.subList(0, MAX)) : l;
+    }
+
+    /** טוקנים לכל ביטוי: {flat, lens}. ביטוי שאי אפשר לקודד במילון - מדולג. dropped[0] = כמה דולגו. */
+    static int[][] encode(List<String> phrases, Recognizer.Tokens t, int[] dropped) {
+        List<int[]> enc = new ArrayList<>();
+        int total = 0, skip = 0;
+        for (String p : phrases) {
+            int[] ids = t.encode(p);
+            if (ids == null || ids.length == 0) {
+                skip++;
+                continue;
+            }
+            enc.add(ids);
+            total += ids.length;
+        }
+        int[] flat = new int[total], lens = new int[enc.size()];
+        int pos = 0;
+        for (int i = 0; i < enc.size(); i++) {
+            System.arraycopy(enc.get(i), 0, flat, pos, enc.get(i).length);
+            pos += enc.get(i).length;
+            lens[i] = enc.get(i).length;
+        }
+        if (dropped != null && dropped.length > 0) dropped[0] = skip;
+        return new int[][]{flat, lens};
+    }
+}

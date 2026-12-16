@@ -166,6 +166,12 @@ jobs:
           g++ -std=c++17 -O1 -Wall -I app/src/main/cpp app/src/test/cpp/fbank_test.cpp -o fbank_test
           ./fbank_test
 
+      # העדפת שמות ופקודות: גרף ההקשר וה-beam search (beam.h)
+      - name: Native beam search test
+        run: |
+          g++ -std=c++17 -O1 -Wall -I app/src/main/cpp app/src/test/cpp/beam_test.cpp -o beam_test
+          ./beam_test
+
       - name: Upload test report
         if: failure()
         uses: actions/upload-artifact@v4

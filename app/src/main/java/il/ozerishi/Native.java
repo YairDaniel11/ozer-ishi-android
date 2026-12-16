@@ -20,6 +20,12 @@ final class Native {
 
     /** ניסויי מנוע למדידה במכשיר (Prefs.asrFlags), לפני הטעינה: 1 = memory pattern ל-encoder, 2 = בלי prepacking. */
     static native void asrSetFlags(int flags);
+
+    /**
+     * ביטויים שהזיהוי מעדיף (Hotwords): flat = כל הטוקנים ברצף, lens = אורך כל ביטוי, boost לכל טוקן,
+     * beam = רוחב החיפוש. beam &lt;= 1 או בלי ביטויים = greedy כמו קודם. לקרוא בין הקלטות, לפני asrReset.
+     */
+    static native boolean asrSetHotwords(long h, int[] flat, int[] lens, float boost, int beam);
     static native long asrLoadApk(String apk, long[] off, long[] len, int threads);
 
     static native boolean asrReset(long handle);
@@ -37,7 +43,7 @@ final class Native {
 
     /**
      * {חלונות, ms encoder, ms פענוח, ms חלון מקסימלי, ms מאפיינים, דגימות, פריים הטוקן האחרון (-1 = אין),
-     * פריימים שעובדו, הרצות decoder, פלטי decoder מהמטמון}
+     * פריימים שעובדו, הרצות decoder, פלטי decoder מהמטמון, גודל ה-beam (1 = greedy), ביטויים בגרף ההקשר}
      */
     static native long[] asrStats(long handle);
 
