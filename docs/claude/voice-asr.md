@@ -1,7 +1,7 @@
 # קול, ASR ו-ONNX Runtime
 
 - **מאגר קשור:** "הקריין 4.4" (`C:\Users\HP\Desktop\מאגרי גיטאב\אפליקציות\הקריין 4.4`).
-- **job `ort`:** בונה ONNX Runtime 1.16.0 מקוד מקור (fork של intel, NDK r25c, Eigen מ-GitLab) ל-`armeabi-v7a`/API 19 (מכשיר), ל-`arm64-v8a`/API 21 (מכשירים חדשים שמריצים רק 64 ביט) ול-`x86_64`/API 21 ("גשר" במחשב); ב-64 ביט עם יישור 16KB (`LDFLAGS` ב-ORT, `target_link_options` ב-CMakeLists, ובדיקה ב-CI); נשמר במטמון. זהה למאגר "הקריין 4.4" - שם מתועדות כל המלכודות.
+- **job `ort`:** בונה ONNX Runtime 1.16.0 מקוד מקור (fork של intel, NDK r25c, Eigen מ-GitLab) ל-`armeabi-v7a`/API 19 (מכשיר), ל-`arm64-v8a`/API 21 (מכשירים חדשים שמריצים רק 64 ביט) ול-`x86_64`/API 21 ("גשר" במחשב); ב-64 ביט עם יישור 16KB (`LDFLAGS` ב-ORT, `target_link_options` ב-CMakeLists, ובדיקה ב-CI); ב-64 ביט נבנה עם `--disable_ml_ops` (clang של NDK r25c קורס על linearclassifier.cc ל-aarch64, ומודל ההכתבה לא צריך את אופרטורי ai.onnx.ml); נשמר במטמון. זהה למאגר "הקריין 4.4" - שם מתועדות כל המלכודות.
 - **job `app`:** מוריד את מודל ההכתבה מ-Hugging Face (גרסה קבועה `ASR_REV`, בדיקת SHA256, מטמון) אל `app/src/main/assets/asr/`, ובונה עם `gradle assembleDebug`. המודל לא נשמר במאגר (72MB).
 - **קול:** `Recognizer` (מיקרופון 16kHz -> `asr_jni.cpp`, עצירה אוטומטית לפי שקט; מבקש מיקוד שמע זמני בזמן ההקשבה כדי לעצור נגנים אחרים - `pauseMusic`), `Speaker` (TextToSpeech של המערכת = "אהרון"; חלוקה למשפטים, מיקוד שמע).
 - **טעינה ישירה מה-APK:** מודל ההכתבה נטען ישירות מתוך ה-APK (`Native.asrLoadApk` עם offset/length של כל asset; ה-assets לא דחוסים - `noCompress`). רק `tokens.txt` מחולץ (`ModelInstaller.installTokens`); אם הטעינה הישירה נכשלת - חוזרים לחילוץ המלא (`install`) וטוענים מ-`files/asr`; אחרי טעינה ישירה מוצלחת `dropExtracted` מוחק עותק מחולץ מגרסאות קודמות.

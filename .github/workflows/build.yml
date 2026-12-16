@@ -47,12 +47,17 @@ jobs:
           - abi: armeabi-v7a
             api: 19
             ldflags: ""
+            extra: ""
+          # 64 ביט בלי אופרטורי ai.onnx.ml (LinearClassifier, TreeEnsemble וכו'): מודל ההכתבה לא משתמש בהם,
+          # ו-clang של NDK r25c קורס (segfault ב-LoopVectorize) על linearclassifier.cc ל-aarch64.
           - abi: arm64-v8a
             api: 21
             ldflags: "-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384"
+            extra: "--disable_ml_ops"
           - abi: x86_64
             api: 21
             ldflags: "-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384"
+            extra: "--disable_ml_ops"
     steps:
       - name: Install NDK
         run: |
@@ -74,6 +79,7 @@ jobs:
           ABI: ${{ matrix.abi }}
           API: ${{ matrix.api }}
           LDFLAGS: ${{ matrix.ldflags }}
+          EXTRA: ${{ matrix.extra }}
         run: |
           python3 -m pip install --quiet "cmake>=3.26,<3.30" ninja
           # בלי submodules: התלויות יורדות דרך cmake/deps.txt (FetchContent)
@@ -96,6 +102,7 @@ jobs:
             --parallel \
             --compile_no_warning_as_error \
             --cmake_generator Ninja \
+            $EXTRA \
             --cmake_extra_defines "FETCHCONTENT_SOURCE_DIR_EIGEN=$EIGEN_DIR"
           cd ..
           mkdir -p "ort-out/lib/$ABI" ort-out/include
