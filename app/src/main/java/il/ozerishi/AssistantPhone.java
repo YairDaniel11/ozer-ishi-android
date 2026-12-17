@@ -434,7 +434,7 @@ abstract class AssistantPhone extends AssistantPeople {
         r.title = missed ? "שיחות שלא נענו" : "שיחות אחרונות";
         r.speech = (missed ? "שיחות שלא נענו: " : "שיחות אחרונות: ") + sp;
         if (lastCaller != null && !lastCaller.number.startsWith("מספר")) {
-            r.act(Action.Kind.CALL, "חזור ל" + lastCaller.who(), lastCaller.number);
+            r.act(Action.Kind.CALL, "התקשר בחזרה ל" + lastCaller.who(), lastCaller.number);
         }
         return r;
     }

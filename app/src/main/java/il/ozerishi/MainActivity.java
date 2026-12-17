@@ -1015,6 +1015,11 @@ public class MainActivity extends Activity implements Core.Screen {
             flash("הקובץ לא נמצא");
             return;
         }
+        // קובץ תמלול נפתח קודם כתמונה (בגלריה, "ללא תמונה ממוזערת" - צילומים 16-18)
+        if (f.getName().endsWith(".txt")) {
+            viewText(f);
+            return;
+        }
         final String mime = f.getName().endsWith(".m4a") ? "audio/mp4" : "image/jpeg";
         Capture.contentUri(this, f, mime, new Capture.OnUri() {
             @Override public void uri(Uri u) {
@@ -1031,6 +1036,34 @@ public class MainActivity extends Activity implements Core.Screen {
                 }
             }
         });
+    }
+
+    /** קובץ טקסט: באפליקציה שמציגה טקסט אם יש, ואם אין - בחלון בתוך העוזר. */
+    private void viewText(final File f) {
+        if (Build.VERSION.SDK_INT < 24) {
+            Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(Uri.fromFile(f), "text/plain")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (getPackageManager().resolveActivity(i, 0) != null && startSafe(i)) return;
+            showText(f);
+            return;
+        }
+        Capture.contentUri(this, f, "text/plain", new Capture.OnUri() {
+            @Override public void uri(Uri u) {
+                Intent i = u == null ? null : new Intent(Intent.ACTION_VIEW).setDataAndType(u, "text/plain")
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                if (i != null && getPackageManager().resolveActivity(i, 0) != null && startSafe(i)) return;
+                showText(f);
+            }
+        });
+    }
+
+    private void showText(File f) {
+        try {
+            String t = Files.readUtf8(f);
+            ui.message(f.getName().replaceFirst("\\.txt$", ""), t.length() > 20000 ? t.substring(0, 20000) + "…" : t);
+        } catch (Throwable e) {
+            flash("לא הצלחתי לקרוא את הקובץ: " + Files.why(e));
+        }
     }
 
     // ---------- הקלטה קולית ----------

@@ -688,7 +688,8 @@ public class SettingsActivity extends Activity {
         r.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(12));
         r.setMinimumHeight(ui.dp(56));
         r.addView(ui.text(title, 17, ui.onSurface, false));
-        if (value != null && value.length() > 0) r.addView(ui.text(value, 14, ui.onSurfaceVariant, false));
+        // הסבר בסוגריים בסוף השורה - בשורה משלו, כדי שלא ייחתך באמצע (צילום 28)
+        if (value != null && value.length() > 0) r.addView(ui.text(value.replaceFirst(" \\((?=[^()]*\\)$)", "\n("), 14, ui.onSurfaceVariant, false));
         r.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { onClick.run(); }
         });
@@ -1293,14 +1294,14 @@ public class SettingsActivity extends Activity {
 
     /** שורה: כיתוב, הערך עצמו, וכפתור "העתק". */
     private void copyRow(LinearLayout parent, String caption, final String value) {
-        LinearLayout r = ui.row();
-        r.setPadding(ui.dp(16), ui.dp(2), ui.dp(16), ui.dp(6));
-        LinearLayout texts = ui.column();
-        texts.addView(ui.text(caption, 13, ui.onSurfaceVariant, false));
+        // הכיתוב, הערך וכפתור ההעתקה זה מתחת לזה: בשורה אחת הערך הארוך עלה על הכפתור במסך צר (צילום 20)
+        LinearLayout r = ui.column();
+        r.setPadding(ui.dp(16), ui.dp(2), ui.dp(16), ui.dp(8));
+        r.addView(ui.text(caption, 13, ui.onSurfaceVariant, false));
         TextView v = ui.text(value, 16, ui.onSurface, true);
+        v.setSingleLine(false);
         if (Build.VERSION.SDK_INT >= 17) v.setTextDirection(View.TEXT_DIRECTION_LTR);
-        texts.addView(v);
-        r.addView(texts, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        r.addView(v, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         TextView copy = ui.chip("העתק");
         copy.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View view) {
@@ -1309,7 +1310,9 @@ public class SettingsActivity extends Activity {
                 android.widget.Toast.makeText(SettingsActivity.this, "הועתק: " + value, android.widget.Toast.LENGTH_SHORT).show();
             }
         });
-        r.addView(copy);
+        LinearLayout.LayoutParams cp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cp.topMargin = ui.dp(4);
+        r.addView(copy, cp);
         parent.addView(r, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
@@ -1466,7 +1469,7 @@ public class SettingsActivity extends Activity {
         r.setBackgroundDrawable(ui.ghost(16));
         r.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(12));
         r.setMinimumHeight(ui.dp(56));
-        r.addView(ui.text(title, 17, ui.onSurface, false), Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        r.addView(ui.text(title.replaceFirst(" \\((?=[^()]*\\)$)", "\n("), 17, ui.onSurface, false), Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         r.addView(switchView(value));
         r.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {

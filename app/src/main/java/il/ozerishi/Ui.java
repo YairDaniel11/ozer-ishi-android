@@ -459,6 +459,8 @@ final class Ui {
                 ((TextView) b).setGravity(Gravity.CENTER);
                 ((TextView) b).setSingleLine(false);
                 ((TextView) b).setMaxLines(2);
+                // שלושה כפתורים ומעלה: פחות ריפוד בצדדים, כדי שהמילים לא יישברו באמצע
+                if (rightToLeft.length >= 3) b.setPadding(dp(6), b.getPaddingTop(), dp(6), b.getPaddingBottom());
             }
             LinearLayout.LayoutParams p = lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             p.setMargins(i == rightToLeft.length - 1 ? 0 : dp(4), 0, i == 0 ? 0 : dp(4), 0);
@@ -542,7 +544,10 @@ final class Ui {
                     alt.run();
                 }
             });
-            inner.addView(pair(cancel, other, ok));
+            // שלושה כפתורים בשורה אחת נשברו באמצע מילה במסך צר ("שמיר/ה" - צילום 19): הכפתור הנוסף בשורה משלו
+            LinearLayout top = pair(other);
+            inner.addView(top);
+            inner.addView(pair(cancel, ok));
         } else {
             inner.addView(pair(cancel, ok));
         }
