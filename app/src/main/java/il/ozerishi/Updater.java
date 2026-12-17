@@ -53,7 +53,10 @@ final class Updater {
         void onProgress(int pct);
     }
 
-    private static final Handler main = new Handler(Looper.getMainLooper());
+    /** נוצר רק בשימוש הראשון, כדי שבדיקות יחידה של הפונקציות הטהורות לא יצטרכו Looper. */
+    private static final class Main {
+        static final Handler H = new Handler(Looper.getMainLooper());
+    }
     private static volatile boolean busy;
 
     // ---------- גרסאות ----------
@@ -259,22 +262,156 @@ final class Updater {
 
     // ---------- ממשק ----------
 
-    /** בפתיחת האפליקציה: בדיקה שקטה (רק עם רשת, לכל היותר פעם ב-12 שעות). */
-    static void autoCheck(final Activity a, final Ui ui) {
-        if (!Prefs.autoUpdate(a) || busy) return;
-        long now = System.currentTimeMillis();
-        if (now - Prefs.lastUpdateCheck(a) < CHECK_EVERY || !online(a)) return;
-        Prefs.setLastUpdateCheck(a, now);
+    // ---------- עדכון בלי אינטרנט: קובץ APK שהגיע בבלוטות' או הורד במחשב ----------
+
+    /** קובץ התקנה של העוזר שנמצא במכשיר. */
+    static final class Local {
+        File file;
+        String version;
+    }
+
+    /** התיקיות שאליהן מגיעים קבצים: הורדות, בלוטות', "שליחה קלה", Ozer (גם בכרטיס הזיכרון). */
+    static List<File> localDirs() {
+        List<File> roots = new ArrayList<>();
+        roots.add(android.os.Environment.getExternalStorageDirectory());
+        for (String p : new String[]{"/storage/sdcard1", "/storage/extSdCard", "/mnt/extSdCard", "/mnt/sdcard2", "/storage/external_SD"}) {
+            File f = new File(p);
+            if (f.isDirectory()) roots.add(f);
+        }
+        List<File> out = new ArrayList<>();
+        for (File r : roots) {
+            for (String sub : LOCAL_SUBDIRS) {
+                File d = new File(r, sub);
+                if (d.isDirectory() && !out.contains(d)) out.add(d);
+            }
+        }
+        return out;
+    }
+
+    static final String[] LOCAL_SUBDIRS = {"Download", "Download/Bluetooth", "Download/שליחה קלה", "bluetooth", "Bluetooth",
+            "downloads", "Ozer"};
+
+    /** האם שם הקובץ נראה כמו קובץ התקנה (בלי .part של הורדה שלא הסתיימה). */
+    static boolean looksLikeApk(String name) {
+        String n = name.toLowerCase(java.util.Locale.ROOT);
+        return n.endsWith(".apk");
+    }
+
+    /** הגרסה החדשה ביותר של העוזר שנמצאה בתיקיות, אם היא חדשה מהמותקנת; אחרת null. */
+    static Local findLocal(Context c) {
+        String cur = current(c);
+        Local best = null;
+        android.content.pm.PackageManager pm = c.getPackageManager();
+        for (File d : localDirs()) {
+            File[] l = d.listFiles();
+            if (l == null) continue;
+            for (File f : l) {
+                if (!f.isFile() || !looksLikeApk(f.getName()) || f.length() > 200L * 1024 * 1024) continue;
+                try {
+                    android.content.pm.PackageInfo pi = pm.getPackageArchiveInfo(f.getPath(), 0);
+                    if (pi == null || !c.getPackageName().equals(pi.packageName) || pi.versionName == null) continue;
+                    if (!newer(pi.versionName, cur)) continue;
+                    if (best != null && !newer(pi.versionName, best.version)) continue;
+                    best = new Local();
+                    best.file = f;
+                    best.version = pi.versionName;
+                } catch (Throwable t) {
+                    Files.log("בדיקת קובץ עדכון " + f.getName() + ": " + t);
+                }
+            }
+        }
+        return best;
+    }
+
+    /** הצעה להתקין קובץ שנמצא במכשיר. */
+    static void offerLocal(final Activity a, final Ui ui, final Local l) {
+        String where = l.file.getParentFile() == null ? "" : l.file.getParentFile().getName();
+        String body = "נמצא במכשיר קובץ עדכון של עוזר אישי, בלי צורך באינטרנט.\nהגרסה המותקנת: " + current(a)
+                + "\nהגרסה בקובץ: " + l.version + "\nהקובץ: " + l.file.getName() + (where.length() > 0 ? " (בתיקייה " + where + ")" : "");
+        ui.confirm("יש קובץ עדכון", body, "התקן", "אחר כך", new Runnable() {
+            @Override public void run() { installLocal(a, ui, l); }
+        }, new Runnable() {
+            @Override public void run() { Prefs.setPostponed(a, l.version, System.currentTimeMillis()); }
+        });
+    }
+
+    /** מעתיק את הקובץ לתיקיית העדכונים של העוזר (משם מתקין החבילות מקבל אותו בכל גרסת אנדרואיד) ומתקין. */
+    private static void installLocal(final Activity a, final Ui ui, final Local l) {
+        busy = true;
         final Context app = a.getApplicationContext();
         new Thread(new Runnable() {
             @Override public void run() {
+                File copy = null;
+                String err = null;
+                try {
+                    File f = new File(dir(app), "ozer-ishi-" + l.version.replaceAll("[^A-Za-z0-9.]", "") + ".apk");
+                    File tmp = new File(f.getPath() + ".part");
+                    InputStream in = new java.io.FileInputStream(l.file);
+                    OutputStream out = new FileOutputStream(tmp);
+                    try {
+                        byte[] b = new byte[64 * 1024];
+                        int n;
+                        while ((n = in.read(b)) > 0) out.write(b, 0, n);
+                    } finally {
+                        try { out.close(); } catch (IOException ignored) { }
+                        try { in.close(); } catch (IOException ignored) { }
+                    }
+                    f.delete();
+                    if (!tmp.renameTo(f)) throw new IOException("לא הצלחתי להעתיק את הקובץ");
+                    f.setReadable(true, false);
+                    copy = f;
+                } catch (Throwable t) {
+                    err = Files.why(t);
+                    Files.log("העתקת קובץ עדכון: " + t);
+                }
+                final File apk = copy;
+                final String e = err;
+                Main.H.post(new Runnable() {
+                    @Override public void run() {
+                        busy = false;
+                        if (a.isFinishing()) return;
+                        if (apk == null) ui.message("העדכון נכשל", "לא הצלחתי להכין את הקובץ להתקנה.\n" + e);
+                        else install(a, ui, apk);
+                    }
+                });
+            }
+        }, "update-local").start();
+    }
+
+    private static boolean postponed(Context c, String tag) {
+        return tag.equals(Prefs.postponedTag(c)) && System.currentTimeMillis() - Prefs.postponedAt(c) < POSTPONE;
+    }
+
+    /** בפתיחת האפליקציה: קודם קובץ עדכון שכבר במכשיר; אחר כך בדיקה שקטה ברשת (לכל היותר פעם ב-12 שעות). */
+    static void autoCheck(final Activity a, final Ui ui) {
+        if (!Prefs.autoUpdate(a) || busy) return;
+        long now = System.currentTimeMillis();
+        final boolean net = now - Prefs.lastUpdateCheck(a) >= CHECK_EVERY && online(a);
+        if (net) Prefs.setLastUpdateCheck(a, now);
+        final Context app = a.getApplicationContext();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    final Local l = findLocal(app);
+                    if (l != null && !postponed(app, l.version)) {
+                        Main.H.post(new Runnable() {
+                            @Override public void run() {
+                                if (!a.isFinishing() && !busy) offerLocal(a, ui, l);
+                            }
+                        });
+                        return;
+                    }
+                } catch (Throwable t) {
+                    Files.log("חיפוש קובץ עדכון: " + t);
+                }
+                if (!net) return;
                 try {
                     clean(app);
                     final Info i = check();
                     if (!newer(i.tag, current(app))) return;
                     if (i.tag.equals(Prefs.postponedTag(app))
                             && System.currentTimeMillis() - Prefs.postponedAt(app) < POSTPONE) return;
-                    main.post(new Runnable() {
+                    Main.H.post(new Runnable() {
                         @Override public void run() {
                             if (!a.isFinishing()) offer(a, ui, i);
                         }
@@ -290,7 +427,29 @@ final class Updater {
     static void manualCheck(final Activity a, final Ui ui) {
         if (busy) return;
         if (!online(a)) {
-            ui.message("עדכון גרסה", "אין חיבור לרשת. הגרסה המותקנת: " + current(a) + ".");
+            // בלי רשת: אולי הגיע קובץ עדכון בבלוטות' או הועתק מהמחשב
+            final Ui.Progress p = ui.progress("עדכון גרסה", "אין רשת - מחפש קובץ עדכון במכשיר...", null);
+            final Context app = a.getApplicationContext();
+            new Thread(new Runnable() {
+                @Override public void run() {
+                    Local found = null;
+                    try { found = findLocal(app); } catch (Throwable t) { Files.log("חיפוש קובץ עדכון: " + t); }
+                    final Local l = found;
+                    Main.H.post(new Runnable() {
+                        @Override public void run() {
+                            try { p.dialog.dismiss(); } catch (Throwable ignored) { }
+                            if (a.isFinishing()) return;
+                            if (l != null) {
+                                offerLocal(a, ui, l);
+                                return;
+                            }
+                            ui.message("עדכון גרסה", "אין חיבור לרשת. הגרסה המותקנת: " + current(a) + ".\n\n"
+                                    + "אפשר לעדכן גם בלי אינטרנט: לשלוח לטלפון את קובץ ה-APK בבלוטות' או להעתיק אותו מהמחשב לתיקיית ההורדות (Download). "
+                                    + "העוזר ימצא אותו ויציע להתקין.");
+                        }
+                    });
+                }
+            }, "update-local-find").start();
             return;
         }
         final Ui.Progress d = ui.progress("עדכון גרסה", "בודק אם יש גרסה חדשה...", null);
@@ -306,7 +465,7 @@ final class Updater {
                 }
                 final Info i = found;
                 final String e = err;
-                main.post(new Runnable() {
+                Main.H.post(new Runnable() {
                     @Override public void run() {
                         d.dialog.dismiss();
                         if (a.isFinishing()) return;
@@ -350,7 +509,7 @@ final class Updater {
                 try {
                     f = download(app, i, new Progress() {
                         @Override public void onProgress(final int pct) {
-                            main.post(new Runnable() {
+                            Main.H.post(new Runnable() {
                                 @Override public void run() { d.text.setText(pct + "%"); }
                             });
                         }
@@ -361,7 +520,7 @@ final class Updater {
                 }
                 final File apk = f;
                 final String e = err;
-                main.post(new Runnable() {
+                Main.H.post(new Runnable() {
                     @Override public void run() {
                         busy = false;
                         try { d.dialog.dismiss(); } catch (Throwable ignored) { }
