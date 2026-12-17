@@ -148,9 +148,27 @@ abstract class AssistantPhone extends AssistantPeople {
         else if (t.matches(".*(מנחה).*")) prayer = "mincha";
         else if (t.matches(".*(ערבית|מעריב).*")) prayer = "arvit";
 
-        List<Minyanim.Row> rows = Minyanim.next(ctx, chosen == null ? -1 : chosen.slot, prayer, 3);
+        // מקום שנאמר בשאלה ("בבני ברק", "ליד רבי עקיבא 100") - חיפוש אופליין דרך "מניינים קרובים"
+        Minyanim.Place at = null;
+        List<Minyanim.Place> others = null;
+        if (chosen == null) {
+            String place = Minyanim.place(t);
+            if (place != null) {
+                List<Minyanim.Place> found = Minyanim.geocode(ctx, place);
+                if (found == null) {
+                    return fail("כדי לשאול על מניין לפי עיר או כתובת צריך לעדכן את \"מניינים קרובים\" לגרסה חדשה.");
+                }
+                if (found.isEmpty()) {
+                    return fail("לא מצאתי את המקום \"" + place + "\". אפשר לנסות שם עיר, או רחוב ומספר עם שם העיר.");
+                }
+                at = found.get(0);
+                others = found.subList(1, found.size());
+            }
+        }
+
+        List<Minyanim.Row> rows = Minyanim.next(ctx, chosen == null ? -1 : chosen.slot, at, prayer, 3);
         if (rows == null) return fail("לא הצלחתי לקבל נתונים מ\"מניינים קרובים\".");
-        String where = chosen != null ? chosen.label : "";
+        String where = chosen != null ? chosen.label : at != null ? at.label : "";
         if (rows.isEmpty()) {
             return fail("לא מצאתי מניינים" + (where.length() > 0 ? " ב" + where : "")
                     + ". כדאי לבדוק את האזור והרדיוס ב\"מניינים קרובים\".");
@@ -177,7 +195,11 @@ abstract class AssistantPhone extends AssistantPeople {
         open.setClassName(Minyanim.PKG, Minyanim.PKG + ".MainActivity");
         if (chosen != null) open.putExtra(Minyanim.EXTRA_PROFILE, chosen.slot);
         open.putExtra(Minyanim.EXTRA_SHEET, false); // המסך הראשי, לא כרטיס בית הכנסת
-        rep.act(Action.Kind.INTENT, "פתח במניינים קרובים", uri(open));
+        if (at == null) rep.act(Action.Kind.INTENT, "פתח במניינים קרובים", uri(open));
+        // מקומות נוספים באותו שם (למשל אותו רחוב בעיר אחרת)
+        if (others != null) {
+            for (Minyanim.Place o : others) rep.act(Action.Kind.ASK, o.label, "מה המניין הקרוב ב" + o.label);
+        }
         // מיקומים נוספים שאפשר לשאול עליהם
         for (Minyanim.Profile p : profiles) {
             if (chosen != null ? p.slot == chosen.slot : p.active) continue;
