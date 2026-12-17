@@ -13,6 +13,26 @@ import java.util.regex.Pattern;
 /** כלי טלפון, מצלמה והקלטה, קניות, לוח עברי וזמני היום, מכשיר, מחשבון, מניינים. */
 abstract class AssistantPhone extends AssistantPeople {
 
+    static final Pattern HISTORY = Pattern.compile(
+            "^((חפש|תחפש|חיפוש) (ב|את ה|את |)?היסטוריה|(הראה|תראה|הצג|תציג)( לי)?( את)? (ה)?היסטוריה|(ה)?היסטוריה|היסטוריית (ה)?בקשות"
+            + "|(מה|מתי) (ביקשתי|שאלתי)( ממך)?( על)?|(ה)?בקשות (ה)?אחרונות|(ה)?בקשות (ה)?קודמות)( (.+))?$");
+
+    /** הבקשות האחרונות (או אלה שמתאימות לחיפוש), כל אחת כפתור שמבקש אותה שוב. */
+    Reply history(String q) {
+        java.util.Set<String> skip = new java.util.HashSet<>();
+        List<RequestLog.Item> items = RequestLog.load(ctx);
+        for (RequestLog.Item i : items) if (HISTORY.matcher(normalize(i.text)).matches()) skip.add(i.text);
+        List<String> found = RequestLog.search(items, q, 8, skip);
+        if (found.isEmpty()) {
+            return new Reply(q.length() == 0 ? "עוד אין בקשות בהיסטוריה." : "לא מצאתי בהיסטוריה בקשה עם \"" + q + "\".");
+        }
+        Reply r = new Reply(q.length() == 0 ? "אפשר לבחור בקשה כדי לבקש אותה שוב:" : "נמצאו " + found.size() + " בקשות. אפשר לבחור כדי לבקש שוב:");
+        r.title = q.length() == 0 ? "הבקשות האחרונות" : "בהיסטוריה: " + q;
+        for (String f : found) r.choices.add(new Action(Action.Kind.ASK, f, f));
+        r.speech = r.title + ". " + join(found, ". ");
+        return r;
+    }
+
     AssistantPhone(Context c) {
         super(c);
     }
@@ -369,6 +389,10 @@ abstract class AssistantPhone extends AssistantPeople {
             if (!stop) r.act(Action.Kind.ASK, "עצור", "עצור סטופר");
             return r;
         }
+
+        // ---- היסטוריית בקשות: "היסטוריה", "מה ביקשתי", "חפש בהיסטוריה אוטובוס" ----
+        Matcher hm = HISTORY.matcher(t);
+        if (hm.matches()) return history(hm.group(hm.groupCount()) == null ? "" : hm.group(hm.groupCount()).trim());
 
         // ---- לוח ההעתקה ----
         if (t.matches("^(מה העתקתי|מה יש בלוח( ה)?העתקה|מה בלוח ההעתקה|(הקרא|תקריא|הראה|תראה)( לי)? (את )?מה שהעתקתי|מה ההעתקה האחרונה|מה הטקסט שהעתקתי)$")) {

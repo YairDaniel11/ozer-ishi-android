@@ -250,7 +250,7 @@ public class MainActivity extends Activity implements Core.Screen {
                             core.speaker.stop();
                             stopPlayback();
                         } else if (keyCode == KeyEvent.KEYCODE_STAR) toggleMic();
-                        else openSettings();
+                        else poundKey();
                     }
                     return true;
                 }
@@ -701,6 +701,7 @@ public class MainActivity extends Activity implements Core.Screen {
         listenWhenIdle = false;
         core.speaker.stop();
         voiceInput = byVoice;
+        editOffer = null;
         // "לא הבנתי" לבקשה בקול, ועכשיו הבקשה הנכונה בהקלדה או מכפתור: אולי זה מה שהעוזר שמע לא נכון
         pendingFix = null;
         if (!byVoice && missHeard != null) {
@@ -759,8 +760,10 @@ public class MainActivity extends Activity implements Core.Screen {
     @Override public void onReply(Assistant.Reply r) {
         // "לא הבנתי": הבקשה חוזרת לתיקון - בהקלדה ישר לשדה, בקול דרך כפתור "ערוך בהקלדה"
         if (r.notUnderstood && !r.append && lastAsked != null && lastAsked.length() > 0) {
-            if (voiceInput) r.act(Assistant.Action.Kind.EDIT, "ערוך בהקלדה", lastAsked);
-            else editRequest(lastAsked, false);
+            if (voiceInput) {
+                r.act(Assistant.Action.Kind.EDIT, "ערוך בהקלדה (#)", lastAsked);
+                editOffer = lastAsked;
+            } else editRequest(lastAsked, false);
         }
         final View first = r.append ? appendToLast(r) : addReply(r, true);
         offerHearingFix(r);
@@ -850,6 +853,7 @@ public class MainActivity extends Activity implements Core.Screen {
                 break;
             case EDIT:
                 core.speaker.stop();
+                editOffer = null;
                 editRequest(a.arg, true);
                 break;
             case LISTEN:
@@ -1353,6 +1357,20 @@ public class MainActivity extends Activity implements Core.Screen {
         }
     }
 
+    /** בקשה בקול שלא הובנה: # (בשדה ריק) מחזיר אותה לשדה לתיקון, במקום לפתוח את ההגדרות. מתאפס בבקשה הבאה. */
+    private String editOffer;
+
+    /** # בשדה ריק: עריכת בקשה שלא הובנה אם יש כזו, אחרת ההגדרות. */
+    private void poundKey() {
+        if (editOffer != null) {
+            String t = editOffer;
+            editOffer = null;
+            editRequest(t, true);
+        } else {
+            openSettings();
+        }
+    }
+
     private boolean ttsHelpShown;
 
     /** אין מנוע הקראה עברי: מה להתקין, וכפתור שפותח את הגדרות ההקראה של המערכת. */
@@ -1594,7 +1612,9 @@ public class MainActivity extends Activity implements Core.Screen {
                 return true;
             case KeyEvent.KEYCODE_POUND:
                 if (fieldBusy) break;
-                // fall through
+                if (e.getRepeatCount() == 0) poundKey();
+                swallowUp = code;
+                return true;
             case KeyEvent.KEYCODE_MENU:
                 if (e.getRepeatCount() == 0) openSettings();
                 swallowUp = code;

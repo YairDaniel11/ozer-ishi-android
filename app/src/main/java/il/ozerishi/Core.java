@@ -573,6 +573,9 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
                 trim();
             }
             save();
+            io.execute(new Runnable() {
+                @Override public void run() { RequestLog.add(app, text); }
+            });
         }
         Files.log("בקשה: " + text);
         brain.execute(new Runnable() {
@@ -647,6 +650,9 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         clearGen++;
         assistant.clearPending();
         save();
+        io.execute(new Runnable() {
+            @Override public void run() { RequestLog.clear(app); }
+        });
     }
 
     // ---------- Recognizer.Listener (תהליכון רקע) ----------
