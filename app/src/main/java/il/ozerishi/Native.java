@@ -60,4 +60,15 @@ final class Native {
     static native byte[] zstdDecompress(long dict, byte[] src);
 
     static native void zstdDictFree(long dict);
+
+    /** פענוח בזרם (אינדקס דחוס שיורד מהרשת). 0 = שגיאה. לשחרר ב-zstdStreamFree. */
+    static native long zstdStreamNew();
+
+    /**
+     * מפענח מ-src[off..off+len) אל dst. io[0] = כמה נקרא, io[1] = כמה נכתב.
+     * מחזיר 0 כשהקובץ הדחוס הסתיים, מספר חיובי כשצריך עוד, או -1 בשגיאה.
+     */
+    static native long zstdStreamRun(long h, byte[] src, int off, int len, byte[] dst, int[] io);
+
+    static native void zstdStreamFree(long h);
 }

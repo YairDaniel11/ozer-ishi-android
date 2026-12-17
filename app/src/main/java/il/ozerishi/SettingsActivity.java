@@ -822,7 +822,7 @@ public class SettingsActivity extends Activity {
                         for (int i = 0; i < fp.size(); i++) {
                             Seforim.Pack p = fp.get(i);
                             boolean ok = edition < 0 || p.maxLineId < 0 || p.maxLineId == edition;
-                            items[i] = p.title + " (" + mb(p.size) + ")" + (ok ? "" : " · למהדורה אחרת של המאגר");
+                            items[i] = p.title + " (" + (p.dbSize > p.size ? "הורדה " + mb(p.size) + ", בטלפון " + mb(p.dbSize) : mb(p.size)) + ")" + (ok ? "" : " · למהדורה אחרת של המאגר");
                         }
                         ui.choose("איזה אינדקס להוריד?", items, -1, new Ui.OnChoose() {
                             @Override public void onChoose(int i) { downloadIndex(fp.get(i)); }

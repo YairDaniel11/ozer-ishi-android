@@ -498,7 +498,9 @@ final class Seforim {
     /** קובץ להורדה מהרשימה (index.json). */
     static final class Pack {
         String name, url, title;
-        long size, maxLineId;
+        /** size = גודל ההורדה; dbSize = הגודל בטלפון אחרי הפתיחה (0 = לא ידוע). */
+        long size, dbSize, maxLineId;
+        boolean base;
     }
 
     /** הרשימה מ-GitHub. זורק שגיאה בעברית. */
@@ -525,6 +527,8 @@ final class Seforim {
             p.title = o.optString("title", p.name);
             p.size = o.optLong("size", 0);
             p.maxLineId = o.optLong("max_line_id", -1);
+            p.dbSize = o.optLong("db_size", 0);
+            p.base = o.optBoolean("base", false);
             if (p.name.matches("seforim-index[\\w.-]*\\.db") && p.url.startsWith("https://")) out.add(p);
         }
         return out;
@@ -539,20 +543,70 @@ final class Seforim {
         HttpURLConnection conn = Updater.open(p.url, null);
         try {
             InputStream in = conn.getInputStream();
+            if (p.url.endsWith(".gz")) in = new java.util.zip.GZIPInputStream(in, 65536);
             OutputStream out = new FileOutputStream(part);
             try {
-                byte[] buf = new byte[65536];
-                int n;
-                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                if (p.url.endsWith(".zst")) unzstd(in, out);
+                else {
+                    byte[] buf = new byte[65536];
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                }
             } finally {
                 out.close();
             }
+        } catch (Exception e) {
+            part.delete();
+            throw e;
         } finally {
             conn.disconnect();
+        }
+        if (!isSqlite(part)) {
+            part.delete();
+            throw new java.io.IOException("הקובץ שירד אינו אינדקס תקין. נסה שוב.");
         }
         if (dest.exists() && !dest.delete()) throw new java.io.IOException("לא הצלחתי להחליף את " + dest.getName());
         if (!part.renameTo(dest)) throw new java.io.IOException("לא הצלחתי לשמור את " + dest.getName());
         return dest;
+    }
+
+    /** פותח zstd תוך כדי ההורדה, בלי לשמור את הקובץ הדחוס. */
+    static void unzstd(InputStream in, OutputStream out) throws java.io.IOException {
+        long h = Native.zstdStreamNew();
+        if (h == 0) throw new java.io.IOException("אין מספיק זיכרון לפתיחת הקובץ");
+        try {
+            byte[] src = new byte[65536], dst = new byte[131072];
+            int[] io = new int[2];
+            long r = 1;
+            int n;
+            while ((n = in.read(src)) > 0) {
+                int off = 0;
+                // ממשיכים גם כשהקלט נגמר, כל עוד המפענח ממלא את כל הפלט
+                do {
+                    r = Native.zstdStreamRun(h, src, off, n - off, dst, io);
+                    if (r < 0) throw new java.io.IOException("הקובץ הדחוס פגום");
+                    off += io[0];
+                    out.write(dst, 0, io[1]);
+                } while (off < n || io[1] == dst.length);
+            }
+            if (r != 0) throw new java.io.IOException("ההורדה נקטעה באמצע");
+        } finally {
+            Native.zstdStreamFree(h);
+        }
+    }
+
+    static boolean isSqlite(File f) {
+        byte[] head = new byte[16];
+        try {
+            java.io.FileInputStream in = new java.io.FileInputStream(f);
+            try {
+                return in.read(head) == 16 && new String(head, 0, 15, "US-ASCII").equals("SQLite format 3");
+            } finally {
+                in.close();
+            }
+        } catch (java.io.IOException e) {
+            return false;
+        }
     }
 
     /** מהדורת המאגר שבטלפון (לבחירת אינדקס מתאים), או -1. */

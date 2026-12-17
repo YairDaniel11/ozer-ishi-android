@@ -55,3 +55,24 @@ long ozer_zstd_decompress(void* ddict, const void* src, size_t len, unsigned cha
     *out = buf;
     return (long) ob.pos;
 }
+
+void* ozer_zstd_stream_new(void) {
+    ZSTD_DCtx* d = ZSTD_createDCtx();
+    if (d) ZSTD_DCtx_setParameter(d, ZSTD_d_windowLogMax, 27); /* עד 128MB חלון */
+    return d;
+}
+
+void ozer_zstd_stream_free(void* dctx) {
+    if (dctx) ZSTD_freeDCtx((ZSTD_DCtx*) dctx);
+}
+
+long ozer_zstd_stream_run(void* dctx, const void* src, size_t srcLen, size_t* consumed,
+                          void* dst, size_t dstLen, size_t* produced) {
+    ZSTD_inBuffer in = {src, srcLen, 0};
+    ZSTD_outBuffer out = {dst, dstLen, 0};
+    size_t r = ZSTD_decompressStream((ZSTD_DCtx*) dctx, &out, &in);
+    *consumed = in.pos;
+    *produced = out.pos;
+    if (ZSTD_isError(r)) return -1;
+    return (long) r;
+}

@@ -35,3 +35,36 @@ JNIEXPORT jbyteArray JNICALL Java_il_ozerishi_Native_zstdDecompress(JNIEnv* env,
     free(out);
     return res;
 }
+
+// Native.zstdStreamNew / zstdStreamRun / zstdStreamFree - פתיחת אינדקס דחוס בזמן ההורדה
+JNIEXPORT jlong JNICALL Java_il_ozerishi_Native_zstdStreamNew(JNIEnv* env, jclass cls) {
+    (void) env; (void) cls;
+    return (jlong) (intptr_t) ozer_zstd_stream_new();
+}
+
+JNIEXPORT void JNICALL Java_il_ozerishi_Native_zstdStreamFree(JNIEnv* env, jclass cls, jlong h) {
+    (void) env; (void) cls;
+    ozer_zstd_stream_free((void*) (intptr_t) h);
+}
+
+JNIEXPORT jlong JNICALL Java_il_ozerishi_Native_zstdStreamRun(JNIEnv* env, jclass cls, jlong h,
+        jbyteArray src, jint off, jint len, jbyteArray dst, jintArray io) {
+    (void) cls;
+    if (!h || src == NULL || dst == NULL || io == NULL || off < 0 || len < 0
+            || off + len > (*env)->GetArrayLength(env, src) || (*env)->GetArrayLength(env, io) < 2) return -1;
+    jsize dstLen = (*env)->GetArrayLength(env, dst);
+    jbyte* s = (*env)->GetByteArrayElements(env, src, NULL);
+    if (!s) return -1;
+    jbyte* d = (*env)->GetByteArrayElements(env, dst, NULL);
+    if (!d) {
+        (*env)->ReleaseByteArrayElements(env, src, s, JNI_ABORT);
+        return -1;
+    }
+    size_t consumed = 0, produced = 0;
+    long r = ozer_zstd_stream_run((void*) (intptr_t) h, s + off, (size_t) len, &consumed, d, (size_t) dstLen, &produced);
+    (*env)->ReleaseByteArrayElements(env, src, s, JNI_ABORT);
+    (*env)->ReleaseByteArrayElements(env, dst, d, 0);
+    jint v[2] = {(jint) consumed, (jint) produced};
+    (*env)->SetIntArrayRegion(env, io, 0, 2, v);
+    return (jlong) r;
+}
