@@ -36,22 +36,16 @@ def clean(s):
     return _WS.sub(" ", s).strip()
 
 
+# טבלת תרגום אחת (מהיר בהרבה מלולאה בפייתון): מחיקת ניקוד/טעמים וגרשיים, A-Z -> a-z
+_TRANS = {o: None for o in range(0x0591, 0x05C8) if o != 0x05BE}
+_TRANS.update({ord(c): None for c in _QUOTES})
+_TRANS.update({o: o + 32 for o in range(ord('A'), ord('Z') + 1)})
+_NOT_WORD = re.compile(r'[^\u05D0-\u05EA0-9a-z]+')
+
+
 def norm(s):
-    s = clean(s)
-    out = []
-    for c in s:
-        o = ord(c)
-        if 0x0591 <= o <= 0x05C7 and o != 0x05BE:
-            continue  # ניקוד וטעמים (בלי מקף)
-        if c in _QUOTES:
-            continue
-        if 0x05D0 <= o <= 0x05EA or '0' <= c <= '9' or 'a' <= c <= 'z':
-            out.append(c)
-        elif 'A' <= c <= 'Z':
-            out.append(chr(o + 32))
-        else:
-            out.append(' ')
-    return _WS.sub(" ", "".join(out)).strip()
+    s = clean(s).translate(_TRANS)
+    return _NOT_WORD.sub(" ", s).strip()
 
 
 # ---------- קריאת המאגר ----------
@@ -91,9 +85,12 @@ class Source:
         if len(b) >= 4 and b[:4] == b"\x28\xb5\x2f\xfd":
             dec = self._dec_for(b)
             try:
-                return dec.decompressobj().decompress(b).decode("utf-8", "replace")
+                return dec.decompress(b).decode("utf-8", "replace")
             except Exception:
-                return ""
+                try:  # בלי גודל ב-header של ה-frame
+                    return dec.decompressobj().decompress(b).decode("utf-8", "replace")
+                except Exception:
+                    return ""
         return b.decode("utf-8", "replace")
 
     def _dec_for(self, f):
@@ -204,6 +201,8 @@ def main():
     ap.add_argument("-o", "--out", default=".")
     ap.add_argument("--split-top", action="store_true", help="קובץ נפרד לכל קטגוריה עליונה")
     ap.add_argument("--category", help="רק הקטגוריה הזאת (שם, כמו שמופיע באוצריא)")
+    ap.add_argument("--max-size", type=int, default=1900 * 1024 * 1024,
+                    help="עם --split-top: קובץ גדול מזה מפוצל לתתי-קטגוריות (בייטים)")
     ap.add_argument("--url-base", default="", help="קידומת לכתובות ב-index.json")
     a = ap.parse_args()
 
@@ -213,36 +212,65 @@ def main():
     cats = src.categories()
     books = src.books()
 
-    groups = []  # (name, title, [book ids])
+    # ספרים לפי קטגוריה ישירה, וילדים של כל קטגוריה
+    direct, children = {}, {}
+    for b, cid, _ in books:
+        direct.setdefault(cid, []).append(b)
+    for c, (par, _) in cats.items():
+        children.setdefault(par, []).append(c)
+
+    def subtree(cid):
+        out, stack, seen = [], [cid], set()
+        while stack:
+            x = stack.pop()
+            if x in seen:
+                continue
+            seen.add(x)
+            out.extend(direct.get(x, []))
+            stack.extend(children.get(x, []))
+        return out
+
+    def ctitle(cid):
+        return cats.get(cid, (None, "שונות"))[1] or "שונות"
+
+    # כל פריט: (שם קובץ, כותרת, ספרים, קטגוריה שאפשר לפצל או None)
+    work = []
     if a.category:
         want = norm(a.category)
         ids = [c for c, (_, t) in cats.items() if norm(t) == want]
         if not ids:
             sys.exit("לא מצאתי קטגוריה בשם " + a.category)
-        sel = [b for b, cid, _ in books if any(under(cats, cid, i) for i in ids)]
-        groups.append(("seforim-index-%s.db" % ("c" + slug(ids[0])), a.category, sel))
+        work.append(("seforim-index-%s.db" % ("c" + slug(ids[0])), a.category, subtree(ids[0]), ids[0]))
     elif a.split_top:
-        by = {}
-        for b, cid, _ in books:
-            by.setdefault(top_of(cats, cid), []).append(b)
-        for top, ids in sorted(by.items(), key=lambda kv: (kv[0] is None, kv[0] or 0)):
-            t = cats.get(top, (None, "שונות"))[1] or "שונות"
-            groups.append(("seforim-index-%s.db" % slug(top), t, ids))
+        tops = sorted({top_of(cats, cid) for _, cid, _ in books}, key=lambda x: (x is None, x or 0))
+        for top in tops:
+            ids = subtree(top) if top in cats else direct.get(top, [])
+            work.append(("seforim-index-%s.db" % slug(top), ctitle(top), ids, top if top in cats else None))
     else:
-        groups.append(("seforim-index.db", "כל הספרים", [b for b, _, _ in books]))
+        work.append(("seforim-index.db", "כל הספרים", [b for b, _, _ in books], None))
 
     files = []
-    for name, title, ids in groups:
+    while work:
+        name, title, ids, cid = work.pop(0)
         if not ids:
             continue
         path = os.path.join(a.out, name)
-        print("בונה %s (%d ספרים)..." % (name, len(ids)), flush=True)
+        print("בונה %s - %s (%d ספרים)..." % (name, title, len(ids)), flush=True)
         n = build(src, ids, path, max_id, title)
         size = os.path.getsize(path)
-        print("  %d שורות, %.1f MB" % (n, size / 1048576.0))
+        print("  %d שורות, %.1f MB" % (n, size / 1048576.0), flush=True)
+        if size > a.max_size and cid is not None and children.get(cid) and a.split_top:
+            # גדול מדי לקובץ אחד בשחרור: מפצלים לתתי-קטגוריות
+            print("  גדול מ-%.1f GB, מפצל לתתי-קטגוריות" % (a.max_size / 1073741824.0), flush=True)
+            os.remove(path)
+            if direct.get(cid):
+                work.insert(0, ("seforim-index-%s-0.db" % slug(cid), title, direct[cid], None))
+            for ch in sorted(children[cid]):
+                work.insert(0, ("seforim-index-%s.db" % slug(ch), title + " - " + ctitle(ch), subtree(ch), ch))
+            continue
         if size >= 2 * 1024 ** 3:
-            print("  אזהרה: הקובץ גדול מ-2GB ולא יעלה לשחרור ב-GitHub. כדאי --split-top או --category.")
-        files.append({"name": name, "title": title, "size": size, "max_line_id": max_id,
+            print("  אזהרה: הקובץ גדול מ-2GB ולא יעלה לשחרור ב-GitHub.")
+        files.append({"name": name, "title": title, "size": size, "max_line_id": max_id, "lines": n,
                       "url": a.url_base + name if a.url_base else name})
 
     with open(os.path.join(a.out, "index.json"), "w", encoding="utf-8") as f:
