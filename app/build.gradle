@@ -91,4 +91,6 @@ dependencies {
     implementation 'org.tukaani:xz:1.9'
 
     testImplementation 'junit:junit:4.13.2'
+    // org.json אמיתי בבדיקות (ב-android.jar של הבדיקות הוא רק שלד שמחזיר ערכי ברירת מחדל)
+    testImplementation 'org.json:json:20231013'
 }
