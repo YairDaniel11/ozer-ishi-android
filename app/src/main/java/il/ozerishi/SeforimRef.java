@@ -26,6 +26,7 @@ final class SeforimRef {
         if (html == null) return "";
         // תגיות עיצוב בתוך מילה (<big>בְּ</big>רֵאשִׁית) נמחקות בלי רווח; כל השאר הופכות לרווח
         String s = html.replaceAll("(?i)<br\\s*/?>", " ").replaceAll(INLINE, "").replaceAll("<[^>]*>", " ");
+        s = s.replaceAll("&(?:thinsp|ensp|emsp|#8201|#8194|#8195);", " ").replaceAll("&(?:zwnj|zwj|lrm|rlm|shy);", "");
         s = s.replace("&nbsp;", " ").replace("&quot;", "\"").replace("&lt;", "<").replace("&gt;", ">")
                 .replace("&#39;", "'").replace("&amp;", "&");
         return s.replaceAll("\\s+", " ").trim();

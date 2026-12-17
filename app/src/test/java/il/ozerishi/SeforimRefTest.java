@@ -16,6 +16,7 @@ public class SeforimRefTest {
         assertEquals("דף ב עא", SeforimRef.norm("דף ב׳ ע\"א"));
         assertEquals("שולחן ערוך אורח חיים", SeforimRef.norm("שולחן ערוך, אורח חיים"));
         assertEquals("a b", SeforimRef.clean("a&nbsp;<br/>b"));
+        assertEquals("יהוה אלהינו", SeforimRef.clean("יהוה&thinsp;אלהינו"));
     }
 
     @Test public void numbers() {
