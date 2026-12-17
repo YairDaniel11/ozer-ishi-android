@@ -152,6 +152,25 @@ final class Assistant extends AssistantLinks {
         return askCall(name != null ? name : num, num);
     }
 
+    /** סימון בסוף מספר לחיוג: השיחה תעבור לרמקול (MainActivity.call). */
+    static final String SPEAKER = "|רמקול";
+
+    /** חיוג בתשובה r - על רמקול. */
+    Reply onSpeaker(Reply r) {
+        if (r == null) return null;
+        boolean any = false;
+        for (int i = 0; i < r.actions.size(); i++) {
+            Action a = r.actions.get(i);
+            if ((a.kind == Action.Kind.CALL || a.kind == Action.Kind.CONFIRM) && a.arg != null && !a.arg.endsWith(SPEAKER)) {
+                r.actions.set(i, new Action(a.kind, a.label, a.arg + SPEAKER));
+                any = true;
+            }
+        }
+        if (pendingCall != null && !pendingCall.endsWith(SPEAKER)) pendingCall = pendingCall + SPEAKER;
+        if (any) r.text = r.text + "\n(על רמקול)";
+        return r;
+    }
+
     Reply handle(String raw) {
         String t = normalize(raw);
         // "חזור על זה" - לפני בדיקת האישורים, כדי לא לבטל שאלה שמחכה לתשובה
@@ -290,6 +309,27 @@ final class Assistant extends AssistantLinks {
             int days = t.contains("מחר") ? -1 : t.contains("שבוע") ? 7 : 0;
             return agenda(days);
         }
+        // תוספות לחיוג (מהיומן, 17.12.2026): "תתקשר לאבא עוד ארבע דקות" - תזכורת; "התקשר שוב על רמקול" - רמקול
+        if ((m = Pattern.compile("^(תתקשר|התקשר|חייג|תחייג|צלצל|תצלצל|תתקשרי|התקשרי)( אל| ל| ל-|)\\s*(.+?)\\s+(?:ב)?עוד\\s+(.+?(?:דקות|דקה|שעה|שעות|שניות))$").matcher(t)).find()
+                && commandDepth < 3) {
+            String req = "תזכיר לי בעוד " + m.group(4) + " להתקשר ל" + stripL(m.group(3));
+            commandDepth++;
+            try {
+                return handleInner(req, normalize(req));
+            } finally {
+                commandDepth--;
+            }
+        }
+        if (t.matches("^(תתקשר|התקשר|חייג|תחייג|צלצל|תצלצל|תתקשרי|התקשרי) .*(רמקול|ספיקר|דיבורית)$")) {
+            String rest = t.replaceFirst("\\s*(ש)?(ה)?(שיחה )?(תהיה |יהיה )?(על |ב|עם )(ה)?(רמקול|ספיקר|דיבורית)$", "").trim();
+            if (!rest.equals(t)) {
+                Reply r = rest.matches("^\\S+( אליו| אליה)?( שוב| עוד פעם| פעם נוספת)?$")
+                        ? (rest.matches("^\\S+ (אליו|אליה)$") && lastPerson != null && !lastPerson.numbers.isEmpty()
+                            ? askCall(lastPerson.name, lastPerson.numbers.get(0)) : redial())
+                        : handleInner(rest, normalize(rest));
+                return onSpeaker(r);
+            }
+        }
         if (t.matches("^(תתקשר|התקשר|חייג|תחייג)( אליו| אליה)? (שוב|עוד פעם|פעם נוספת|בשנית)$|^(חיוג חוזר|חייג שוב)$")) {
             return redial();
         }
@@ -357,6 +397,21 @@ final class Assistant extends AssistantLinks {
         // שם של פקודה עם שגיאת הכתבה קטנה - כשאף כלל לא הבין, לפני ניחוש ערך מהמשפט כולו
         Reply near = fuzzyCommand(t);
         if (near != null) return near;
+        // בקשה מוכרת עם שגיאת הכתבה של אות ("מתי השקיע") - מבצעים אותה במקום להציע
+        String fix = Suggest.nearExact(t);
+        if (fix != null && commandDepth < 3) {
+            commandDepth++;
+            try {
+                Reply fixed = handleInner(fix, normalize(fix));
+                if (fixed != null && !fixed.notUnderstood) {
+                    Files.log("תוקן לבקשה מוכרת: " + fix);
+                    if (!fixed.error) fixed.text += "\n(הבנתי: \"" + fix + "\")";
+                    return fixed;
+                }
+            } finally {
+                commandDepth--;
+            }
+        }
         // חלק של משפט עם "ואז" שלא הובן: לא מנחשים ערך - המשפט כולו יטופל כרגיל
         if (stepping && commandDepth == 0) return null;
         // "תפעיל את <שם>" בלי המילה "שיר" - אם יש שיר כזה בטלפון, משמיעים אותו

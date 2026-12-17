@@ -22,7 +22,7 @@ abstract class AssistantCommands extends AssistantTools {
     static final long NAMING_MS = 5 * 60 * 1000L;
 
     static final String SAY = "(כשאני אומר|כשאני אומרת|כשאני אגיד|כשאגיד|כשאומר|אם אני אומר|אם אני אומרת|אם אגיד|ברגע שאני אומר|ברגע שאני אומרת)";
-    static final String RUN_VERBS = "(תפעיל|הפעל|תפעילי|הפעילי|תפתח|פתח|תפתחי|פתחי|תעשה|עשה|תעשי|עשי|תבצע|בצע|תבצעי|בצעי|תריץ|הרץ|תריצי|הריצי)";
+    static final String RUN_VERBS = "(תפעיל|הפעל|תפעילי|הפעילי|תפתח|פתח|תפתחי|פתחי|נפתח|תתקשר|התקשר|תתקשרי|התקשרי|תחייג|חייג|תחייגי|חייגי|תשלח|שלח|תשלחי|שלחי|תעשה|עשה|תעשי|עשי|תבצע|בצע|תבצעי|בצעי|תריץ|הרץ|תריצי|הריצי)";
     static final Pattern WHEN_I_SAY = Pattern.compile("^" + SAY + "( לך)? (.+?) (אז )?" + RUN_VERBS + "( לי)?( את)? (.+)$");
     static final Pattern LIST_CMDS = Pattern.compile(
             "^(מה |הצג |תציג |תראה |הראה |תקריא |הקרא |אילו |איזה )?(לי )?(את )?(ה)?(פקודות|פקודות קוליות|פקודות מיוחדות)( שלי| שיש לי| שהגדרתי| יש לי| יש)?$");
@@ -31,9 +31,9 @@ abstract class AssistantCommands extends AssistantTools {
     static final Pattern ADD_NAME = Pattern.compile("^(תן|תני|הוסף|תוסיף|הוסיפי|תוסיפי|קבע|תקבע)( עוד)? (שם|שם נוסף|שם חדש) (לפקודה|לפקודת|ל)\\s*(.+)$");
     static final Pattern DEL_CMD = Pattern.compile("^(מחק|תמחק|מחקי|תמחקי|בטל|תבטל|הסר|תסיר)( את)? (ה)?פקודה (.+)$");
     static final Pattern DEL_NAME = Pattern.compile("^(מחק|תמחק|מחקי|תמחקי|הסר|תסיר)( את)? (ה)?שם (.+)$");
-    static final Pattern MACRO_RUN = Pattern.compile("^(הפעל|תפעיל|הפעילי|תפעילי|הרץ|תריץ|הריצי|תריצי)( לי)?( את)? (ה)?מאקרו (.+)$");
+    static final Pattern MACRO_RUN = Pattern.compile("^(הפעל|תפעיל|הפעילי|תפעילי|הרץ|תריץ|הריצי|תריצי)( לי)?( את)? (ה)?מא?קרו (.+)$");
     /** "מאקרו לילה" בלי פועל: רק עד שלוש מילים, ולא "המאקרו לא עובד" / "מאקרו לא...". */
-    static final Pattern MACRO_BARE = Pattern.compile("^מאקרו (?!לא(?: |$))(\\S+(?: \\S+){0,2})$");
+    static final Pattern MACRO_BARE = Pattern.compile("^מא?קרו (?!לא(?: |$))(\\S+(?: \\S+){0,2})$");
 
     @Override
     boolean wantsListen() {
@@ -190,8 +190,11 @@ abstract class AssistantCommands extends AssistantTools {
         if (NEW_CMD.matcher(t).matches()) return newCommandHelp();
         if ((m = WHEN_I_SAY.matcher(t)).find()) {
             boolean justDo = m.group(5).matches("^(תעשה|עשה|תעשי|עשי|תבצע|בצע|תבצעי|בצעי)$");
+            // "תתקשר ל..." / "תשלח ..." - תמיד בקשה לעוזר כמו שנאמרה, בלי חיפוש אפליקציה
+            boolean call = m.group(5).matches("^(תתקשר|התקשר|תתקשרי|התקשרי|תחייג|חייג|תחייגי|חייגי|תשלח|שלח|תשלחי|שלחי)$");
             // בקשה לעוזר נשמרת כמו שנאמרה ("תפעיל לי טיימר..."), חוץ מ"תעשה/תבצע" שלפניה
-            return createFromChat(m.group(3), m.group(8), justDo ? m.group(8) : t.substring(m.start(5)), justDo);
+            String req = justDo ? m.group(8) : t.substring(m.start(5)).replaceFirst("^נפתח", "תפתח");
+            return createFromChat(m.group(3), m.group(8), req, justDo || call);
         }
         if (t.matches("^" + SAY + " .*")) {
             Reply r = new Reply("כדי להגדיר פקודה אפשר לומר למשל:\n• \"כשאני אומר רדיו תפתח את אפליקציית הרדיו\"\n"
@@ -294,7 +297,15 @@ abstract class AssistantCommands extends AssistantTools {
         commandDepth++;
         runningCmds.add(c.id);
         try {
-            return handleInner(req, normalize(req));
+            Reply r = handleInner(req, normalize(req));
+            if (r != null && r.notUnderstood) {
+                // לא מציעים את הפקודה עצמה כ"אולי התכוונת" - זה נכנס ללולאה (מהיומן: "לילה טוב")
+                Reply bad = fail("הפקודה \"" + c.name() + "\" שולחת את הבקשה \"" + req
+                        + "\", ואותה לא הבנתי. אפשר לתקן את הפקודה בהגדרות > פקודות שלי.");
+                bad.notUnderstood = true;
+                return bad;
+            }
+            return r;
         } finally {
             commandDepth--;
             runningCmds.remove(Long.valueOf(c.id));
@@ -375,7 +386,7 @@ abstract class AssistantCommands extends AssistantTools {
         Commands.Cmd c = new Commands.Cmd();
         Matcher m;
         String appName = null; // לא null = חיפשנו אפליקציה בשם הזה
-        if ((m = Pattern.compile("^(ה)?מאקרו (.+)$").matcher(what)).find()) {
+        if ((m = Pattern.compile("^(ה)?מא?קרו (.+)$").matcher(what)).find()) {
             c.type = Commands.MACRO;
             c.target = c.label = unquote(m.group(2));
         } else {

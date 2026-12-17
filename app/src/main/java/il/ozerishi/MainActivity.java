@@ -64,6 +64,8 @@ public class MainActivity extends Activity implements Core.Screen {
     private long backAt;
     /** הקשבה חוזרת שמחכה שהמזהה יסיים את הסבב הקודם. */
     private boolean listenWhenIdle;
+    /** הקשבה חוזרת אחת אחרי הכתבה ריקה בזמן שאלה. */
+    private boolean emptyRetried;
     private int swallowUp = -1;
     private Recognizer.State recState = Recognizer.State.IDLE;
 
@@ -748,6 +750,7 @@ public class MainActivity extends Activity implements Core.Screen {
         }
         // שאלת כן/לא אחרי בקשה קולית: להקשיב שוב לבד, כשההקראה מסתיימת
         listenAfterSpeech = voiceInput && core.assistant.wantsListen();
+        emptyRetried = false;
         boolean spoke = Prefs.output(this) != Prefs.OUT_SHOW && speak(r.speakText());
         if (listenAfterSpeech && !spoke) {
             listenAfterSpeech = false;
@@ -1233,13 +1236,39 @@ public class MainActivity extends Activity implements Core.Screen {
     }
 
     private void call(String number) {
+        boolean speaker = number.endsWith(Assistant.SPEAKER);
+        if (speaker) number = number.substring(0, number.length() - Assistant.SPEAKER.length());
         boolean can = Build.VERSION.SDK_INT < 23 || checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED;
         Intent i = new Intent(can ? Intent.ACTION_CALL : Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(number)));
+        if (speaker) i.putExtra("android.telecom.extra.START_CALL_WITH_SPEAKERPHONE", true);
         try {
             startActivity(i);
+            if (speaker && can) speakerOn();
         } catch (Throwable t) {
             flash("לא ניתן לחייג: " + Files.why(t));
         }
+    }
+
+    /** מעביר את השיחה לרמקול: בגרסאות ישנות התוספת לחיוג לא קיימת, אז מדליקים את הרמקול אחרי שהשיחה מתחילה. */
+    private void speakerOn() {
+        final android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+        if (am == null) return;
+        Runnable on = new Runnable() {
+            @Override public void run() {
+                try {
+                    if (am.getMode() == android.media.AudioManager.MODE_IN_CALL && !am.isSpeakerphoneOn()) {
+                        am.setSpeakerphoneOn(true);
+                        Files.log("שיחה: הרמקול הודלק");
+                    }
+                } catch (Throwable t) {
+                    Files.log("שיחה: הדלקת רמקול נכשלה: " + t);
+                }
+            }
+        };
+        View v = getWindow().getDecorView();
+        v.postDelayed(on, 1500);
+        v.postDelayed(on, 3500);
+        v.postDelayed(on, 6000);
     }
 
     /** הודעה קצרה בשורת המצב, שנעלמת אחרי רגע. */
@@ -1356,9 +1385,18 @@ public class MainActivity extends Activity implements Core.Screen {
         input.setTextColor(ui.onSurface);
         if (text.trim().length() == 0) {
             input.setText("");
+            // תשובה לשאלת אישור ("להתקשר ל...?") שלא נשמעה: מקשיבים פעם נוספת לבד (מהיומן: "כן" זוהה כריק)
+            if (!emptyRetried && core.assistant.wantsListen()) {
+                emptyRetried = true;
+                Files.log("הכתבה ריקה בזמן שאלה - מקשיב שוב");
+                flash("לא שמעתי. אפשר לענות שוב.");
+                listenAgain();
+                return;
+            }
             flash("לא נשמע דיבור. אפשר לנסות שוב.");
             return;
         }
+        emptyRetried = false;
         if (Prefs.autoSend(this) || core.assistant.inList()) { // במצב רשימה/הכתבה - תמיד ישר
             submit(text, true);
         } else {
@@ -1399,8 +1437,13 @@ public class MainActivity extends Activity implements Core.Screen {
         if (!Capture.isPlaying()) stopSpeech.setVisibility(View.GONE);
         if (listenAfterSpeech) {
             listenAfterSpeech = false;
-            // רק אם עדיין מחכים לתשובה (ולא, למשל, המשתמש כבר לחץ אישור)
-            if (core.assistant.wantsListen()) listenAgain();
+            // רק אם עדיין מחכים לתשובה (ולא, למשל, המשתמש כבר לחץ אישור).
+            // רגע קצר אחרי ההקראה: אחרת המיקרופון נפתח כשהרמקול עוד מסיים, ותחילת התשובה ("כן") הולכת לאיבוד
+            feed.postDelayed(new Runnable() {
+                @Override public void run() {
+                    if (!isFinishing() && core.assistant.wantsListen()) listenAgain();
+                }
+            }, 350);
         }
     }
 

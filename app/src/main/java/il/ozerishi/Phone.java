@@ -135,7 +135,8 @@ final class Phone {
      * אינדקס השירים נשמר בזיכרון ונבנה מחדש רק כשמאגר המדיה משתנה. קודם כל חיפוש עבר על כל השירים וקיפל
      * כל מילה מחדש - בטלפון חלש עם הרבה שירים זה לקח דקות (מהפורום, 10.12.2026).
      */
-    private static List<Indexed> songIndex;
+    private static volatile List<Indexed> songIndex;
+    private static volatile boolean songsBuilding;
     private static volatile boolean songsDirty = true;
     private static boolean songsWatching;
     private static final Object SONG_LOCK = new Object();
@@ -156,6 +157,17 @@ final class Phone {
             }
             if (songIndex != null && !songsDirty) return songIndex;
             songsDirty = false;
+            songsBuilding = true;
+            try {
+                return buildIndex(c);
+            } finally {
+                songsBuilding = false;
+            }
+        }
+    }
+
+    private static List<Indexed> buildIndex(Context c) {
+        {
             long t0 = System.currentTimeMillis();
             List<Indexed> list = new ArrayList<>();
             String[] cols = {android.provider.MediaStore.Audio.Media._ID, android.provider.MediaStore.Audio.Media.TITLE,
@@ -197,6 +209,7 @@ final class Phone {
         String perm = Build.VERSION.SDK_INT >= 33 ? "android.permission.READ_MEDIA_AUDIO"
                 : android.Manifest.permission.READ_EXTERNAL_STORAGE;
         if (Build.VERSION.SDK_INT >= 23 && c.checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED) return;
+        if (songsBuilding) return;
         Thread th = new Thread(new Runnable() {
             @Override public void run() {
                 try {
@@ -211,6 +224,20 @@ final class Phone {
     }
 
     static List<Song> songs(Context c, String query, int max) {
+        return score(songIndex(c), query, max);
+    }
+
+    /**
+     * חיפוש בלי לחכות: באינדקס שכבר בזיכרון, גם אם הוא קצת ישן (ובונה אותו מחדש ברקע אם צריך).
+     * null = עדיין אין אינדקס. "לא הבנתי" חיכה 8 שניות לחיפוש שירים בכל בקשה (מהיומן, 16.12.2026).
+     */
+    static List<Song> songsQuick(Context c, String query, int max) {
+        List<Indexed> idx = songIndex;
+        if (songsDirty || idx == null) warmSongs(c);
+        return idx == null ? null : score(idx, query, max);
+    }
+
+    private static List<Song> score(List<Indexed> index, String query, int max) {
         List<String> qw = new ArrayList<>();
         for (String w : Commands.tokens(query)) {
             String k = Commands.key1(w);
@@ -220,7 +247,7 @@ final class Phone {
         if (qw.isEmpty()) return out;
         String qKey = Commands.key(query);
         int allowMiss = qw.size() >= 3 ? 1 : 0; // שם שנשמע לא נכון ("סלסון" במקום "ששון") - מילה אחת יכולה לחסור
-        for (Indexed e : songIndex(c)) {
+        for (Indexed e : index) {
             int score = 0, miss = 0;
             for (String q : qw) {
                 int best = 0;

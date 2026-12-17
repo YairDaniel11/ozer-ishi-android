@@ -107,4 +107,43 @@ final class Suggest {
         }
         return out.size() > max ? new ArrayList<>(out.subList(0, max)) : out;
     }
+
+    /** הבקשה בלי רווחים ובלי אותיות סופיות, להשוואה של המשפט כולו. */
+    static String fold(String s) {
+        return s.replaceAll("[\\s\"'.,?!-]", "").replace('ך', 'כ').replace('ם', 'מ').replace('ן', 'נ').replace('ף', 'פ').replace('ץ', 'צ');
+    }
+
+    static int distance(String a, String b) {
+        int[] prev = new int[b.length() + 1], cur = new int[b.length() + 1];
+        for (int j = 0; j <= b.length(); j++) prev[j] = j;
+        for (int i = 1; i <= a.length(); i++) {
+            cur[0] = i;
+            for (int j = 1; j <= b.length(); j++) {
+                int c = a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1;
+                cur[j] = Math.min(Math.min(cur[j - 1] + 1, prev[j] + 1), prev[j - 1] + c);
+            }
+            int[] x = prev; prev = cur; cur = x;
+        }
+        return prev[b.length()];
+    }
+
+    /**
+     * בקשה מוכרת שכמעט זהה למה שנאמר (אות אחת, או שתיים בבקשה ארוכה) - ורק אחת כזו: מפעילים אותה ישר
+     * במקום "לא הבנתי, אולי התכוונת". "מתי השקיע" במקום "מתי השקיעה" (מהיומן, 17.12.2026). null = אין.
+     */
+    static String nearExact(String t) {
+        String f = fold(t);
+        if (f.length() < 6) return null;
+        String hit = null;
+        for (String[] e : KNOWN) {
+            String k = fold(e[0]);
+            if (k.length() < 6 || k.equals(f) || Math.abs(k.length() - f.length()) > 2) continue;
+            int d = distance(f, k);
+            int max = Math.min(k.length(), f.length()) >= 12 ? 2 : 1;
+            if (d > max) continue;
+            if (hit != null) return null; // שתי אפשרויות - לא מנחשים
+            hit = e[0];
+        }
+        return hit;
+    }
 }

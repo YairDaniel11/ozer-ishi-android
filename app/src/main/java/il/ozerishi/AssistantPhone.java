@@ -731,7 +731,9 @@ abstract class AssistantPhone extends AssistantPeople {
         if (android.os.Build.VERSION.SDK_INT >= 23 && !granted(perm)) {
             return needPerm("כדי למצוא שירים בטלפון צריך הרשאה לקבצי השמע.", raw, perm);
         }
-        List<Phone.Song> hits = findSongs(q);
+        // האינדקס שבזיכרון (גם אם מתעדכן ברקע) - מחכים רק כשעוד אין אינדקס בכלל
+        List<Phone.Song> hits = Phone.songsQuick(ctx, q, 6);
+        if (hits == null || hits.isEmpty()) hits = findSongs(q);
         if (hits == null) return songsBusy();
         if (hits.isEmpty()) {
             Reply r = fail("לא מצאתי בטלפון שיר בשם \"" + q + "\".");
@@ -808,7 +810,9 @@ abstract class AssistantPhone extends AssistantPeople {
         String perm = android.os.Build.VERSION.SDK_INT >= 33 ? "android.permission.READ_MEDIA_AUDIO"
                 : android.Manifest.permission.READ_EXTERNAL_STORAGE;
         if (android.os.Build.VERSION.SDK_INT >= 23 && !granted(perm)) return null;
-        List<Phone.Song> hits = findSongs(q);
+        // בלי פועל זו רק ניחוש אחרון לפני "לא הבנתי": לא מחכים לבניית האינדקס
+        List<Phone.Song> hits = Phone.songsQuick(ctx, q, 6);
+        if (hits == null && !bare) hits = findSongs(q);
         if (hits == null || hits.isEmpty()) return null;
         if (bare && hits.get(0).score < 2 * Commands.tokens(q).size()) return null;
         return music("תפעיל את השיר " + q, t);

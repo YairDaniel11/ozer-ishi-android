@@ -433,6 +433,8 @@ abstract class AssistantLinks extends AssistantCommands {
     /** פתק אחד, משני המקורות: uid (בפנקס) או note (פנימי). */
     static final class AnyNote {
         final String uid, text;
+        /** כותרת הפתק בפנקס ("" אם אין, או פתק פנימי). */
+        String title = "";
         final long time;
         final Notes.Note note;
 
@@ -447,7 +449,9 @@ abstract class AssistantLinks extends AssistantCommands {
             String title = o.optString("title", ""), body = o.optString("text", o.optString("preview", ""));
             if (body.length() == 0) body = o.optString("display", "");
             String text = title.length() > 0 && body.length() > 0 && !body.startsWith(title) ? title + ": " + body : body.length() > 0 ? body : title;
-            return new AnyNote(o.optString("uid", null), text, o.optLong("updated"), null);
+            AnyNote n = new AnyNote(o.optString("uid", null), text, o.optLong("updated"), null);
+            n.title = title;
+            return n;
         }
 
         static AnyNote of(Notes.Note n) {
@@ -498,6 +502,9 @@ abstract class AssistantLinks extends AssistantCommands {
         if ((m = Pattern.compile("^(הוסף|תוסיף|הוסיפי|תוסיפי|תכתוב|כתוב)\\s+(?:אל\\s+)?ל?ה?פתק\\s+ה?אחרון\\s*(?:את\\s+)?(.+)$").matcher(t)).find()) {
             return appendLast(m.group(2));
         }
+        if ((m = Pattern.compile("^(הוסף|תוסיף|הוסיפי|תוסיפי|תכתוב|כתוב|רשום|תרשום)\\s+(?:אל\\s+)?(?:ל|ב)ה?פתק\\s+(?:של\\s+|בשם\\s+|על\\s+)?(.+)$").matcher(t)).find()) {
+            return appendNamed(m.group(2));
+        }
         if (t.matches("^(מחק|תמחק|מחקי|תמחקי|מרחק)( את)? (ה)?פתק (ה)?אחרון$")) return deleteLastNote();
         if (t.matches("^(כמה|מספר) (ה)?פתקים( יש לי| יש| שלי| שמורים)?$")) return countNotes();
         if (t.matches("^(מחק|נקה|תמחק) (את )?(כל )?(ה)?פתקים$") && notesApp()) {
@@ -518,6 +525,63 @@ abstract class AssistantLinks extends AssistantCommands {
         if (n.uid != null) r.act(Action.Kind.INTENT, "פתח בפנקס", uri(NotesLink.open(n.uid)));
         if (l.size() > 1 && q != null) r.act(Action.Kind.ASK, "כל הפתקים על " + q, "מה רשמתי על " + q);
         return r;
+    }
+
+    /**
+     * "תוסיף לפתק קניות חלב": הפתק שהכותרת שלו (או תחילת הטקסט, בפתק פנימי) היא תחילת המשפט, והשאר נוסף אליו.
+     * קודם "תוסיף לפתק X" לא הובן בכלל (מהיומן, 17.12.2026).
+     */
+    Reply appendNamed(String rest) {
+        Reply[] err = {null};
+        List<AnyNote> l = findNotes(null, 60, err);
+        if (l == null) return err[0];
+        AnyNote best = null;
+        int bestLen = 0;
+        String restKey = " " + Commands.key(rest) + " ";
+        for (AnyNote n : l) {
+            String name = n.title.length() > 0 ? n.title : n.text.split("[\\n,:.]")[0];
+            String k = Commands.key(name);
+            if (k.length() < 2 || k.length() <= bestLen) continue;
+            if (restKey.startsWith(" " + k + " ") || restKey.startsWith(" ה" + k + " ")) {
+                best = n;
+                bestLen = k.length();
+            }
+        }
+        if (best == null) {
+            Reply r = fail("לא מצאתי פתק בשם שבתחילת הבקשה. אפשר לומר \"תוסיף לפתק האחרון ...\" או \"רשום פתק ...\".");
+            r.act(Action.Kind.ASK, "רשום כפתק חדש", "רשום פתק " + rest);
+            return r;
+        }
+        String[] restWords = rest.trim().split("\\s+");
+        int nameWords = 0, len = 0;
+        // כמה מילים מהמשפט הן שם הפתק
+        while (nameWords < restWords.length && len < bestLen) {
+            len += Commands.key(restWords[nameWords]).length() + (len > 0 ? 1 : 0);
+            nameWords++;
+        }
+        StringBuilder text = new StringBuilder();
+        for (int i = nameWords; i < restWords.length; i++) text.append(i > nameWords ? " " : "").append(restWords[i]);
+        String add = text.toString().replaceFirst("^(את|ש)\\s+", "").trim();
+        String label = best.title.length() > 0 ? best.title : restWords[0];
+        if (add.length() == 0) return new Reply("מה להוסיף לפתק \"" + label + "\"?");
+        if (best.uid != null) {
+            Link.Result a = NotesLink.append(ctx, best.uid, add);
+            if (!a.ok) return linkFail(a, Link.NOTES);
+            Reply r = new Reply(add);
+            r.title = "נוסף לפתק " + label;
+            r.speech = "הוספתי לפתק " + label + ": " + add;
+            return r.act(Action.Kind.INTENT, "פתח בפנקס", uri(NotesLink.open(best.uid)));
+        }
+        try {
+            Notes.Note n = notes.append(best.note, add);
+            if (n == null) return fail("לא מצאתי את הפתק.");
+            Reply r = new Reply(n.text);
+            r.title = "נוסף לפתק";
+            r.speech = "הוספתי לפתק: " + add;
+            return r;
+        } catch (java.io.IOException e) {
+            return fail("לא הצלחתי לשמור: " + Files.why(e));
+        }
     }
 
     Reply appendLast(String more) {
