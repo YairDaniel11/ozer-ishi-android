@@ -105,4 +105,6 @@ dependencies {
     implementation 'org.tukaani:xz:1.9'
 
     testImplementation 'junit:junit:4.13.2'
+    // org.json אמיתי לבדיקות: בדלי android (returnDefaultValues) כל JSONObject ריק (TransitTest)
+    testImplementation 'org.json:json:20231013'
 }

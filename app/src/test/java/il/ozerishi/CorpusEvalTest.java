@@ -378,7 +378,9 @@ public class CorpusEvalTest {
         if (t.equals("משמיע") || s.contains("בטלפון שיר") || s.contains("לחפש שירים") || s.startsWith("מנגן")) return "music_play";
         if (s.contains("לשיר הבא") || s.contains("השיר הבא")) return "music_next";
         if (s.contains("צילום מסך")) return "screenshot";
-        if (s.startsWith("פותח את המצלמה") || has(r, AssistantBase.Action.Kind.PHOTO)) return "camera_*";
+        if (s.startsWith("פותח את המצלמה") || has(r, AssistantBase.Action.Kind.PHOTO)
+                // ב-CI (בדלי android) אין מצלמות - המטפל עונה שאין
+                || s.startsWith("אין מצלמה קדמית") || s.startsWith("במכשיר הזה אין מצלמה")) return "camera_*";
         if (t.startsWith("מקליט") || has(r, AssistantBase.Action.Kind.MEMO)) return "record";
         if (has(r, AssistantBase.Action.Kind.LOCATE)) return "where_am_i";
         if (t.equals("הפקודות שלי") || t.equals("פקודה חדשה") || t.startsWith("הפקודה")) return "my_commands";
