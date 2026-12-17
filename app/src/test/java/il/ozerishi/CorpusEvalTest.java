@@ -51,11 +51,14 @@ import static org.junit.Assert.assertTrue;
  * <p>
  * הפלט: app/build/reports/tests/testDebugUnitTest/corpus/ - out-*.tsv (שורה לכל בקשה), labels.tsv (לפי תווית),
  * summary.txt (הסיכום, גם מודפס). <b>המבחן מודד ולא נכשל על תוצאות</b>; הוא נכשל רק אם יותר מ-20% מהבקשות קרסו
- * (סימן לבאג ברתמה עצמה, לא בעוזר).
+ * לפני שהגיעו למטפל מוכר (סימן לבאג ברתמה עצמה, לא בעוזר).
  */
 public class CorpusEvalTest {
     static final File OUT = new File("build/reports/tests/testDebugUnitTest/corpus");
-    /** יותר מזה בקשות שקרסו (מכל סוג) = הרתמה שבורה. */
+    /**
+     * יותר מזה בקשות שקרסו לפני שהגיעו למטפל מוכר (HANDLERS) = הרתמה שבורה. קריסה בתוך מטפל של חומרה (פנס, עוצמה...)
+     * צפויה ב-JVM ולא נספרת כאן - אחרת שיפור בהבנה (יותר בקשות שמגיעות לפנס) היה מפיל את המבחן.
+     */
     static final double MAX_CRASH = 0.20;
 
     /** אנשי הקשר בטלפון המדומה (כמו במקור). */
@@ -507,7 +510,7 @@ public class CorpusEvalTest {
         final String name;
         final Map<String, Integer> in = new HashMap<>(), outScope = new HashMap<>();
         final Map<String, Map<String, Integer>> labels = new TreeMap<>();
-        int rows, crashes, viaExc;
+        int rows, crashes, unrouted, viaExc;
 
         Tally(String name) {
             this.name = name;
@@ -516,6 +519,7 @@ public class CorpusEvalTest {
         void add(String expect, Res x) {
             rows++;
             if (x.exc != null) crashes++;
+            if (x.exc != null && x.handler == null) unrouted++;
             boolean oos = expect.equals("oos") || outOfScope(expect);
             inc(oos ? outScope : in, x.outcome);
             if (x.outcome.equals("right") && x.exc != null) viaExc++;
@@ -547,7 +551,8 @@ public class CorpusEvalTest {
         String summary() {
             StringBuilder sb = new StringBuilder();
             int n = sum(in), o = sum(outScope);
-            sb.append(name).append(": ").append(rows).append(" בקשות (קרסו ב-JVM: ").append(crashes).append(")\n");
+            sb.append(name).append(": ").append(rows).append(" בקשות (קרסו ב-JVM: ").append(crashes)
+                    .append(", מתוכן לפני שהגיעו למטפל מוכר: ").append(unrouted).append(")\n");
             sb.append("  כישורים שיש לנו (").append(n).append("): נכון ").append(get(in, "right")).append(" (").append(pct(get(in, "right"), n)).append(")")
                     .append(viaExc > 0 ? " [מתוכם " + viaExc + " הגיעו למטפל וקרסו בביצוע ב-JVM]" : "")
                     .append(" | לא הבין ").append(get(in, "nu")).append(" (").append(pct(get(in, "nu"), n)).append(")")
@@ -618,9 +623,9 @@ public class CorpusEvalTest {
     }
 
     static void crashCheck(Tally t) {
-        assertTrue("רתמת מבחן העוזר שבורה: " + t.crashes + " מתוך " + t.rows + " בקשות ב-" + t.name
-                        + " קרסו (מעל " + (int) (MAX_CRASH * 100) + "%). ראו עמודת exc ב-out-" + t.name + ".tsv",
-                t.rows == 0 || t.crashes <= MAX_CRASH * t.rows);
+        assertTrue("רתמת מבחן העוזר שבורה: " + t.unrouted + " מתוך " + t.rows + " בקשות ב-" + t.name
+                        + " קרסו לפני שהגיעו למטפל מוכר (מעל " + (int) (MAX_CRASH * 100) + "%). ראו עמודת exc ב-out-" + t.name + ".tsv",
+                t.rows == 0 || t.unrouted <= MAX_CRASH * t.rows);
     }
 
     // ---------- הסטים ----------
