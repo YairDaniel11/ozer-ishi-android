@@ -562,7 +562,7 @@ abstract class AssistantTools extends AssistantPhone {
         if (m.find()) return seforimSearch(m.group(6));
         if ((m = WHERE_WRITTEN.matcher(t)).find() && (m.group(2) != null || m.group(1).contains("מקור"))) {
             // רק כשיש מאגר - אחרת "איפה כתוב..." נשאר לשאר העוזר
-            if (Prefs.seforimDb(ctx).length() == 0) return null;
+            if (!Seforim.available(ctx)) return null;
             return seforimSearch(m.group(4));
         }
         if (!(m = READ.matcher(t)).find()) return null;
@@ -570,14 +570,19 @@ abstract class AssistantTools extends AssistantPhone {
         boolean marked = BOOKS_WHERE.matcher(" " + rest + " ").find()
                 || rest.matches("^(ה)?(ספר|מסכת|גמרא)(?![א-ת]).*");
         // בלי מילה מפורשת - רק אם כבר יש מאגר, ורק בשם ספר מדויק
-        if (!marked && Prefs.seforimDb(ctx).length() == 0) return null;
+        if (!marked && !Seforim.available(ctx)) return null;
         if (rest.matches("^(ה)?(פתק|פתקים|הודעה|הודעות|מייל|קובץ|קבצים|מסמך|אפליקציה|אפליקציית|הגדרות|יומן|תזכורות|רשימת)(?![א-ת]).*")) return null;
         rest = BOOKS_WHERE.matcher(" " + rest + " ").replaceAll(" ").trim();
         boolean aloud = m.group(1).matches("קרא|תקרא|תקראי|הקרא|תקריא|תקריאי");
         String[] err = new String[1];
         Seforim.Passage p = Seforim.read(ctx, rest, marked, err);
         if (p == null) {
-            if (err[0] != null) return marked || err[0].startsWith("לא מצאתי \"") ? fail(err[0]) : null;
+            if (err[0] != null) {
+                if (!marked && !err[0].startsWith("לא מצאתי \"")) return null;
+                Reply r = fail(err[0]);
+                if (err[0].contains("להוריד")) r.act(Action.Kind.INTENT, "הורדת ספרים", uri(SettingsActivity.seforimIntent(ctx)));
+                return r;
+            }
             return marked ? fail("לא מצאתי ספר בשם \"" + rest + "\" במאגר הספרים.") : null;
         }
         String head = p.book + (p.where.length() > 0 ? " · " + p.where : "");
@@ -603,7 +608,9 @@ abstract class AssistantTools extends AssistantPhone {
         if (hits.isEmpty()) {
             if (err[0] != null) {
                 Reply r = fail(err[0]);
-                if (err[0].contains("אינדקס")) r.act(Action.Kind.INTENT, "הורדת אינדקס", uri(SettingsActivity.seforimIntent(ctx)));
+                if (err[0].contains("אינדקס") || err[0].contains("להוריד")) {
+                    r.act(Action.Kind.INTENT, err[0].contains("חבילה") ? "הורדת ספרים" : "הורדת אינדקס", uri(SettingsActivity.seforimIntent(ctx)));
+                }
                 return r;
             }
             return new Reply("לא מצאתי \"" + q + "\" בספרים.");

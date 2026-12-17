@@ -10,11 +10,12 @@
 
 ```
 pip install zstandard        # רק למאגר דחוס (אוצריא, סכמה 6 ומעלה)
-python3 build_index.py seforim.db -o out --split-top --split-base --zstd --url-base https://github.com/OWNER/REPO/releases/download/TAG/
+python3 build_index.py seforim.db -o out --split-top --split-base --packs --zstd --url-base https://github.com/OWNER/REPO/releases/download/TAG/
 ```
 
 - `--split-top` יוצר קובץ לכל קטגוריה עליונה. כך כל קובץ נשאר מתחת ל-2GB, המגבלה של קובץ בשחרור ב-GitHub. אפשר גם להוריד רק חלק.
 - `--split-base` מפריד בכל קטגוריה את ספרי היסוד (`book.isBaseBook`) לקובץ `-b` משלהם, ואת המפרשים ושאר הספרים לקובץ אחר.
+- `--packs` בונה גם חבילות ספרים `seforim-pack-*.db`: הספרים של אותו קובץ (אותה סכמה כמו `seforim.db`, בלי טבלת הקישורים) יחד עם האינדקס שלהם. כך אפשר להוריד רק תנ"ך, למשל, בלי המאגר המלא. האפליקציה פותחת את כל החבילות יחד, ואם יש גם מאגר מלא הספרים נקראים ממנו.
 - `--zstd` דוחס כל קובץ ל-`.db.zst` (רמה 19). האפליקציה פותחת אותו תוך כדי ההורדה, כך שבטלפון לא נשמר עותק דחוס. ב-`index.json` השדה `size` הוא גודל ההורדה ו-`db_size` הגודל בטלפון. יש גם `--gzip`, שדוחס פחות.
 - `--category "תנ\"ך"` בונה קטגוריה אחת עם כל תתי-הקטגוריות שלה.
 - בלי אף אחד מהשניים נוצר קובץ אחד לכל המאגר.
