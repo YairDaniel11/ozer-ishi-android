@@ -74,7 +74,7 @@ public class CorpusEvalTest {
      * וואטסאפ, "מה מתנגן"). בבקשות כאלה התשובה הנכונה היא לא לעשות כלום - כמו oos.
      * כשמוסיפים כישור כזה - להוציא את התווית מכאן ולהוסיף לה מיפוי ב-predict.
      */
-    static final Set<String> MISSING = new HashSet<>(Arrays.asList("navigate", "map_search", "brightness", "dnd_on", "dnd_off",
+    static final Set<String> MISSING = new HashSet<>(Arrays.asList("navigate", "map_search", "dnd_on", "dnd_off",
             "back", "home", "lock_screen", "screen_read", "notifs_read", "music_now"));
 
     /** משפחות: מטפל אחד שמכסה כמה תוויות (כשאי אפשר לדעת מה בדיוק בוצע - בעיקר כשהמטפל קרס ב-JVM). */
@@ -113,7 +113,7 @@ public class CorpusEvalTest {
      */
     static final String[][] HANDLERS = {
             {"AssistantPhone.torch", "flashlight_*"}, {"Device.torch", "flashlight_*"},
-            {"AssistantPhone.volume", "volume_*"}, {"Device.volume", "volume_*"},
+            {"AssistantPhone.volume", "volume_*"}, {"Device.volume", "volume_*"}, {"AssistantPhone.volumeTo", "volume_*"}, {"Device.volumeSet", "volume_*"},
             {"AssistantPhone.ringer", "ringer_*"}, {"Device.ringer", "ringer_*"},
             {"Reminders.add", "reminder_add"}, {"Reminders.remove", "reminder_delete"}, {"Reminders.clear", "reminder_delete"},
             {"AssistantPhone.calendarEvent", "event_add"},
@@ -333,6 +333,8 @@ public class CorpusEvalTest {
         if (s.startsWith("לא נמצאו קבצי אנציקלופדיה") || s.startsWith("לא מצאתי ערך") || s.startsWith("כדי למצוא את קבצי ה-ZIM")
                 || s.startsWith("אין ערך פתוח") || has(r, AssistantBase.Action.Kind.MORE)) return "wiki";
         // זמן ולוח עברי
+        if (s.matches("^השעה ב[^:]+: .*")) return "world_time"; // efrul-port: skills
+        if (s.startsWith("בהירות המסך") || s.contains("לשנות את הבהירות")) return "brightness";
         if (s.startsWith("השעה ")) return "time";
         if (t.equals("תאריך לועזי")) return "date_convert";
         if (t.equals("תאריך עברי")) return "hebdate";
@@ -365,6 +367,10 @@ public class CorpusEvalTest {
         if (s.startsWith("הצלצול הופעל")) return "ring_normal";
         if (s.contains("מצב הצלצול") || s.contains("נא לא להפריע")) return "ringer_*";
         if (s.startsWith("עוצמת")) return "volume_*";
+        if (s.startsWith("השיר הקודם") || s.startsWith("אין שיר קודם")) return "music_prev"; // efrul-port: skills
+        if (s.startsWith("אין שיר הבא")) return "music_next";
+        if (s.startsWith("השיר הושהה")) return "music_pause";
+        if (s.equals("ממשיך")) return "music_play";
         if (s.startsWith("ההשמעה נעצרה") || s.contains("הושהת")) return "music_pause";
         if (t.equals("משמיע") || s.contains("בטלפון שיר") || s.contains("לחפש שירים") || s.startsWith("מנגן")) return "music_play";
         if (s.contains("לשיר הבא") || s.contains("השיר הבא")) return "music_next";

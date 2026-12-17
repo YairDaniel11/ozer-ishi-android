@@ -944,6 +944,12 @@ public class MainActivity extends Activity implements Core.Screen {
                     stopPlayback();
                 } else if (AssistantPhone.PLAY_NEXT.equals(a.arg)) {
                     if (!Capture.next()) flash("אין שיר נוסף ברשימה");
+                } else if (AssistantPhone.PLAY_PREV.equals(a.arg)) { // efrul-port: skills
+                    if (!Capture.prev()) flash("אין שיר קודם");
+                } else if (AssistantPhone.PLAY_PAUSE.equals(a.arg)) {
+                    Capture.pause();
+                } else if (AssistantPhone.PLAY_RESUME.equals(a.arg)) {
+                    if (!Capture.resume()) flash("אין שיר מושהה");
                 } else if (a.arg.indexOf('\n') >= 0) {
                     List<File> files = new ArrayList<>();
                     for (String p : a.arg.split("\n")) files.add(new File(p));

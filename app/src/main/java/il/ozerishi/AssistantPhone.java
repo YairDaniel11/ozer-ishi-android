@@ -259,8 +259,17 @@ abstract class AssistantPhone extends AssistantPeople {
             return new Reply("ההשמעה נעצרה").act(Action.Kind.PLAY, null, "");
         }
         if (t.matches("^(ה)?(שיר|שירה) (ה)?(הבא|הבאה)$|^(תדלג|דלג|תעביר|העבר|תעבור|עבור)( על| את)?( ה)? ?(שיר|לשיר הבא|הבא|השיר הבא)$|^(הבא|הבאה|תדלג|דלג)$")) {
-            if (!Capture.isPlaying()) return null;
+            if (!playing()) return t.contains("שיר") ? notPlaying("הבא") : null; // efrul-port: skills
             return new Reply("השיר הבא").act(Action.Kind.PLAY, null, PLAY_NEXT);
+        }
+        // efrul-port: skills - שיר קודם, השהיה והמשך (רק כשהעוזר עצמו משמיע)
+        if (t.matches("^(ה)?(שיר|שירה) (ה)?(קודם|קודמת)$|^(תחזור|חזור|תחזיר|החזר)( ל| אל)? ?(ה)?(שיר )?(ה)?(קודם|קודמת)$|^(הקודם|קודם|אחורה)$")) {
+            if (!playing()) return t.contains("שיר") ? notPlaying("קודם") : null;
+            return new Reply("השיר הקודם").act(Action.Kind.PLAY, null, PLAY_PREV);
+        }
+        if (t.matches("^(תעצור|עצור|השהה|תשהה|השהיה|הפסק|תפסיק|רגע|חכה|תחכה)( רגע| שנייה| את השיר| את המוזיקה| את המוסיקה)?$")
+                && playing() && !paused()) {
+            return new Reply("השיר הושהה. להמשך: \"תמשיך\".").act(Action.Kind.PLAY, null, PLAY_PAUSE);
         }
         Reply mlist = musicList(t, raw);
         if (mlist != null) return mlist;
@@ -710,6 +719,31 @@ abstract class AssistantPhone extends AssistantPeople {
 
     /** ערך מיוחד לפעולת PLAY: מעבר לשיר הבא ברשימה. */
     static final String PLAY_NEXT = ">next";
+    static final String PLAY_PREV = ">prev"; // efrul-port: skills
+
+    /** האם העוזר משמיע עכשיו שיר/הקלטה (false גם כשאין נגן, למשל בבדיקות). */
+    static boolean playing() {
+        try {
+            return Capture.isPlaying();
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    static boolean paused() {
+        try {
+            return Capture.isPaused();
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    /** "השיר הבא" / "השיר הקודם" כשלא מתנגן כלום אצל העוזר. */
+    private static Reply notPlaying(String which) {
+        return new Reply("אין שיר " + which + ": כרגע לא מתנגן שיר אצלי. אפשר לבקש למשל \"תנגן שירים של ...\".");
+    }
+    static final String PLAY_PAUSE = ">pause";
+    static final String PLAY_RESUME = ">resume";
 
     /** "תפעיל את השיר X", "תנגן X", "תפעיל מוזיקה". null = לא בקשה למוזיקה. */
     Reply music(String t, String raw) {
@@ -1343,6 +1377,73 @@ abstract class AssistantPhone extends AssistantPeople {
         if (mode == android.media.AudioManager.RINGER_MODE_SILENT) return new Reply("הטלפון במצב שקט");
         if (mode == android.media.AudioManager.RINGER_MODE_VIBRATE) return new Reply("הטלפון במצב רטט");
         return new Reply("הצלצול הופעל");
+    }
+
+    // ---------- efrul-port: skills - עוצמה למספר, בהירות ----------
+
+    /** "50", "חמישים", "50 אחוז" -> 50; לא מספר -> null. */
+    static Integer pctOf(String x) {
+        x = x.replaceAll("( אחוזים| אחוז|%)$", "").trim();
+        if (x.matches("\\d{1,3}")) return Integer.parseInt(x);
+        String[] w = x.split("\\s+");
+        HebNum.Num n = HebNum.parse(w, 0);
+        return n != null && n.words == w.length ? n.value : null;
+    }
+
+    private static final Pattern VOL_SET = Pattern.compile("^(?:(?:תשים|שים|תכוון|כוון|תקבע|קבע|תעלה|העלה|תוריד|הורד|תעביר|העבר|תגביר|תנמיך)(?: לי)?(?: את)? )?"
+            + "(?:ה)?(ווליום|עוצמה|עוצמת (?:ה)?(?:קול|צלצול|השמע|מוזיקה)|קול|צלצול)(?: (?:על|עד|ל-?|ב-?)| ל-?| ב-?)? ?(\\S+(?: \\S+){0,2})$");
+
+    /** "ווליום על 50", "עוצמת קול 30 אחוז", "תעלה את הווליום ל-80". */
+    Reply volumeTo(String t) {
+        Matcher m = VOL_SET.matcher(t);
+        if (!m.find()) return null;
+        String w = m.group(2).replaceFirst("^(ל-?|ב-?|על |עד )", "");
+        Integer p = pctOf(w);
+        if (p == null || p > 100) return null;
+        boolean ring = m.group(1).contains("צלצול");
+        int stream = ring ? android.media.AudioManager.STREAM_RING : android.media.AudioManager.STREAM_MUSIC;
+        int pct = Device.volumeSet(ctx, stream, p);
+        volumeAt = System.currentTimeMillis();
+        volumeRing = ring;
+        Reply r = new Reply((ring ? "עוצמת הצלצול: " : "עוצמת הקול: ") + pct + "%");
+        r.act(Action.Kind.ASK, "חזק יותר", "תגביה").act(Action.Kind.ASK, "חלש יותר", "תנמיך");
+        return r;
+    }
+
+    /** "תגביר את הבהירות", "בהירות 50", "בהירות מקסימלית", "המסך חשוך מדי". null = לא בקשה לשנות בהירות. */
+    Reply brightness(String t) {
+        if (!t.matches(".*(בהירות|תאורת (ה)?מסך|(ה)?אור (של |ב)(ה)?מסך|אור המסך|המסך (חשוך|כהה|בהיר|מסנוור)|תחשיך את המסך|תבהיר את המסך|תעמעם( את)? (ה)?מסך).*")) return null;
+        int pct = 0, dir;
+        Matcher m = Pattern.compile("(?:בהירות|תאורת (?:ה)?מסך)(?: (?:על|עד|ל-?|ב-?))? ?(\\d{1,3}(?: אחוז(?:ים)?)?)$").matcher(t);
+        if (m.find() && pctOf(m.group(1)) != null && pctOf(m.group(1)) <= 100) {
+            dir = 0;
+            pct = pctOf(m.group(1));
+        } else if (t.matches(".*(מקסימלית|מקסימום|מלאה|הכי חזקה|הכי בהירה|למקסימום).*")) {
+            dir = 0;
+            pct = 100;
+        } else if (t.matches(".*(מינימלית|מינימום|הכי חלשה|הכי נמוכה|למינימום).*")) {
+            dir = 0;
+            pct = 5;
+        } else if (t.matches(".*(תנמיך|הנמך|תוריד|הורד|פחות|בהיר מדי|מסנוור|תחשיך|להנמיך|תעמעם|החלש|תחליש|להחליש|חלש|להוריד).*")) {
+            dir = -1;
+        } else if (t.matches(".*(תגביר|הגבר|תעלה|העלה|יותר|חשוך|כהה|תבהיר|להגביר|תגביה|חזק|תחזק|לחזק|להעלות).*")) {
+            dir = 1;
+        } else {
+            return null;
+        }
+        int now = Device.brightness(ctx, pct, dir);
+        if (now < 0) {
+            Reply r = fail("כדי לשנות את הבהירות צריך לאשר לעוזר \"שינוי הגדרות מערכת\" בהגדרות.");
+            if (android.os.Build.VERSION.SDK_INT >= 23) {
+                android.content.Intent i = new android.content.Intent("android.settings.action.MANAGE_WRITE_SETTINGS",
+                        android.net.Uri.parse("package:" + ctx.getPackageName())).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                r.act(Action.Kind.INTENT, "פתח את ההגדרה", uri(i));
+            }
+            return r;
+        }
+        Reply r = new Reply("בהירות המסך: " + now + "%");
+        r.act(Action.Kind.ASK, "בהיר יותר", "תגביר את הבהירות").act(Action.Kind.ASK, "כהה יותר", "תנמיך את הבהירות");
+        return r;
     }
 
     Reply volume(String t, int dir) {

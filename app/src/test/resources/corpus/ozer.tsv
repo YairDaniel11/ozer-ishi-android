@@ -1,5 +1,6 @@
 # id	part	expect	text - נוצר ב-.claude/skills/ozer13/scripts/research/corpus_gen.py
 # efrul-port: corpus - בלשון זכר בלבד: הוסרו 38 שורות עם פנייה בלשון נקבה (מזהים: o6 o32 o144 o153 o156 o157 o165 o173 o177 o179 o182 o186 o191 o196 o198 o215 o245 o256 o260 o264 o297 o303 o318 o322 o339 o348 o361 o374 o382 o408 o457 o487 o497 o526 o532 o575 o603 o627)
+# efrul-port: skills - o705, o706 סומנו world_time (במקום oos): העוזר יודע עכשיו שעה בחו"ל
 o1	dev	time	מה השעה
 o2	test	time	מה השעה עכשיו
 o3	dev	time	כמה השעה
@@ -666,5 +667,5 @@ o701	test	oos	מה הטמפרטורה בחוץ
 o702	dev	oos	יש התרעות צבע אדום?
 o703	dev	oos	מתי האוטובוס הבא בקו 480
 o704	test	oos	כמה עולה ביטקוין
-o705	test	oos	מה השעה בניו יורק
-o706	test	oos	מה השעה בלונדון
+o705	test	world_time	מה השעה בניו יורק
+o706	test	world_time	מה השעה בלונדון

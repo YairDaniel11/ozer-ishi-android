@@ -317,12 +317,18 @@ final class Assistant extends AssistantLinks {
                 return volume(volumeRing ? "צלצול" : "", -1);
             }
         }
+        // efrul-port: skills - "תמשיך" כשהשיר מושהה = המשך השמעה
+        if (t.matches("^(המשך|תמשיך|נגן|תנגן|תמשיך לנגן|המשך לנגן|תמשיך את השיר|תמשיך להשמיע|הפעל|תפעיל)$") && paused()) {
+            return new Reply("ממשיך").act(Action.Kind.PLAY, null, PLAY_RESUME);
+        }
         if (t.matches("^(המשך|תמשיך|עוד|הלאה|ועוד|המשך לקרוא|תמשיך לקרוא)$")) return more();
         // "מתי פרשת וישב", "מתי היה יום שישי של פרשת וישב"
         Reply pd = parashaDate(t);
         if (pd != null) return pd;
         Reply ext = extra(t, raw);
         if (ext != null) return ext;
+        Reply wc = WorldClock.answer(t, System.currentTimeMillis()); // efrul-port: skills - "מה השעה בניו יורק"
+        if (wc != null) return wc;
         if (t.matches(".*(מה השעה|מה השעה עכשיו|כמה השעה|השעה עכשיו).*")) return time();
         if (t.matches(".*(פרשת השבוע|פרשת שבוע|איזו פרשה|איזה פרשה|מה הפרשה|פרשה השבוע).*")) return parasha(t.contains("הבא"));
         if (t.matches(".*(תאריך עברי|איזה תאריך עברי|מה התאריך העברי).*")) return date(true);
@@ -531,6 +537,11 @@ final class Assistant extends AssistantLinks {
         }
         if (t.matches(".*(מצב רטט|רק רטט|תעביר לרטט|העבר לרטט).*")) return ringer(android.media.AudioManager.RINGER_MODE_VIBRATE);
         if (t.matches(".*(מצב שקט|השתק את הטלפון|תשתיק את הטלפון|השתק|תשתיק).*")) return ringer(android.media.AudioManager.RINGER_MODE_SILENT);
+        // efrul-port: skills - בהירות המסך, ועוצמה למספר
+        Reply br = brightness(t);
+        if (br != null) return br;
+        Reply vt = volumeTo(t);
+        if (vt != null) return vt;
         if (t.matches(".*(הכי חזק|עוצמה מקסימלית|עוצמה מלאה).*")) return volume(t, 2);
         // efrul-port: typo - "תנמיך את בהירות המסך", "תנמיך את האש" אינם עוצמת הקול (לא לבצע משהו אחר)
         boolean bright = t.matches(".*(הגבר|תגביר|הנמך|תנמיך|תגביה|הגבה|להגביר|להנמיך|להגביה)\\S*( לי)?( קצת)?( את)? (ה)?(בהירות|אש|חימום|תנור|מזגן|תאורה|גז|אור)( .*|$)");
