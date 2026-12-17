@@ -89,6 +89,7 @@ public class MainActivity extends Activity implements Core.Screen {
         core.attach(this);
         core.boot();
         Background.apply(this);
+        WakeWord.apply(this); // מילת הפעלה (אם הופעלה) - מהחזית, כי מהרקע אסור להפעיל מיקרופון
         if (b == null) {
             Files.log("פתיחה: " + Build.MANUFACTURER + " " + Build.MODEL + ", אנדרואיד " + Build.VERSION.RELEASE
                     + " (API " + Build.VERSION.SDK_INT + ")");
@@ -250,7 +251,7 @@ public class MainActivity extends Activity implements Core.Screen {
                             core.speaker.stop();
                             stopPlayback();
                         } else if (keyCode == KeyEvent.KEYCODE_STAR) toggleMic();
-                        else openSettings();
+                        else poundKey();
                     }
                     return true;
                 }
@@ -544,6 +545,19 @@ public class MainActivity extends Activity implements Core.Screen {
             body.setEllipsize(TextUtils.TruncateAt.END);
         }
         card.addView(body);
+        // לחיצה ארוכה על כל תשובה מעתיקה אותה (במסך מגע; במקשים - "העתק את התשובה")
+        final TextView bodyView = body;
+        View.OnLongClickListener copyLong = new View.OnLongClickListener() {
+            @Override public boolean onLongClick(View v) {
+                // הטקסט המלא כפי שמוצג עכשיו (כולל "המשך" שצורף לכרטיס)
+                Assistant.Reply now = new Assistant.Reply(bodyView.getText().toString());
+                now.title = r.title;
+                perform(new Assistant.Action(Assistant.Action.Kind.COPY, "העתק", Assistant.copyText(now)));
+                return true;
+            }
+        };
+        card.setOnLongClickListener(copyLong);
+        body.setOnLongClickListener(copyLong);
 
         View first = null;
         if (!r.choices.isEmpty()) {
@@ -639,7 +653,8 @@ public class MainActivity extends Activity implements Core.Screen {
                             ? core.assistant.listReadout() : "";
                     boolean ok = speak(read.length() > 0 ? read : r.readText());
                     Files.log("כפתור הקרא: " + (ok ? "ההקראה התחילה" : core.speaker.available() ? "לא התחילה (טקסט ריק?)" : "אין מנוע הקראה"));
-                    if (!ok) flash(core.speaker.available() ? "אין מה להקריא." : "אין מנוע הקראה פעיל במכשיר.");
+                    if (core.speaker.hebrewMissing()) showTtsHelp();
+                    else if (!ok) flash("אין מה להקריא.");
                 }
             });
             actions.addView(speak);
@@ -687,6 +702,7 @@ public class MainActivity extends Activity implements Core.Screen {
         listenWhenIdle = false;
         core.speaker.stop();
         voiceInput = byVoice;
+        editOffer = null;
         // "לא הבנתי" לבקשה בקול, ועכשיו הבקשה הנכונה בהקלדה או מכפתור: אולי זה מה שהעוזר שמע לא נכון
         pendingFix = null;
         if (!byVoice && missHeard != null) {
@@ -701,7 +717,7 @@ public class MainActivity extends Activity implements Core.Screen {
         input.setText("");
         // "המשך" של ערך פתוח מצטרף לכרטיס הקיים, בלי בועת בקשה
         // לוח ההעתקה נקרא רק כשמבקשים אותו (באנדרואיד 12+ כל קריאה מציגה הודעה)
-        Assistant.clip = text.contains("העתק") ? readClip() : null;
+        Assistant.clip = text.contains("העתק") && !Assistant.isCopyAnswer(Assistant.normalize(text)) ? readClip() : null;
         boolean cont = core.assistant.isContinue(text);
         if (!cont) addUser(text.trim());
         updateEmpty();
@@ -743,6 +759,13 @@ public class MainActivity extends Activity implements Core.Screen {
     }
 
     @Override public void onReply(Assistant.Reply r) {
+        // "לא הבנתי": הבקשה חוזרת לתיקון - בהקלדה ישר לשדה, בקול דרך כפתור "ערוך בהקלדה"
+        if (r.notUnderstood && !r.append && lastAsked != null && lastAsked.length() > 0) {
+            if (voiceInput) {
+                r.act(Assistant.Action.Kind.EDIT, "ערוך בהקלדה (#)", lastAsked);
+                editOffer = lastAsked;
+            } else editRequest(lastAsked, false);
+        }
         final View first = r.append ? appendToLast(r) : addReply(r, true);
         offerHearingFix(r);
         updateEmpty();
@@ -756,6 +779,12 @@ public class MainActivity extends Activity implements Core.Screen {
         listenAfterSpeech = voiceInput && core.assistant.wantsListen();
         emptyRetried = false;
         boolean spoke = Prefs.output(this) != Prefs.OUT_SHOW && speak(r.speakText());
+        // ההקראה מופעלת אבל אין קול עברי: מסבירים מה להתקין (פעם בפתיחה, עד 3 פעמים בסך הכול)
+        if (Prefs.output(this) != Prefs.OUT_SHOW && !ttsHelpShown && core.speaker.hebrewMissing() && Prefs.ttsHelpCount(this) < 3) {
+            ttsHelpShown = true;
+            Prefs.addTtsHelpCount(this);
+            showTtsHelp();
+        }
         if (listenAfterSpeech && !spoke) {
             listenAfterSpeech = false;
             listenAgain();
@@ -822,6 +851,11 @@ public class MainActivity extends Activity implements Core.Screen {
                 break;
             case ASK:
                 submit(a.arg, false);
+                break;
+            case EDIT:
+                core.speaker.stop();
+                editOffer = null;
+                editRequest(a.arg, true);
                 break;
             case LISTEN:
                 core.speaker.stop();
@@ -1020,22 +1054,34 @@ public class MainActivity extends Activity implements Core.Screen {
             viewText(f);
             return;
         }
-        final String mime = f.getName().endsWith(".m4a") ? "audio/mp4" : "image/jpeg";
+        // צילום/הקלטה של העוזר, או קובץ שנמצא בחיפוש ("פתח את הקובץ...") - הסוג לפי הסיומת
+        String m = FileFinder.mime(f.getName());
+        final String mime = f.getName().endsWith(".m4a") ? "audio/mp4" : "*/*".equals(m) && f.getName().matches("(?i).*\\.jpe?g$") ? "image/jpeg" : m;
+        if (Build.VERSION.SDK_INT < 24) {
+            openUri(Uri.fromFile(f), mime, f);
+            return;
+        }
         Capture.contentUri(this, f, mime, new Capture.OnUri() {
             @Override public void uri(Uri u) {
                 if (u == null) {
                     flash("נשמר ב: " + f.getAbsolutePath());
                     return;
                 }
-                Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(u, mime)
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-                try {
-                    startActivity(i);
-                } catch (Throwable t) {
-                    flash("אין אפליקציה להצגת הקובץ");
-                }
+                openUri(u, mime, f);
             }
         });
+    }
+
+    /** פתיחה באפליקציה שמתאימה לסוג; אם הסוג לא ידוע או שאין אפליקציה - תפריט בחירה מכל האפליקציות. */
+    private void openUri(Uri u, String mime, File f) {
+        Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(u, mime)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        boolean known = !"*/*".equals(mime) && getPackageManager().resolveActivity(i, 0) != null;
+        try {
+            startActivity(known ? i : Intent.createChooser(i, "פתיחת " + f.getName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (Throwable t) {
+            flash("אין אפליקציה שפותחת את הקובץ " + f.getName());
+        }
     }
 
     /** קובץ טקסט: באפליקציה שמציגה טקסט אם יש, ואם אין - בחלון בתוך העוזר. */
@@ -1309,6 +1355,54 @@ public class MainActivity extends Activity implements Core.Screen {
     }
 
     /** הודעה קצרה בשורת המצב, שנעלמת אחרי רגע. */
+    /** מחזיר בקשה לשדה ההקלדה (הסמן בסוף) כדי לתקן אותה ולשלוח שוב. focus - גם להעביר את המיקוד ולפתוח מקלדת. */
+    private void editRequest(String text, boolean focus) {
+        if (text == null) return;
+        input.setText(text);
+        input.setSelection(input.length());
+        if (!focus) return;
+        input.requestFocus();
+        try {
+            android.view.inputmethod.InputMethodManager im =
+                    (android.view.inputmethod.InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (im != null) im.showSoftInput(input, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** בקשה בקול שלא הובנה: # (בשדה ריק) מחזיר אותה לשדה לתיקון, במקום לפתוח את ההגדרות. מתאפס בבקשה הבאה. */
+    private String editOffer;
+
+    /** # בשדה ריק: עריכת בקשה שלא הובנה אם יש כזו, אחרת ההגדרות. */
+    private void poundKey() {
+        if (editOffer != null) {
+            String t = editOffer;
+            editOffer = null;
+            editRequest(t, true);
+        } else {
+            openSettings();
+        }
+    }
+
+    private boolean ttsHelpShown;
+
+    /** אין מנוע הקראה עברי: מה להתקין, וכפתור שפותח את הגדרות ההקראה של המערכת. */
+    private void showTtsHelp() {
+        ui.confirm("אין קול עברי להקראה", Speaker.installHelp(!core.speaker.available()), "הגדרות הקראה", "סגור", new Runnable() {
+            @Override public void run() {
+                try {
+                    startActivity(new Intent("com.android.settings.TTS_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                } catch (Throwable t) {
+                    try {
+                        startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));
+                    } catch (Throwable ignored) {
+                        flash("לא הצלחתי לפתוח את ההגדרות.");
+                    }
+                }
+            }
+        }, null);
+    }
+
     private void flash(final String msg) {
         status.setText(msg);
         status.setVisibility(View.VISIBLE);
@@ -1531,7 +1625,9 @@ public class MainActivity extends Activity implements Core.Screen {
                 return true;
             case KeyEvent.KEYCODE_POUND:
                 if (fieldBusy) break;
-                // fall through
+                if (e.getRepeatCount() == 0) poundKey();
+                swallowUp = code;
+                return true;
             case KeyEvent.KEYCODE_MENU:
                 if (e.getRepeatCount() == 0) openSettings();
                 swallowUp = code;

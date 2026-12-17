@@ -43,6 +43,11 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
 
     private static Core instance;
 
+    /** המופע אם כבר נוצר, בלי ליצור (מילת ההפעלה בודקת אם יש הקשבה פעילה). */
+    static synchronized Core peek() {
+        return instance;
+    }
+
     static synchronized Core get(Context c) {
         if (instance == null) instance = new Core(c.getApplicationContext());
         return instance;
@@ -573,6 +578,9 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
                 trim();
             }
             save();
+            io.execute(new Runnable() {
+                @Override public void run() { RequestLog.add(app, text); }
+            });
         }
         Files.log("בקשה: " + text);
         brain.execute(new Runnable() {
@@ -647,6 +655,9 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         clearGen++;
         assistant.clearPending();
         save();
+        io.execute(new Runnable() {
+            @Override public void run() { RequestLog.clear(app); }
+        });
     }
 
     // ---------- Recognizer.Listener (תהליכון רקע) ----------

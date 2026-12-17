@@ -20,6 +20,9 @@ import android.widget.TextView;
  * דרך VoiceInputActivity): אז הטקסט חוזר אליהן כתוצאה ולא מודבק.
  */
 public class DictateActivity extends Activity implements Core.Screen {
+    /** חלון ההכתבה פתוח (כפתור המיקרופון הצף לא מוצג בזמן הזה). */
+    static volatile boolean open;
+
     private Core core;
     private Ui ui;
     private TextView text, hint;
@@ -32,6 +35,7 @@ public class DictateActivity extends Activity implements Core.Screen {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        open = true;
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         forResult = RecognizerIntent.ACTION_RECOGNIZE_SPEECH.equals(getIntent().getAction());
         if (forResult) setResult(RESULT_CANCELED);
@@ -105,6 +109,7 @@ public class DictateActivity extends Activity implements Core.Screen {
             if (!forResult) Keys.dropTarget();
         }
         core.detach(this);
+        open = false;
         super.onDestroy();
     }
 

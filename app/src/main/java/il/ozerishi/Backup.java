@@ -70,11 +70,11 @@ final class Backup {
             i("size", Prefs.SIZES.length),
             b("hide_keys"), b("compact_bar"), b("keep_screen"),
             // פעולה ברקע
-            b("background"), i("shortcut_key", Prefs.KEY_CODES.length), b("fieldDictation"),
+            b("background"), i("shortcut_key", Prefs.KEY_CODES.length), b("fieldDictation"), b("float_mic"),
             // תשובות וקול
             i("output", Prefs.OUT_NAMES.length), i("rate", Prefs.RATES.length),
             // הכתבה
-            b("fastLoad"), b("beep"), b("near_only"), b("bt_mic"), b("pause_music"), i("pause", Prefs.PAUSES.length), i("hotwords", Prefs.HOTWORDS_NAMES.length), b("autosend"), b("listen_open"),
+            b("fastLoad"), b("beep"), b("near_only"), b("bt_mic"), b("wake_word"), s("wake_phrase"), b("pause_music"), i("pause", Prefs.PAUSES.length), i("hotwords", Prefs.HOTWORDS_NAMES.length), b("autosend"), b("listen_open"),
             s("hearingFixes"),
             // שיחה ואנשי קשר
             i("open_mode", Prefs.OPEN_NAMES.length), s("musicApp"), i("calls", Prefs.CALLS.length), b("auto_call"),
@@ -106,13 +106,15 @@ final class Backup {
      * asr_load_ms - זמן טעינת המודל שנמדד במכשיר הזה;
      * asr_flags - ניסוי מנוע למדידה במכשיר הזה (לא הגדרה שעוברת למכשיר אחר);
      * update_check, update_later_tag, update_later_at - מתי נבדק עדכון ואיזו גרסה נדחתה;
+     * tts_help_count - כמה פעמים הוצג ההסבר על קול עברי להקראה;
      * root_key - שם מקש של המכשיר הזה (getevent), ו-root לא בהכרח קיים במכשיר שמשחזרים אליו;
-     * migrate_offered_<חבילה> - הצעת העברת נתונים שכבר הוצגה (קידומת: מסתיים ב-_).
+     * migrate_offered_<חבילה> - הצעת העברת נתונים שכבר הוצגה (קידומת: מסתיים ב-_);
+     * seforim_db - נתיב מאגר הספרים (אוצריא/זית) במכשיר הזה.
      */
     static final String[] EXCLUDED = {
             "crash_at", "crash_shown", "night_saved", "shabbat_saved", "alarm_saved", "shabbat_until",
             "shabbat_reminded", "recent_calls", "asked_perm", "asr_load_ms", "asr_flags", "update_check",
-            "update_later_tag", "update_later_at", "root_key", "migrate_offered_",
+            "update_later_tag", "update_later_at", "tts_help_count", "root_key", "migrate_offered_", "seforim_db",
     };
 
     static boolean excluded(String key) {

@@ -25,6 +25,7 @@ public class SettingsActivity extends Activity {
     static final String EXTRA_OPEN = "il.ozerishi.OPEN";
     static final String OPEN_COMMANDS = "commands";
     static final String OPEN_HEARING = "hearing";
+    static final String OPEN_SEFORIM = "seforim";
     private static final int REQ_SHORTCUT = 21;
     static final int REQ_HEARING_FILE = 22;
     private static final int REQ_BACKUP_FILE = 23;
@@ -43,6 +44,14 @@ public class SettingsActivity extends Activity {
         if (b == null && OPEN_COMMANDS.equals(getIntent().getStringExtra(EXTRA_OPEN))) {
             list.post(new Runnable() {
                 @Override public void run() { if (!isFinishing()) manageCommands(); }
+            });
+        } else if (b == null && OPEN_SEFORIM.equals(getIntent().getStringExtra(EXTRA_OPEN))) {
+            list.post(new Runnable() {
+                @Override public void run() {
+                    if (isFinishing()) return;
+                    jumpTo(seforimIndexRow);
+                    chooseIndex();
+                }
             });
         } else if (b == null && OPEN_HEARING.equals(getIntent().getStringExtra(EXTRA_OPEN))) {
             list.post(new Runnable() {
@@ -94,6 +103,19 @@ public class SettingsActivity extends Activity {
         TextView title = ui.text("הגדרות", 22, ui.onSurface, true);
         title.setPadding(ui.dp(12), 0, 0, 0);
         top.addView(title, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        // חיפוש בהגדרות וקפיצה לקטגוריה (המסך ארוך, ובמכשיר מקשים הגלילה איטית)
+        TextView cats = ui.tonal("קטגוריות");
+        cats.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { openCategories(); }
+        });
+        TextView find = ui.tonal("חיפוש");
+        find.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { openSearch(); }
+        });
+        LinearLayout.LayoutParams bp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        bp.setMargins(ui.dp(6), 0, 0, 0);
+        top.addView(cats, bp);
+        top.addView(find, bp);
         root.addView(top);
 
         final int keepY = scroller != null ? scroller.getScrollY() : 0;
@@ -105,7 +127,7 @@ public class SettingsActivity extends Activity {
         firstRow = null;
 
         // השימושיים ביותר - בראש, כדי שלא יהיה צריך לדפדף עד הסוף
-        list.addView(ui.section("שיחה ואנשי קשר"));
+        addSection("שיחה ואנשי קשר");
         row("ניקוי השיחה", "מוחק את הבקשות והתשובות שעל המסך", new Runnable() {
             @Override public void run() {
                 Core.get(SettingsActivity.this).clearHistory();
@@ -126,7 +148,7 @@ public class SettingsActivity extends Activity {
         });
 
 
-        list.addView(ui.section("מראה"));
+        addSection("מראה");
         paletteRow();
         choiceRow("מצב תצוגה", Prefs.MODE_NAMES, Prefs.mode(this), new Ui.OnChoose() {
             @Override public void onChoose(int i) { Prefs.setMode(SettingsActivity.this, i); recreate(); }
@@ -144,7 +166,7 @@ public class SettingsActivity extends Activity {
             @Override public void set(boolean v) { Prefs.setKeepScreenOn(SettingsActivity.this, v); }
         });
 
-        list.addView(ui.section("פעולה ברקע"));
+        addSection("פעולה ברקע");
         toggleRow("סמל בשורת ההתראות (פתיחה מהירה, המודל נשאר טעון)", Prefs.background(this), new Toggle() {
             @Override public void set(boolean v) {
                 Prefs.setBackground(SettingsActivity.this, v);
@@ -165,6 +187,15 @@ public class SettingsActivity extends Activity {
         toggleRow("כשהסמן בשדה כתיבה באפליקציה אחרת - הקיצור מכתיב לתוך השדה", Prefs.fieldDictation(this), new Toggle() {
             @Override public void set(boolean v) { Prefs.setFieldDictation(SettingsActivity.this, v); }
         });
+        if (Keys.floatSupported()) {
+            toggleRow("כפתור מיקרופון צף ליד שדה כתיבה באפליקציות אחרות", Prefs.floatMic(this), new Toggle() {
+                @Override public void set(boolean v) {
+                    Prefs.setFloatMic(SettingsActivity.this, v);
+                    Keys.applyFloat();
+                    if (v && !Keys.running()) shortcutHelp();
+                }
+            });
+        }
         if (Build.VERSION.SDK_INT >= 23) {
             row("עוזר ברירת מחדל (לחיצה ארוכה על הבית)", isDefaultAssistant(this)
                     ? "מוגדר: לחיצה ארוכה על הבית פותחת הקשבה"
@@ -173,7 +204,47 @@ public class SettingsActivity extends Activity {
             });
         }
 
-        list.addView(ui.section("תשובות וקול"));
+        if (WakeWord.supported()) {
+            toggleRow("מילת הפעלה: להקשיב ברקע ל\"" + Prefs.wakePhrase(this) + "\" (צורך סוללה)", Prefs.wakeWord(this), new Toggle() {
+                @Override public void set(boolean v) {
+                    Prefs.setWakeWord(SettingsActivity.this, v);
+                    if (v && Build.VERSION.SDK_INT >= 33) ask("android.permission.POST_NOTIFICATIONS");
+                    WakeWord.apply(SettingsActivity.this);
+                    render();
+                }
+            });
+            if (Prefs.wakeWord(this)) {
+                row("מילת ההפעלה", Prefs.wakePhrase(this), new Runnable() {
+                    @Override public void run() {
+                        ui.input("מילת ההפעלה (מילה או שתיים, למשל: עוזר)", Prefs.wakePhrase(SettingsActivity.this), new Ui.OnText() {
+                            @Override public void onText(String s) {
+                                if (s != null && s.trim().length() >= 2) Prefs.setWakePhrase(SettingsActivity.this, s);
+                                // טעינה מחדש של השירות עם המילה החדשה
+                                stopService(new Intent(SettingsActivity.this, WakeWord.class));
+                                WakeWord.apply(SettingsActivity.this);
+                                render();
+                            }
+                        });
+                    }
+                });
+                if (Build.VERSION.SDK_INT >= 29 && !isDefaultAssistant(this)
+                        && !android.provider.Settings.canDrawOverlays(this)) {
+                    row("כדי שהעוזר ייפתח מעצמו", "צריך לבחור אותו כעוזר ברירת מחדל, או לאשר \"הצגה מעל אפליקציות אחרות\". "
+                            + "בלי זה תופיע התראה ללחיצה. לחיצה לאישור ההצגה", new Runnable() {
+                        @Override public void run() {
+                            try {
+                                startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                        android.net.Uri.parse("package:" + getPackageName())));
+                            } catch (Throwable t) {
+                                ui.message("הצגה מעל אפליקציות", "לא הצלחתי לפתוח את ההגדרה: " + Files.why(t));
+                            }
+                        }
+                    });
+                }
+            }
+        }
+
+        addSection("תשובות וקול");
         choiceRow("תשובות", Prefs.OUT_NAMES, Prefs.output(this), new Ui.OnChoose() {
             @Override public void onChoose(int i) { Prefs.setOutput(SettingsActivity.this, i); render(); }
         });
@@ -190,7 +261,7 @@ public class SettingsActivity extends Activity {
             @Override public void run() { openTtsSettings(); }
         });
 
-        list.addView(ui.section("הכתבה"));
+        addSection("הכתבה");
         toggleRow("טעינה מהירה של מודל ההכתבה (תופס עוד כ-70MB)", Prefs.fastLoad(this), new Toggle() {
             @Override public void set(boolean v) {
                 Prefs.setFastLoad(SettingsActivity.this, v);
@@ -232,7 +303,7 @@ public class SettingsActivity extends Activity {
             @Override public void onChoose(int i) { Prefs.setAsrFlags(SettingsActivity.this, i); render(); }
         });
 
-        list.addView(ui.section("שיחה"));
+        addSection("שיחה");
         choiceRow("בכל פתיחה", Prefs.OPEN_NAMES, Prefs.openMode(this), new Ui.OnChoose() {
             @Override public void onChoose(int i) { Prefs.setOpenMode(SettingsActivity.this, i); render(); }
         });
@@ -244,7 +315,7 @@ public class SettingsActivity extends Activity {
             @Override public void set(boolean v) { Prefs.setAutoCall(SettingsActivity.this, v); }
         });
 
-        list.addView(ui.section("פקודות שלי"));
+        addSection("פקודות שלי");
         commandsRow();
         row("חיבור למאקרו דרואיד", MacroDroid.installed(this)
                 ? "איך מגדירים מאקרו שהעוזר מפעיל (ושעונה לו)"
@@ -252,7 +323,7 @@ public class SettingsActivity extends Activity {
             @Override public void run() { macroHelp(null, null); }
         });
 
-        list.addView(ui.section("זמני היום"));
+        addSection("זמני היום");
         choiceRow("עיר", Zmanim.cityNames(), Prefs.city(this), new Ui.OnChoose() {
             @Override public void onChoose(int i) { Prefs.setCity(SettingsActivity.this, i); Shabbat.apply(SettingsActivity.this); render(); }
         });
@@ -266,7 +337,7 @@ public class SettingsActivity extends Activity {
             @Override public void onChoose(int i) { Prefs.setDay30Rule(SettingsActivity.this, i); Reminders.recomputeYearly(SettingsActivity.this); render(); }
         });
 
-        list.addView(ui.section("מציאת הטלפון"));
+        addSection("מציאת הטלפון");
         toggleRow("צלצול חזק כשאותו מספר מתקשר 3 פעמים תוך 5 דקות (גם במצב שקט)", Prefs.findCalls(this), new Toggle() {
             @Override public void set(boolean v) {
                 Prefs.setFindCalls(SettingsActivity.this, v);
@@ -298,7 +369,7 @@ public class SettingsActivity extends Activity {
             });
         }
 
-        list.addView(ui.section("מצב לילה"));
+        addSection("מצב לילה");
         toggleRow("השתקה אוטומטית בלילה", Prefs.night(this), new Toggle() {
             @Override public void set(boolean v) {
                 Prefs.setNight(SettingsActivity.this, v);
@@ -319,7 +390,7 @@ public class SettingsActivity extends Activity {
             timeRow("עד", false);
         }
 
-        list.addView(ui.section("מצב שבת"));
+        addSection("מצב שבת");
         toggleRow("מצב שבת: השתקה בכניסת שבת וחג, והחזרת הצלצול בצאתם", Prefs.shabbat(this), new Toggle() {
             @Override public void set(boolean v) {
                 Prefs.setShabbat(SettingsActivity.this, v);
@@ -370,7 +441,7 @@ public class SettingsActivity extends Activity {
             });
         }
 
-        list.addView(ui.section("אנציקלופדיה"));
+        addSection("אנציקלופדיה");
         final Wiki wiki = Core.get(this).assistant.wiki();
         final LinearLayout zimRow = row("קבצי ZIM", "מחפש קבצים...", new Runnable() {
             @Override public void run() {
@@ -389,13 +460,24 @@ public class SettingsActivity extends Activity {
         zimValue = (TextView) zimRow.getChildAt(1);
         scanZims(wiki, false);
 
-        list.addView(ui.section("אפליקציות נלוות"));
+        addSection("ספרי אוצריא וזית");
+        LinearLayout dbRow = row("מאגר הספרים (seforim.db)", "מחפש...", new Runnable() {
+            @Override public void run() { chooseSeforimDb(); }
+        });
+        seforimDbValue = (TextView) dbRow.getChildAt(1);
+        seforimIndexRow = row("הורדת ספרים ואינדקס לחיפוש", "...", new Runnable() {
+            @Override public void run() { chooseIndex(); }
+        });
+        seforimIndexValue = (TextView) seforimIndexRow.getChildAt(1);
+        seforimStatus();
+
+        addSection("אפליקציות נלוות");
         for (int k = 0; k < Link.PKGS.length; k++) companionRow(k);
 
-        list.addView(ui.section("אפליקציות שעונות לעוזר"));
+        addSection("אפליקציות שעונות לעוזר");
         apps.rows();
 
-        list.addView(ui.section("גיבוי ושחזור"));
+        addSection("גיבוי ושחזור");
         File bf = Backup.file(this);
         row("גיבוי ההגדרות לקובץ", bf.isFile()
                 ? "גיבוי אחרון: " + Backup.dateText(bf.lastModified()) + " · " + bf.getAbsolutePath()
@@ -409,7 +491,7 @@ public class SettingsActivity extends Activity {
             @Override public void run() { shareBackup(); }
         });
 
-        list.addView(ui.section("עזרה"));
+        addSection("עזרה");
         row("מקשים", "✱ דיבור · # הגדרות · חיוג = אישור · כל מקש עוצר הקראה", new Runnable() {
             @Override public void run() { ui.message("מקשים", keysHelp()); }
         });
@@ -443,6 +525,110 @@ public class SettingsActivity extends Activity {
     }
 
     private ScrollView scroller;
+
+    private static final String SECTION_TAG = "section";
+
+    private void addSection(String name) {
+        TextView t = ui.section(name);
+        t.setTag(SECTION_TAG);
+        list.addView(t);
+    }
+
+    /** הטקסט הראשון בשורה (הכותרת שלה), או null. */
+    private static String firstText(View v) {
+        if (v instanceof TextView) {
+            CharSequence c = ((TextView) v).getText();
+            return c == null || c.length() == 0 ? null : c.toString().replace('\n', ' ').trim();
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                String s = firstText(g.getChildAt(i));
+                if (s != null) return s;
+            }
+        }
+        return null;
+    }
+
+    /** כל הטקסט בשורה (כותרת וערך) - לחיפוש. */
+    private static void allText(View v, StringBuilder out) {
+        if (v instanceof TextView) {
+            CharSequence c = ((TextView) v).getText();
+            if (c != null) out.append(' ').append(c);
+        } else if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) allText(g.getChildAt(i), out);
+        }
+    }
+
+    /** חיפוש בכל ההגדרות: רשימה עם שדה סינון; בחירה גוללת לשורה וממקדת אותה. */
+    private void openSearch() {
+        final List<View> rows = new ArrayList<>();
+        List<String> labels = new ArrayList<>();
+        String section = "";
+        for (int i = 0; i < list.getChildCount(); i++) {
+            View v = list.getChildAt(i);
+            if (SECTION_TAG.equals(v.getTag())) {
+                section = firstText(v);
+                continue;
+            }
+            if (v.getVisibility() != View.VISIBLE || !v.isFocusable() && !(v instanceof ViewGroup)) continue;
+            String title = firstText(v);
+            if (title == null || title.length() < 2) continue;
+            StringBuilder all = new StringBuilder();
+            allText(v, all);
+            String extra = all.toString().replace('\n', ' ').replaceAll("\\s+", " ").trim();
+            if (extra.startsWith(title)) extra = extra.substring(title.length()).trim();
+            if (extra.length() > 60) extra = extra.substring(0, 60) + "…";
+            labels.add(title + "  ·  " + section + (extra.length() > 0 ? "\n" + extra : ""));
+            rows.add(v);
+        }
+        ui.pick("חיפוש בהגדרות", labels.toArray(new String[0]), new Ui.OnChoose() {
+            @Override public void onChoose(int index) { jumpTo(rows.get(index)); }
+        });
+    }
+
+    /** רשימת הקטגוריות; בחירה קופצת לראש הקטגוריה. */
+    private void openCategories() {
+        final List<View> heads = new ArrayList<>();
+        List<String> names = new ArrayList<>();
+        for (int i = 0; i < list.getChildCount(); i++) {
+            View v = list.getChildAt(i);
+            if (!SECTION_TAG.equals(v.getTag())) continue;
+            names.add(firstText(v));
+            // הקפיצה ממקדת את השורה הראשונה אחרי הכותרת (כותרת לא מקבלת פוקוס)
+            heads.add(i + 1 < list.getChildCount() ? list.getChildAt(i + 1) : v);
+        }
+        ui.choose("קטגוריות", names.toArray(new String[0]), -1, new Ui.OnChoose() {
+            @Override public void onChoose(int index) { jumpTo(heads.get(index)); }
+        });
+    }
+
+    private void jumpTo(final View target) {
+        if (scroller == null || target == null) return;
+        scroller.post(new Runnable() {
+            @Override public void run() {
+                int y = target.getTop() - ui.dp(40); // גם כותרת הקטגוריה נראית
+                scroller.scrollTo(0, Math.max(0, y));
+                if (!target.requestFocus()) {
+                    View f = target instanceof ViewGroup ? ((ViewGroup) target).getFocusables(View.FOCUS_DOWN).isEmpty() ? null
+                            : ((ViewGroup) target).getFocusables(View.FOCUS_DOWN).get(0) : null;
+                    if (f != null) f.requestFocus();
+                }
+            }
+        });
+    }
+
+    /** מקש "חיפוש" (במכשירים שיש להם) או ✱ במסך ההגדרות: חיפוש בהגדרות. */
+    @Override
+    public boolean onKeyUp(int keyCode, android.view.KeyEvent event) {
+        if (keyCode == android.view.KeyEvent.KEYCODE_SEARCH
+                || keyCode == android.view.KeyEvent.KEYCODE_STAR && !(getCurrentFocus() instanceof android.widget.EditText)) {
+            openSearch();
+            return true;
+        }
+        return super.onKeyUp(keyCode, event);
+    }
 
     private TextView zimValue;
 
@@ -524,6 +710,170 @@ public class SettingsActivity extends Activity {
         View f = getCurrentFocus();
         for (int i = 0; i < list.getChildCount(); i++) if (list.getChildAt(i) == f) return i;
         return -1;
+    }
+
+    // ---------- ספרי אוצריא וזית ----------
+
+    private TextView seforimDbValue, seforimIndexValue;
+    private LinearLayout seforimIndexRow;
+
+    /** פתיחת ההגדרות בהורדת אינדקס החיפוש (מתשובה של העוזר). */
+    static Intent seforimIntent(android.content.Context c) {
+        Intent i = new Intent(c, SettingsActivity.class);
+        i.putExtra(EXTRA_OPEN, OPEN_SEFORIM);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        return i;
+    }
+
+    private void seforimStatus() {
+        final TextView dbv = seforimDbValue, ixv = seforimIndexValue;
+        if (dbv == null) return;
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final java.io.File f = Seforim.locate(SettingsActivity.this);
+                final List<java.io.File> ix = Seforim.indexes(SettingsActivity.this);
+                final List<java.io.File> pk = Seforim.packFiles(SettingsActivity.this);
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        dbv.setText(f != null ? f.getAbsolutePath() + " (" + mb(f.length()) + ")"
+                                : Files.needAllFiles() ? "אין לעוזר גישה לקבצים. לחיצה = מתן \"גישה לכל הקבצים\""
+                                : "לא נמצא בזיכרון או בכרטיס" + (pk.isEmpty() ? "" : " (יש " + pk.size() + " חבילות ספרים)")
+                                + ". לחיצה = חיפוש מחדש או הקלדת מיקום");
+                        StringBuilder b = new StringBuilder();
+                        for (java.io.File x : pk) b.append(b.length() > 0 ? ", " : "").append(x.getName());
+                        for (java.io.File x : ix) b.append(b.length() > 0 ? ", " : "").append(x.getName());
+                        ixv.setText(b.length() == 0 ? (f != null ? "אין אינדקס. לחיצה = הורדה (צריך אינטרנט), או העתקה מהמחשב לתיקיית המאגר"
+                                : "אין. לחיצה = הורדת חבילות ספרים (למשל תנ\"ך), בלי צורך במאגר המלא")
+                                : b + "  (לחיצה = הורדה נוספת)");
+                    }
+                });
+            }
+        }, "seforim-scan").start();
+    }
+
+    private static String mb(long bytes) {
+        return bytes >= 1024L * 1024 * 1024 ? String.format(java.util.Locale.ROOT, "%.1f GB", bytes / 1073741824.0)
+                : (bytes / (1024 * 1024)) + " MB";
+    }
+
+    private void chooseSeforimDb() {
+        if (Files.needAllFiles()) {
+            try {
+                startActivity(Files.allFilesIntent(this));
+                return;
+            } catch (Throwable ignored) {
+            }
+        }
+        seforimDbValue.setText("מחפש...");
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final List<java.io.File> all = Seforim.findAll(SettingsActivity.this);
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (isFinishing()) return;
+                        final String[] items = new String[all.size() + 1];
+                        for (int i = 0; i < all.size(); i++) items[i] = all.get(i).getAbsolutePath() + " (" + mb(all.get(i).length()) + ")";
+                        items[all.size()] = "הקלדת מיקום";
+                        ui.choose("מאגר הספרים", items, -1, new Ui.OnChoose() {
+                            @Override public void onChoose(int i) {
+                                if (i < all.size()) {
+                                    setSeforimDb(all.get(i).getAbsolutePath());
+                                    return;
+                                }
+                                ui.input("המיקום המלא של seforim.db", Prefs.seforimDb(SettingsActivity.this), new Ui.OnText() {
+                                    @Override public void onText(String s) {
+                                        if (s != null && new java.io.File(s.trim()).isFile()) setSeforimDb(s.trim());
+                                        else ui.message("מאגר הספרים", "לא מצאתי קובץ במיקום הזה.");
+                                    }
+                                });
+                            }
+                        });
+                    }
+                });
+            }
+        }, "seforim-find").start();
+    }
+
+    private void setSeforimDb(String path) {
+        Prefs.setSeforimDb(this, path);
+        new Thread(new Runnable() {
+            @Override public void run() { Seforim.close(); }
+        }).start();
+        seforimStatus();
+    }
+
+    /** רשימת קובצי האינדקס מ-GitHub, בחירה והורדה (ברקע). */
+    private void chooseIndex() {
+        seforimIndexValue.setText("בודק מה אפשר להוריד...");
+        new Thread(new Runnable() {
+            @Override public void run() {
+                List<Seforim.Pack> packs = null;
+                String err = null;
+                try {
+                    packs = Seforim.packs();
+                } catch (Throwable t) {
+                    err = Files.why(t);
+                }
+                final long edition = Seforim.editionOf(SettingsActivity.this);
+                final boolean full = Seforim.haveFull(SettingsActivity.this);
+                // עם המאגר המלא מספיק אינדקס; בלעדיו - חבילות ספרים (טקסט + אינדקס)
+                if (packs != null) {
+                    List<Seforim.Pack> keep = new ArrayList<>();
+                    for (Seforim.Pack p : packs) if (p.books != full) keep.add(p);
+                    packs = keep;
+                }
+                final List<Seforim.Pack> fp = packs;
+                final String fe = err;
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (isFinishing()) return;
+                        seforimStatus();
+                        if (fp == null || fp.isEmpty()) {
+                            ui.message("הורדת ספרים", (fe != null ? "לא הצלחתי לקבל את רשימת הקבצים: " + fe : "אין עדיין קבצים להורדה.")
+                                    + "\n\nאפשר גם לבנות אינדקס במחשב (tools/seforim-index במאגר הקוד של העוזר) ולהעתיק אותו לתיקייה של seforim.db.");
+                            return;
+                        }
+                        final String[] items = new String[fp.size()];
+                        for (int i = 0; i < fp.size(); i++) {
+                            Seforim.Pack p = fp.get(i);
+                            boolean ok = edition < 0 || p.maxLineId < 0 || p.maxLineId == edition;
+                            items[i] = p.title + " (" + (p.dbSize > p.size ? "הורדה " + mb(p.size) + ", בטלפון " + mb(p.dbSize) : mb(p.size)) + ")" + (ok ? "" : " · למהדורה אחרת של המאגר");
+                        }
+                        ui.choose(full ? "איזה אינדקס להוריד?" : "אילו ספרים להוריד?", items, -1, new Ui.OnChoose() {
+                            @Override public void onChoose(int i) { downloadIndex(fp.get(i)); }
+                        });
+                    }
+                });
+            }
+        }, "seforim-packs").start();
+    }
+
+    private void downloadIndex(final Seforim.Pack p) {
+        seforimIndexValue.setText("מוריד את " + p.title + "... (אפשר לצאת מההגדרות, ההורדה ממשיכה)");
+        final android.content.Context app = getApplicationContext();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String msg;
+                try {
+                    java.io.File f = Seforim.download(app, p);
+                    msg = (p.books ? "הספרים ירדו: " : "האינדקס ירד: ") + f.getAbsolutePath();
+                    new Thread(new Runnable() {
+                        @Override public void run() { Seforim.close(); }
+                    }).start();
+                } catch (Throwable t) {
+                    msg = "ההורדה נכשלה: " + Files.why(t);
+                }
+                Files.log("אינדקס ספרים: " + msg);
+                final String m = msg;
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (isFinishing()) return;
+                        seforimStatus();
+                        ui.message("הורדת ספרים", m);
+                    }
+                });
+            }
+        }, "seforim-download").start();
     }
 
     // ---------- אפליקציות נלוות ----------
@@ -1619,7 +1969,8 @@ public class SettingsActivity extends Activity {
 
     private String keysHelp() {
         return "✱ או לחצן האוזנייה - התחלת דיבור, ולחיצה נוספת - עצירה.\n"
-                + "# או תפריט - הגדרות.\n"
+                + "# או תפריט - הגדרות. במסך ההגדרות: ✱ - חיפוש בהגדרות, # - חזרה.\n"
+                + "# כשהשדה ריק אחרי \"לא הבנתי\" - עריכת הבקשה בהקלדה.\n"
                 + "אישור (OK) - שליחת מה שהוקלד, או לחיצה על הכפתור המסומן.\n"
                 + "חיוג (המקש הירוק) - אישור חיוג שהעוזר הציע.\n"
                 + "חזור - עצירת הקשבה, או יציאה.\n"

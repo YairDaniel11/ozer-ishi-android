@@ -317,9 +317,12 @@ abstract class AssistantTools extends AssistantPhone {
                 + "• שיחות והודעות: \"מי התקשר\", \"שיחות שלא נענו\", \"תחזור אליו\", \"יש לי הודעות חדשות\", \"מה כתב לי משה\", \"תענה לו ש...\"\n"
                 + "• יומן ואנשי קשר: \"תוסיף ליומן חתונה ביום שלישי בשמונה\", \"שמור את המספר 0501234567 בשם יוסי\"\n"
                 + "• מצלמה והקלטה: \"צלם תמונה\", \"צלם סלפי\", \"צלם בעוד 5 שניות\", \"תקליט\", \"השמע את ההקלטה האחרונה\"\n"
-                + "• עוד: \"איפה אני\", \"תהילים יומי\", \"כמה בגימטריה שלום\", \"מה פירוש המילה...\", \"הפעל סטופר\", \"מה העתקתי\", \"חזור על זה\", \"הפעל מצב לילה\"\n"
+                + "• מפות וניווט (OsmAnd, Organic Maps, ויז): \"נווט לרחוב הרצל 5 בני ברק\", \"תראה במפה את הכותל\", \"נווט לחיפה בויז\"\n"
+                + "• קבצים בטלפון ובכרטיס: \"חפש קובץ חוזה שכירות\", \"פתח את המסמך תהילים\", \"חפש קבצי pdf\"\n"
+                + "• ספרי אוצריא/זית (מהטלפון או מהכרטיס): \"קרא ברכות דף ב עמוד א\", \"פתח באוצריא תהלים כג\", \"חפש בספרים שמע ישראל\"\n"
+                + "• עוד: \"איפה אני\", \"תהילים יומי\", \"כמה בגימטריה שלום\", \"מה פירוש המילה...\", \"הפעל סטופר\", \"מה העתקתי\", \"העתק את התשובה\", \"היסטוריה\", \"חפש בהיסטוריה...\", \"חזור על זה\", \"הפעל מצב לילה\"\n"
                 + "• סיכום יומי: \"בוקר טוב\" - תאריך, פרשה, חגים קרובים, זמנים, יומן וסוללה\n"
-                + "• דף יומי: \"מה הדף היומי\", \"מה הדף היומי מחר\"\n"
+                + "• דף יומי: \"מה הדף היומי\", \"מה הדף היומי מחר\"; דרשו: \"מה העמוד היומי\", \"מה הדף היומי בהלכה\"\n"
                 + "• תאריכים: \"מתי כ\"ג אדר השנה\", \"מתי י' שבט הבא\", \"מה התאריך העברי של 5 במרץ\", \"כמה ימים עד 12.3.2027\"\n"
                 + "• תזכורות לפי זמני היום: \"תזכיר לי עשר דקות לפני השקיעה להתפלל מנחה\", \"...בצאת הכוכבים\", \"...לפני הדלקת נרות\"\n"
                 + "• תזכורות חוזרות: \"תזכיר לי כל יום בשמונה לקחת כדור\", \"כל ערב שבת לפני הדלקת נרות להפריש חלה\"; \"מחק תזכורת 2\"\n"
@@ -347,6 +350,12 @@ abstract class AssistantTools extends AssistantPhone {
         Matcher m;
         if (t.matches("^(בוקר טוב|בוקר אור|סיכום יומי|סיכום היום|סיכום בוקר|תדריך יומי|תדריך בוקר|מה מחכה לי היום)( לך| עוזר| עוזר אישי)?$")) {
             return daily(t.startsWith("בוקר"));
+        }
+        // לוחות דרשו - לפני "הדף היומי" ("הדף היומי בהלכה" מכיל את המילים)
+        boolean halacha = t.matches(".*(הדף היומי בהלכה|דף היומי בהלכה|דף יומי בהלכה|הלכה יומית|ההלכה היומית|הלכה היומית|משנה ברורה היומי|המשנה ברורה היומית|משנה ברורה יומי).*");
+        boolean amud = t.matches(".*(העמוד היומי|עמוד היומי|עמוד יומי).*");
+        if (halacha || amud || t.matches(".*(?<![א-ת])(ב|של |ה)?דרשו(?![א-ת]).*")) {
+            return dirshu(t.contains("מחר") ? 1 : t.contains("אתמול") ? -1 : 0, amud || !halacha, halacha || !amud);
         }
         if (t.matches(".*(הדף היומי|דף יומי|דף היומי|הדף של היום|איזה דף היום|איזה דף לומדים).*")) {
             return dafYomi(t.contains("מחר") ? 1 : t.contains("אתמול") ? -1 : 0);
@@ -536,6 +545,86 @@ abstract class AssistantTools extends AssistantPhone {
 
     // ----- דף יומי -----
 
+    // ---------- ספרי אוצריא / זית (seforim.db) ----------
+
+    private static final Pattern BOOKS_WHERE = Pattern.compile(
+            "\\s*(באוצריא|בזית|במאגר הספרים|בספרים|בספריה|בספרייה|בספרי הקודש)(?![א-ת])\\s*");
+    private static final Pattern READ = Pattern.compile(
+            "^(פתח|תפתח|תפתחי|הצג|תציג|תראה|הראה|קרא|תקרא|תקראי|הקרא|תקריא|תקריאי)( לי)?( את)?\\s+(.+)$");
+    private static final Pattern SEARCH = Pattern.compile(
+            "^(חפש|תחפש|תחפשי|חיפוש|מצא|תמצא)( לי)?\\s+(ב|ב-)?(ספרים|אוצריא|זית|ספריה|ספרייה|ספרי הקודש|ספרי קודש|מאגר הספרים)(?![א-ת])( את| על)?\\s*(.*)$");
+    private static final Pattern WHERE_WRITTEN = Pattern.compile(
+            "^(איפה|היכן|מאיפה|מה המקור|מה המקור של|מה המקור ל|מקור ל|המקור של)( כתוב| נאמר| מופיע| מובא)?( ש)?\\s+(.+)$");
+
+    /** "קרא ברכות ב א", "פתח באוצריא תהלים כג", "חפש בספרים שמע ישראל", "איפה כתוב ..." */
+    Reply seforim(String t, String raw) {
+        Matcher m = SEARCH.matcher(t);
+        if (m.find()) return seforimSearch(m.group(6));
+        if ((m = WHERE_WRITTEN.matcher(t)).find() && (m.group(2) != null || m.group(1).contains("מקור"))) {
+            // רק כשיש מאגר - אחרת "איפה כתוב..." נשאר לשאר העוזר
+            if (!Seforim.available(ctx)) return null;
+            return seforimSearch(m.group(4));
+        }
+        if (!(m = READ.matcher(t)).find()) return null;
+        String rest = m.group(4);
+        boolean marked = BOOKS_WHERE.matcher(" " + rest + " ").find()
+                || rest.matches("^(ה)?(ספר|מסכת|גמרא)(?![א-ת]).*");
+        // בלי מילה מפורשת - רק אם כבר יש מאגר, ורק בשם ספר מדויק
+        if (!marked && !Seforim.available(ctx)) return null;
+        if (rest.matches("^(ה)?(פתק|פתקים|הודעה|הודעות|מייל|קובץ|קבצים|מסמך|אפליקציה|אפליקציית|הגדרות|יומן|תזכורות|רשימת)(?![א-ת]).*")) return null;
+        rest = BOOKS_WHERE.matcher(" " + rest + " ").replaceAll(" ").trim();
+        boolean aloud = m.group(1).matches("קרא|תקרא|תקראי|הקרא|תקריא|תקריאי");
+        String[] err = new String[1];
+        Seforim.Passage p = Seforim.read(ctx, rest, marked, err);
+        if (p == null) {
+            if (err[0] != null) {
+                if (!marked && !err[0].startsWith("לא מצאתי \"")) return null;
+                Reply r = fail(err[0]);
+                if (err[0].contains("להוריד")) r.act(Action.Kind.INTENT, "הורדת ספרים", uri(SettingsActivity.seforimIntent(ctx)));
+                return r;
+            }
+            return marked ? fail("לא מצאתי ספר בשם \"" + rest + "\" במאגר הספרים.") : null;
+        }
+        String head = p.book + (p.where.length() > 0 ? " · " + p.where : "");
+        Reply r = new Reply(p.text.length() > 0 ? p.text : "(אין טקסט בקטע הזה)");
+        r.title = head;
+        r.speech = aloud && p.text.length() > 0 ? head + ". " + cut(p.text, 3000) : head;
+        String verb = aloud ? "קרא" : "פתח";
+        if (p.next >= 0) r.act(Action.Kind.ASK, "המשך", verb + " בספרים " + p.book + " שורה " + (p.next + 1));
+        return r;
+    }
+
+    private static String cut(String s, int max) {
+        if (s.length() <= max) return s;
+        int sp = s.lastIndexOf(' ', max);
+        return s.substring(0, sp > max / 2 ? sp : max) + "...";
+    }
+
+    private Reply seforimSearch(String q) {
+        q = q == null ? "" : q.trim();
+        if (q.length() == 0) return new Reply("מה לחפש בספרים? אמור למשל: \"חפש בספרים שמע ישראל\".");
+        String[] err = new String[1];
+        List<Seforim.Hit> hits = Seforim.search(ctx, q, 25, err);
+        if (hits.isEmpty()) {
+            if (err[0] != null) {
+                Reply r = fail(err[0]);
+                if (err[0].contains("אינדקס") || err[0].contains("להוריד")) {
+                    r.act(Action.Kind.INTENT, err[0].contains("חבילה") ? "הורדת ספרים" : "הורדת אינדקס", uri(SettingsActivity.seforimIntent(ctx)));
+                }
+                return r;
+            }
+            return new Reply("לא מצאתי \"" + q + "\" בספרים.");
+        }
+        Reply r = new Reply("מצאתי " + hits.size() + (hits.size() >= 25 ? " מקומות ויותר" : hits.size() == 1 ? " מקום" : " מקומות")
+                + " עם \"" + q + "\". בחר כדי לפתוח:");
+        r.title = "חיפוש בספרים";
+        r.speech = "מצאתי ב" + hits.get(0).book + (hits.size() > 1 ? " ועוד " + (hits.size() - 1) + " מקומות" : "") + ".";
+        for (Seforim.Hit h : hits) {
+            r.choices.add(new Action(Action.Kind.ASK, h.book + " · " + h.snippet, "פתח בספרים " + h.ref));
+        }
+        return r;
+    }
+
     Reply dafYomi(int offset) {
         Calendar c = Calendar.getInstance();
         c.add(Calendar.DAY_OF_MONTH, offset);
@@ -547,6 +636,59 @@ abstract class AssistantTools extends AssistantPhone {
         r.speech = "הדף היומי " + when + ": מסכת " + DafYomi.NAMES[d[0]] + ", דף " + d[1];
         if (offset != 1) r.act(Action.Kind.ASK, "הדף של מחר", "מה הדף היומי מחר");
         r.act(Action.Kind.COPY, "העתק", DafYomi.text(d));
+        return r;
+    }
+
+    /** העמוד היומי והדף היומי בהלכה של דרשו (ראו StudyCalendar). */
+    Reply dirshu(int offset, boolean wantAmud, boolean wantHalacha) {
+        Calendar c = Calendar.getInstance();
+        c.add(Calendar.DAY_OF_MONTH, offset);
+        String day = StudyCalendar.key(c);
+        java.util.TreeMap<String, String[]> cal = StudyCalendar.load(ctx, day);
+        String[] e = cal.get(day);
+        String when = offset == 0 ? "היום" : offset == 1 ? "מחר" : "אתמול";
+        StringBuilder text = new StringBuilder(), speech = new StringBuilder(), copy = new StringBuilder();
+        boolean missing = false;
+        if (wantAmud) {
+            String a = e != null && e[0].length() > 0 ? e[0] : null;
+            if (a == null) {
+                int[] x = StudyCalendar.amud(HebDate.rdOf(c));
+                if (x != null) a = StudyCalendar.amudText(x);
+            }
+            if (a != null) {
+                text.append("העמוד היומי: ").append(StudyCalendar.spoken(a));
+                speech.append("העמוד היומי ").append(when).append(": ").append(StudyCalendar.spoken(a)).append(". ");
+                copy.append("עמוד יומי: ").append(a);
+            } else {
+                text.append("העמוד היומי: אין לי לוח לתאריך הזה.");
+                missing = true;
+            }
+        }
+        if (wantHalacha) {
+            if (text.length() > 0) text.append("\n");
+            if (e == null) {
+                text.append("הדף היומי בהלכה: אין לי לוח לתאריך הזה.");
+                missing = true;
+            } else if (e[1].length() == 0) {
+                text.append("הדף היומי בהלכה: אין שיעור חדש ").append(when).append(" לפי הלוח.");
+                speech.append("בדף היומי בהלכה אין שיעור חדש ").append(when).append(". ");
+            } else {
+                text.append("הדף היומי בהלכה (משנה ברורה): ").append(e[1]);
+                speech.append("הדף היומי בהלכה: משנה ברורה ").append(e[1].replace("/", " ו").replace(" - ", " עד ")).append(". ");
+                if (copy.length() > 0) copy.append("\n");
+                copy.append("דף יומי בהלכה: משנה ברורה ").append(e[1]);
+            }
+        }
+        if (missing) {
+            text.append("\n\nאת לוח הלימוד של דרשו (הקובץ ").append(StudyCalendar.FILE)
+                    .append(") אפשר להעתיק לתיקיית Ozer בטלפון או להוריד לתיקיית ההורדות, והעוזר ימצא אותו.");
+        }
+        Reply r = new Reply(text.toString());
+        r.title = "דרשו " + when;
+        r.speech = speech.length() > 0 ? speech.toString().trim() : null;
+        if (offset != 1) r.act(Action.Kind.ASK, "של מחר", wantAmud && !wantHalacha ? "מה העמוד היומי מחר"
+                : wantHalacha && !wantAmud ? "מה הדף היומי בהלכה מחר" : "מה לומדים מחר בדרשו");
+        if (copy.length() > 0) r.act(Action.Kind.COPY, "העתק", copy.toString());
         return r;
     }
 

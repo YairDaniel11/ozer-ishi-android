@@ -16,6 +16,32 @@ import android.service.voice.VoiceInteractionSessionService;
  */
 public class AssistService extends VoiceInteractionService {
 
+    /** השירות פעיל (העוזר הוא עוזר ברירת המחדל במכשיר). */
+    private static volatile AssistService running;
+
+    @Override public void onReady() {
+        super.onReady();
+        running = this;
+    }
+
+    @Override public void onShutdown() {
+        running = null;
+        super.onShutdown();
+    }
+
+    /** פותח סשן של העוזר (מילת ההפעלה): מותר מהרקע רק לעוזר ברירת המחדל. false = לא פעיל. */
+    static boolean showSession() {
+        AssistService s = running;
+        if (s == null || Build.VERSION.SDK_INT < 23) return false;
+        try {
+            s.showSession(new Bundle(), 0);
+            return true;
+        } catch (Throwable t) {
+            Files.log("פתיחת סשן העוזר: " + t);
+            return false;
+        }
+    }
+
     /** יוצר סשן לכל הפעלה של העוזר. */
     public static class SessionService extends VoiceInteractionSessionService {
         @Override

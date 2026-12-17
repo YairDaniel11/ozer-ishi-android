@@ -184,6 +184,20 @@ final class Assistant extends AssistantLinks {
             r.speech = lastReply.speech;
             return r;
         }
+        // "העתק את התשובה" - גם זה לפני האישורים; פעולה אוטומטית, כך ש-lastReply נשאר התשובה שהועתקה
+        if (isCopyAnswer(t)) {
+            if (lastReply == null) return new Reply("עוד אין תשובה להעתיק.");
+            Reply r = new Reply("הועתק. אפשר להדביק בכל מקום.");
+            // "העתק" / "העתק את זה" כשבתשובה יש כפתור "העתק" (מספר, מיקום...) - מעתיקים את מה שבכפתור
+            String what = copyText(lastReply);
+            if (!t.contains("תשובה") && !t.contains("שאמרת") && !t.contains("הכל") && !t.contains("הכול")) {
+                for (Action a : lastReply.actions) {
+                    if (a.kind == Action.Kind.COPY && a.label != null && a.arg != null) { what = a.arg; break; }
+                }
+            }
+            r.act(Action.Kind.COPY, null, what);
+            return r;
+        }
         // הכתבה/רשימה שנשכחה פתוחה (10 דקות בלי דיבור): נשמרת ונסגרת, והבקשה מטופלת כרגיל
         String closed = null;
         if (listItems != null && System.currentTimeMillis() - listAt > 10 * 60 * 1000L) {
@@ -446,6 +460,12 @@ final class Assistant extends AssistantLinks {
         if (tr != null) return tr;
         Reply bus = transit(t);
         if (bus != null) return bus;
+        // ניווט וחיפוש כתובת באפליקציית מפות (OsmAnd / Organic Maps / ויז...)
+        Reply map = maps(t);
+        if (map != null) return map;
+        // חיפוש קבצים במכשיר: "חפש קובץ...", "פתח את המסמך..."
+        Reply file = findFile(t, raw);
+        if (file != null) return file;
         // האפליקציות הנלוות (שעון, פנקס, לוח, מקליט) - לפני הקניות והכלים, כדי ש"הוסף לפתק האחרון..." לא ייתפס כקניות
         Reply comp = companion(t, raw);
         if (comp != null) return comp;
@@ -453,6 +473,9 @@ final class Assistant extends AssistantLinks {
         if (list != null) return list;
         Reply dev = phoneTools(t, raw);
         if (dev != null) return dev;
+        // ספרי אוצריא/זית: "קרא ברכות ב א", "חפש בספרים ..."
+        Reply sf = seforim(t, raw);
+        if (sf != null) return sf;
         // פתקים: חיפוש
         if ((m = Pattern.compile("^(מה רשמתי|חפש בפתקים|תחפש בפתקים|מצא בפתקים|יש פתק|יש לי פתק)\\s+(על|לגבי|בנושא|עם|של|ש)?\\s*(.+)$").matcher(t)).find()) {
             return searchNotes(m.group(3));

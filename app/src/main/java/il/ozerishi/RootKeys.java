@@ -21,13 +21,21 @@ public class RootKeys extends Service {
     private static final long LONG_MS = 600;
     /** "/dev/input/event2: EV_KEY  KEY_VOLUMEDOWN  DOWN" (getevent -l). */
     private static final Pattern KEY = Pattern.compile("EV_KEY\\s+(\\S+)\\s+(DOWN|UP|REPEAT|0+1|0+0|0+2)\\b");
+    /** "[   1234.567890] /dev/input/..." (getevent -t): זמן האירוע בשניות. */
+    private static final Pattern TIME = Pattern.compile("^\\[\\s*(\\d+)\\.(\\d{1,6})\\]");
 
     private final Handler h = new Handler(Looper.getMainLooper());
     private volatile Process proc;
     private volatile boolean stop;
 
+    /** זמן הלחיצה לפי getevent (מילישניות), ואם כבר הופעלה הלחיצה הארוכה הנוכחית. */
+    private long downAt = -1;
+    private volatile boolean fired;
+
     private final Runnable longPress = new Runnable() {
         @Override public void run() {
+            if (fired) return;
+            fired = true;
             if (Keys.running()) {
                 Files.log("קיצור מקש (root): לחיצה ארוכה - שירות הנגישות כבר מטפל במקש");
                 return;
@@ -61,25 +69,45 @@ public class RootKeys extends Service {
     }
 
     private void loop() {
-        final String want = Prefs.rootKey(this);
         int fails = 0;
+        String flags = "-tql";
         while (!stop && fails < 5) {
+            int lines = 0;
             long t0 = System.currentTimeMillis();
             try {
-                Process p = Runtime.getRuntime().exec(new String[]{"su", "-c", "getevent -ql"});
+                // -t: זמן לכל אירוע. בחלק מהמכשירים הפלט של getevent מגיע באיחור (נאגר) - ואז הלחיצה והשחרור
+                // מגיעים יחד, והטיימר לבד לא יזהה לחיצה ארוכה (נראה שזה מה שקרה ב-Qin: "נלמד" אבל לא עובד).
+                // לכן מחליטים גם לפי הזמנים שבשורות עצמן: אירוע חזרה (REPEAT) או שחרור אחרי LONG_MS.
+                Process p = Runtime.getRuntime().exec(new String[]{"su", "-c", "getevent " + flags});
                 proc = p;
+                String want = Prefs.rootKey(this);
                 Files.log("קיצור מקש (root): מאזין ל-" + want);
                 BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), "UTF-8"));
                 String line;
+                int logged = 0;
                 while (!stop && (line = r.readLine()) != null) {
+                    lines++;
                     Matcher m = KEY.matcher(line);
-                    if (!m.find() || !want.equals(m.group(1))) continue;
+                    if (!m.find()) continue;
+                    want = Prefs.rootKey(this); // מקש שנלמד מחדש - בלי להפעיל את השירות מחדש
+                    if (!want.equals(m.group(1))) continue;
                     String v = m.group(2);
+                    long at = eventMs(line);
+                    if (logged < 6) { // יומן קצר לאבחון (בלי להציף): מתי הגיעה כל שורה ביחס לזמן האירוע
+                        logged++;
+                        Files.log("קיצור מקש (root): " + v + (at >= 0 ? " t=" + at : ""));
+                    }
                     if (v.equals("DOWN") || v.matches("0+1")) {
+                        fired = false;
+                        downAt = at;
                         h.removeCallbacks(longPress);
                         h.postDelayed(longPress, LONG_MS);
+                    } else if (v.equals("REPEAT") || v.matches("0+2")) {
+                        if (!fired && heldLong(downAt, at)) fire();
                     } else if (v.equals("UP") || v.matches("0+0")) {
                         h.removeCallbacks(longPress);
+                        if (!fired && heldLong(downAt, at)) fire();
+                        downAt = -1;
                     }
                 }
                 p.destroy();
@@ -87,11 +115,34 @@ public class RootKeys extends Service {
                 Files.log("קיצור מקש (root): " + t);
             }
             proc = null;
+            // getevent ישן שלא מכיר -t יוצא מיד בלי פלט: חוזרים לדגלים הישנים (בלי זמנים - רק הטיימר)
+            if (lines == 0 && flags.equals("-tql")) {
+                flags = "-ql";
+                Files.log("קיצור מקש (root): getevent בלי -t");
+            }
             // getevent נסגר (או su סירב) - מנסים שוב, אבל לא בלולאה מהירה
             fails = System.currentTimeMillis() - t0 < 5000 ? fails + 1 : 0;
             if (!stop) try { Thread.sleep(2000); } catch (InterruptedException e) { break; }
         }
         if (fails >= 5) Files.log("קיצור מקש (root): getevent לא עובד - הפסקתי לנסות");
+    }
+
+    private void fire() {
+        h.removeCallbacks(longPress);
+        h.post(longPress);
+    }
+
+    /** האם המקש הוחזק לפחות LONG_MS לפי זמני האירועים (-1 = לא ידוע). */
+    static boolean heldLong(long down, long now) {
+        return down >= 0 && now >= 0 && now - down >= LONG_MS;
+    }
+
+    /** זמן האירוע במילישניות מתוך שורת getevent -t, או -1. */
+    static long eventMs(String line) {
+        Matcher t = TIME.matcher(line);
+        if (!t.find()) return -1;
+        String frac = (t.group(2) + "000000").substring(0, 6);
+        return Long.parseLong(t.group(1)) * 1000 + Long.parseLong(frac) / 1000;
     }
 
     @Override public void onDestroy() {

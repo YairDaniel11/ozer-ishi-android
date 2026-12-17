@@ -13,6 +13,26 @@ import java.util.regex.Pattern;
 /** כלי טלפון, מצלמה והקלטה, קניות, לוח עברי וזמני היום, מכשיר, מחשבון, מניינים. */
 abstract class AssistantPhone extends AssistantPeople {
 
+    static final Pattern HISTORY = Pattern.compile(
+            "^((חפש|תחפש|חיפוש) (ב|את ה|את |)?היסטוריה|(הראה|תראה|הצג|תציג)( לי)?( את)? (ה)?היסטוריה|(ה)?היסטוריה|היסטוריית (ה)?בקשות"
+            + "|(מה|מתי) (ביקשתי|שאלתי)( ממך)?( על)?|(ה)?בקשות (ה)?אחרונות|(ה)?בקשות (ה)?קודמות)( (.+))?$");
+
+    /** הבקשות האחרונות (או אלה שמתאימות לחיפוש), כל אחת כפתור שמבקש אותה שוב. */
+    Reply history(String q) {
+        java.util.Set<String> skip = new java.util.HashSet<>();
+        List<RequestLog.Item> items = RequestLog.load(ctx);
+        for (RequestLog.Item i : items) if (HISTORY.matcher(normalize(i.text)).matches()) skip.add(i.text);
+        List<String> found = RequestLog.search(items, q, 8, skip);
+        if (found.isEmpty()) {
+            return new Reply(q.length() == 0 ? "עוד אין בקשות בהיסטוריה." : "לא מצאתי בהיסטוריה בקשה עם \"" + q + "\".");
+        }
+        Reply r = new Reply(q.length() == 0 ? "אפשר לבחור בקשה כדי לבקש אותה שוב:" : "נמצאו " + found.size() + " בקשות. אפשר לבחור כדי לבקש שוב:");
+        r.title = q.length() == 0 ? "הבקשות האחרונות" : "בהיסטוריה: " + q;
+        for (String f : found) r.choices.add(new Action(Action.Kind.ASK, f, f));
+        r.speech = r.title + ". " + join(found, ". ");
+        return r;
+    }
+
     AssistantPhone(Context c) {
         super(c);
     }
@@ -128,9 +148,27 @@ abstract class AssistantPhone extends AssistantPeople {
         else if (t.matches(".*(מנחה).*")) prayer = "mincha";
         else if (t.matches(".*(ערבית|מעריב).*")) prayer = "arvit";
 
-        List<Minyanim.Row> rows = Minyanim.next(ctx, chosen == null ? -1 : chosen.slot, prayer, 3);
+        // מקום שנאמר בשאלה ("בבני ברק", "ליד רבי עקיבא 100") - חיפוש אופליין דרך "מניינים קרובים"
+        Minyanim.Place at = null;
+        List<Minyanim.Place> others = null;
+        if (chosen == null) {
+            String place = Minyanim.place(t);
+            if (place != null) {
+                List<Minyanim.Place> found = Minyanim.geocode(ctx, place);
+                if (found == null) {
+                    return fail("כדי לשאול על מניין לפי עיר או כתובת צריך לעדכן את \"מניינים קרובים\" לגרסה חדשה.");
+                }
+                if (found.isEmpty()) {
+                    return fail("לא מצאתי את המקום \"" + place + "\". אפשר לנסות שם עיר, או רחוב ומספר עם שם העיר.");
+                }
+                at = found.get(0);
+                others = found.subList(1, found.size());
+            }
+        }
+
+        List<Minyanim.Row> rows = Minyanim.next(ctx, chosen == null ? -1 : chosen.slot, at, prayer, 3);
         if (rows == null) return fail("לא הצלחתי לקבל נתונים מ\"מניינים קרובים\".");
-        String where = chosen != null ? chosen.label : "";
+        String where = chosen != null ? chosen.label : at != null ? at.label : "";
         if (rows.isEmpty()) {
             return fail("לא מצאתי מניינים" + (where.length() > 0 ? " ב" + where : "")
                     + ". כדאי לבדוק את האזור והרדיוס ב\"מניינים קרובים\".");
@@ -157,7 +195,11 @@ abstract class AssistantPhone extends AssistantPeople {
         open.setClassName(Minyanim.PKG, Minyanim.PKG + ".MainActivity");
         if (chosen != null) open.putExtra(Minyanim.EXTRA_PROFILE, chosen.slot);
         open.putExtra(Minyanim.EXTRA_SHEET, false); // המסך הראשי, לא כרטיס בית הכנסת
-        rep.act(Action.Kind.INTENT, "פתח במניינים קרובים", uri(open));
+        if (at == null) rep.act(Action.Kind.INTENT, "פתח במניינים קרובים", uri(open));
+        // מקומות נוספים באותו שם (למשל אותו רחוב בעיר אחרת)
+        if (others != null) {
+            for (Minyanim.Place o : others) rep.act(Action.Kind.ASK, o.label, "מה המניין הקרוב ב" + o.label);
+        }
         // מיקומים נוספים שאפשר לשאול עליהם
         for (Minyanim.Profile p : profiles) {
             if (chosen != null ? p.slot == chosen.slot : p.active) continue;
@@ -259,6 +301,8 @@ abstract class AssistantPhone extends AssistantPeople {
             if (!Capture.isPlaying()) return null;
             return new Reply("השיר הבא").act(Action.Kind.PLAY, null, PLAY_NEXT);
         }
+        Reply pl = playlist(t, raw);
+        if (pl != null) return pl;
         Reply mlist = musicList(t, raw);
         if (mlist != null) return mlist;
         Reply mus = music(t, raw);
@@ -369,6 +413,10 @@ abstract class AssistantPhone extends AssistantPeople {
             if (!stop) r.act(Action.Kind.ASK, "עצור", "עצור סטופר");
             return r;
         }
+
+        // ---- היסטוריית בקשות: "היסטוריה", "מה ביקשתי", "חפש בהיסטוריה אוטובוס" ----
+        Matcher hm = HISTORY.matcher(t);
+        if (hm.matches()) return history(hm.group(hm.groupCount()) == null ? "" : hm.group(hm.groupCount()).trim());
 
         // ---- לוח ההעתקה ----
         if (t.matches("^(מה העתקתי|מה יש בלוח( ה)?העתקה|מה בלוח ההעתקה|(הקרא|תקריא|הראה|תראה)( לי)? (את )?מה שהעתקתי|מה ההעתקה האחרונה|מה הטקסט שהעתקתי)$")) {
@@ -686,6 +734,20 @@ abstract class AssistantPhone extends AssistantPeople {
             }
         }
         if (list.size() > 300) list = list.subList(0, 300);
+        // נבחר נגן אחר בהגדרות (והוא לא מקבל חיפוש לפי אמן/אלבום): שולחים לו את השירים כרשימת השמעה
+        if (!inside) {
+            List<String> ps = new ArrayList<>();
+            for (Phone.Song s : list) ps.add(s.path);
+            String plName = by == Phone.BY_ALL ? "כל השירים" : name[0] != null ? name[0] : q;
+            android.content.Intent pi = Playlists.inPlayer(ctx, plName, ps);
+            if (pi != null) {
+                Reply r = new Reply(plName + " (" + list.size() + " שירים)");
+                r.title = "פותח בנגן";
+                r.speech = "";
+                r.act(Action.Kind.INTENT, null, uri(pi)).act(Action.Kind.ASK, "השמע בתוך העוזר", raw + " בתוך העוזר");
+                return r;
+            }
+        }
         StringBuilder paths = new StringBuilder();
         StringBuilder names = new StringBuilder();
         for (int i = 0; i < list.size(); i++) {
@@ -702,6 +764,110 @@ abstract class AssistantPhone extends AssistantPeople {
                 .act(Action.Kind.PLAY, "עצור", "")
                 .act(Action.Kind.PLAY, "השיר הבא", PLAY_NEXT);
         Files.log("משמיע רשימה: " + what + " (" + list.size() + ")");
+        return r;
+    }
+
+    static final Pattern PLAYLIST = Pattern.compile(
+            "^((תפעיל|הפעל|תפעילי|הפעילי|תנגן|נגן|תשמיע|השמע|תשמיעי|תפתח|פתח|תפתחי|פתחי|תשים|שים)( לי)?( את)? )?"
+            + "(ה)?(רשימת (ה)?השמעה|רשימות (ה)?השמעה|פלייליסטים|פלייליסט|פליליסט|פלילסט)( של| בשם)?\\s*(.*)$");
+
+    /** "חפש קובץ X", "פתח את המסמך X": חיפוש לפי שם בזיכרון ובכרטיס, ופתיחה באפליקציה מתאימה. null = לא בקשה כזו. */
+    Reply findFile(String t, String raw) {
+        FileFinder.Req q = FileFinder.parse(t);
+        if (q == null) return null;
+        if (q.words.isEmpty() && q.exts.isEmpty()) {
+            return new Reply("איזה קובץ לחפש? אמור למשל: \"חפש קובץ חוזה שכירות\", או \"חפש קבצי pdf\".");
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 23 && android.os.Build.VERSION.SDK_INT < 33
+                && !granted(android.Manifest.permission.READ_EXTERNAL_STORAGE)) {
+            return needPerm("כדי לחפש קבצים בטלפון צריך הרשאה לקבצים.", raw, android.Manifest.permission.READ_EXTERNAL_STORAGE);
+        }
+        List<FileFinder.Hit> hits = FileFinder.search(ctx, q);
+        String what = q.words.isEmpty() ? "קבצים מהסוג הזה" : "קובץ בשם \"" + AssistantBase.join(q.words, " ") + "\"";
+        if (hits.isEmpty()) {
+            Reply r = new Reply("לא מצאתי " + what + " בטלפון ובכרטיס הזיכרון.");
+            if (Files.needAllFiles()) {
+                r.text += " באנדרואיד הזה צריך לאשר לעוזר \"גישה לכל הקבצים\" כדי לראות מסמכים.";
+                r.act(Action.Kind.INTENT, "אישור גישה לקבצים", uri(Files.allFilesIntent(ctx)));
+            }
+            return r;
+        }
+        if (hits.size() == 1 && q.open) {
+            java.io.File f = hits.get(0).file;
+            Reply r = new Reply("פותח את " + f.getName());
+            r.speech = "פותח";
+            return r.act(Action.Kind.VIEW, null, f.getAbsolutePath());
+        }
+        Reply r = new Reply(hits.size() == 1 ? "מצאתי קובץ אחד:" : "מצאתי " + hits.size() + (hits.size() >= FileFinder.MAX_HITS ? " קבצים ויותר" : " קבצים")
+                + ". בחר קובץ לפתיחה:");
+        r.title = "חיפוש קבצים";
+        for (FileFinder.Hit h : hits) r.choices.add(new Action(Action.Kind.VIEW, FileFinder.label(h.file), h.file.getAbsolutePath()));
+        return r;
+    }
+
+    /** "תפעיל את רשימת ההשמעה X" (קובץ m3u במכשיר); "רשימות השמעה" - מה יש. null = לא בקשה כזו. */
+    Reply playlist(String t, String raw) {
+        boolean inside = t.endsWith(" בתוך העוזר");
+        if (inside) t = t.substring(0, t.length() - " בתוך העוזר".length()).trim();
+        Matcher m = PLAYLIST.matcher(t);
+        if (!m.matches()) return null;
+        String q = m.group(m.groupCount()).trim();
+        boolean verb = m.group(1) != null;
+        String perm = android.os.Build.VERSION.SDK_INT >= 33 ? "android.permission.READ_MEDIA_AUDIO"
+                : android.Manifest.permission.READ_EXTERNAL_STORAGE;
+        if (android.os.Build.VERSION.SDK_INT >= 23 && !granted(perm)) {
+            return needPerm("כדי למצוא רשימות השמעה בטלפון צריך הרשאה לקבצים.", raw, perm);
+        }
+        List<java.io.File> all = Playlists.find(ctx);
+        // רשימות שהעוזר עצמו יצר (כל השירים, אמן...) לא מוצגות ברשימה הכללית
+        String mine = Playlists.dir(ctx).getAbsolutePath();
+        List<java.io.File> hits = new ArrayList<>();
+        for (java.io.File f : all) {
+            boolean own = f.getParentFile() != null && f.getParentFile().getAbsolutePath().equals(mine);
+            if (q.length() == 0 ? !own : Playlists.matches(Playlists.title(f), q)) hits.add(f);
+        }
+        if (hits.isEmpty()) {
+            return fail(q.length() == 0 ? "לא מצאתי בטלפון קובצי רשימת השמעה (m3u)."
+                    : "לא מצאתי בטלפון רשימת השמעה בשם \"" + q + "\".");
+        }
+        if (hits.size() > 1 || (q.length() == 0 && !verb)) {
+            Reply r = new Reply(hits.size() == 1 ? "רשימת השמעה אחת:" : "איזו רשימה להשמיע?");
+            r.title = "רשימות השמעה";
+            for (int i = 0; i < hits.size() && i < 12; i++) {
+                String n = Playlists.title(hits.get(i));
+                r.choices.add(new Action(Action.Kind.ASK, n, "תפעיל את רשימת ההשמעה " + n + (inside ? " בתוך העוזר" : "")));
+            }
+            return r;
+        }
+        java.io.File f = hits.get(0);
+        List<String> songs;
+        try {
+            songs = Playlists.songs(f);
+        } catch (Throwable e) {
+            return fail("לא הצלחתי לקרוא את רשימת ההשמעה. " + Files.why(e));
+        }
+        String name = Playlists.title(f);
+        if (songs.isEmpty()) return fail("ברשימת ההשמעה \"" + name + "\" אין שירים שנמצאים בטלפון.");
+        if (!inside) {
+            android.content.Intent pi = Playlists.inPlayer(ctx, name, songs);
+            if (pi != null) {
+                Reply r = new Reply(name + " (" + songs.size() + " שירים)");
+                r.title = "פותח בנגן";
+                r.speech = "";
+                r.act(Action.Kind.INTENT, null, uri(pi)).act(Action.Kind.ASK, "השמע בתוך העוזר", "תפעיל את רשימת ההשמעה " + name + " בתוך העוזר");
+                return r;
+            }
+        }
+        if (songs.size() > 300) songs = songs.subList(0, 300);
+        StringBuilder paths = new StringBuilder();
+        for (int i = 0; i < songs.size(); i++) paths.append(i > 0 ? "\n" : "").append(songs.get(i));
+        Reply r = new Reply(name + " (" + songs.size() + " שירים)");
+        r.title = "משמיע רשימת השמעה";
+        r.speech = "";
+        r.act(Action.Kind.PLAY, null, paths.toString())
+                .act(Action.Kind.PLAY, "עצור", "")
+                .act(Action.Kind.PLAY, "השיר הבא", PLAY_NEXT);
+        Files.log("משמיע רשימת השמעה: " + name + " (" + songs.size() + ")");
         return r;
     }
 

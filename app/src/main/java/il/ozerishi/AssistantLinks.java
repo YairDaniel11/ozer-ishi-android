@@ -1051,6 +1051,34 @@ abstract class AssistantLinks extends AssistantCommands {
             + "(מגיעים|מגיע|אגיע|נגיע|להגיע|נוסעים|נוסע|אסע|ניסע|לנסוע|ליסוע|לוקחים|לקחת)"
             + "( באוטובוס| בתחבורה ציבורית| בתחבורה)? (מ(\\S.*?) )?(ל|אל |עד )(\\S.+)$");
 
+    /** "נווט ל...", "תראה במפה את...": פותח את אפליקציית המפות. */
+    Reply maps(String t) {
+        Maps.Req q = Maps.parse(t);
+        if (q == null) return null;
+        String pkg = q.app;
+        if (pkg != null && !Maps.installed(ctx, pkg)) {
+            return fail("האפליקציה " + Maps.labelOf(pkg) + " לא מותקנת.");
+        }
+        if (pkg == null) pkg = Maps.firstInstalled(ctx);
+        if (q.place.length() == 0) {
+            Reply r = new Reply(q.navigate ? "לאן לנווט? אמור למשל: נווט לרחוב הרצל 5 בני ברק." : "מה לחפש במפה?");
+            if (pkg != null) r.act(Action.Kind.INTENT, "פתח את " + Maps.labelOf(pkg),
+                    uri(ctx.getPackageManager().getLaunchIntentForPackage(pkg)));
+            return r;
+        }
+        if (pkg == null) {
+            android.content.Intent any = Maps.anyGeo(ctx, q.place);
+            if (any != null) return new Reply("מחפש במפה: " + q.place).act(Action.Kind.INTENT, null, uri(any));
+            return fail("לא מצאתי במכשיר אפליקציית מפות. אפשר להתקין OsmAnd או Organic Maps: "
+                    + "הן עובדות גם בלי אינטרנט, אחרי שמורידים בהן את מפת ישראל.");
+        }
+        String what = q.navigate ? "מנווט ל" + q.place : "מחפש במפה: " + q.place;
+        if (q.navigate && !pkg.startsWith("net.osmand") && !"com.waze".equals(pkg) && !"com.google.android.apps.maps".equals(pkg)) {
+            what += ". לתחילת הניווט לוחצים שם על \"מסלול\".";
+        }
+        return new Reply(what + " (" + Maps.labelOf(pkg) + ")").act(Action.Kind.INTENT, null, uri(Maps.intent(pkg, q.place, q.navigate)));
+    }
+
     Reply transit(String t) {
         if (t.matches("^(תזכיר|הזכר|תזכירי|תרשום|רשום|תרשמי|רשמי|כתוב|תכתוב|פתק|שלח|תשלח|מה זה|מה פירוש).*")) return null;
         Matcher m;

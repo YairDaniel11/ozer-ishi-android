@@ -30,6 +30,8 @@ final class Speaker {
     /** המנוע לא נטען - אין מה להקריא (למשל אין מנוע הקראה במכשיר). */
     private volatile boolean failed;
     private volatile boolean speaking;
+    /** המנוע נטען אבל אמר שאין לו עברית (או שחסרים לו נתוני העברית). */
+    private volatile boolean noHebrew;
     private String pending;
     private int gen;
     private Listener listener;
@@ -68,6 +70,7 @@ final class Speaker {
             return;
         }
         int lang = tts.setLanguage(new Locale("he", "IL"));
+        noHebrew = lang == TextToSpeech.LANG_MISSING_DATA || lang == TextToSpeech.LANG_NOT_SUPPORTED;
         Files.log("מנוע הקראה: " + tts.getDefaultEngine() + ", עברית: " + langName(lang));
         tts.setSpeechRate(rate);
         tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
@@ -93,6 +96,19 @@ final class Speaker {
             case TextToSpeech.LANG_NOT_SUPPORTED: return "לא נתמכת";
             default: return "נתמכת";
         }
+    }
+
+    /** true אם אין מנוע הקראה, או שהמנוע שבמכשיר בלי עברית - אז כדאי להסביר מה להתקין. */
+    boolean hebrewMissing() { return failed || noHebrew; }
+
+    /** הסבר מה להתקין כדי שתהיה הקראה בעברית. noEngine - אין מנוע בכלל (אחרת: יש מנוע בלי עברית). */
+    static String installHelp(boolean noEngine) {
+        return (noEngine ? "אין בטלפון מנוע הקראה, ולכן העוזר לא יכול לדבר."
+                : "מנוע ההקראה שבטלפון לא תומך בעברית, ולכן העוזר לא יכול לדבר.")
+                + "\n\nבאנדרואיד 4.4 (כמו Qin): מתקינים את \"אהרן TTS\", ואז בהגדרות > שפה וקלט > פלט טקסט לדיבור בוחרים בו כמנוע המועדף. "
+                + "בפעם הראשונה הוא יכול לקחת כמה שניות עד שהוא נטען."
+                + "\n\nבאנדרואיד חדש אפשר גם את מנוע ההקראה של גוגל, עם הקול העברי שמורידים בהגדרות המנוע."
+                + "\n\nעד אז התשובות מוצגות על המסך.";
     }
 
     /** false אם אין מנוע הקראה פעיל במכשיר. */

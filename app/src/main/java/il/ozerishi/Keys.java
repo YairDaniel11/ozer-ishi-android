@@ -1,6 +1,13 @@
 package il.ozerishi;
 
 import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.AccessibilityServiceInfo;
+import android.graphics.PixelFormat;
+import android.graphics.Rect;
+import android.view.Gravity;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.ImageView;
 import android.content.Context;
 import android.content.Intent;
 import android.media.AudioManager;
@@ -144,6 +151,114 @@ public class Keys extends AccessibilityService {
 
     @Override protected void onServiceConnected() {
         instance = this;
+        applyFloat();
+    }
+
+    // ----- כפתור מיקרופון צף ליד שדה כתיבה (Prefs.floatMic, אנדרואיד 5.1+) -----
+
+    private ImageView floatBtn;
+    private AccessibilityNodeInfo floatField;
+
+    static boolean floatSupported() {
+        return Build.VERSION.SDK_INT >= 22; // TYPE_ACCESSIBILITY_OVERLAY
+    }
+
+    /** מפעיל/מכבה את האזנה לשינויי פוקוס לפי ההגדרה (בלי הכפתור - השירות לא מקבל אירועים כאלה). */
+    static void applyFloat() {
+        Keys k = instance;
+        if (k == null) return;
+        k.updateEvents();
+    }
+
+    private void updateEvents() {
+        try {
+            AccessibilityServiceInfo info = getServiceInfo();
+            if (info == null) return;
+            int focus = AccessibilityEvent.TYPE_VIEW_FOCUSED | AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED
+                    | AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED;
+            boolean on = floatSupported() && Prefs.floatMic(this);
+            info.eventTypes = on ? info.eventTypes | focus : info.eventTypes & ~focus;
+            setServiceInfo(info);
+            if (!on) hideFloat();
+        } catch (Throwable t) {
+            Files.log("כפתור מיקרופון צף: " + t);
+        }
+    }
+
+    private long lastCheck;
+
+    private void checkFloat(AccessibilityEvent e) {
+        if (!floatSupported() || !Prefs.floatMic(this)) return;
+        // תוכן משתנה הרבה (גלילה, הקלדה) - בודקים לכל היותר 4 פעמים בשנייה
+        long now = System.currentTimeMillis();
+        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED && now - lastCheck < 250) return;
+        lastCheck = now;
+        AccessibilityNodeInfo f = null;
+        try {
+            AccessibilityNodeInfo root = getRootInActiveWindow();
+            if (root != null) f = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        } catch (Throwable ignored) {
+        }
+        if (f == null || !f.isEditable() || f.isPassword() || getPackageName().contentEquals(f.getPackageName())
+                || MainActivity.foreground || DictateActivity.open) {
+            hideFloat();
+            return;
+        }
+        Rect r = new Rect();
+        f.getBoundsInScreen(r);
+        if (r.isEmpty()) {
+            hideFloat();
+            return;
+        }
+        floatField = f;
+        showFloat(r);
+    }
+
+    private void showFloat(Rect field) {
+        WindowManager wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
+        if (wm == null) return;
+        int size = (int) (40 * getResources().getDisplayMetrics().density);
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(size, size,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                PixelFormat.TRANSLUCENT);
+        lp.gravity = Gravity.TOP | Gravity.LEFT;
+        // בקצה השמאלי של השדה (בעברית הטקסט מתחיל מימין, כך שהצד השמאלי לרוב ריק), מעל השדה אם הוא נמוך
+        lp.x = Math.max(0, field.left + size / 8);
+        lp.y = field.height() >= size ? field.top + (field.height() - size) / 2 : Math.max(0, field.top - size);
+        try {
+            if (floatBtn == null) {
+                floatBtn = new ImageView(this);
+                floatBtn.setImageResource(R.drawable.ic_mic);
+                floatBtn.setBackgroundResource(R.drawable.widget_mic_bg);
+                int pad = size / 5;
+                floatBtn.setPadding(pad, pad, pad, pad);
+                floatBtn.setContentDescription("הכתבה לשדה");
+                floatBtn.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        hideFloat();
+                        if (!startFieldDictation()) Files.log("כפתור מיקרופון צף: השדה כבר לא בפוקוס");
+                    }
+                });
+                wm.addView(floatBtn, lp);
+            } else {
+                wm.updateViewLayout(floatBtn, lp);
+            }
+        } catch (Throwable t) {
+            Files.log("כפתור מיקרופון צף: " + t);
+            floatBtn = null;
+        }
+    }
+
+    private void hideFloat() {
+        floatField = null;
+        if (floatBtn == null) return;
+        try {
+            WindowManager wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
+            if (wm != null) wm.removeView(floatBtn);
+        } catch (Throwable ignored) {
+        }
+        floatBtn = null;
     }
 
     @Override public boolean onUnbind(Intent intent) {
@@ -152,6 +267,7 @@ public class Keys extends AccessibilityService {
     }
 
     @Override public void onDestroy() {
+        hideFloat();
         instance = null;
         super.onDestroy();
     }
@@ -211,7 +327,19 @@ public class Keys extends AccessibilityService {
         return false;
     }
 
-    @Override public void onAccessibilityEvent(AccessibilityEvent event) { }
+    @Override public void onAccessibilityEvent(AccessibilityEvent event) {
+        if (event == null) return;
+        switch (event.getEventType()) {
+            case AccessibilityEvent.TYPE_VIEW_FOCUSED:
+            case AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED:
+            case AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED:
+            case AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED:
+                checkFloat(event);
+                break;
+            default:
+                break;
+        }
+    }
 
     @Override public void onInterrupt() { }
 }

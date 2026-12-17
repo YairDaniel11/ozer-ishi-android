@@ -27,6 +27,10 @@ final class Prefs {
     }
 
     /** קיצור המקש כשהסמן בשדה כתיבה של אפליקציה אחרת: הכתבה לתוך השדה (true) או פתיחת העוזר. */
+    /** כפתור מיקרופון צף ליד שדה כתיבה באפליקציות אחרות (שירות הנגישות Keys, אנדרואיד 5.1+). ברירת מחדל: כבוי. */
+    static boolean floatMic(Context c) { return sp(c).getBoolean("float_mic", false); }
+    static void setFloatMic(Context c, boolean v) { sp(c).edit().putBoolean("float_mic", v).apply(); }
+
     static boolean fieldDictation(Context c) { return sp(c).getBoolean("fieldDictation", true); }
     static void setFieldDictation(Context c, boolean v) { sp(c).edit().putBoolean("fieldDictation", v).apply(); }
 
@@ -236,6 +240,19 @@ final class Prefs {
     static boolean btMic(Context c) { return sp(c).getBoolean("bt_mic", true); }
     static void setBtMic(Context c, boolean v) { sp(c).edit().putBoolean("bt_mic", v).apply(); }
 
+    /** מיקום מאגר הספרים של אוצריא/זית (seforim.db) שנמצא או נבחר - מיוחד למכשיר הזה. */
+    static String seforimDb(Context c) { return sp(c).getString("seforim_db", ""); }
+    static void setSeforimDb(Context c, String v) { sp(c).edit().putString("seforim_db", v == null ? "" : v).apply(); }
+
+    /** מילת הפעלה (WakeWord, אנדרואיד 8+): הקשבה ברקע. ברירת מחדל: כבוי. */
+    static boolean wakeWord(Context c) { return sp(c).getBoolean("wake_word", false); }
+    static void setWakeWord(Context c, boolean v) { sp(c).edit().putBoolean("wake_word", v).apply(); }
+    static String wakePhrase(Context c) {
+        String p = sp(c).getString("wake_phrase", "");
+        return p == null || p.trim().length() < 2 ? WakeWord.DEFAULT_PHRASE : p.trim();
+    }
+    static void setWakePhrase(Context c, String v) { sp(c).edit().putString("wake_phrase", v == null ? "" : v.trim()).apply(); }
+
     static int pause(Context c) { return Math.min(sp(c).getInt("pause", 1), PAUSES.length - 1); }
     static void setPause(Context c, int v) { sp(c).edit().putInt("pause", v).apply(); }
 
@@ -342,6 +359,9 @@ final class Prefs {
     static int callsCount(Context c) { return CALLS[callsChoice(c)]; }
     static long lastUpdateCheck(Context c) { return sp(c).getLong("update_check", 0); }
     static void setLastUpdateCheck(Context c, long t) { sp(c).edit().putLong("update_check", t).apply(); }
+    /** כמה פעמים הוצג לבד ההסבר "אין קול עברי להקראה" (מוצג לבד עד 3 פעמים; מכפתור "הקרא" - תמיד). */
+    static int ttsHelpCount(Context c) { return sp(c).getInt("tts_help_count", 0); }
+    static void addTtsHelpCount(Context c) { sp(c).edit().putInt("tts_help_count", ttsHelpCount(c) + 1).apply(); }
     static String postponedTag(Context c) { return sp(c).getString("update_later_tag", ""); }
     static long postponedAt(Context c) { return sp(c).getLong("update_later_at", 0); }
     static void setPostponed(Context c, String tag, long t) {
