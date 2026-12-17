@@ -31,20 +31,24 @@ final class Contacts {
         }
     }
 
+    /** efrul-port: corpus - אנשי קשר מדומים ({שם, מספר}) לבדיקות JVM ("מבחן העוזר"). null באפליקציה. */
+    static String[][] testPeople;
+
     /** עד max תוצאות, הטובות קודם. זורק SecurityException אם אין הרשאה. */
     static List<Person> find(Context c, String query, int max) {
         String q = norm(query);
         List<Person> out = new ArrayList<>();
         if (q.length() == 0) return out;
         Map<String, Person> byName = new LinkedHashMap<>();
+        String[][] fake = testPeople; // efrul-port: corpus
         ContentResolver cr = c.getContentResolver();
-        Cursor cur = cr.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+        Cursor cur = fake != null ? null : cr.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
                 new String[]{ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER},
                 null, null, null);
-        if (cur == null) return out;
+        if (cur == null && fake == null) return out;
         try {
-            while (cur.moveToNext()) {
-                String name = cur.getString(0), num = cur.getString(1);
+            for (int i = 0; fake != null ? i < fake.length : cur.moveToNext(); i++) {
+                String name = fake != null ? fake[i][0] : cur.getString(0), num = fake != null ? fake[i][1] : cur.getString(1);
                 if (name == null || num == null) continue;
                 int s = score(norm(name), q);
                 if (s <= 0) continue;
@@ -58,7 +62,7 @@ final class Contacts {
                 if (!p.numbers.contains(clean)) p.numbers.add(clean);
             }
         } finally {
-            cur.close();
+            if (cur != null) cur.close();
         }
         out.addAll(byName.values());
         Collections.sort(out, new Comparator<Person>() {

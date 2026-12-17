@@ -163,6 +163,24 @@ jobs:
       - name: Run unit tests
         run: gradle testDebugUnitTest -PnoNative --no-daemon
 
+      # "מבחן העוזר" (CorpusEvalTest): כמה בקשות מהסט הקבוע העוזר הבין - הסיכום בעמוד הריצה, הפירוט ב-artifact
+      - name: Assistant corpus summary
+        if: always()
+        run: |
+          f=app/build/reports/tests/testDebugUnitTest/corpus/summary.txt
+          [ -f "$f" ] || { echo "no corpus summary"; exit 0; }
+          cat "$f"
+          { echo '### מבחן העוזר'; echo '```'; cat "$f"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload corpus results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: corpus-results
+          path: app/build/reports/tests/testDebugUnitTest/corpus
+          retention-days: 14
+          if-no-files-found: ignore
+
       # חישוב המאפיינים (fbank) בהזרמה עם זיכרון קבוע: אותן מסגרות בדיוק כמו בחישוב על כל השמע
       - name: Native fbank test
         run: |

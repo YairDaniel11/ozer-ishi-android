@@ -1,0 +1,44 @@
+# scenario	turn	expect	text - כל תרחיש רץ על אותו מוח, תור אחרי תור
+# efrul-port: corpus - בלשון זכר בלבד: הוסרו 0 שורות עם פנייה בלשון נקבה (מזהים: )
+d1	1	call	תתקשר למשה
+d1	2	confirm	כן
+d2	1	call	תתקשר למשה
+d2	2	call	לא, לרחל
+d3	1	sms	שלח הודעה לאמא
+d3	2	sms	שאני בדרך
+d4	1	reminder_add	תזכיר לי לקנות חלב
+d4	2	reminder_add	בשש בערב
+d5	1	contact_number	מה המספר של משה
+d5	2	call	תתקשר אליו
+d6	1	calls_log	מי התקשר
+d6	2	call	תחזור אליו
+d7	1	messages_read	יש לי הודעות חדשות
+d7	2	reply_msg	תענה לו שאני בדרך
+d8	1	alarm_set	תעיר אותי
+d8	2	alarm_set	בשש וחצי
+d9	1	timer	טיימר
+d9	2	timer	עשר דקות
+d10	1	wiki	מי היה הרמב"ם
+d10	2	wiki	המשך
+d11	1	call	תתקשר למשה
+d11	2	cancel	בעצם לא
+d12	1	list_new	רשימת קניות חדשה
+d12	2	list_item	חלב
+d12	3	list_item	ביצים
+d12	4	list_end	סיום
+d13	1	shop_add	תוסיף חלב לרשימת הקניות
+d13	2	shop_add	וגם ביצים
+d14	1	sms	שלח הודעה לאבא שאני מאחר
+d14	2	sms	וגם לאמא
+d15	1	time	מה השעה
+d15	2	date	ומה התאריך?
+d16	1	navigate	נווט לחיפה
+d16	2	navigate	בעצם לירושלים
+d17	1	flashlight_on	תדליק פנס
+d17	2	flashlight_off	תכבה אותו
+d18	1	parasha	מה הפרשה השבוע
+d18	2	parasha	ובשבוע הבא?
+d19	1	call	תתקשר לדני
+d19	2	confirm	כן, תתקשר
+d20	1	zmanim	מתי השקיעה
+d20	2	zmanim	ומחר?
