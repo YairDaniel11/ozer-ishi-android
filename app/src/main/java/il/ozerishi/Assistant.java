@@ -181,6 +181,20 @@ final class Assistant extends AssistantLinks {
             r.speech = lastReply.speech;
             return r;
         }
+        // "העתק את התשובה" - גם זה לפני האישורים; פעולה אוטומטית, כך ש-lastReply נשאר התשובה שהועתקה
+        if (isCopyAnswer(t)) {
+            if (lastReply == null) return new Reply("עוד אין תשובה להעתיק.");
+            Reply r = new Reply("הועתק. אפשר להדביק בכל מקום.");
+            // "העתק" / "העתק את זה" כשבתשובה יש כפתור "העתק" (מספר, מיקום...) - מעתיקים את מה שבכפתור
+            String what = copyText(lastReply);
+            if (!t.contains("תשובה") && !t.contains("שאמרת") && !t.contains("הכל") && !t.contains("הכול")) {
+                for (Action a : lastReply.actions) {
+                    if (a.kind == Action.Kind.COPY && a.label != null && a.arg != null) { what = a.arg; break; }
+                }
+            }
+            r.act(Action.Kind.COPY, null, what);
+            return r;
+        }
         // הכתבה/רשימה שנשכחה פתוחה (10 דקות בלי דיבור): נשמרת ונסגרת, והבקשה מטופלת כרגיל
         String closed = null;
         if (listItems != null && System.currentTimeMillis() - listAt > 10 * 60 * 1000L) {

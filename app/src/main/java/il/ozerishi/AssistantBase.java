@@ -183,6 +183,17 @@ abstract class AssistantBase {
      * טעויות שמיעה קבועות של מודל ההכתבה בתחילת בקשה (מהיומנים מהמכשיר). רק בהקשר ברור,
      * כדי לא לשנות בקשות אמיתיות ("מה המרחק לירושלים" לא נוגעים).
      */
+    /** "העתק את התשובה" / "העתק" - מעתיק את התשובה האחרונה ללוח (t אחרי normalize). */
+    static boolean isCopyAnswer(String t) {
+        return t.matches("^(העתק|תעתיק|העתיקי|תעתיקי)( לי)?( את)?( (התשובה|התשובה האחרונה|התשובה הזאת|התשובה הזו|זה|מה שאמרת|הטקסט|הכל|הכול))?$");
+    }
+
+    /** הטקסט שמועתק מתשובה: כותרת (אם יש) ואחריה גוף התשובה. */
+    static String copyText(Reply r) {
+        String body = r.text == null ? "" : r.text.trim();
+        return r.title != null && r.title.trim().length() > 0 ? r.title.trim() + "\n" + body : body;
+    }
+
     static String heardFixes(String t) {
         t = t.replaceAll("^(מרחק|מיחק|מחאג|מחאק|מחח|מחאח)(?= (את |כל |ה?טיימר|ה?שעון|ה?פתק|ה?תזכורת))", "מחק");
         t = t.replaceAll("^אוסף(?= (ל|את |עוד ))", "הוסף");

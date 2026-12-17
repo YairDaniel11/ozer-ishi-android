@@ -544,6 +544,19 @@ public class MainActivity extends Activity implements Core.Screen {
             body.setEllipsize(TextUtils.TruncateAt.END);
         }
         card.addView(body);
+        // לחיצה ארוכה על כל תשובה מעתיקה אותה (במסך מגע; במקשים - "העתק את התשובה")
+        final TextView bodyView = body;
+        View.OnLongClickListener copyLong = new View.OnLongClickListener() {
+            @Override public boolean onLongClick(View v) {
+                // הטקסט המלא כפי שמוצג עכשיו (כולל "המשך" שצורף לכרטיס)
+                Assistant.Reply now = new Assistant.Reply(bodyView.getText().toString());
+                now.title = r.title;
+                perform(new Assistant.Action(Assistant.Action.Kind.COPY, "העתק", Assistant.copyText(now)));
+                return true;
+            }
+        };
+        card.setOnLongClickListener(copyLong);
+        body.setOnLongClickListener(copyLong);
 
         View first = null;
         if (!r.choices.isEmpty()) {
@@ -701,7 +714,7 @@ public class MainActivity extends Activity implements Core.Screen {
         input.setText("");
         // "המשך" של ערך פתוח מצטרף לכרטיס הקיים, בלי בועת בקשה
         // לוח ההעתקה נקרא רק כשמבקשים אותו (באנדרואיד 12+ כל קריאה מציגה הודעה)
-        Assistant.clip = text.contains("העתק") ? readClip() : null;
+        Assistant.clip = text.contains("העתק") && !Assistant.isCopyAnswer(Assistant.normalize(text)) ? readClip() : null;
         boolean cont = core.assistant.isContinue(text);
         if (!cont) addUser(text.trim());
         updateEmpty();
