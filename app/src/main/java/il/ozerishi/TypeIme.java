@@ -33,6 +33,8 @@ public class TypeIme extends InputMethodService implements Core.Screen {
     /** המקלדת שהייתה לפני המעבר; null = לא באמצע הכתבה. */
     private static volatile String prev;
     private static volatile boolean gotField;
+    /** מתי הוחזרה המקלדת הקודמת: בשניות שאחרי זה המערכת עוד עוברת אליה, וזו לא בחירה ידנית. */
+    private static volatile long restoredAt;
     private static TypeIme instance;
 
     private Core core;
@@ -49,7 +51,8 @@ public class TypeIme extends InputMethodService implements Core.Screen {
         new Thread(new Runnable() {
             @Override public void run() {
                 String cur = firstLine(Link.su("settings get secure default_input_method"));
-                if (cur.length() == 0 || cur.equals("null") || cur.equals(ID)) {
+                // לא "חבילה/מחלקה" = su סירב או נכשל: פותחים את העוזר במקום
+                if (cur.indexOf('/') < 0 || cur.equals(ID)) {
                     openAssistant(app);
                     return;
                 }
@@ -77,10 +80,12 @@ public class TypeIme extends InputMethodService implements Core.Screen {
     /** מחזיר את המקלדת הקודמת (ברקע). */
     private static void restore() {
         final String p = prev;
+        if (p != null) restoredAt = android.os.SystemClock.uptimeMillis();
         prev = null;
         if (p == null) return;
         new Thread(new Runnable() {
-            @Override public void run() { Link.su("ime set " + p); }
+            // גם מבטלים את ההפעלה, כדי שלא תישאר "מקלדת" נוספת ברשימה ובהתראה של בחירת המקלדת
+            @Override public void run() { Link.su("ime set " + p + " ; ime disable " + ID); }
         }, "type-ime-restore").start();
     }
 
@@ -124,7 +129,11 @@ public class TypeIme extends InputMethodService implements Core.Screen {
 
     @Override public void onStartInput(EditorInfo info, boolean restarting) {
         super.onStartInput(info, restarting);
-        if (prev == null || gotField || info == null) return;
+        if (prev == null) {
+            if (android.os.SystemClock.uptimeMillis() - restoredAt > 5000) leaveManualChoice();
+            return;
+        }
+        if (gotField || info == null) return;
         if ((info.inputType & InputType.TYPE_MASK_CLASS) == InputType.TYPE_NULL) return;
         gotField = true;
         done = false;
@@ -132,6 +141,41 @@ public class TypeIme extends InputMethodService implements Core.Screen {
             @Override public void run() {
                 showWindow(true);
                 listen();
+            }
+        });
+    }
+
+    /**
+     * נבחרה ידנית כמקלדת (בהגדרות שפה וקלט): אין בה מקשים, ואז אי אפשר להקליד בכלל - רק ספרות
+     * (17.12.2026). חוזרים מיד למקלדת הקודמת; אם אין כזו - פותחים את בחירת המקלדת.
+     */
+    private boolean leaving;
+
+    private void leaveManualChoice() {
+        if (leaving) return;
+        leaving = true;
+        Files.log("הכתבה לשדה: נבחרה ידנית כמקלדת - חוזר למקלדת הקודמת");
+        H.post(new Runnable() {
+            @Override public void run() {
+                android.view.inputmethod.InputMethodManager imm =
+                        (android.view.inputmethod.InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                boolean ok = false;
+                try {
+                    android.os.IBinder token = getWindow().getWindow().getAttributes().token;
+                    ok = token != null && imm.switchToLastInputMethod(token);
+                } catch (Throwable t) {
+                    Files.log("הכתבה לשדה: חזרה למקלדת נכשלה: " + t);
+                }
+                if (!ok) {
+                    android.widget.Toast.makeText(TypeIme.this,
+                            "זו לא מקלדת: ההכתבה מופעלת מלחיצה ארוכה על המקש. בחר מקלדת אחרת.",
+                            android.widget.Toast.LENGTH_LONG).show();
+                    try {
+                        imm.showInputMethodPicker();
+                    } catch (Throwable ignored) {
+                    }
+                }
+                leaving = false;
             }
         });
     }

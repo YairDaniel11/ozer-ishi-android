@@ -285,8 +285,9 @@
             android:name=".AssistService$SessionService"
             android:exported="true"
             android:permission="android.permission.BIND_VOICE_INTERACTION" />
+        <!-- זיהוי דיבור לאפליקציות אחרות (SpeechRecognizer): מקלדת כמו QinBoard T9 מכתיבה דרכו לשדה -->
         <service
-            android:name=".AssistService$Speech"
+            android:name=".SpeechService"
             android:exported="true"
             android:label="עוזר אישי">
             <intent-filter>

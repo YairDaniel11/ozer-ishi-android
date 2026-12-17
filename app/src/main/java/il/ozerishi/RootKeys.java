@@ -28,7 +28,11 @@ public class RootKeys extends Service {
 
     private final Runnable longPress = new Runnable() {
         @Override public void run() {
-            if (Keys.running()) return; // שירות הנגישות כבר מטפל במקש
+            if (Keys.running()) {
+                Files.log("קיצור מקש (root): לחיצה ארוכה - שירות הנגישות כבר מטפל במקש");
+                return;
+            }
+            Files.log("קיצור מקש (root): לחיצה ארוכה");
             TypeIme.begin(RootKeys.this); // שדה כתיבה בפוקוס - הכתבה אליו; אחרת - העוזר
         }
     };

@@ -7,8 +7,6 @@ import android.os.Bundle;
 import android.service.voice.VoiceInteractionService;
 import android.service.voice.VoiceInteractionSession;
 import android.service.voice.VoiceInteractionSessionService;
-import android.speech.RecognitionService;
-import android.speech.SpeechRecognizer;
 
 /**
  * "אפליקציית עוזר דיגיטלי ברירת מחדל" (אנדרואיד 7+): רק אפליקציה עם VoiceInteractionService
@@ -51,29 +49,6 @@ public class AssistService extends VoiceInteractionService {
                 }
             }
             hide();
-        }
-    }
-
-    /**
-     * שירות זיהוי דיבור - חובה בהגדרת העוזר של המערכת, אבל לא בשימוש שלנו.
-     * לא מחברים אליו את מודל ההכתבה: המודל משותף עם המסך הראשי (Core) ואינו מתאים
-     * לבקשות במקביל מאפליקציות אחרות. לכן מחזירים "תפוס" בצורה מסודרת, בלי לקרוס.
-     */
-    public static class Speech extends RecognitionService {
-        @Override
-        protected void onStartListening(Intent recognizerIntent, Callback listener) {
-            try {
-                listener.error(SpeechRecognizer.ERROR_RECOGNIZER_BUSY);
-            } catch (Throwable ignored) {
-            }
-        }
-
-        @Override
-        protected void onCancel(Callback listener) {
-        }
-
-        @Override
-        protected void onStopListening(Callback listener) {
         }
     }
 }
