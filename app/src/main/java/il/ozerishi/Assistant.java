@@ -503,7 +503,8 @@ final class Assistant extends AssistantLinks {
         if (more != null) return more;
         // סוללה, פנס, צלצול, עוצמה
         if (t.matches(".*(סוללה|בטריה|בטרייה|כמה טעינה|מצב הטעינה).*")) return battery();
-        if (t.matches(".*(פנס|הפנס)( .*|$)")) {
+        if (t.matches(".*(פנס|הפנס)( .*|$)")
+                && !t.matches(".*(רחוב|רח'|שדרות|שד'|סמטת|נווט|תנווט|כתובת).*")) { // efrul-port: corpus - "נווט לרחוב הפנס" הדליק את הפנס
             boolean off = t.matches(".*(כבה|תכבה|לכבות|כבי|תכבי|תסגור|סגור|לסגור).*");
             return torch(!off);
         }
