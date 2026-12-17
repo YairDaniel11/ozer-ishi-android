@@ -197,7 +197,8 @@ final class Assistant extends AssistantLinks {
             Files.log("מצב רשימה/הכתבה נסגר אוטומטית: " + saved.title);
         }
         Learned.before(this, t); // efrul-port: learned - בחירה בהצעה של "לא הבנתי" הקודם נלמדת
-        Reply r = handleInner(raw, t);
+        // efrul-port: understanding - "תוסיפו"/"אפשר להוסיף" גם בטקסט המקורי (חלק מהכללים קוראים ממנו), לא בתוך רשימה/הכתבה
+        Reply r = handleInner(listItems == null ? polite(raw.trim()) : raw, t);
         Learned.after(this, t, r); // efrul-port: learned
         if (closed != null) r.text = closed + "\n\n" + r.text;
         // הצעות/בחירות בתשובה: המשפט הבא (עד דקה) יכול לבחור בקול ("השני", "כן", "ביטול")
@@ -409,6 +410,12 @@ final class Assistant extends AssistantLinks {
         }
         if ((m = Pattern.compile("^(רשום|תרשום|תרשמי|רשמי|פתק|תכתוב|כתוב|שמור פתק|תשמור|רשום פתק|פתק חדש)( ש| לי| פתק|:)?\\s*(.+)$").matcher(t)).find()
                 && !m.group(3).matches("^(ים|ים שלי)$")) {
+            // efrul-port: understanding - "תכתוב סוכר לרשימה" = רשימת הקניות, לא פתק "סוכר לרשימה"
+            Matcher sl = Pattern.compile("^(.+?) (?:אל |ל-?)(?:רשימת הקניות|רשימת קניות|הרשימה|רשימה|הקניות|קניות)$").matcher(m.group(3));
+            if (m.group(2) == null && m.group(1).matches("תכתוב|כתוב|רשום|תרשום") && sl.find()) {
+                Reply shop = shopping("תוסיף " + sl.group(1) + " לרשימת הקניות", "תוסיף " + sl.group(1) + " לרשימת הקניות");
+                if (shop != null) return shop;
+            }
             return addNote(m.group(3));
         }
         if (t.matches(".*(מה רשמתי|הפתקים|פתקים|תקרא פתקים|הקרא פתקים|מה כתבתי).*") && !t.startsWith("מחק")) {
@@ -546,7 +553,7 @@ final class Assistant extends AssistantLinks {
         Reply z = zmanim(t);
         if (z != null) return z;
         // מחשבון
-        if ((m = Pattern.compile("^(כמה זה|כמה יוצא|כמה|תחשב לי|תחשב|חשב לי|חשב|תחשבי|חשבי|מה התוצאה של|מה זה|מה יוצא)\\s+(.+)$").matcher(t)).find()) {
+        if ((m = Pattern.compile("^(כמה זה|כמה יוצא|כמה|תחשב לי|תחשב|חשב לי|חשב|תחשבי|חשבי|מה התוצאה של|מה זה|מה יוצא|מה)\\s+(.+)$").matcher(t)).find()) { // "מה" - efrul-port: understanding
             Reply c = calc(m.group(2));
             if (c != null) return c;
         }
