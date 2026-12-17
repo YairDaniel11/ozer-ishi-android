@@ -41,6 +41,18 @@ final class Seforim {
         File file;
         boolean split;   // line_content (סכמה 6+)
         boolean pack;
+        // פורמט 2 (build_pack): טקסט בבלוקים ואינדקס משלנו
+        boolean v2;
+        int block;
+        long dict;                    // מילון zstd של הבלוקים
+        long[] firsts = new long[0];  // ord של השורה הראשונה בכל ספר, ממוין
+        long[] firstBook = new long[0];
+        final Map<Long, long[]> bookPos = new HashMap<>(); // bookId -> {first, n}
+        final Map<Long, String[]> cache = new java.util.LinkedHashMap<Long, String[]>(16, 0.75f, true) {
+            @Override protected boolean removeEldestEntry(Map.Entry<Long, String[]> e) {
+                return size() > 12;
+            }
+        };
     }
 
     private static final List<Src> srcs = new ArrayList<>();
@@ -154,7 +166,8 @@ final class Seforim {
             d = SQLiteDatabase.openDatabase(f.getAbsolutePath(), null,
                     SQLiteDatabase.OPEN_READONLY | SQLiteDatabase.NO_LOCALIZED_COLLATORS);
             Set<String> tables = tables(d);
-            if (!tables.contains("book") || !tables.contains("line") || !tables.contains("tocEntry")) {
+            boolean v2 = pack && tables.contains("block") && tables.contains("word") && tables.contains("book");
+            if (!v2 && (!tables.contains("book") || !tables.contains("line") || !tables.contains("tocEntry"))) {
                 d.close();
                 return "הקובץ " + f.getName() + " אינו מאגר ספרים של אוצריא או זית.";
             }
@@ -162,7 +175,22 @@ final class Seforim {
             s.db = d;
             s.file = f;
             s.pack = pack;
+            s.v2 = v2;
             s.split = tables.contains("line_content");
+            if (v2) {
+                String b = metaValue(d, "block");
+                s.block = b == null ? 64 : Integer.parseInt(b);
+                Cursor cur = d.rawQuery("SELECT data FROM dict WHERE id = 1", null);
+                try {
+                    if (cur.moveToFirst()) s.dict = Native.zstdDictLoad(cur.getBlob(0));
+                } finally {
+                    cur.close();
+                }
+                if (s.dict == 0) {
+                    d.close();
+                    return "חבילת הספרים " + f.getName() + " פגומה (אין מילון).";
+                }
+            }
             if (tables.contains("zstd_dict")) loadDicts(d);
             srcs.add(s);
             Files.log((pack ? "חבילת ספרים: " : "מאגר ספרים: ") + f.getAbsolutePath() + (s.split ? " (סכמה 6+)" : "")
@@ -189,6 +217,12 @@ final class Seforim {
             try {
                 s.db.close();
             } catch (Throwable ignored) {
+            }
+            if (s.dict != 0) {
+                try {
+                    Native.zstdDictFree(s.dict);
+                } catch (Throwable ignored) {
+                }
             }
         }
         srcs.clear();
@@ -286,10 +320,15 @@ final class Seforim {
         Map<String, List<SeforimRef.Book>> by = new HashMap<>();
         Map<Long, SeforimRef.Book> ids = new HashMap<>();
         for (Src s : srcs) {
-            Cursor cur = s.db.rawQuery("SELECT id, title FROM book ORDER BY id", null);
+            Cursor cur = s.db.rawQuery(s.v2 ? "SELECT id, title, first, n FROM book ORDER BY first" : "SELECT id, title FROM book ORDER BY id", null);
+            List<long[]> pos = new ArrayList<>();
             try {
                 while (cur.moveToNext()) {
                     long id = cur.getLong(0);
+                    if (s.v2) {
+                        pos.add(new long[]{cur.getLong(2), id});
+                        s.bookPos.put(id, new long[]{cur.getLong(2), cur.getLong(3)});
+                    }
                     if (bookSrc.containsKey(id)) continue; // כבר נמצא בקובץ קודם
                     SeforimRef.Book b = new SeforimRef.Book(id, cur.getString(1), SeforimRef.norm(cur.getString(1)));
                     all.add(b);
@@ -301,10 +340,19 @@ final class Seforim {
             } finally {
                 cur.close();
             }
+            if (s.v2) {
+                s.firsts = new long[pos.size()];
+                s.firstBook = new long[pos.size()];
+                for (int i = 0; i < pos.size(); i++) {
+                    s.firsts[i] = pos.get(i)[0];
+                    s.firstBook[i] = pos.get(i)[1];
+                }
+            }
         }
         for (Src s : srcs) {
-            if (!tables(s.db).contains("book_acronym")) continue;
-            Cursor a = s.db.rawQuery("SELECT bookId, term FROM book_acronym", null);
+            String at = s.v2 ? "acronym" : "book_acronym";
+            if (!tables(s.db).contains(at)) continue;
+            Cursor a = s.db.rawQuery("SELECT bookId, term FROM " + at, null);
             try {
                 while (a.moveToNext()) {
                     SeforimRef.Book b = ids.get(a.getLong(0));
@@ -378,6 +426,20 @@ final class Seforim {
     }
 
     private static List<SeforimRef.Entry> toc(long bookId) {
+        Src src = bookSrc.get(bookId);
+        if (src.v2) {
+            List<SeforimRef.Entry> out = new ArrayList<>();
+            Cursor cur = src.db.rawQuery("SELECT ord, parent, level, text, line FROM toc WHERE bookId = ? ORDER BY ord",
+                    new String[]{String.valueOf(bookId)});
+            try {
+                while (cur.moveToNext()) {
+                    out.add(new SeforimRef.Entry(out.size(), cur.getInt(1), cur.getInt(2), cur.getString(3), cur.getInt(4)));
+                }
+            } finally {
+                cur.close();
+            }
+            return out;
+        }
         List<SeforimRef.Entry> out = new ArrayList<>();
         Map<Long, Integer> idx = new HashMap<>();
         List<Long> parents = new ArrayList<>();
@@ -405,6 +467,30 @@ final class Seforim {
 
     private static void readLines(long bookId, int from, int end, Passage p) {
         Src src = bookSrc.get(bookId);
+        if (src.v2) {
+            long[] bp = src.bookPos.get(bookId);
+            int n = (int) bp[1];
+            int stop = end >= 0 ? Math.min(end, n) : n;
+            StringBuilder sb = new StringBuilder();
+            int last = from - 1, count = 0;
+            boolean more = false;
+            for (int li = Math.max(0, from); li < stop; li++) {
+                if (count >= MAX_LINES || sb.length() >= MAX_CHARS) {
+                    more = true;
+                    break;
+                }
+                String t = SeforimRef.clean(line(src, bp[0] + li));
+                last = li;
+                count++;
+                if (t.length() == 0) continue;
+                if (sb.length() > 0) sb.append('\n');
+                sb.append(t);
+            }
+            p.from = from;
+            p.text = sb.toString();
+            p.next = more ? last + 1 : (stop < n ? stop : -1);
+            return;
+        }
         String sql = src.split
                 ? "SELECT l.lineIndex, lc.content FROM line l LEFT JOIN line_content lc ON lc.id = l.id"
                 : "SELECT l.lineIndex, l.content FROM line l";
@@ -435,6 +521,126 @@ final class Seforim {
         p.from = from;
         p.text = sb.toString();
         p.next = more ? last + 1 : end; // end = הכותרת הבאה, או -1 בסוף הספר
+    }
+
+    // ---------- פורמט 2: בלוקים ומילים ----------
+
+    private static String metaValue(SQLiteDatabase d, String key) {
+        try {
+            Cursor cur = d.rawQuery("SELECT value FROM meta WHERE key = ?", new String[]{key});
+            try {
+                return cur.moveToFirst() ? cur.getString(0) : null;
+            } finally {
+                cur.close();
+            }
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** שורה לפי המספר הרץ שלה בחבילה. "" אם אין. */
+    private static String line(Src s, long ord) {
+        long k = ord / s.block;
+        String[] b = s.cache.get(k);
+        if (b == null) {
+            byte[] data = null;
+            Cursor cur = s.db.rawQuery("SELECT data FROM block WHERE k = ?", new String[]{String.valueOf(k)});
+            try {
+                if (cur.moveToFirst()) data = cur.getBlob(0);
+            } finally {
+                cur.close();
+            }
+            byte[] raw = data == null ? null : Native.zstdDecompress(s.dict, data);
+            try {
+                b = raw == null ? new String[0] : new String(raw, "UTF-8").split("\u0000", -1);
+            } catch (java.io.UnsupportedEncodingException e) {
+                b = new String[0];
+            }
+            s.cache.put(k, b);
+        }
+        int i = (int) (ord % s.block);
+        return i < b.length ? b[i] : "";
+    }
+
+    /** רשימת השורות (ord) שבהן המילה מופיעה. null = אין מילה כזאת. */
+    private static int[] postings(Src s, String w) {
+        int[] head = chunk(s, w);
+        if (head == null || head.length == 0) return null;
+        int parts = head[0];
+        int[] out = PackCodec.undelta(head, 1);
+        for (int p = 1; p < parts; p++) {
+            int[] c = chunk(s, w + "\u0001" + p);
+            if (c == null) break;
+            out = PackCodec.concat(out, PackCodec.undelta(c, 0));
+        }
+        return out;
+    }
+
+    private static int[] chunk(Src s, String key) {
+        long h = PackCodec.fnv(key);
+        for (int probe = 0; probe < 64; probe++) {
+            Cursor cur = s.db.rawQuery("SELECT t, data FROM word WHERE h = ?", new String[]{String.valueOf(h)});
+            try {
+                if (!cur.moveToFirst()) return null;
+                if (key.equals(cur.getString(0))) {
+                    byte[] d = cur.getBlob(1);
+                    if (d == null || d.length == 0) return new int[0];
+                    if (d[0] == 1) {
+                        byte[] z = new byte[d.length - 1];
+                        System.arraycopy(d, 1, z, 0, z.length);
+                        byte[] raw = Native.zstdDecompress(0, z);
+                        return raw == null ? null : PackCodec.varints(raw, 0);
+                    }
+                    return PackCodec.varints(d, 1);
+                }
+            } finally {
+                cur.close();
+            }
+            h = (h + 1) & 0x7FFFFFFFFFFFFFFFL;
+        }
+        return null;
+    }
+
+    /** חיפוש בחבילה בפורמט 2: כל המילים בשורה, ובביטוי - גם ברצף (נבדק מול הטקסט). */
+    private static void findV2(Src s, String query, boolean phrase, int max, List<Hit> out, Set<String> seen) {
+        String n = SeforimRef.norm(query);
+        if (n.length() == 0) return;
+        String[] words = n.split(" ");
+        int[] cand = null;
+        // מתחילים מהמילה הנדירה
+        List<int[]> lists = new ArrayList<>();
+        for (String w : words) {
+            int[] p = postings(s, w);
+            if (p == null) return;
+            lists.add(p);
+        }
+        java.util.Collections.sort(lists, new java.util.Comparator<int[]>() {
+            @Override public int compare(int[] a, int[] b) {
+                return a.length - b.length;
+            }
+        });
+        for (int[] p : lists) cand = cand == null ? p : PackCodec.intersect(cand, p);
+        if (cand == null) return;
+        boolean check = phrase && words.length > 1;
+        int checked = 0;
+        for (int ord : cand) {
+            if (out.size() >= max) break;
+            String text = line(s, ord);
+            if (check) {
+                if (++checked > 5000) break;
+                if (!PackCodec.hasPhrase(SeforimRef.norm(text), n)) continue;
+            }
+            int i = PackCodec.owner(s.firsts, ord);
+            if (i < 0) continue;
+            Hit h = new Hit();
+            h.book = titles.get(s.firstBook[i]);
+            if (h.book == null) h.book = "";
+            h.line = (int) (ord - s.firsts[i]);
+            h.ref = h.book + " שורה " + (h.line + 1);
+            if (!seen.add(h.ref)) continue;
+            h.snippet = SeforimRef.snippet(text, query, 90);
+            out.add(h);
+        }
     }
 
     // ---------- חיפוש באינדקס ----------
@@ -487,7 +693,7 @@ final class Seforim {
         }
         loadBooks();
         long maxId = edition();
-        Set<Long> seen = new HashSet<>();
+        Set<String> seen = new HashSet<>();
         int stale = 0;
         for (boolean phrase : new boolean[]{true, false}) {
             String q = SeforimRef.ftsQuery(query, phrase);
@@ -499,7 +705,8 @@ final class Seforim {
             for (Src s : packs) {
                 if (out.size() >= max) break;
                 try {
-                    find(s.db, q, query, s, max, out, seen);
+                    if (s.v2) findV2(s, query, phrase, max, out, seen);
+                    else find(s.db, q, query, s, max, out, seen);
                 } catch (Throwable t) {
                     Files.log("חיפוש בחבילה " + s.file.getName() + ": " + t);
                 }
@@ -529,14 +736,12 @@ final class Seforim {
         return out;
     }
 
-    private static void find(SQLiteDatabase x, String q, String query, Src first, int max, List<Hit> out, Set<Long> seen) {
+    private static void find(SQLiteDatabase x, String q, String query, Src first, int max, List<Hit> out, Set<String> seen) {
         Cursor cur = x.rawQuery("SELECT docid FROM fts WHERE fts MATCH ? LIMIT " + (max - out.size()), new String[]{q});
         try {
             while (cur.moveToNext() && out.size() < max) {
-                long id = cur.getLong(0);
-                if (!seen.add(id)) continue;
-                Hit h = hit(id, query, first);
-                if (h != null) out.add(h);
+                Hit h = hit(cur.getLong(0), query, first);
+                if (h != null && seen.add(h.ref)) out.add(h);
             }
         } finally {
             cur.close();
@@ -584,12 +789,12 @@ final class Seforim {
 
     /** השורה מהקובץ first (אם יש בו), אחרת מכל קובץ פתוח. */
     private static Hit hit(long lineId, String query, Src first) {
-        if (first != null) {
+        if (first != null && !first.v2) {
             Hit h = hit(lineId, query, first.db, first.split);
             if (h != null) return h;
         }
         for (Src s : srcs) {
-            if (s == first) continue;
+            if (s == first || s.v2) continue;
             Hit h = hit(lineId, query, s.db, s.split);
             if (h != null) return h;
         }
