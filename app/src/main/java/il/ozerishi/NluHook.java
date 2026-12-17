@@ -53,6 +53,14 @@ final class NluHook {
         try {
             Assistant.Reply r = a.handleInner(d.canon, ct);
             if (r == null || r.notUnderstood) return null;
+            // efrul-port: typo - "חיוג בלי אישור" לא חל על ניחוש של המסווג: מציעים, והבחירה מריצה את הניסוח שלנו
+            for (Assistant.Action x : r.actions) {
+                if (x.label == null && x.kind == Assistant.Action.Kind.CALL) {
+                    offerFor = t;
+                    offerCanon = d.canon;
+                    return null;
+                }
+            }
             Files.log("המסווג הקטן: " + d.intent + " " + String.format(Locale.ROOT, "%.2f", d.confidence));
             return r;
         } finally {

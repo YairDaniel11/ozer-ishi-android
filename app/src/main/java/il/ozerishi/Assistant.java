@@ -444,10 +444,13 @@ final class Assistant extends AssistantLinks {
         // efrul-port: nlu - המסווג הקטן: כוונה בטוחה -> אותה בקשה בניסוח שהכללים מכירים
         Reply nlu = NluHook.fallback(this, t);
         if (nlu != null) return nlu;
+        // efrul-port: typo - גרסה מתוקנת (שגיאת הקלדה/הכתבה) שהכללים מבינים; גרסה לא בטוחה תוצע ב"לא הבנתי"
+        Reply typo = TypoRescue.rescue(this, t);
+        if (typo != null) return typo;
         // לא זוהתה בקשה: אולי זה שם של ערך
         Reply r = lookup(t, false);
         if (r != null) return r;
-        return NluHook.notUnderstood(this, t, notUnderstood(t, commandNames())); // efrul-port: nlu (או: התכוונת ל...?)
+        return TypoRescue.offers(t, NluHook.notUnderstood(this, t, notUnderstood(t, commandNames()))); // efrul-port: nlu, typo
     }
 
     Reply extra(String t, String raw) {

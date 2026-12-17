@@ -108,6 +108,15 @@ final class Suggest {
         return out.size() > max ? new ArrayList<>(out.subList(0, max)) : out;
     }
 
+    /** efrul-port: typo - הדמיון הגבוה ביותר לבקשה מוכרת (או לשם של "פקודה שלי"): האם גרסה מתוקנת שווה הצעה. */
+    static double bestScore(String t, List<String> extra) {
+        List<String> q = words(t);
+        double best = 0;
+        for (String[] e : KNOWN) best = Math.max(best, score(q, e[0] + " " + e[1]));
+        if (extra != null) for (String e : extra) if (e != null) best = Math.max(best, score(q, e));
+        return best;
+    }
+
     /** הבקשה בלי רווחים ובלי אותיות סופיות, להשוואה של המשפט כולו. */
     static String fold(String s) {
         return s.replaceAll("[\\s\"'.,?!-]", "").replace('ך', 'כ').replace('ם', 'מ').replace('ן', 'נ').replace('ף', 'פ').replace('ץ', 'צ');
