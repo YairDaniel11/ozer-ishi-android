@@ -113,6 +113,17 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:mimeType="image/*" />
         </intent>
+        <!-- ניווט וחיפוש כתובת: "נווט ל...", "תראה במפה..." -->
+        <package android:name="net.osmand.plus" />
+        <package android:name="net.osmand" />
+        <package android:name="app.organicmaps" />
+        <package android:name="com.mapswithme.maps.pro" />
+        <package android:name="com.waze" />
+        <package android:name="com.google.android.apps.maps" />
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="geo" />
+        </intent>
         <!-- בחירת נגן מוזיקה בהגדרות -->
         <intent>
             <action android:name="android.intent.action.VIEW" />

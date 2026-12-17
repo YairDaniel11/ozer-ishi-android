@@ -451,6 +451,9 @@ final class Assistant extends AssistantLinks {
         if (tr != null) return tr;
         Reply bus = transit(t);
         if (bus != null) return bus;
+        // ניווט וחיפוש כתובת באפליקציית מפות (OsmAnd / Organic Maps / ויז...)
+        Reply map = maps(t);
+        if (map != null) return map;
         // האפליקציות הנלוות (שעון, פנקס, לוח, מקליט) - לפני הקניות והכלים, כדי ש"הוסף לפתק האחרון..." לא ייתפס כקניות
         Reply comp = companion(t, raw);
         if (comp != null) return comp;
