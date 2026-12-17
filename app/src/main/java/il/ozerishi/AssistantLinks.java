@@ -1008,13 +1008,19 @@ abstract class AssistantLinks extends AssistantCommands {
     /** מספר (תחנה/קו) מתחילת הטקסט: ספרות או מילים ("אלפיים מאה שמונים ושש" / "שבעים ואחת"). null אם אין. */
     /** "עלות" של מסלול לסידור: דקות עד ההגעה (מהיציאה הראשונה של כולם) ועוד 8 דקות לכל החלפה. */
     static int journeyCost(JSONObject j) {
-        int arr = hhmm(j.optString("arrival"));
-        int dep = hhmm(j.optString("departure"));
-        int dur = j.optInt("duration_minutes", arr >= 0 && dep >= 0 ? (arr - dep + 1440) % 1440 : 0);
+        return journeyCost(j.optString("departure"), j.optString("arrival"),
+                j.has("duration_minutes") ? j.optInt("duration_minutes") : -1, j.optInt("transfers"));
+    }
+
+    /** בלי JSON - כדי שאפשר יהיה לבדוק ב-JVM (ב-CI אין שם org.json אמיתי). durMin < 0 = לא ידוע. */
+    static int journeyCost(String departure, String arrival, int durMin, int transfers) {
+        int arr = hhmm(arrival);
+        int dep = hhmm(departure);
+        int dur = durMin >= 0 ? durMin : arr >= 0 && dep >= 0 ? (arr - dep + 1440) % 1440 : 0;
         int base = arr >= 0 ? arr : dep >= 0 ? dep + dur : dur;
         // אחרי חצות: הגעה ב-00:10 מאוחרת מ-23:50
         if (dep >= 0 && arr >= 0 && arr < dep) base += 1440;
-        return base + 8 * j.optInt("transfers");
+        return base + 8 * transfers;
     }
 
     static int hhmm(String s) {

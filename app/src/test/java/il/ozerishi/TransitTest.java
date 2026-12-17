@@ -58,10 +58,11 @@ public class TransitTest {
         assertEquals("031234567,14193#*#", AssistantLinks.dialForLine("031234567,14193#*#", "קו"));
     }
 
-    @Test public void shorterJourneyFirst() throws Exception {
-        org.json.JSONObject a = new org.json.JSONObject("{\"departure\":\"11:58\",\"arrival\":\"12:20\",\"duration_minutes\":22,\"transfers\":1}");
-        org.json.JSONObject b = new org.json.JSONObject("{\"departure\":\"12:05\",\"arrival\":\"12:24\",\"duration_minutes\":19,\"transfers\":0}");
-        assertTrue(AssistantLinks.journeyCost(b) < AssistantLinks.journeyCost(a));
+    @Test public void shorterJourneyFirst() {
+        // 11:58-12:20 עם החלפה, מול 12:05-12:24 ישיר: הישיר קודם
+        assertTrue(AssistantLinks.journeyCost("12:05", "12:24", 19, 0) < AssistantLinks.journeyCost("11:58", "12:20", 22, 1));
+        // אחרי חצות
+        assertTrue(AssistantLinks.journeyCost("23:40", "23:55", 15, 0) < AssistantLinks.journeyCost("23:50", "00:10", 20, 0));
     }
 
     @Test public void normalizedStopNumbers() {
