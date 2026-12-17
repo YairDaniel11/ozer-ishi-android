@@ -73,6 +73,7 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
     private Core(Context c) {
         app = c;
         installCrashHandler(c);
+        Diag.init(c); // efrul-port: diag
         assistant = new Assistant(c);
         recognizer = new Recognizer(this, c);
         speaker = new Speaker(c);
@@ -90,6 +91,7 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         if (Prefs.openMode(c) == Prefs.OPEN_CONTINUE) whenReady(warm);
         else warm.run();
         RootKeys.apply(c);
+        RuleRunner.start(c); // efrul-port: rules - ה-receiver לפי הכללים, והאזנה למטען באנדרואיד 8+
         // תשובות ממאקרו דרואיד ("פקודות שלי") מגיעות כתשובה רגילה בשיחה
         MacroDroid.init(c, new MacroDroid.Sink() {
             @Override public void reply(Assistant.Reply r) { deliver(r); }
@@ -217,6 +219,7 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
     }
 
     private void releaseNow(int level) {
+        il.ozerishi.nlu.Nlu.trim(); // efrul-port: nlu - המסווג הקטן נטען שוב כשיצטרכו
         if (started > 0 || Prefs.background(app) || !recognizer.isLoaded()) return;
         Files.log("המערכת ביקשה לפנות זיכרון (רמה " + level + ") - משחרר את מודל ההכתבה עכשיו");
         main.removeCallbacks(releaseModel);
@@ -256,6 +259,7 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
                 r.title = o.has("title") ? o.getString("title") : null;
                 r.speech = o.has("speech") ? o.getString("speech") : null;
                 r.error = o.optBoolean("error", false);
+                if (o.has("hero")) r.hero(o.getString("hero"), o.has("heroNote") ? o.getString("heroNote") : null); // efrul-port: design
                 readActions(o.optJSONArray("actions"), r.actions);
                 readActions(o.optJSONArray("choices"), r.choices);
                 history.add(new Entry(null, r));
@@ -316,6 +320,7 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
                             if (r.title != null) o.put("title", r.title);
                             if (r.speech != null) o.put("speech", r.speech);
                             if (r.error) o.put("error", true);
+                            if (r.hero != null) o.put("hero", r.hero).put("heroNote", r.heroNote); // efrul-port: design
                             o.put("actions", writeActions(r.actions));
                             o.put("choices", writeActions(r.choices));
                         }
@@ -376,6 +381,11 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
                         modelKnown();
                         return;
                     }
+                    // efrul-port: lite - גרסה קלה בלי מודל: אין מה לחלץ; הסבר והצעת ייבוא (ModelImport)
+                    if (ModelImport.missing(app)) {
+                        ModelImport.onBoot(Core.this);
+                        return;
+                    }
                     if (!ModelInstaller.installed(app)) {
                         setStatus("מכין את מודל ההכתבה (פעם ראשונה בלבד)...");
                         long t0 = System.currentTimeMillis();
@@ -391,7 +401,8 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
                         Files.log("המודל חולץ ב-" + (System.currentTimeMillis() - t0) + "ms");
                     }
                     File dir = ModelInstaller.dir(app);
-                    recognizer.load(dir);
+                    // efrul-port: lite - מודל שיובא: עם ההקשר, כדי שגם הוא ייהנה מהטעינה המהירה (מטמון, Prefs.fastLoad)
+                    recognizer.load(dir, null, ModelImport.lite(app) ? app : null);
                     modelKnown();
                 } catch (Throwable t) {
                     Files.log("חילוץ המודל נכשל: " + t);
@@ -399,6 +410,14 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
                 }
             }
         });
+    }
+
+    /** efrul-port: lite - מודל ההכתבה יובא או נמחק: שוכחים את הקודם וטוענים מחדש, בלי להפעיל מחדש. תהליכון ראשי. */
+    void modelChanged() {
+        recognizer.forget();
+        booted = false;
+        setStatus("");
+        boot();
     }
 
     // ---------- תמלול קבצים (מהעוזר: "תמלל את ההקלטה האחרונה"; מהמקליט: LinkProvider.transcribe) ----------
@@ -433,6 +452,13 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
             f = toTranscribe.peek();
         }
         if (f == null) return;
+        if (ModelImport.missing(app)) { // efrul-port: lite - בלי מודל אין תמלול (אחרת התור מחכה לנצח)
+            synchronized (toTranscribe) {
+                toTranscribe.clear();
+            }
+            deliver(ModelImport.info(app, "כדי לתמלל הקלטות צריך את מודל ההכתבה."));
+            return;
+        }
         transcribing = true;
         if (recognizer.hasModel()) {
             startTranscribe(f);
@@ -555,7 +581,7 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         }
     };
 
-    private void setStatus(final String s) {
+    void setStatus(final String s) { // efrul-port: lite - גם ההתקדמות של ייבוא המודל (ModelImport)
         main.post(new Runnable() {
             @Override public void run() {
                 status = s;
@@ -583,8 +609,10 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
             });
         }
         Files.log("בקשה: " + text);
+        final String src = Diag.takeSource(); // efrul-port: diag
         brain.execute(new Runnable() {
             @Override public void run() {
+                Diag.Req d = Diag.begin(src, text); // efrul-port: diag
                 Assistant.Reply r;
                 try {
                     r = assistant.handle(text);
@@ -593,14 +621,27 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
                     r = new Assistant.Reply("משהו השתבש בטיפול בבקשה.");
                     r.error = true;
                 }
+                Diag.done(d, r, assistant); // efrul-port: diag
                 deliver(r);
+                Diag.record(app, d); // efrul-port: diag (אחרי שהתשובה נשלחה)
             }
         });
     }
 
+    /** efrul-port: rules - כלל אוטומציה רץ בתהליכון של המוח, אחרי הבקשות שכבר בתור (RuleRunner). */
+    void onBrain(Runnable r) {
+        brain.execute(r);
+    }
+
     void confirm() {
         brain.execute(new Runnable() {
-            @Override public void run() { deliver(assistant.confirm()); }
+            @Override public void run() {
+                Diag.Req d = Diag.begin(Diag.CONFIRM, "(אישור)"); // efrul-port: diag
+                Assistant.Reply r = assistant.confirm();
+                Diag.done(d, r, assistant); // efrul-port: diag
+                deliver(r);
+                Diag.record(app, d); // efrul-port: diag
+            }
         });
     }
 
@@ -717,6 +758,7 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
             Files.log("תיקוני שמיעה נכשלו: " + t);
         }
         final String text = fixed == null ? raw : fixed;
+        Diag.heard(raw, text); // efrul-port: diag
         Files.log("זוהה: \"" + raw + "\"" + (text == null || text.equals(raw) ? "" : " -> אחרי תיקוני שמיעה: \"" + text + "\""));
         main.post(new Runnable() {
             @Override public void run() {

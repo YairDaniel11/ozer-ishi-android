@@ -1,0 +1,216 @@
+# group	kind	turn	expect	text - בקשות מורכבות. full-*: הבקשה כולה, במוח חדש. gold: החלקים הנכונים (בשגרה - של הפקודה עצמה), split: החלקים מ-compound_split.py; חלקים רצים ברצף על אותו מוח, כמו שיחה
+# efrul-port: corpus - בלשון זכר בלבד: הוסרו 5 שורות עם פנייה בלשון נקבה (מזהים: c19)
+c1	full-pair	1	flashlight_on+reminder_add	תדליק פנס ותזכיר לי בעוד עשר דקות לכבות אותו
+c1	gold	1	flashlight_on	תדליק פנס
+c1	gold	2	reminder_add	תזכיר לי בעוד עשר דקות לכבות אותו
+c1	split	1		תדליק פנס
+c1	split	2		תזכיר לי בעוד עשר דקות לכבות אותו
+c2	full-pair	1	silent+alarm_set	תעביר לשקט ותכוון שעון מעורר לשש
+c2	gold	1	silent	תעביר לשקט
+c2	gold	2	alarm_set	תכוון שעון מעורר לשש
+c2	split	1		תעביר לשקט
+c2	split	2		תכוון שעון מעורר לשש
+c3	full-pair	1	time+battery	מה השעה וכמה סוללה נשארה
+c3	gold	1	time	מה השעה
+c3	gold	2	battery	כמה סוללה נשארה
+c3	split	1		מה השעה
+c3	split	2		כמה סוללה נשארה
+c4	full-pair	1	call+reminder_add	תתקשר לאמא ואחר כך תזכיר לי להתקשר לאבא
+c4	gold	1	call	תתקשר לאמא
+c4	gold	2	reminder_add	תזכיר לי להתקשר לאבא
+c4	split	1		תתקשר לאמא
+c4	split	2		תזכיר לי להתקשר לאבא
+c5	full-pair	1	volume_up+music_play	תגביר את הווליום ותנגן מוזיקה
+c5	gold	1	volume_up	תגביר את הווליום
+c5	gold	2	music_play	תנגן מוזיקה
+c5	split	1		תגביר את הווליום
+c5	split	2		תנגן מוזיקה
+c6	full-pair	1	wifi+bluetooth	תכבה את הוויפיי ותדליק בלוטות'
+c6	gold	1	wifi	תכבה את הוויפיי
+c6	gold	2	bluetooth	תדליק בלוטות'
+c6	split	1		תכבה את הוויפיי
+c6	split	2		תדליק בלוטות'
+c7	full-pair	1	timer+vibrate	תקבע טיימר לעשר דקות ותעביר לרטט
+c7	gold	1	timer	תקבע טיימר לעשר דקות
+c7	gold	2	vibrate	תעביר לרטט
+c7	split	1		תקבע טיימר לעשר דקות
+c7	split	2		תעביר לרטט
+c8	full-pair	1	hebdate+parasha	מה התאריך העברי ומה הפרשה השבוע
+c8	gold	1	hebdate	מה התאריך העברי
+c8	gold	2	parasha	מה הפרשה השבוע
+c8	split	1		מה התאריך העברי
+c8	split	2		מה הפרשה השבוע
+c9	full-pair	1	zmanim+shabbat	מתי השקיעה ומתי נכנסת שבת
+c9	gold	1	zmanim	מתי השקיעה
+c9	gold	2	shabbat	מתי נכנסת שבת
+c9	split	1		מתי השקיעה
+c9	split	2		מתי נכנסת שבת
+c10	full-pair	1	screenshot+lock_screen	תעשה צילום מסך ותנעל את המסך
+c10	gold	1	screenshot	תעשה צילום מסך
+c10	gold	2	lock_screen	תנעל את המסך
+c10	split	1		תעשה צילום מסך
+c10	split	2		תנעל את המסך
+c11	full-pair	1	music_pause+dnd_on	תעצור את המוזיקה ותפעיל נא לא להפריע
+c11	gold	1	music_pause	תעצור את המוזיקה
+c11	gold	2	dnd_on	תפעיל נא לא להפריע
+c11	split	1		תעצור את המוזיקה
+c11	split	2		תפעיל נא לא להפריע
+c12	full-pair	1	sms+call	תשלח לאבא שאני מאחר ותתקשר לאמא
+c12	gold	1	sms	תשלח לאבא שאני מאחר
+c12	gold	2	call	תתקשר לאמא
+c12	split	1		תשלח לאבא שאני מאחר
+c12	split	2		תתקשר לאמא
+c13	full-pair	1	navigate+music_play	תנווט הביתה ותשים מוזיקה
+c13	gold	1	navigate	תנווט הביתה
+c13	gold	2	music_play	תשים מוזיקה
+c13	split	1		תנווט הביתה
+c13	split	2		תשים מוזיקה
+c14	full-pair	1	alarm_set+reminder_add	תכוון שעון לשבע ותזכיר לי בשמונה לקחת תרופה
+c14	gold	1	alarm_set	תכוון שעון לשבע
+c14	gold	2	reminder_add	תזכיר לי בשמונה לקחת תרופה
+c14	split	1		תכוון שעון לשבע
+c14	split	2		תזכיר לי בשמונה לקחת תרופה
+c15	full-pair	1	time+agenda	תגיד לי מה השעה ומה יש לי ביומן היום
+c15	gold	1	time	תגיד לי מה השעה
+c15	gold	2	agenda	מה יש לי ביומן היום
+c15	split	1		תגיד לי מה השעה
+c15	split	2		מה יש לי ביומן היום
+c16	full-pair	1	brightness+volume_down	תוריד את הבהירות ותנמיך את הקול
+c16	gold	1	brightness	תוריד את הבהירות
+c16	gold	2	volume_down	תנמיך את הקול
+c16	split	1		תוריד את הבהירות
+c16	split	2		תנמיך את הקול
+c17	full-pair	1	messages_read+notifs_read	תקריא לי את ההודעות החדשות ואז את ההתראות
+c17	gold	1	messages_read	תקריא לי את ההודעות החדשות
+c17	gold	2	notifs_read	תקריא לי את ההתראות
+c17	split	1		תקריא לי את ההודעות החדשות ואז את ההתראות
+c18	full-pair	1	note_add+shop_add	תרשום פתק לקנות מתנה לרחל ותוסיף חלב לרשימת הקניות
+c18	gold	1	note_add	תרשום פתק לקנות מתנה לרחל
+c18	gold	2	shop_add	תוסיף חלב לרשימת הקניות
+c18	split	1		תרשום פתק לקנות מתנה לרחל
+c18	split	2		תוסיף חלב לרשימת הקניות
+c20	full-pair	1	dafyomi+rambam	מה הדף היומי והרמב"ם היומי
+c20	gold	1	dafyomi	מה הדף היומי
+c20	gold	2	rambam	מה הרמב"ם היומי
+c20	split	1		מה הדף היומי והרמב"ם היומי
+c21	full-pair	1	silent+flashlight_off+alarm_set	תעביר לשקט, תכבה את הפנס ותכוון שעון לשש
+c21	gold	1	silent	תעביר לשקט
+c21	gold	2	flashlight_off	תכבה את הפנס
+c21	gold	3	alarm_set	תכוון שעון לשש
+c21	split	1		תעביר לשקט
+c21	split	2		תכבה את הפנס
+c21	split	3		תכוון שעון לשש
+c22	full-pair	1	time+date+parasha	מה השעה, מה התאריך ומה הפרשה
+c22	gold	1	time	מה השעה
+c22	gold	2	date	מה התאריך
+c22	gold	3	parasha	מה הפרשה
+c22	split	1		מה השעה
+c22	split	2		מה התאריך
+c22	split	3		מה הפרשה
+c23	full-chain	1	contact_number>sms	תשלח לרחל את המספר של דוד
+c23	split	1		תשלח לרחל את המספר של דוד
+c24	full-chain	1	messages_read>reply_msg	תקריא לי את ההודעה האחרונה ותענה שאני בדרך
+c24	gold	1	messages_read	תקריא לי את ההודעה האחרונה
+c24	gold	2	reply_msg	תענה שאני בדרך
+c24	split	1		תקריא לי את ההודעה האחרונה
+c24	split	2		תענה שאני בדרך
+c25	full-chain	1	calls_log>call	תתקשר למי שהתקשר אליי אחרון
+c25	gold	1	calls_log	מי התקשר אליי אחרון
+c25	gold	2	call	תתקשר אליו
+c25	split	1		תתקשר למי שהתקשר אליי אחרון
+c26	full-chain	1	agenda>reminder_add	תזכיר לי להתקשר לדוד שעה לפני הפגישה עם משה
+c26	split	1		תזכיר לי להתקשר לדוד שעה לפני הפגישה עם משה
+c27	full-chain	1	shabbat>reminder_add	מתי נכנסת שבת? תקבע לי תזכורת חצי שעה לפני
+c27	gold	1	shabbat	מתי נכנסת שבת
+c27	gold	2	reminder_add	תקבע לי תזכורת חצי שעה לפני
+c27	split	1		מתי נכנסת שבת
+c27	split	2		תקבע לי תזכורת חצי שעה לפני
+c28	full-chain	1	shabbat>sms	תשלח לאמא מתי נכנסת שבת
+c28	split	1		תשלח לאמא מתי נכנסת שבת
+c29	full-chain	1	where_am_i>sms	תשלח לאבא את המיקום שלי
+c29	split	1		תשלח לאבא את המיקום שלי
+c30	full-chain	1	zmanim>alarm_set	תעיר אותי שעה לפני הזריחה
+c30	split	1		תעיר אותי שעה לפני הזריחה
+c31	full-chain	1	notes_list>note_delete	תקריא לי את הפתק האחרון ותמחק אותו
+c31	gold	1	notes_list	תקריא לי את הפתק האחרון
+c31	gold	2	note_delete	תמחק אותו
+c31	split	1		תקריא לי את הפתק האחרון
+c31	split	2		תמחק אותו
+c32	full-chain	1	zmanim>timer	כמה זמן נשאר עד השקיעה? תשים טיימר לזה
+c32	gold	1	zmanim	כמה זמן נשאר עד השקיעה
+c32	gold	2	timer	תשים טיימר לזה
+c32	split	1		כמה זמן נשאר עד השקיעה
+c32	split	2		תשים טיימר לזה
+c33	full-chain	1	contact_number>sms	מה המספר של יוסי? תשלח אותו לרחל
+c33	gold	1	contact_number	מה המספר של יוסי
+c33	gold	2	sms	תשלח אותו לרחל
+c33	split	1		מה המספר של יוסי
+c33	split	2		תשלח אותו לרחל
+c34	full-chain	1	agenda>navigate	תמצא את הפגישה של מחר ותנווט לשם
+c34	gold	1	agenda	מה יש לי מחר ביומן
+c34	gold	2	navigate	תנווט לשם
+c34	split	1		תמצא את הפגישה של מחר
+c34	split	2		תנווט לשם
+c35	full-routine	1	routine:silent+flashlight_off	כשאני אומר לילה טוב, תעביר לשקט ותכבה את הפנס
+c35	gold	1	silent	תעביר לשקט
+c35	gold	2	flashlight_off	תכבה את הפנס
+c35	split	1		תעביר לשקט
+c35	split	2		תכבה את הפנס
+c36	full-routine	1	routine:sms+navigate	כשאני אומר אני בדרך, תשלח לאמא שאני בדרך הביתה ותנווט הביתה
+c36	gold	1	sms	תשלח לאמא שאני בדרך הביתה
+c36	gold	2	navigate	תנווט הביתה
+c36	split	1		תשלח לאמא שאני בדרך הביתה
+c36	split	2		תנווט הביתה
+c37	full-routine	1	routine:time+hebdate+parasha	תיצור פקודה בשם בוקר טוב שאומרת מה השעה, מה התאריך העברי ומה הפרשה
+c37	gold	1	time	מה השעה
+c37	gold	2	hebdate	מה התאריך העברי
+c37	gold	3	parasha	מה הפרשה
+c37	split	1		מה השעה
+c37	split	2		מה התאריך העברי
+c37	split	3		מה הפרשה
+c38	full-routine	1	routine:bluetooth+app_open	כשאני אומר נוסע, תדליק בלוטות' ותפתח את וייז
+c38	gold	1	bluetooth	תדליק בלוטות'
+c38	gold	2	app_open	תפתח את וייז
+c38	split	1		תדליק בלוטות'
+c38	split	2		תפתח את וייז
+c39	full-routine	1	routine:vibrate+music_pause	תעשה שכל פעם שאני אומר שקט זה יעביר לרטט ויעצור את המוזיקה
+c39	gold	1	vibrate	תעביר לרטט
+c39	gold	2	music_pause	תעצור את המוזיקה
+c39	split	1		תעביר לרטט
+c39	split	2		תעצור את המוזיקה
+c40	full-routine	1	routine:silent	כשאני אומר מתפלל, תעביר לשקט
+c40	gold	1	silent	תעביר לשקט
+c40	split	1		תעביר לשקט
+c41	full-routine	1	routine@time:agenda	מעכשיו בכל בוקר בשבע תקריא לי את סדר היום
+c41	gold	1	agenda	תקריא לי את סדר היום
+c41	split	1		תקריא לי את סדר היום
+c42	full-routine	1	routine@shabbat:reminder_add	כל יום שישי שעה לפני שבת תזכיר לי להדליק נרות
+c42	gold	1	reminder_add	תזכיר לי להדליק נרות
+c42	split	1		תזכיר לי להדליק נרות
+c43	full-routine	1	routine@headset:music_play	כשאני מחבר אוזניות תנגן מוזיקה
+c43	gold	1	music_play	תנגן מוזיקה
+c43	split	1		תנגן מוזיקה
+c44	full-routine	1	routine:time+battery	כשאני אומר שלום עוזר, תגיד מה השעה וכמה סוללה יש
+c44	gold	1	time	תגיד מה השעה
+c44	gold	2	battery	כמה סוללה יש
+c44	split	1		תגיד מה השעה
+c44	split	2		כמה סוללה יש
+c45	full-single	1	reminder_add	תזכיר לי לקנות חלב וביצים
+c45	split	1		תזכיר לי לקנות חלב וביצים
+c46	full-single	1	shop_add	תוסיף לרשימת הקניות חלב, לחם וביצים
+c46	split	1		תוסיף לרשימת הקניות חלב, לחם וביצים
+c47	full-single	1	sms	תשלח לאמא שאני בדרך ואגיע בשמונה
+c47	split	1		תשלח לאמא שאני בדרך ואגיע בשמונה
+c48	full-single	1	navigate	תנווט לחיפה דרך ואדי ערה
+c48	split	1		תנווט לחיפה דרך ואדי ערה
+c49	full-single	1	note_add	תרשום פתק: לקנות ורדים ולהתקשר לווטרינר
+c49	split	1		תרשום פתק: לקנות ורדים ולהתקשר לווטרינר
+c50	full-single	1	alarm_set	תעיר אותי בשש ורבע
+c50	split	1		תעיר אותי בשש ורבע
+c51	full-single	1	reminder_add	תזכיר לי מחר בבוקר להתקשר לדוד ולשאול אותו על המסיבה
+c51	split	1		תזכיר לי מחר בבוקר להתקשר לדוד ולשאול אותו על המסיבה
+c52	full-single	1	sms	תשלח לרחל שאני אתקשר אליה ואז נקבע
+c52	split	1		תשלח לרחל שאני אתקשר אליה ואז נקבע
+c53	full-single	1	shop_add	תוסיף לקניות חלב ותפוחים
+c53	split	1		תוסיף לקניות חלב
+c53	split	2		תפוחים

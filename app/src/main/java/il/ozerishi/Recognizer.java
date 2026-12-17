@@ -179,6 +179,13 @@ final class Recognizer {
         return true;
     }
 
+    /** efrul-port: lite - המודל יובא מחדש או נמחק: שחרור מהזיכרון ושכחת התיקייה (hasModel() = false עד load). */
+    void forget() {
+        modelDir = null;
+        packed = null;
+        release();
+    }
+
     /** האם המודל שוחרר מהזיכרון (נטען בעבר ואינו טעון כרגע). */
     boolean isReleased() { return modelDir != null && !loaded; }
 
@@ -718,12 +725,14 @@ final class Recognizer {
         double sec = samples / (double) SR;
         // st[5] = כל הדגימות שעברו במודל, כולל ריפוד השקט בסוף (לחישוב RTF)
         double fed = st.length > 5 && st[5] > 0 ? st[5] / (double) SR : sec + 1.5;
-        Files.log(String.format(Locale.ROOT, "הכתבה: %.1fs שמע, %d חלונות, encoder %dms, פענוח %dms, מאפיינים %dms, RTF %.2f"
+        String stats = String.format(Locale.ROOT, "הכתבה: %.1fs שמע, %d חלונות, encoder %dms, פענוח %dms, מאפיינים %dms, RTF %.2f"
                         + (sink == null ? ", סיום: %s, מסוף ההקלטה לטקסט %dms" : ""),
                 sec, st[0], st[1], st[2], st[4], (st[1] + st[2] + st[4]) / 1000.0 / Math.max(fed, 0.01),
                 endMode, finAt > 0 ? System.currentTimeMillis() - finAt : 0)
                 + (st.length > 9 && st[8] > 0 ? ", decoder " + st[8] + " (" + st[9] + " מהמטמון)" : "")
-                + (st.length > 11 && st[10] > 1 ? ", beam " + st[10] + " עם " + st[11] + " ביטויים" : ""));
+                + (st.length > 11 && st[10] > 1 ? ", beam " + st[10] + " עם " + st[11] + " ביטויים" : "");
+        Files.log(stats);
+        if (sink == null) Diag.asrStats(stats); // efrul-port: diag
         if (sink != null) {
             String text = tokens.text(Native.asrTokens(handle));
             if (decodeError != null && decodeError[0] != null && samples < SR) sink.error(decodeError[0]);

@@ -23,6 +23,8 @@ final class Assistant extends AssistantLinks {
 
     /** חיפוש באפליקציות חיצוניות (docs/assistant-app-integration.md). */
     final AppsChat apps = new AppsChat(this);
+    /** efrul-port: learned - הבקשה האחרונה שלא הובנה וההצעות שלה (Learned). */
+    final Learned.Watch learnWatch = new Learned.Watch();
 
     /** כמה זמן אחרי תשובה עם הצעות אפשר עוד לבחור בקול ("השני"). */
     static final long OFFER_MS = 60 * 1000L;
@@ -82,14 +84,16 @@ final class Assistant extends AssistantLinks {
      * "תדליק פנס ואז תגביר", "תפתח את צליל ואחר כך תפעיל את השיר ...": כל חלק מטופל לפי הסדר, והתשובות מתאחדות.
      * הפעולות האוטומטיות של כל החלקים מתבצעות ברצף (שתי אפליקציות - השנייה נפתחת מעל הראשונה).
      * null = לא לפצל (אין "ואז", בקשה שבה "ואז" הוא תוכן, או שהחלק הראשון לא הובן - אז המשפט כולו מטופל כרגיל).
+     * efrul-port: compound - החיתוך ב-{@link Compound#steps}: גם ו'/פסיק לפני פועל מרשימה סגורה או מילת שאלה.
      */
-    Reply multiStep(String t) {
+    Reply multiStep(String raw, String t) {
         if (stepping) return null;
-        List<String> parts = splitSteps(t);
+        // efrul-port: compound - גם "תדליק פנס ותזכיר לי...", "מה השעה וכמה סוללה" (Compound.split), לא רק "ואז"
+        List<String> parts = Compound.steps(normalize(raw).equals(t) ? raw : t, t);
         if (parts == null) return null;
-        // פקודה שלי ששמה כולל "ואז" - היא גוברת
+        // פקודה שלי ששמה עצמו נחתך לחלקים - היא גוברת
         Commands.Match hit = Commands.find(usableCommands(), t, false);
-        if (hit != null && splitSteps(hit.name) != null) return null;
+        if (hit != null && Compound.steps(hit.name, normalize(hit.name)) != null) return null;
         List<Reply> done = new ArrayList<>();
         String left = null;
         stepping = true;
@@ -97,8 +101,9 @@ final class Assistant extends AssistantLinks {
         try {
             for (int i = 0; i < parts.size(); i++) {
                 String p = parts.get(i);
-                Reply r = handleInner(p, p);
-                if (i == 0 && (r == null || r.error)) return null;
+                Reply r = handleInner(p, normalize(p));
+                // efrul-port: compound - רק חלק ראשון שלא הובן מחזיר את המשפט כולו; שגיאה של בקשה מובנת ("אין WiFi") - ממשיכים
+                if (i == 0 && (r == null || r.notUnderstood || r.error && "התכוונת ל…?".equals(r.title))) return null;
                 if (r == null) r = fail("לא הבנתי את \"" + p + "\".");
                 done.add(r);
                 // שאלה שמחכה לתשובה (אישור, בחירה, הרשאה, רשימה) - עוצרים כאן ולא ממשיכים לחלק הבא
@@ -117,8 +122,9 @@ final class Assistant extends AssistantLinks {
         boolean allErr = true;
         Reply last = done.get(done.size() - 1);
         Reply out = new Reply("");
+        out.title = done.get(0).title; // efrul-port: compound - הכרטיס בכותרת של החלק הראשון, כמו תשובה רגילה
         for (Reply r : done) {
-            String block = r.title != null ? (r.text != null && r.text.length() > 0 ? r.title + ": " + r.text : r.title) : r.text;
+            String block = r.title != null && r != done.get(0) ? (r.text != null && r.text.length() > 0 ? r.title + ": " + r.text : r.title) : r.text;
             if (block != null && block.length() > 0) text.append(text.length() > 0 ? "\n" : "").append(block);
             String sp = r.speakText();
             if (sp != null && sp.trim().length() > 0) speech.append(speech.length() > 0 ? " " : "").append(sp.trim());
@@ -206,7 +212,10 @@ final class Assistant extends AssistantLinks {
             closed = "(" + kind + " הקודמת נסגרה אחרי 10 דקות בלי דיבור" + (saved.error ? "" : " ונשמרה") + ".)";
             Files.log("מצב רשימה/הכתבה נסגר אוטומטית: " + saved.title);
         }
-        Reply r = handleInner(raw, t);
+        Learned.before(this, t); // efrul-port: learned - בחירה בהצעה של "לא הבנתי" הקודם נלמדת
+        // efrul-port: understanding - "תוסיפו"/"אפשר להוסיף" גם בטקסט המקורי (חלק מהכללים קוראים ממנו), לא בתוך רשימה/הכתבה
+        Reply r = handleInner(listItems == null ? polite(raw.trim()) : raw, t);
+        Learned.after(this, t, r); // efrul-port: learned
         if (closed != null) r.text = closed + "\n\n" + r.text;
         // הצעות/בחירות בתשובה: המשפט הבא (עד דקה) יכול לבחור בקול ("השני", "כן", "ביטול")
         offerListen = !r.choices.isEmpty();
@@ -275,8 +284,12 @@ final class Assistant extends AssistantLinks {
         if (t.matches("^(חירום|מצב חירום|עזרה דחופה|הצילו|קריאת חירום|שיחת חירום|אני צריך עזרה דחופה|אני צריכה עזרה דחופה|תעזור לי דחוף|עזרה מהר)$")) {
             return emergency();
         }
+        // efrul-port: rules - "כש-Y תעשה Z", "הכללים שלי", "מחק את הכלל 2"; לפני "ואז" (הפעולה של כלל יכולה לכלול "ואז").
+        // "כשאני אומר..." ו"כשאתה שומע..." נשארים לפקודות שלי (Rules.parse מחזיר null)
+        Reply rule = RuleSkills.handle(this, t);
+        if (rule != null) return rule;
         // "תדליק פנס ואז תגביר": כמה בקשות במשפט אחד, לפי הסדר
-        Reply steps = multiStep(t);
+        Reply steps = multiStep(raw, t);
         if (steps != null) return steps;
         // "פקודות שלי": שם שהמשתמש בחר גובר על הכללים הרגילים; גם ניהול הפקודות בקול
         Reply mine = commands(t);
@@ -284,6 +297,15 @@ final class Assistant extends AssistantLinks {
         // אפליקציות חיצוניות: "חפש ב<שם> ...", ובחירה/פתיחה/"עוד" אחרי רשימה מהן
         Reply appEarly = apps.early(t);
         if (appEarly != null) return appEarly;
+        // efrul-port: learned - "שכח מה שלמדת", "מה למדת"
+        Reply learnedCmd = Learned.command(this, t);
+        if (learnedCmd != null) return learnedCmd;
+        // efrul-port: whatsapp - לפני הניסוחים והפתקים ("תכתוב בווטסאפ לרחל..." נרשם כפתק, "...לדני בוואטסאפ ש..." נשלח כ-SMS)
+        Reply wa = whatsapp(t);
+        if (wa != null) return wa;
+        // efrul-port: phrasing - ניסוח נפוץ ("טלפן לאמא", "איזו שעה") -> אותה בקשה בניסוח שהכללים מכירים (נמדד: לפני הכללים עדיף על ניסיון חוזר בסוף)
+        Reply phrased = Phrasing.retry(this, t);
+        if (phrased != null) return phrased;
         if (t.matches("^(בוא |אני רוצה |תתחיל |התחל |פתח |תפתח )?(נכתיב |להכתיב |לעשות |נעשה )?(הכתבה|הכתבה חדשה|מצב הכתבה|הכתבה ארוכה)$")
                 || t.matches("^(אני רוצה להכתיב|תכתוב מה שאני אומר|תקליד מה שאני אומר|כתוב מה שאני אומר)$")) {
             return listStart(false, null, true);
@@ -314,12 +336,18 @@ final class Assistant extends AssistantLinks {
                 return volume(volumeRing ? "צלצול" : "", -1);
             }
         }
+        // efrul-port: skills - "תמשיך" כשהשיר מושהה = המשך השמעה
+        if (t.matches("^(המשך|תמשיך|נגן|תנגן|תמשיך לנגן|המשך לנגן|תמשיך את השיר|תמשיך להשמיע|הפעל|תפעיל)$") && paused()) {
+            return new Reply("ממשיך").act(Action.Kind.PLAY, null, PLAY_RESUME);
+        }
         if (t.matches("^(המשך|תמשיך|עוד|הלאה|ועוד|המשך לקרוא|תמשיך לקרוא)$")) return more();
         // "מתי פרשת וישב", "מתי היה יום שישי של פרשת וישב"
         Reply pd = parashaDate(t);
         if (pd != null) return pd;
         Reply ext = extra(t, raw);
         if (ext != null) return ext;
+        Reply wc = WorldClock.answer(t, System.currentTimeMillis()); // efrul-port: skills - "מה השעה בניו יורק"
+        if (wc != null) return wc;
         if (t.matches(".*(מה השעה|מה השעה עכשיו|כמה השעה|השעה עכשיו).*")) return time();
         if (t.matches(".*(פרשת השבוע|פרשת שבוע|איזו פרשה|איזה פרשה|מה הפרשה|פרשה השבוע).*")) return parasha(t.contains("הבא"));
         if (t.matches(".*(תאריך עברי|איזה תאריך עברי|מה התאריך העברי).*")) return date(true);
@@ -392,6 +420,11 @@ final class Assistant extends AssistantLinks {
             return new Reply("למחוק את כל התזכורות?").act(Action.Kind.CONFIRM, "כן, למחוק", null).act(Action.Kind.CANCEL, "לא", null);
         }
 
+        // efrul-port: whatsapp - "תכתוב לאבא" בלי תוכן: הודעה לאיש קשר, לא פתק "לאבא"
+        if ((m = Pattern.compile("^(תכתוב|כתוב) (?:הודעה )?ל-?(\\S+(?: \\S+)?)$").matcher(t)).find()
+                && !m.group(2).matches("^(י|עצמי|רשימה|פתק|יומן|זכרון)( .*)?$") && knowsContact(m.group(2))) {
+            return new Reply("מה לכתוב ל" + m.group(2) + "? למשל: \"שלח הודעה ל" + m.group(2) + " שאני בדרך\".");
+        }
         if (t.matches("^(תעשה |תיצור |צור |תפתח |פתח |תכתוב |כתוב |תרשום |רשום )?(לי )?(פתק|פתק חדש|פתק בבקשה)( חדש)?$")) {
             noteAskAt = System.currentTimeMillis();
             Reply r = new Reply("מה לרשום בפתק?");
@@ -402,6 +435,12 @@ final class Assistant extends AssistantLinks {
         }
         if ((m = Pattern.compile("^(רשום|תרשום|תרשמי|רשמי|פתק|תכתוב|כתוב|שמור פתק|תשמור|רשום פתק|פתק חדש)( ש| לי| פתק|:)?\\s*(.+)$").matcher(t)).find()
                 && !m.group(3).matches("^(ים|ים שלי)$")) {
+            // efrul-port: understanding - "תכתוב סוכר לרשימה" = רשימת הקניות, לא פתק "סוכר לרשימה"
+            Matcher sl = Pattern.compile("^(.+?) (?:אל |ל-?)(?:רשימת הקניות|רשימת קניות|הרשימה|רשימה|הקניות|קניות)$").matcher(m.group(3));
+            if (m.group(2) == null && m.group(1).matches("תכתוב|כתוב|רשום|תרשום") && sl.find()) {
+                Reply shop = shopping("תוסיף " + sl.group(1) + " לרשימת הקניות", "תוסיף " + sl.group(1) + " לרשימת הקניות");
+                if (shop != null) return shop;
+            }
             return addNote(m.group(3));
         }
         if (t.matches(".*(מה רשמתי|הפתקים|פתקים|תקרא פתקים|הקרא פתקים|מה כתבתי).*") && !t.startsWith("מחק")) {
@@ -417,6 +456,9 @@ final class Assistant extends AssistantLinks {
         if (appLate != null) return appLate;
         String q = wikiQuery(t);
         if (q != null) return lookup(q, true);
+        // שאלת ידע ("מה בירת צרפת", "מי המציא את הטלפון") - תשובה מתוך הערך בקובצי ה-ZIM
+        Knowledge.Q know = Knowledge.parse(t);
+        if (know != null) return fact(know);
         // שם של פקודה עם שגיאת הכתבה קטנה - כשאף כלל לא הבין, לפני ניחוש ערך מהמשפט כולו
         Reply near = fuzzyCommand(t);
         if (near != null) return near;
@@ -435,15 +477,26 @@ final class Assistant extends AssistantLinks {
                 commandDepth--;
             }
         }
+        // efrul-port: phrasing, learned - בהרצה החוזרת של ניסוח/בחירה שנלמדה: אם לא הובן, לא מנחשים
+        if (Phrasing.busy() || Learned.busy()) return null;
         // חלק של משפט עם "ואז" שלא הובן: לא מנחשים ערך - המשפט כולו יטופל כרגיל
         if (stepping && commandDepth == 0) return null;
         // "תפעיל את <שם>" בלי המילה "שיר" - אם יש שיר כזה בטלפון, משמיעים אותו
         Reply song = playByNameOnly(t);
         if (song != null) return song;
+        // efrul-port: learned - בקשה שבפעם הקודמת לא הובנה והמשתמש בחר לה הצעה: הבחירה רצה ישר
+        Reply learned = Learned.run(this, t);
+        if (learned != null) return learned;
+        // efrul-port: nlu - המסווג הקטן: כוונה בטוחה -> אותה בקשה בניסוח שהכללים מכירים
+        Reply nlu = NluHook.fallback(this, t);
+        if (nlu != null) return nlu;
+        // efrul-port: typo - גרסה מתוקנת (שגיאת הקלדה/הכתבה) שהכללים מבינים; גרסה לא בטוחה תוצע ב"לא הבנתי"
+        Reply typo = TypoRescue.rescue(this, t);
+        if (typo != null) return typo;
         // לא זוהתה בקשה: אולי זה שם של ערך
         Reply r = lookup(t, false);
         if (r != null) return r;
-        return notUnderstood(t, commandNames());
+        return TypoRescue.offers(t, NluHook.notUnderstood(this, t, notUnderstood(t, commandNames()))); // efrul-port: nlu, typo
     }
 
     Reply extra(String t, String raw) {
@@ -453,11 +506,16 @@ final class Assistant extends AssistantLinks {
         // גיבוי/שחזור הגדרות - לפני ה"שומר" (אחרת "תשמור את ההגדרות" נרשם כפתק)
         Reply backup = settingsBackup(t);
         if (backup != null) return backup;
+        Reply model = ModelImport.command(this, t); // efrul-port: lite - "ייבא את מודל ההכתבה"
+        if (model != null) return model;
         Reply minyan = minyan(t);
         if (minyan != null) return minyan;
         // תחבורה ציבורית דרך מובידוס: "מתי האוטובוס בתחנה 2186", "קו 71", "איך מגיעים מ... ל..."
         Reply tr = transcribeCmd(t);
         if (tr != null) return tr;
+        // ניווט וחיפוש במפה באפליקציה שהמשתמש בחר ("נווט לחיפה", "חפש במפה בית כנסת") - לפני התחבורה הציבורית
+        Reply nav = navigate(t);
+        if (nav != null) return nav;
         Reply bus = transit(t);
         if (bus != null) return bus;
         // ניווט וחיפוש כתובת באפליקציית מפות (OsmAnd / Organic Maps / ויז...)
@@ -505,7 +563,8 @@ final class Assistant extends AssistantLinks {
         if (more != null) return more;
         // סוללה, פנס, צלצול, עוצמה
         if (t.matches(".*(סוללה|בטריה|בטרייה|כמה טעינה|מצב הטעינה).*")) return battery();
-        if (t.matches(".*(פנס|הפנס)( .*|$)")) {
+        if (t.matches(".*(פנס|הפנס)( .*|$)")
+                && !t.matches(".*(רחוב|רח'|שדרות|שד'|סמטת|נווט|תנווט|כתובת).*")) { // efrul-port: corpus - "נווט לרחוב הפנס" הדליק את הפנס
             boolean off = t.matches(".*(כבה|תכבה|לכבות|כבי|תכבי|תסגור|סגור|לסגור).*");
             return torch(!off);
         }
@@ -515,9 +574,16 @@ final class Assistant extends AssistantLinks {
         }
         if (t.matches(".*(מצב רטט|רק רטט|תעביר לרטט|העבר לרטט).*")) return ringer(android.media.AudioManager.RINGER_MODE_VIBRATE);
         if (t.matches(".*(מצב שקט|השתק את הטלפון|תשתיק את הטלפון|השתק|תשתיק).*")) return ringer(android.media.AudioManager.RINGER_MODE_SILENT);
+        // efrul-port: skills - בהירות המסך, ועוצמה למספר
+        Reply br = brightness(t);
+        if (br != null) return br;
+        Reply vt = volumeTo(t);
+        if (vt != null) return vt;
         if (t.matches(".*(הכי חזק|עוצמה מקסימלית|עוצמה מלאה).*")) return volume(t, 2);
-        if (t.matches(".*(הגבר|תגביר|הגבירי|תגבירי|תגביה|הגבה|תגביהי|הגביהי|להגביה|יותר חזק|חזק יותר|תעלה את ה?(קול|עוצמה|ווליום|מוזיקה|מוסיקה)|להגביר).*")) return volume(t, 1);
-        if (t.matches(".*(הנמך|תנמיך|הנמיכי|תנמיכי|יותר חלש|חלש יותר|תוריד את ה?(קול|עוצמה|ווליום|מוזיקה|מוסיקה)|להנמיך).*")) return volume(t, -1);
+        // efrul-port: typo - "תנמיך את בהירות המסך", "תנמיך את האש" אינם עוצמת הקול (לא לבצע משהו אחר)
+        boolean bright = t.matches(".*(הגבר|תגביר|הנמך|תנמיך|תגביה|הגבה|להגביר|להנמיך|להגביה)\\S*( לי)?( קצת)?( את)? (ה)?(בהירות|אש|חימום|תנור|מזגן|תאורה|גז|אור)( .*|$)");
+        if (!bright && t.matches(".*(הגבר|תגביר|הגבירי|תגבירי|תגביה|הגבה|תגביהי|הגביהי|להגביה|יותר חזק|חזק יותר|תעלה את ה?(קול|עוצמה|ווליום|מוזיקה|מוסיקה)|להגביר).*")) return volume(t, 1);
+        if (!bright && t.matches(".*(הנמך|תנמיך|הנמיכי|תנמיכי|יותר חלש|חלש יותר|תוריד את ה?(קול|עוצמה|ווליום|מוזיקה|מוסיקה)|להנמיך).*")) return volume(t, -1);
         // WiFi, בלוטות', פתיחת אפליקציות
         Reply radio = radios(t);
         if (radio != null) return radio;
@@ -535,7 +601,7 @@ final class Assistant extends AssistantLinks {
         Reply z = zmanim(t);
         if (z != null) return z;
         // מחשבון
-        if ((m = Pattern.compile("^(כמה זה|כמה יוצא|כמה|תחשב לי|תחשב|חשב לי|חשב|תחשבי|חשבי|מה התוצאה של|מה זה|מה יוצא)\\s+(.+)$").matcher(t)).find()) {
+        if ((m = Pattern.compile("^(כמה זה|כמה יוצא|כמה|תחשב לי|תחשב|חשב לי|חשב|תחשבי|חשבי|מה התוצאה של|מה זה|מה יוצא|מה)\\s+(.+)$").matcher(t)).find()) { // "מה" - efrul-port: understanding
             Reply c = calc(m.group(2));
             if (c != null) return c;
         }

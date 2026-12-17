@@ -68,6 +68,9 @@ public class MainActivity extends Activity implements Core.Screen {
     private boolean emptyRetried;
     private int swallowUp = -1;
     private Recognizer.State recState = Recognizer.State.IDLE;
+    /** efrul-port: design - המראה החדש (null = המראה הקודם). */
+    private Look look;
+    private Dock dock;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -75,6 +78,7 @@ public class MainActivity extends Activity implements Core.Screen {
         Ui.applyTheme(this);
         super.onCreate(b);
         ui = new Ui(this);
+        if (Look.on(this)) look = new Look(this, ui); // efrul-port: design
         looks = Prefs.looksKey(this);
         ui.styleWindow(this);
         core = Core.get(this);
@@ -148,7 +152,7 @@ public class MainActivity extends Activity implements Core.Screen {
         final String ask = core.takeReturnAsk(voice);
         if (ask != null) {
             feed.post(new Runnable() {
-                @Override public void run() { if (!isFinishing()) submit(ask, voice[0]); }
+                @Override public void run() { if (!isFinishing()) { Diag.source(Diag.SETTINGS); submit(ask, voice[0]); } } // efrul-port: diag
             });
         }
     }
@@ -168,15 +172,19 @@ public class MainActivity extends Activity implements Core.Screen {
         // פס עליון
         LinearLayout top = ui.row();
         top.setPadding(ui.dp(20), ui.dp(10), ui.dp(8), ui.dp(6));
+        if (look != null) { // efrul-port: design - פס עליון נמוך יותר, כותרת 18
+            top.setPadding(ui.dp(16), ui.dp(4), ui.dp(4), ui.dp(2));
+            top.setMinimumHeight(ui.dp(48));
+        }
         LinearLayout titles = ui.column();
-        titles.addView(ui.text("עוזר אישי", 22, ui.onSurface, true));
+        titles.addView(ui.text("עוזר אישי", look != null ? 18 : 22, ui.onSurface, true));
         status = ui.text("", 13, ui.onSurfaceVariant, false);
         status.setVisibility(View.GONE);
         titles.addView(status);
         level = new View(this);
         level.setBackgroundColor(ui.primary);
         level.setVisibility(View.INVISIBLE);
-        titles.addView(level, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(3), 0));
+        if (look == null) titles.addView(level, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(3), 0)); // efrul-port: design - במראה החדש העוצמה בגלולה
         top.addView(titles, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         stopSpeech = ui.icon(R.drawable.ic_stop, "עצור הקראה", ui.primaryContainer, ui.onPrimaryContainer, 44);
         stopSpeech.setVisibility(View.GONE);
@@ -200,6 +208,10 @@ public class MainActivity extends Activity implements Core.Screen {
         feedScroll.setFillViewport(true);
         feed = ui.column();
         feed.setPadding(ui.dp(14), ui.dp(4), ui.dp(14), ui.dp(16));
+        if (look != null) { // efrul-port: design
+            feed.setPadding(ui.dp(10), 0, ui.dp(10), ui.dp(12));
+            look.liftOnScroll(this, top, feedScroll);
+        }
         feedScroll.addView(feed);
         root.addView(feedScroll, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         empty = buildEmpty();
@@ -213,7 +225,10 @@ public class MainActivity extends Activity implements Core.Screen {
         cbg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
         composer.setBackgroundDrawable(cbg);
         final boolean compact = Prefs.compactBar(this);
-        if (compact) {
+        if (look != null) { // efrul-port: design - בלי מגש: רק הגלולה וכפתור המיקרופון על רקע המסך
+            composer.setBackgroundDrawable(null);
+            composer.setPadding(ui.dp(8), ui.dp(4), ui.dp(8), ui.dp(compact ? 6 : 8));
+        } else if (compact) {
             float rc = ui.dp(18);
             cbg.setCornerRadii(new float[]{rc, rc, rc, rc, 0, 0, 0, 0});
             composer.setPadding(ui.dp(6), ui.dp(5), ui.dp(6), ui.dp(5));
@@ -239,7 +254,7 @@ public class MainActivity extends Activity implements Core.Screen {
         mic.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { toggleMic(); }
         });
-        bar.addView(mic);
+        if (look == null) bar.addView(mic); // efrul-port: design - במראה החדש המיקרופון בסוף הגלולה (Dock)
 
         // ✱ ו-# בשדה ריק: קיצורי מקשים. נתפסים לפני המקלדת (במכשירי מקשים היא "בולעת" אותם:
         // ✱ לסמלים, # להחלפת שפה), ולכן לא מגיעים ל-dispatchKeyEvent.
@@ -284,16 +299,25 @@ public class MainActivity extends Activity implements Core.Screen {
         input.addTextChangedListener(new android.text.TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
-            @Override public void afterTextChanged(android.text.Editable s) { scheduleSuggest(); }
+            @Override public void afterTextChanged(android.text.Editable s) {
+                scheduleSuggest();
+                if (dock != null) dock.textChanged(); // efrul-port: design
+            }
         });
-        bar.addView(input, ui.margins(Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1), compact ? 6 : 10, 0, compact ? 4 : 6, 0));
-
         send = ui.icon(R.drawable.ic_send, "שליחה", 0, ui.primary, compact ? 36 : 48);
         send.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { sendTyped(); }
         });
-        bar.addView(send);
-        composer.addView(bar);
+        if (look != null) { // efrul-port: design - שורת בקשה אחת: הקלדה והקשבה באותה גלולה
+            dock = new Dock(this, ui, input, mic, send, compact, new Runnable() {
+                @Override public void run() { typeInstead(); }
+            });
+            composer.addView(dock.root);
+        } else {
+            bar.addView(input, ui.margins(Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1), compact ? 6 : 10, 0, compact ? 4 : 6, 0));
+            bar.addView(send);
+            composer.addView(bar);
+        }
         root.addView(composer);
 
         if (Build.VERSION.SDK_INT >= 35) root.setFitsSystemWindows(true); // אנדרואיד 15+: התצוגה נמתחת מתחת לפסי המערכת
@@ -336,7 +360,7 @@ public class MainActivity extends Activity implements Core.Screen {
             final String ex = Assistant.EXAMPLES[i];
             TextView c = ui.chip(ex);
             c.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { submit(ex, false); }
+                @Override public void onClick(View v) { Diag.source(Diag.CHIP); submit(ex, false); } // efrul-port: diag
             });
             (i % 2 == 0 ? r1 : r2).addView(c, ui.margins(Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT), 3, 3, 3, 3));
         }
@@ -499,7 +523,7 @@ public class MainActivity extends Activity implements Core.Screen {
         bubble.setPadding(ui.dp(16), ui.dp(10), ui.dp(16), ui.dp(10));
         bubble.setMaxWidth((int) (getResources().getDisplayMetrics().widthPixels * 0.8f));
         wrap.addView(bubble);
-        feed.addView(wrap, ui.margins(Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), 40, 10, 0, 2));
+        feed.addView(wrap, ui.margins(Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), 40, look != null ? 8 : 10, 0, 2));
     }
 
     // הכרטיס האחרון שנוסף - "המשך" של ערך מצטרף אליו
@@ -515,6 +539,7 @@ public class MainActivity extends Activity implements Core.Screen {
         }
         lastBody.setMaxLines(Integer.MAX_VALUE);
         lastBody.setEllipsize(null);
+        lastBody.setVisibility(View.VISIBLE); // efrul-port: design - במראה החדש שדה ריק מוסתר
         lastBody.append((r.sep != null ? r.sep : r.tight ? "\n" : "\n\n") + r.text);
         lastActions.removeAllViews();
         View first = fillActions(lastActions, r);
@@ -531,20 +556,27 @@ public class MainActivity extends Activity implements Core.Screen {
 
     /** מוסיף כרטיס תשובה. מחזיר את הפעולה הראשונה (למיקוד), או null. */
     private View addReply(final Assistant.Reply r, boolean fresh) {
-        LinearLayout card = ui.card(r.error ? ui.errorContainer : ui.surfaceContainer);
-        int titleColor = r.error ? ui.onErrorContainer : ui.onSurface;
-        int bodyColor = r.error ? ui.onErrorContainer : ui.onSurface;
-        if (r.title != null) {
-            TextView t = ui.text(r.title, 18, titleColor, true);
-            t.setPadding(0, 0, 0, ui.dp(4));
-            card.addView(t);
+        LinearLayout card;
+        TextView body;
+        if (look != null) { // efrul-port: design - כותרת, ערך בולט, שורות מסודרות וטקסט
+            card = look.card(r.error);
+            body = look.fill(card, r, Prefs.output(this) == Prefs.OUT_SPEAK);
+        } else {
+            card = ui.card(r.error ? ui.errorContainer : ui.surfaceContainer);
+            int titleColor = r.error ? ui.onErrorContainer : ui.onSurface;
+            int bodyColor = r.error ? ui.onErrorContainer : ui.onSurface;
+            if (r.title != null) {
+                TextView t = ui.text(r.title, 18, titleColor, true);
+                t.setPadding(0, 0, 0, ui.dp(4));
+                card.addView(t);
+            }
+            body = ui.text(r.text, 16, bodyColor, false);
+            if (Prefs.output(this) == Prefs.OUT_SPEAK && r.text.length() > 140) {
+                body.setMaxLines(3);
+                body.setEllipsize(TextUtils.TruncateAt.END);
+            }
+            card.addView(body);
         }
-        TextView body = ui.text(r.text, 16, bodyColor, false);
-        if (Prefs.output(this) == Prefs.OUT_SPEAK && r.text.length() > 140) {
-            body.setMaxLines(3);
-            body.setEllipsize(TextUtils.TruncateAt.END);
-        }
-        card.addView(body);
         // לחיצה ארוכה על כל תשובה מעתיקה אותה (במסך מגע; במקשים - "העתק את התשובה")
         final TextView bodyView = body;
         View.OnLongClickListener copyLong = new View.OnLongClickListener() {
@@ -564,32 +596,36 @@ public class MainActivity extends Activity implements Core.Screen {
             LinearLayout list = ui.column();
             list.setPadding(0, ui.dp(8), 0, 0);
             for (final Assistant.Action a : r.choices) {
-                TextView row = ui.text(a.label, 17, ui.onSurface, false);
-                row.setFocusable(true);
-                row.setClickable(true);
-                row.setMinHeight(ui.dp(48));
-                row.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-                row.setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(6));
-                row.setBackgroundDrawable(ui.ghost(14));
+                TextView row = look != null ? look.choice(a.label) : ui.text(a.label, 17, ui.onSurface, false); // efrul-port: design
+                if (look == null) {
+                    row.setFocusable(true);
+                    row.setClickable(true);
+                    row.setMinHeight(ui.dp(48));
+                    row.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+                    row.setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(6));
+                    row.setBackgroundDrawable(ui.ghost(14));
+                }
                 row.setOnClickListener(new View.OnClickListener() {
                     // בקשה (ASK) נשלחת כרגיל; בחירה מסוג אחר (שיר, הקלטה) מתבצעת
                     @Override public void onClick(View v) {
-                        if (a.kind == Assistant.Action.Kind.ASK) submit(a.arg, false);
+                        if (a.kind == Assistant.Action.Kind.ASK) { Diag.source(Diag.BUTTON); submit(a.arg, false); } // efrul-port: diag
                         else perform(a);
                     }
                 });
-                list.addView(row, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                list.addView(row, look != null ? look.choiceParams() : Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
                 if (first == null) first = row;
             }
             card.addView(list, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
 
         ChipFlowLayout actions = new ChipFlowLayout(this);
-        actions.setPadding(0, ui.dp(12), 0, 0);
+        actions.setPadding(0, ui.dp(look != null ? 8 : 12), 0, 0);
         View firstAction = fillActions(actions, r);
         if (first == null) first = firstAction;
         card.addView(actions, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        feed.addView(card, ui.margins(Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), 0, 10, 24, 2));
+        feed.addView(card, look != null // efrul-port: design - כרטיס ברוחב מלא
+                ? ui.margins(Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), 0, 8, 0, 2)
+                : ui.margins(Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), 0, 10, 24, 2));
         lastCard = card;
         lastBody = body;
         lastActions = actions;
@@ -632,7 +668,7 @@ public class MainActivity extends Activity implements Core.Screen {
             if (a.label == null || a == yes || a == no) continue;
             boolean strong = !primaryUsed && (a.kind == Assistant.Action.Kind.CONFIRM || a.kind == Assistant.Action.Kind.MORE
                     || a.kind == Assistant.Action.Kind.CALL);
-            TextView b = strong ? ui.filled(a.label) : ui.tonal(a.label);
+            TextView b = look != null ? look.chip(a.label, strong) : strong ? ui.filled(a.label) : ui.tonal(a.label); // efrul-port: design
             if (strong) primaryUsed = true;
             b.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { perform(a); }
@@ -641,7 +677,7 @@ public class MainActivity extends Activity implements Core.Screen {
             if (first == null) first = b;
         }
         if (!r.error) {
-            TextView speak = ui.chip("הקרא");
+            TextView speak = look != null ? look.chip("הקרא", false) : ui.chip("הקרא"); // efrul-port: design
             speak.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     if (core.speaker.isSpeaking()) {
@@ -722,6 +758,7 @@ public class MainActivity extends Activity implements Core.Screen {
         if (!cont) addUser(text.trim());
         updateEmpty();
         scrollToEnd();
+        if (byVoice) Diag.source(Diag.VOICE); // efrul-port: diag
         core.ask(text.trim(), !cont);
     }
 
@@ -826,6 +863,7 @@ public class MainActivity extends Activity implements Core.Screen {
                 flash("הועתק");
                 break;
             case MORE:
+                Diag.source(Diag.BUTTON); // efrul-port: diag
                 submit("המשך", false);
                 break;
             case CONFIRM:
@@ -850,6 +888,7 @@ public class MainActivity extends Activity implements Core.Screen {
                 core.deliver(new Assistant.Reply("בוטל."));
                 break;
             case ASK:
+                Diag.source(Diag.BUTTON); // efrul-port: diag
                 submit(a.arg, false);
                 break;
             case EDIT:
@@ -939,6 +978,12 @@ public class MainActivity extends Activity implements Core.Screen {
                     stopPlayback();
                 } else if (AssistantPhone.PLAY_NEXT.equals(a.arg)) {
                     if (!Capture.next()) flash("אין שיר נוסף ברשימה");
+                } else if (AssistantPhone.PLAY_PREV.equals(a.arg)) { // efrul-port: skills
+                    if (!Capture.prev()) flash("אין שיר קודם");
+                } else if (AssistantPhone.PLAY_PAUSE.equals(a.arg)) {
+                    Capture.pause();
+                } else if (AssistantPhone.PLAY_RESUME.equals(a.arg)) {
+                    if (!Capture.resume()) flash("אין שיר מושהה");
                 } else if (a.arg.indexOf('\n') >= 0) {
                     List<File> files = new ArrayList<>();
                     for (String p : a.arg.split("\n")) files.add(new File(p));
@@ -1413,6 +1458,15 @@ public class MainActivity extends Activity implements Core.Screen {
 
     // ---------- הכתבה ----------
 
+    /** efrul-port: design - כפתור המקלדת בגלולה בזמן הקשבה: עוצרים, ומה שנשמע עד עכשיו נכנס לשדה לעריכה. */
+    private void typeInstead() {
+        listenAfterSpeech = false;
+        listenWhenIdle = false;
+        if (core.recognizer.isRecording()) core.recognizer.stop();
+        else if (recState != Recognizer.State.PROCESSING) dock.takeTypeInstead(); // לא יגיע טקסט סופי
+        input.requestFocus();
+    }
+
     private void toggleMic() {
         listenAfterSpeech = false; // לחיצה ידנית גוברת על ההאזנה האוטומטית
         listenWhenIdle = false;
@@ -1428,6 +1482,10 @@ public class MainActivity extends Activity implements Core.Screen {
         if (rec.isBusy()) return;
         // גם כשהמודל עוד נטען או שוחרר: ההקשבה מתחילה מיד, והמודל נטען בזמן שמדברים.
         // רק ברגע הראשון אחרי הפתיחה (לפני שהמודל הוגדר) - מחכים להגדרה, זה קצר מאוד.
+        if (!rec.hasModel() && ModelImport.missing(this)) { // efrul-port: lite - אין מודל: הסבר והצעת ייבוא במקום לחכות
+            core.deliver(ModelImport.info(this, null));
+            return;
+        }
         if (!rec.hasModel()) {
             String s = core.status();
             flash(s.length() > 0 ? s : "מכין את ההכתבה...");
@@ -1490,15 +1548,24 @@ public class MainActivity extends Activity implements Core.Screen {
         if (listening || processing) {
             // המודל עוד נטען: ההקלטה כבר רצה, והזיהוי יתחיל כשיהיה מוכן
             boolean ready = core.recognizer.isLoaded();
-            status.setText(listening ? (ready ? "מקשיב..." : "שומע אותך, מכין את ההכתבה...")
-                    : (ready ? "מעבד את הדיבור..." : "מכין את ההכתבה..."));
-            status.setVisibility(View.VISIBLE);
+            String st = listening ? (ready ? "מקשיב..." : "שומע אותך, מכין את ההכתבה...")
+                    : (ready ? "מעבד את הדיבור..." : "מכין את ההכתבה...");
+            if (dock != null) { // efrul-port: design - המצב מוצג בתוך הגלולה, לא בשורה נוספת
+                dock.state(listening, processing, st);
+                // הודעה קודמת לא נשארת תלויה; תזכורת מצב רשימה/הכתבה כן
+                if (!core.assistant.inList() && !core.assistant.naming()) status.setVisibility(View.GONE);
+            } else {
+                status.setText(st);
+                status.setVisibility(View.VISIBLE);
+            }
         } else {
+            if (dock != null) dock.state(false, false, null); // efrul-port: design
             onStatus(core.status());
         }
     }
 
     @Override public void onLevel(float v) {
+        if (dock != null) dock.level(v); // efrul-port: design
         if (level == null) return;
         // מתמלא מימין (עברית); מינימום קטן כדי שהפס ייראה גם בשקט
         level.setPivotX(level.getWidth());
@@ -1507,6 +1574,7 @@ public class MainActivity extends Activity implements Core.Screen {
 
     /** תמלול חלקי חי בזמן הדיבור (מתחלף בטקסט הסופי ב-onFinal). */
     @Override public void onPartial(String text) {
+        if (dock != null) dock.partial(text); // efrul-port: design
         if (text.equals(input.getText().toString())) return;
         input.setText(text);
         input.setSelection(input.length());
@@ -1514,6 +1582,12 @@ public class MainActivity extends Activity implements Core.Screen {
 
     @Override public void onFinal(String text) {
         input.setTextColor(ui.onSurface);
+        if (dock != null && dock.takeTypeInstead()) { // efrul-port: design - "הקלדה" בזמן הקשבה: לשדה, בלי לשלוח
+            input.setText(text.trim());
+            input.setSelection(input.length());
+            input.requestFocus();
+            return;
+        }
         if (text.trim().length() == 0) {
             input.setText("");
             // תשובה לשאלת אישור ("להתקשר ל...?") שלא נשמעה: מקשיבים פעם נוספת לבד (מהיומן: "כן" זוהה כריק)
@@ -1651,12 +1725,14 @@ public class MainActivity extends Activity implements Core.Screen {
                 }
                 // במצב הכתבה/רשימה - "חזור" שומר ויוצא מהמצב (שלא יהיה אפשר "להיתקע" בו)
                 if (core.assistant.inList()) {
+                    Diag.source(Diag.KEY); // efrul-port: diag
                     submit(core.assistant.inDict() ? "עצור הכתבה" : "סיים", false);
                     swallowUp = code;
                     return true;
                 }
                 // מחכים לשם של פקודה - "חזור" מבטל
                 if (core.assistant.naming()) {
+                    Diag.source(Diag.KEY); // efrul-port: diag
                     submit("ביטול", false);
                     swallowUp = code;
                     return true;
@@ -1716,6 +1792,7 @@ public class MainActivity extends Activity implements Core.Screen {
                 }
             });
         }
+        if (RuleRunner.tapped(core, intent)) return; // efrul-port: rules - לחיצה על התראה של כלל עם פעולה שמחכה
         String text = intent.getStringExtra(Reminders.EXTRA_TEXT);
         if (text == null) return;
         intent.removeExtra(Reminders.EXTRA_TEXT);
@@ -1746,7 +1823,7 @@ public class MainActivity extends Activity implements Core.Screen {
         if (code == 10) {
             String retry = retryAfterPermit;
             retryAfterPermit = null;
-            if (all && retry != null) core.ask(retry, false);
+            if (all && retry != null) { Diag.source(Diag.RETRY); core.ask(retry, false); } // efrul-port: diag
             else if (!all) deniedReply();
         }
         if (code == 11) {
@@ -1782,6 +1859,7 @@ public class MainActivity extends Activity implements Core.Screen {
                         @Override public void run() { core.recognizer.transcribe(new File(dir, "test.wav")); }
                     });
                 } else {
+                    Diag.source(Diag.TEST); // efrul-port: diag
                     submit(t, false);
                 }
             }

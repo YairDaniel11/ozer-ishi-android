@@ -376,8 +376,54 @@ final class Capture {
         return player != null;
     }
 
+    // efrul-port: skills - שיר קודם, השהיה והמשך
+    private static boolean paused;
+
+    static boolean isPaused() {
+        return player != null && paused;
+    }
+
+    /** "השיר הקודם": אחרי 5 שניות של שיר (או בשיר הראשון) - מתחילת השיר. false = אין מה להשמיע. */
+    static synchronized boolean prev() {
+        List<File> l = list;
+        if (player == null) return false;
+        try {
+            if (l == null || listPos == 0 || player.getCurrentPosition() > 5000) {
+                player.seekTo(0);
+                if (paused) { player.start(); paused = false; }
+                return true;
+            }
+        } catch (Throwable t) {
+            return false;
+        }
+        return playList(l, listPos - 1, listEnd) >= 0;
+    }
+
+    static synchronized boolean pause() {
+        if (player == null || paused) return false;
+        try {
+            player.pause();
+            paused = true;
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    static synchronized boolean resume() {
+        if (player == null || !paused) return false;
+        try {
+            player.start();
+            paused = false;
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     static synchronized void stopPlay() {
         list = null;
+        paused = false;
         if (player == null) return;
         try {
             player.stop();

@@ -17,8 +17,12 @@ import java.util.Locale;
 final class Files {
     private Files() {}
 
+    /** efrul-port: corpus - בבדיקות JVM ("מבחן העוזר"): תיקייה זמנית במקום /sdcard/Ozer. null באפליקציה. */
+    static File testDir;
+
     /** תיקיית העבודה: /sdcard/Ozer אם אפשר לכתוב אליה, אחרת התיקייה הפרטית של האפליקציה (אנדרואיד חדש). */
     static File dataDir(Context c) {
+        if (testDir != null) return testDir; // efrul-port: corpus
         File d = new File(Environment.getExternalStorageDirectory(), "Ozer");
         if ((d.isDirectory() || d.mkdirs()) && d.canWrite()) return d;
         File ext = c.getExternalFilesDir(null);
@@ -55,6 +59,7 @@ final class Files {
     /** כל קבצי ה-ZIM (גם מפוצלים, .zimaa) בזיכרון ובכרטיס, עד 6 רמות עומק, בתיקייה הפרטית, ב-Android/data (עד אנדרואיד 10) ובמאגר המדיה. */
     static List<File> findZims(Context c) {
         List<File> out = new ArrayList<>();
+        if (testDir != null) return out; // efrul-port: corpus - בבדיקות לא סורקים את האחסון
         java.util.Set<String> seen = new java.util.HashSet<>();
         List<File> roots = storageRoots(c);
         File priv = c.getExternalFilesDir(null);
@@ -255,6 +260,7 @@ final class Files {
             writeUtf8(logFile, "", false);
         } catch (Throwable ignored) {
         }
+        Diag.reset(); // efrul-port: diag
         log("היומן אופס אחרי שליחה");
     }
 
@@ -290,7 +296,11 @@ final class Files {
     }
 
     static synchronized void log(String s) {
-        android.util.Log.i("Ozer", s);
+        Diag.note(s); // efrul-port: diag
+        try {
+            android.util.Log.i("Ozer", s);
+        } catch (Throwable ignored) { // efrul-port: corpus - ב-JVM (בדיקות) Log הוא נייטיב
+        }
         if (logFile == null) return;
         try {
             String line = new java.text.SimpleDateFormat("MM-dd HH:mm:ss", Locale.ROOT).format(new java.util.Date())

@@ -41,6 +41,12 @@ final class Prefs {
     /** חבילת נגן המוזיקה לשירים; "" = השמעה בתוך העוזר. */
     static String musicApp(Context c) { return sp(c).getString("musicApp", ""); }
     static void setMusicApp(Context c, String v) { sp(c).edit().putString("musicApp", v).apply(); }
+    /** אפליקציית הניווט ("" = עוד לא נבחרה: שואלים בפעם הראשונה; "geo" = אנדרואיד שואל בכל פעם). */
+    static String navApp(Context c) { return sp(c).getString("navApp", ""); }
+    static void setNavApp(Context c, String v) { sp(c).edit().putString("navApp", v).apply(); }
+    /** כתובת הבית ל"תנווט הביתה". */
+    static String homeAddress(Context c) { return sp(c).getString("homeAddress", ""); }
+    static void setHomeAddress(Context c, String v) { sp(c).edit().putString("homeAddress", v).apply(); }
 
     static int palette(Context c) { return sp(c).getInt("palette", 0); }
     static void setPalette(Context c, int v) { sp(c).edit().putInt("palette", v).apply(); }
@@ -299,7 +305,17 @@ final class Prefs {
 
     /** "פקודות שלי" (בפורמט של Commands.format). בהעדפות הפרטיות - לא בתיקייה Ozer. */
     static String commands(Context c) { return sp(c).getString("commands", ""); }
+
+    // efrul-port: rules - כללי אוטומציה (Rules.encode), והשעונים הממתינים שלהם (מצב של המכשיר, לא בגיבוי)
+    static String rules(Context c) { return sp(c).getString("rules", ""); }
+    static void setRules(Context c, String v) { sp(c).edit().putString("rules", v).apply(); }
+    static String rulesDue(Context c) { return sp(c).getString("rules_due", ""); }
+    static void setRulesDue(Context c, String v) { sp(c).edit().putString("rules_due", v).apply(); }
     static void setCommands(Context c, String v) { sp(c).edit().putString("commands", v).apply(); }
+
+    // efrul-port: learned - "התכוונת ל..." שנלמד (Learned): שורה לכל ניסוח, "בקשה\tבחירה"
+    static String learned(Context c) { return sp(c).getString("learned", ""); }
+    static void setLearned(Context c, String v) { sp(c).edit().putString("learned", v).apply(); }
 
     /** "תיקוני שמיעה" (בפורמט של HearingFixes.format). */
     static String hearingFixes(Context c) { return sp(c).getString("hearingFixes", ""); }
@@ -319,6 +335,10 @@ final class Prefs {
     /** מסך קטן: שורת הקלדה נמוכה (כפתורים ושדה קטנים יותר). */
     static boolean compactBar(Context c) { return sp(c).getBoolean("compact_bar", false); }
     static void setCompactBar(Context c, boolean v) { sp(c).edit().putBoolean("compact_bar", v).apply(); }
+
+    /** efrul-port: design - "מראה חדש" (העיצוב של efrul: שורת בקשה אחת, ערך בולט, צ'יפים). כבוי = המראה הקודם. */
+    static boolean newLook(Context c) { return sp(c).getBoolean("new_look", true); }
+    static void setNewLook(Context c, boolean v) { sp(c).edit().putBoolean("new_look", v).apply(); }
 
     /** פעולה ברקע: סמל קבוע בשורת ההתראות, המודל נשאר טעון. */
     static boolean background(Context c) { return sp(c).getBoolean("background", false); }
@@ -374,6 +394,6 @@ final class Prefs {
 
     /** מפתח שמשתנה כשמשהו שמשפיע על המראה משתנה - כדי לבנות את המסך מחדש. */
     static String looksKey(Context c) {
-        return palette(c) + "/" + mode(c) + "/" + textSize(c) + "/" + Ui.systemDark(c) + "/" + hideKeyHints(c) + "/" + compactBar(c);
+        return palette(c) + "/" + mode(c) + "/" + textSize(c) + "/" + Ui.systemDark(c) + "/" + hideKeyHints(c) + "/" + compactBar(c) + "/" + newLook(c); // efrul-port: design
     }
 }

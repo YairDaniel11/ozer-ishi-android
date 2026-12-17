@@ -1,5 +1,10 @@
 apply plugin: 'com.android.application'
 
+// -Plite: "הגרסה הקלה" - אותה אפליקציה בלי מודל ההכתבה (כ-70MB פחות). המודל מיובא אחר כך מקובץ
+// ozer-ishi-asr-model.zip (ModelImport); האפליקציה מזהה שהיא קלה לפי זה שאין בה assets/asr.
+// מאפיין ולא flavor: שמות המשימות (testDebugUnitTest, assembleDebug) לא משתנים.
+def lite = project.hasProperty('lite')
+
 android {
     namespace 'il.ozerishi'
     compileSdk 36
@@ -12,6 +17,7 @@ android {
         targetSdk 36
         versionCode 1
         versionName "v1.2"
+        if (lite) versionNameSuffix '-lite'
 
         ndk {
             // armeabi-v7a למכשיר (Qin); arm64-v8a לטלפונים וטאבלטים חדשים שמריצים רק 64 ביט
@@ -66,6 +72,13 @@ android {
         targetCompatibility JavaVersion.VERSION_1_8
     }
 
+    // הגרסה הקלה: בלי assets בכלל. מודל ההכתבה (יורד ב-CI ל-src/main/assets/asr) הוא היחיד שם;
+    // המסווג (nlu/intent_v2.bin) ואוצר המילים (vocab.txt) הם משאבי Java ב-src/main/resources ונשארים.
+    // אם יתווספו assets אחרים - להחריג כאן רק את asr.
+    if (lite) {
+        sourceSets.main.assets.srcDirs = []
+    }
+
     // מודל ההכתבה נשמר לא דחוס ב-APK: כך אפשר לדעת את גודלו מראש (התקדמות וחתימת גרסה)
     androidResources {
         noCompress 'onnx', 'txt'
@@ -79,7 +92,8 @@ android {
 
     applicationVariants.all { variant ->
         variant.outputs.all { output ->
-            outputFileName = "${rootProject.name}.apk"
+            // השם של המלאה לא משתנה (העדכון מתוך האפליקציה מכיר אותו); הקלה: ozer-ishi_lite.apk (ModelSearch.LITE_APK)
+            outputFileName = lite ? "${rootProject.name}_lite.apk" : "${rootProject.name}.apk"
         }
     }
 }

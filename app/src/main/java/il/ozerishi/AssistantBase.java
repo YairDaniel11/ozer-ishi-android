@@ -60,6 +60,15 @@ abstract class AssistantBase {
         List<Action> offer;
         /** תשובת "לא הבנתי את הבקשה" (לא נשמר בהיסטוריה) - להצעת תיקון שמיעה אם הבקשה הבאה מוקלדת. */
         boolean notUnderstood;
+        /** מאיפה בקוד נוצרה התשובה (ליומן האבחון). */
+        final String origin = Diag.origin(); // efrul-port: diag
+        // efrul-port: design - תצוגה בלבד (המראה החדש); בלעדיהם הכרטיס מוצג כרגיל מ-title/text
+        /** ערך בולט וגדול בכרטיס (שעה, אחוז, תוצאה). */
+        String hero;
+        /** במראה החדש, כשיש hero: השורה שמתחתיו במקום text (null = text). */
+        String heroNote;
+        /** שורות מסודרות (מסלול, יציאות); במראה החדש מוצגות במקום text. */
+        final List<CardRow> rows = new ArrayList<>();
 
         Reply(String text) {
             this.text = text;
@@ -81,6 +90,13 @@ abstract class AssistantBase {
             actions.add(new Action(k, label, arg));
             return this;
         }
+
+        /** efrul-port: design - ערך בולט, והשורה שמתחתיו במראה החדש (note = null - הטקסט הרגיל). */
+        Reply hero(String value, String note) {
+            hero = value;
+            heroNote = note;
+            return this;
+        }
     }
 
     final Context ctx;
@@ -95,6 +111,7 @@ abstract class AssistantBase {
     String pendingCallName;
     boolean pendingClearNotes;
     String pendingSmsNumber, pendingSmsName, pendingSmsText;
+    String pendingWhatsApp; // efrul-port: whatsapp - החבילה של וואטסאפ כשההודעה הממתינה היא לוואטסאפ
     boolean pendingClearReminders;
     Contacts.Person lastPerson;
     Phone.Call lastCaller;
@@ -154,7 +171,36 @@ abstract class AssistantBase {
         t = t.replaceAll("(?i)(אס\\.? ?אם\\.? ?אס|אסאמאס|אס אמ אס|אסמס|s\\.?m\\.?s)", "סמס");
         t = t.replaceAll("[?!,.:;]+(\\s|$)", " ");
         t = t.replaceAll("\\s+", " ").trim();
-        return heardFixes(t);
+        return polite(heardFixes(t));
+    }
+
+    // efrul-port: understanding - פנייה ברבים ("תתקשרו לאמא") ובקשה מנומסת ("אפשר בבקשה להוסיף חלב") -> הציווי שהכללים מכירים
+    private static final String[][] VERBS = {
+            {"תתקשר", "להתקשר"}, {"תחייג", "לחייג"}, {"תצלצל", "לצלצל"}, {"תטלפן", "לטלפן"}, {"תוסיף", "להוסיף"}, {"תרשום", "לרשום"},
+            {"תשים", "לשים"}, {"תכניס", "להכניס"}, {"תציג", "להציג"}, {"תראה", "להראות"}, {"תקריא", "להקריא"}, {"תכתוב", "לכתוב"},
+            {"תשמור", "לשמור"}, {"תדליק", "להדליק"}, {"תכבה", "לכבות"}, {"תפעיל", "להפעיל"}, {"תפתח", "לפתוח"}, {"תמחק", "למחוק"},
+            {"תעצור", "לעצור"}, {"תגביר", "להגביר"}, {"תנמיך", "להנמיך"}, {"תקבע", "לקבוע"}, {"תזכיר", "להזכיר"}, {"תשלח", "לשלוח"},
+            {"תנגן", "לנגן"}, {"תצלם", "לצלם"}, {"תעיר", "להעיר"}, {"תכוון", "לכוון"}, {"תבטל", "לבטל"}, {"תחפש", "לחפש"},
+            {"תגיד", "להגיד"}, {"תספר", "לספר"}, {"תקליט", "להקליט"}, {"תשתיק", "להשתיק"}, {"תעביר", "להעביר"}, {"תעלה", "להעלות"}, {"תוריד", "להוריד"}, {"תחזק", "לחזק"}, {"תחליש", "להחליש"}};
+    private static final String[][] PLURAL = {{"תתקשרו", "תתקשר"}, {"תחייגו", "תחייג"}, {"תצלצלו", "תצלצל"}, {"תטלפנו", "תטלפן"},
+            {"תוסיפו", "תוסיף"}, {"תרשמו", "תרשום"}, {"תשימו", "תשים"}, {"תכניסו", "תכניס"}, {"תציגו", "תציג"}, {"תראו", "תראה"},
+            {"תקריאו", "תקריא"}, {"תכתבו", "תכתוב"}, {"תשמרו", "תשמור"}, {"תדליקו", "תדליק"}, {"תכבו", "תכבה"}, {"תפעילו", "תפעיל"},
+            {"תפתחו", "תפתח"}, {"תמחקו", "תמחק"}, {"תעצרו", "תעצור"}, {"תגבירו", "תגביר"}, {"תנמיכו", "תנמיך"}, {"תקבעו", "תקבע"},
+            {"תזכירו", "תזכיר"}, {"תשלחו", "תשלח"}, {"תנגנו", "תנגן"}, {"תצלמו", "תצלם"}, {"תעירו", "תעיר"}, {"תבטלו", "תבטל"},
+            {"תחפשו", "תחפש"}, {"תגידו", "תגיד"}, {"תספרו", "תספר"}, {"תקליטו", "תקליט"}, {"תעבירו", "תעביר"}, {"תעלו", "תעלה"}, {"תורידו", "תוריד"}, {"תחזקו", "תחזק"}, {"תחלישו", "תחליש"}};
+
+    static String polite(String t) {
+        String[] w = t.split(" ", 2);
+        for (String[] p : PLURAL) {
+            if (w[0].equals(p[0])) return w.length > 1 ? p[1] + " " + w[1] : p[1];
+        }
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(?:אפשר|תוכל)(?: בבקשה)? (ל\\S+)( .+)?$").matcher(t);
+        if (m.find()) {
+            for (String[] v : VERBS) {
+                if (m.group(1).equals(v[1])) return v[0] + (m.group(2) == null ? "" : m.group(2));
+            }
+        }
+        return t;
     }
 
     /** שם שנאמר באותיות ("אלף ד' ז'") - מחובר למילה אחת ("אדז"). אחרת - כמו שהוא. */
@@ -339,6 +385,13 @@ abstract class AssistantBase {
                 r.act(Action.Kind.CALL, null, pendingCall);
                 return r;
             }
+            if (pendingSmsNumber != null && pendingWhatsApp != null) { // efrul-port: whatsapp
+                String n = WhatsApp.intl(pendingSmsNumber);
+                Reply r = new Reply("פותח את וואטסאפ עם ההודעה ל" + pendingSmsName + ". נשאר ללחוץ שם על שלח.");
+                r.act(Action.Kind.INTENT, null, WhatsApp.intent(pendingWhatsApp, n, pendingSmsText));
+                Files.log("וואטסאפ נפתח לשליחה ל" + pendingSmsName);
+                return r;
+            }
             if (pendingSmsNumber != null) {
                 if (!Device.canSendSms(ctx)) {
                     // אין הרשאה / אין טלפון: פותחים את אפליקציית ההודעות עם הטקסט מוכן
@@ -391,6 +444,7 @@ abstract class AssistantBase {
         pendingSmsNumber = null;
         pendingSmsName = null;
         pendingSmsText = null;
+        pendingWhatsApp = null; // efrul-port: whatsapp
         pendingDeleteCmd = null;
         pendingRestore = false;
         pendingLater = null;
@@ -471,6 +525,7 @@ abstract class AssistantBase {
     }
 
     static String uri(android.content.Intent i) {
+        if (i == null) return null; // בבדיקות על בדלי android שרשור כמו putExtra מחזיר null
         return i.toUri(android.content.Intent.URI_INTENT_SCHEME);
     }
 

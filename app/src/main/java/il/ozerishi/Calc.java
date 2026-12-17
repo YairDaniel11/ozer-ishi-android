@@ -26,7 +26,35 @@ final class Calc {
 
     private static final String PCT = "%";
 
+    // efrul-port: understanding - שורש וחזקה ("מה השורש של 144", "2 בחזקת 10", "7 בריבוע")
+    private static final java.util.regex.Pattern SQRT = java.util.regex.Pattern.compile(
+            "^(?:ה)?שורש(?: (?:ה)?ריבועי)?(?: של| מ-?)? ?(\\S+(?: \\S+)?)$");
+    private static final java.util.regex.Pattern POW = java.util.regex.Pattern.compile(
+            "^(\\S+(?: \\S+)?) (?:בחזקת (\\S+(?: \\S+)?)|(בריבוע|בשלישית))$");
+
+    private static Double num(String x) {
+        x = x.trim();
+        if (x.matches("\\d+(\\.\\d+)?")) return Double.parseDouble(x);
+        String[] w = x.split("\\s+");
+        HebNum.Num n = HebNum.parse(w, 0);
+        return n != null && n.words == w.length ? (double) n.value : null;
+    }
+
     static Result eval(String text) {
+        java.util.regex.Matcher mm = SQRT.matcher(text.trim());
+        if (mm.find()) {
+            Double v = num(mm.group(1));
+            if (v == null) return null;
+            if (v < 0) return new Result("√" + format(v), 0, "אין שורש למספר שלילי.");
+            return new Result("√" + format(v), Math.sqrt(v), null);
+        }
+        mm = POW.matcher(text.trim());
+        if (mm.find()) {
+            Double b = num(mm.group(1));
+            Double e = mm.group(3) != null ? (mm.group(3).equals("בריבוע") ? 2.0 : 3.0) : num(mm.group(2));
+            if (b == null || e == null || e > 64) return null;
+            return new Result(format(b) + "^" + format(e), Math.pow(b, e), null);
+        }
         String s = " " + text + " ";
         // סימנים -> מילים מופרדות
         s = s.replace("×", " * ").replace("÷", " / ").replace("+", " + ").replace("*", " * ")
@@ -81,13 +109,20 @@ final class Calc {
                 i += n.words;
                 continue;
             }
-            if (a.equals("חצי") && i + 1 < w.length && w[i + 1].equals("מ")) {
-                tok.add("0.5");
-                tok.add("*");
-                shown.append("0.5 * ");
-                anyOp = true;
-                i += 2;
-                continue;
+            // "חצי מ-90", "שליש של 600", "רבע מ80" (efrul-port: understanding)
+            String frac = a.equals("חצי") ? "0.5" : a.equals("שליש") ? "(1/3)" : a.equals("רבע") ? "0.25" : null;
+            if (frac != null && i + 1 < w.length) {
+                String nx = w[i + 1];
+                boolean prep = nx.equals("מ") || nx.equals("של") || nx.equals("מתוך");
+                boolean glued = nx.length() > 1 && nx.charAt(0) == 'מ' && Character.isDigit(nx.charAt(1));
+                if (prep || glued) {
+                    if (frac.equals("(1/3)")) { tok.add("1"); tok.add("/"); tok.add("3"); } else tok.add(frac);
+                    tok.add("*");
+                    shown.append(a).append(" מ- ");
+                    anyOp = true;
+                    if (glued) { w[i + 1] = nx.substring(1); i += 1; } else i += 2;
+                    continue;
+                }
             }
             return null; // מילה שאינה חלק מתרגיל
         }

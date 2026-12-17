@@ -128,9 +128,10 @@ public class SettingsActivity extends Activity {
 
         // השימושיים ביותר - בראש, כדי שלא יהיה צריך לדפדף עד הסוף
         addSection("שיחה ואנשי קשר");
-        row("ניקוי השיחה", "מוחק את הבקשות והתשובות שעל המסך", new Runnable() {
+        row("ניקוי השיחה", "מוחק את הבקשות והתשובות שעל המסך, וגם את פירוטן ביומן", new Runnable() {
             @Override public void run() {
                 Core.get(SettingsActivity.this).clearHistory();
+                Diag.clear(SettingsActivity.this); // efrul-port: diag
                 ui.message("ניקוי השיחה", "השיחה נוקתה. היא תיעלם כשתחזור למסך הראשי.");
             }
         });
@@ -155,6 +156,9 @@ public class SettingsActivity extends Activity {
         });
         choiceRow("גודל טקסט", Prefs.SIZE_NAMES, Prefs.textSize(this), new Ui.OnChoose() {
             @Override public void onChoose(int i) { Prefs.setTextSize(SettingsActivity.this, i); render(); }
+        });
+        toggleRow("מראה חדש (שורת בקשה אחת, ערך בולט, צ'יפים)", Prefs.newLook(this), new Toggle() { // efrul-port: design
+            @Override public void set(boolean v) { Prefs.setNewLook(SettingsActivity.this, v); }
         });
         toggleRow("מסך קטן: להסתיר את שורת המקשים", Prefs.hideKeyHints(this), new Toggle() {
             @Override public void set(boolean v) { Prefs.setHideKeyHints(SettingsActivity.this, v); }
@@ -262,6 +266,7 @@ public class SettingsActivity extends Activity {
         });
 
         addSection("הכתבה");
+        ModelImport.settingsRow(this); // efrul-port: lite - רק בגרסה הקלה
         toggleRow("טעינה מהירה של מודל ההכתבה (תופס עוד כ-70MB)", Prefs.fastLoad(this), new Toggle() {
             @Override public void set(boolean v) {
                 Prefs.setFastLoad(SettingsActivity.this, v);
@@ -308,6 +313,7 @@ public class SettingsActivity extends Activity {
             @Override public void onChoose(int i) { Prefs.setOpenMode(SettingsActivity.this, i); render(); }
         });
         musicRow();
+        navRow();
         choiceRow("כמה שיחות להציג ב\"מי התקשר\"", Prefs.CALLS_NAMES, Prefs.callsChoice(this), new Ui.OnChoose() {
             @Override public void onChoose(int i) { Prefs.setCallsChoice(SettingsActivity.this, i); render(); }
         });
@@ -495,7 +501,7 @@ public class SettingsActivity extends Activity {
         row("מקשים", "✱ דיבור · # הגדרות · חיוג = אישור · כל מקש עוצר הקראה", new Runnable() {
             @Override public void run() { ui.message("מקשים", keysHelp()); }
         });
-        row("שליחת יומן תקלות", "שולח את log.txt דרך תפריט השיתוף", new Runnable() {
+        row("שליחת יומן תקלות", "שולח את היומן ואת פירוט הבקשות דרך תפריט השיתוף", new Runnable() {
             @Override public void run() { shareLog(); }
         });
         row("אודות", versionName(), new Runnable() {
@@ -1079,6 +1085,38 @@ public class SettingsActivity extends Activity {
         }
         choiceRow("השמעת שירים (\"תפעיל את השיר...\")", names.toArray(new String[0]), idx, new Ui.OnChoose() {
             @Override public void onChoose(int i) { Prefs.setMusicApp(SettingsActivity.this, pkgs.get(i)); render(); }
+        });
+    }
+
+    /** באיזו אפליקציה לנווט ("נווט לחיפה"): וייז, OsmAnd וכל אפליקציית מפות שמותקנת. 17.12.2026. */
+    private void navRow() {
+        final List<String> pkgs = new ArrayList<>();
+        final List<String> names = new ArrayList<>();
+        pkgs.add("");
+        names.add("לשאול בפעם הראשונה");
+        for (Navigate.App a : Navigate.installed(this)) {
+            pkgs.add(a.pkg);
+            names.add(a.label);
+        }
+        pkgs.add(Navigate.SYSTEM);
+        names.add("אנדרואיד ישאל בכל פעם");
+        String cur = Prefs.navApp(this);
+        int idx = Math.max(0, pkgs.indexOf(cur));
+        if (cur.length() > 0 && !pkgs.contains(cur)) { // האפליקציה שנבחרה הוסרה
+            pkgs.add(cur);
+            names.add(cur + " (לא מותקנת)");
+            idx = pkgs.size() - 1;
+        }
+        choiceRow("ניווט (\"נווט לחיפה\")", names.toArray(new String[0]), idx, new Ui.OnChoose() {
+            @Override public void onChoose(int i) { Prefs.setNavApp(SettingsActivity.this, pkgs.get(i)); render(); }
+        });
+        final String home = Prefs.homeAddress(this);
+        row("כתובת הבית (ל\"תנווט הביתה\")", home.length() > 0 ? home : "לא נשמרה", new Runnable() {
+            @Override public void run() {
+                ui.input("כתובת הבית (למשל: הרצל 10 חולון)", home, new Ui.OnText() {
+                    @Override public void onText(String text) { Prefs.setHomeAddress(SettingsActivity.this, text); render(); }
+                });
+            }
         });
     }
 
@@ -1929,6 +1967,7 @@ public class SettingsActivity extends Activity {
             }
         } catch (Throwable ignored) {
         }
+        text = Diag.recentText(a, 20000) + text; // efrul-port: diag (הבקשות האחרונות לפני היומן)
         Intent send = new Intent(Intent.ACTION_SEND);
         send.setType("text/plain");
         send.putExtra(Intent.EXTRA_SUBJECT, "יומן עוזר אישי " + versionName(a));
@@ -1938,7 +1977,7 @@ public class SettingsActivity extends Activity {
         if (Build.VERSION.SDK_INT < 24 && f != null && f.isFile()) {
             try {
                 File copy = new File(f.getParentFile(), "log-sent.txt");
-                Files.writeUtf8(copy, Files.readUtf8(f), false);
+                Diag.writeExport(a, copy, f); // efrul-port: diag (מכשיר, הגדרות, פירוט הבקשות, קריסות, היומן)
                 send.putExtra(Intent.EXTRA_STREAM, Uri.fromFile(copy));
             } catch (Throwable ignored) {
             }

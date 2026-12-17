@@ -68,7 +68,7 @@ final class Backup {
             new Key("palette", T_INT, 0, 99), // Ui מגביל לבד למספר ערכות הצבע
             i("mode", Prefs.MODE_NAMES.length),
             i("size", Prefs.SIZES.length),
-            b("hide_keys"), b("compact_bar"), b("keep_screen"),
+            b("hide_keys"), b("compact_bar"), b("keep_screen"), b("new_look"), // new_look - efrul-port: design
             // פעולה ברקע
             b("background"), i("shortcut_key", Prefs.KEY_CODES.length), b("fieldDictation"), b("float_mic"),
             // תשובות וקול
@@ -77,10 +77,12 @@ final class Backup {
             b("fastLoad"), b("beep"), b("near_only"), b("bt_mic"), b("wake_word"), s("wake_phrase"), b("pause_music"), i("pause", Prefs.PAUSES.length), i("hotwords", Prefs.HOTWORDS_NAMES.length), b("autosend"), b("listen_open"),
             s("hearingFixes"),
             // שיחה ואנשי קשר
-            i("open_mode", Prefs.OPEN_NAMES.length), s("musicApp"), i("calls", Prefs.CALLS.length), b("auto_call"),
+            i("open_mode", Prefs.OPEN_NAMES.length), s("musicApp"), s("navApp"), s("homeAddress"), i("calls", Prefs.CALLS.length), b("auto_call"),
             s("nicknames"), s("emergency"),
             // פקודות שלי
             s("commands"),
+            s("rules"), // efrul-port: rules
+            s("learned"), // efrul-port: learned
             // זמני היום
             i("city", Zmanim.CITIES.length), i("candles", Zmanim.CANDLE_NAMES.length),
             // תזכורות שנתיות עבריות
@@ -115,6 +117,8 @@ final class Backup {
             "crash_at", "crash_shown", "night_saved", "shabbat_saved", "alarm_saved", "shabbat_until",
             "shabbat_reminded", "recent_calls", "asked_perm", "asr_load_ms", "asr_flags", "update_check",
             "update_later_tag", "update_later_at", "tts_help_count", "root_key", "migrate_offered_", "seforim_db",
+            "rules_due", // efrul-port: rules - שעונים ממתינים של כללים במכשיר הזה
+            ModelImport.PREF_OFFERED, // efrul-port: lite - מה כבר הוצע לייבוא במכשיר הזה
     };
 
     static boolean excluded(String key) {

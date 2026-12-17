@@ -1047,6 +1047,127 @@ abstract class AssistantLinks extends AssistantCommands {
         return d == null ? null : d.digits;
     }
 
+    // ---------- ניווט וחיפוש במפה (17.12.2026) ----------
+
+    /** האפליקציה של הניווט האחרון - ל"בעצם לירושלים" מיד אחריו. */
+    String lastNavPkg;
+
+    /** "כתובת הבית שלי היא ...", "תנווט הביתה", "נווט לחיפה (בוייז)", "חפש במפה בית כנסת". */
+    Reply navigate(String t) {
+        Matcher m = Pattern.compile("^(?:תשמור |שמור |תרשום )?(?:את )?(?:ה)?כתובת (?:ה)?בית(?: שלי)?(?: היא| זו| זה|:)? (\\S.+)$|^(?:ה)?כתובת שלי (?:היא|זו|זה) (\\S.+)$|^אני גר ב(\\S.+)$").matcher(t);
+        if (m.find()) {
+            String addr = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(3);
+            addr = addr.trim();
+            if (addr.matches("^(שלי|היא|הבית)$")) return null;
+            Prefs.setHomeAddress(ctx, addr);
+            Reply r = new Reply("כתובת הבית: " + addr + ". מעכשיו \"תנווט הביתה\" ינווט לשם.");
+            r.title = "נשמר";
+            return r;
+        }
+        String chosen = null, s = t;
+        // בחירה מהכפתורים: "... באפליקציה <שם>"
+        Matcher pick = Pattern.compile("^(.+) באפליקציה (\\S.*)$").matcher(t);
+        List<Navigate.App> apps = null;
+        if (pick.find()) {
+            apps = Navigate.installed(ctx);
+            for (Navigate.App a : apps) {
+                if (a.label.equalsIgnoreCase(pick.group(2).trim())) {
+                    chosen = a.pkg;
+                    s = pick.group(1);
+                }
+            }
+        }
+        Navigate.Ask ask = null;
+        if (lastNavPkg != null && (m = Pattern.compile("^(?:בעצם|לא|רגע|סליחה)(?:,)? (?:תנווט |נווט )?(?:ל|אל )(\\S.+)$").matcher(s)).find()) {
+            ask = new Navigate.Ask();
+            ask.dest = m.group(1).trim();
+            if (ask.dest.matches("^(הביתה|הבית)$")) {
+                ask.dest = null;
+                ask.home = true;
+            }
+            if (chosen == null && lastNavPkg.length() > 0) chosen = lastNavPkg;
+        }
+        if (ask == null) ask = Navigate.parse(s);
+        if (ask == null) {
+            lastNavPkg = null;
+            return null;
+        }
+        // "איך מגיעים ל..." עם מובידוס: תכנון מסלול בתחבורה ציבורית (כמו קודם)
+        boolean how = s.matches("^(?:איך|באיזה קו|באיזה אוטובוס).*");
+        if ((ask.transit || how) && !ask.map && ask.dest != null && Moovidos.installed(ctx)) {
+            return transit("איך מגיעים בתחבורה ציבורית ל" + ask.dest);
+        }
+        String kind = ask.map ? "מפה" : "ניווט";
+        lastNavPkg = "";
+        if (ask.there) {
+            Reply r = new Reply("לאן לנווט? אפשר לומר למשל \"נווט לחיפה\".");
+            r.title = "ניווט";
+            return r;
+        }
+        String home = Prefs.homeAddress(ctx);
+        if (ask.home && home.length() > 0) ask.dest = home;
+        // באיזו אפליקציה
+        String pkg = chosen != null ? chosen : ask.app;
+        if (apps == null) apps = Navigate.installed(ctx);
+        if (pkg != null && Navigate.find(apps, pkg) == null) {
+            String name = pkg;
+            for (String[] k : Navigate.KNOWN) if (k[1].equals(pkg)) name = k[0];
+            if (!(pkg.equals("net.osmand") && Navigate.find(apps, "net.osmand.plus") != null)) {
+                Reply r = fail(name + " לא מותקנת בטלפון.");
+                r.title = kind;
+                return r;
+            }
+            pkg = "net.osmand.plus";
+        }
+        if (pkg == null) {
+            String pref = Prefs.navApp(ctx);
+            if (pref.equals(Navigate.SYSTEM) || (pref.length() > 0 && Navigate.find(apps, pref) != null)) pkg = pref;
+        }
+        boolean saved = false;
+        if (pkg == null) {
+            if (apps.isEmpty()) {
+                Reply r = fail("לא מצאתי בטלפון אפליקציית ניווט (כמו וייז או OsmAnd). אחרי שתתקין אחת, אפשר לבחור אותה בהגדרות.");
+                r.title = kind;
+                return r;
+            }
+            if (apps.size() > 1) {
+                Reply r = new Reply("באיזו אפליקציה לנווט? הבחירה תישמר, ואפשר לשנות אותה בהגדרות.");
+                r.title = kind;
+                for (Navigate.App a : apps) r.choices.add(new Action(Action.Kind.ASK, a.label, s + " באפליקציה " + a.label));
+                return r;
+            }
+            pkg = apps.get(0).pkg;
+        }
+        if (Prefs.navApp(ctx).length() == 0 && !pkg.equals(Navigate.SYSTEM)) {
+            Prefs.setNavApp(ctx, pkg); // הבחירה הראשונה נשמרת
+            saved = true;
+        }
+        Navigate.App app = Navigate.find(apps, pkg);
+        String label = app != null ? app.label : "המפה";
+        lastNavPkg = pkg;
+        Reply r;
+        if (ask.map) {
+            r = new Reply("מחפש במפה: " + ask.dest + " (ב" + label + ")");
+            r.title = "מפה";
+            r.act(Action.Kind.INTENT, null, uri(Navigate.search(pkg, ask.dest)));
+        } else if (ask.home && ask.dest == null) {
+            if (!"com.waze".equals(pkg)) {
+                Reply q = new Reply("לא שמורה אצלי כתובת הבית. אפשר לומר למשל \"כתובת הבית שלי היא הרצל 10 חולון\".");
+                q.title = "ניווט";
+                return q;
+            }
+            r = new Reply("מנווט הביתה (ב" + label + ")");
+            r.title = "ניווט";
+            r.act(Action.Kind.INTENT, null, uri(Navigate.route(pkg, null, false, true)));
+        } else {
+            r = new Reply("מנווט ל" + (ask.home ? "בית: " : "") + ask.dest + (ask.walk ? " ברגל" : "") + " (ב" + label + ")");
+            r.title = "ניווט";
+            r.act(Action.Kind.INTENT, null, uri(Navigate.route(pkg, ask.dest, ask.walk, ask.home)));
+        }
+        if (saved) r.text += "\nמעכשיו אנווט ב" + label + ". אפשר לשנות בהגדרות.";
+        return r;
+    }
+
     static final Pattern ROUTE = Pattern.compile("^(איך|באיזה קו|באיזה אוטובוס|איזה אוטובוס|איזה קו)( אני)? "
             + "(מגיעים|מגיע|אגיע|נגיע|להגיע|נוסעים|נוסע|אסע|ניסע|לנסוע|ליסוע|לוקחים|לקחת)"
             + "( באוטובוס| בתחבורה ציבורית| בתחבורה)? (מ(\\S.*?) )?(ל|אל |עד )(\\S.+)$");
@@ -1171,6 +1292,11 @@ abstract class AssistantLinks extends AssistantCommands {
             if (i < 3) say.append(say.length() > 0 ? ". " : "").append("קו ").append(x[0]).append(head).append(", ").append(busIn((Integer) x[3]));
         }
         Reply r = new Reply(sb.toString());
+        // efrul-port: design - במראה החדש: שורה לכל יציאה (תג הקו, הכיוון, השעה ובעוד כמה זמן)
+        for (int i = 0; i < deps.size() && i < 8; i++) {
+            Object[] x = deps.get(i);
+            r.rows.add(CardRow.departure((String) x[0], (String) x[1], (String) x[2], busIn((Integer) x[3])));
+        }
         r.title = (line != null ? "קו " + line + " ב" : "") + where;
         r.speech = (name.length() > 0 ? "בתחנה " + name : "בתחנה " + code) + ": " + say + ".";
         // קו מסוים: נפתח מסך תחנות הכיוון עם התחנה הזו מודגשת (קודם נפתח הקו מהתחנה הראשונה - צילום 9)
@@ -1267,9 +1393,42 @@ abstract class AssistantLinks extends AssistantCommands {
         }
         JSONObject j0 = order.get(0);
         Reply r = new Reply(sb.toString());
+        journeyRows(r, j0, to, js); // efrul-port: design
         r.title = "מ" + from + " ל" + to;
         r.speech = "יציאה ב-" + j0.optString("departure") + ", הגעה ב-" + j0.optString("arrival") + say + ".";
         r.act(Action.Kind.INTENT, "פתח במובידוס", uri(open));
         return r;
+    }
+
+    /**
+     * efrul-port: design - המסלול הראשון כציר זמן במראה החדש (נסיעה, הליכה, יעד); מתחתיו הסיכום ועוד יציאות.
+     * הטקסט המלא (כל המסלולים) נשאר ב-text - להעתקה, לשיתוף ולמראה הקודם.
+     */
+    private static void journeyRows(Reply r, JSONObject j, String to, org.json.JSONArray all) {
+        org.json.JSONArray legs = j.optJSONArray("legs");
+        for (int k = 0; legs != null && k < legs.length(); k++) {
+            JSONObject g = legs.optJSONObject(k);
+            if (g == null) continue;
+            JSONObject gf = g.optJSONObject("from"), gt = g.optJSONObject("to");
+            String fromName = gf == null ? null : gf.optString("name", null);
+            String toName = gt == null ? null : gt.optString("name", null);
+            if ("walk".equals(g.optString("type"))) {
+                r.rows.add(CardRow.walk(g.optInt("minutes"), toName, g.optString("departure", null)));
+            } else {
+                r.rows.add(CardRow.ride(g.optString("line", null), g.optString("headsign", null), g.optString("departure", null),
+                        fromName, toName, g.optString("arrival", null)));
+            }
+        }
+        if (r.rows.isEmpty()) return;
+        r.rows.add(CardRow.end(to, j.optString("arrival", null)));
+        int tr = j.optInt("transfers");
+        StringBuilder foot = new StringBuilder();
+        foot.append(j.optInt("duration_minutes")).append(" דקות · ")
+                .append(tr == 0 ? "בלי החלפות" : tr == 1 ? "החלפה אחת" : tr + " החלפות");
+        for (int i = 1; all != null && i < all.length() && i < 3; i++) {
+            JSONObject o = all.optJSONObject(i);
+            if (o != null) foot.append(i == 1 ? "\nעוד יציאות: " : ", ").append(o.optString("departure"));
+        }
+        r.hero(j.optString("departure") + " – " + j.optString("arrival"), foot.toString());
     }
 }

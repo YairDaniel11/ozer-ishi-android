@@ -1,0 +1,85 @@
+package il.ozerishi;
+
+import java.util.Calendar;
+import java.util.TimeZone;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** efrul-port: skills - "מה השעה בניו יורק": שעה בעיר או במדינה אחרת (בלי אינטרנט, לפי אזורי הזמן של הטלפון). */
+final class WorldClock {
+    private WorldClock() {
+    }
+
+    private static final String[][] PLACES = {
+            {"ניו יורק|ניו-יורק|ניויורק|ארצות הברית|ארה\"ב|ארהב|אמריקה|מיאמי|וושינגטון|בוסטון|פילדלפיה|לייקווד|מונסי|ברוקלין|בורו פארק|וויליאמסבורג", "America/New_York"},
+            {"לוס אנג'לס|לוס אנגלס|קליפורניה|סן פרנסיסקו|לאס וגאס", "America/Los_Angeles"},
+            {"שיקגו|טקסס|יוסטון|דאלאס", "America/Chicago"},
+            {"טורונטו|מונטריאול|קנדה", "America/Toronto"},
+            {"מקסיקו", "America/Mexico_City"},
+            {"ברזיל|סאו פאולו|ריו", "America/Sao_Paulo"},
+            {"ארגנטינה|בואנוס איירס", "America/Argentina/Buenos_Aires"},
+            {"לונדון|אנגליה|בריטניה|מנצ'סטר|גייטסהד|סטמפורד היל", "Europe/London"},
+            {"פריז|צרפת|ליון|מרסיי", "Europe/Paris"},
+            {"ברלין|גרמניה|פרנקפורט|מינכן", "Europe/Berlin"},
+            {"אנטוורפן|בלגיה|בריסל", "Europe/Brussels"},
+            {"אמסטרדם|הולנד", "Europe/Amsterdam"},
+            {"שוויץ|ציריך|ז'נבה", "Europe/Zurich"},
+            {"איטליה|רומא|מילאנו", "Europe/Rome"},
+            {"ספרד|מדריד|ברצלונה", "Europe/Madrid"},
+            {"וינה|אוסטריה", "Europe/Vienna"},
+            {"פולין|ורשה|קרקוב", "Europe/Warsaw"},
+            {"הונגריה|בודפשט", "Europe/Budapest"},
+            {"אוקראינה|קייב|אומן|אודסה", "Europe/Kiev"},
+            {"מוסקבה|רוסיה", "Europe/Moscow"},
+            {"יוון|אתונה", "Europe/Athens"},
+            {"טורקיה|איסטנבול", "Europe/Istanbul"},
+            {"דובאי|איחוד האמירויות|אבו דאבי", "Asia/Dubai"},
+            {"הודו|מומבאי|דלהי", "Asia/Kolkata"},
+            {"תאילנד|בנגקוק", "Asia/Bangkok"},
+            {"סין|בייג'ינג|שנגחאי|הונג קונג", "Asia/Shanghai"},
+            {"יפן|טוקיו", "Asia/Tokyo"},
+            {"אוסטרליה|סידני|מלבורן", "Australia/Sydney"},
+            {"דרום אפריקה|יוהנסבורג", "Africa/Johannesburg"},
+    };
+
+    private static final Pattern ASK = Pattern.compile(
+            "^(?:מה|כמה) (?:ה)?שעה(?: עכשיו)? (?:ב|ב-)(.+?)(?: עכשיו)?$|^(?:ה)?שעה (?:ב|ב-)(.+?)(?: עכשיו)?$|^מה השעון (?:ב|ב-)(.+)$");
+
+    /** "ניו יורק" -> שם אזור הזמן, או null. */
+    static String zone(String place) {
+        String p = place.trim().replaceFirst("^-", "");
+        for (String[] e : PLACES) {
+            if (p.matches("^(?:" + e[0] + ")$")) return e[1];
+        }
+        return null;
+    }
+
+    /** תשובה לבקשה, או null אם זו לא שאלה על שעה במקום אחר / המקום לא מוכר. */
+    static AssistantBase.Reply answer(String t, long now) {
+        Matcher m = ASK.matcher(t);
+        if (!m.find()) return null;
+        String place = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(3);
+        String z = zone(place);
+        if (z == null) return null;
+        TimeZone tz = TimeZone.getTimeZone(z);
+        Calendar there = Calendar.getInstance(tz);
+        there.setTimeInMillis(now);
+        Calendar here = Calendar.getInstance();
+        here.setTimeInMillis(now);
+        String hm = String.format(java.util.Locale.ROOT, "%d:%02d", there.get(Calendar.HOUR_OF_DAY), there.get(Calendar.MINUTE));
+        int diffMin = (tz.getOffset(now) - TimeZone.getDefault().getOffset(now)) / 60000;
+        String diff;
+        if (diffMin == 0) diff = "כמו אצלנו";
+        else {
+            int h = Math.abs(diffMin) / 60, mm = Math.abs(diffMin) % 60;
+            String amt = (h == 1 ? "שעה" : h == 2 ? "שעתיים" : h + " שעות") + (mm > 0 ? " ו-" + mm + " דקות" : "");
+            if (h == 0) amt = mm + " דקות";
+            diff = amt + (diffMin < 0 ? " אחרינו" : " לפנינו");
+        }
+        int dd = there.get(Calendar.DAY_OF_YEAR) - here.get(Calendar.DAY_OF_YEAR);
+        String day = dd == 0 ? "" : (dd > 0 || dd < -300) ? ", כבר מחר" : ", עוד אתמול";
+        AssistantBase.Reply r = new AssistantBase.Reply("השעה ב" + place.trim() + ": " + hm + day + " (" + diff + ").");
+        r.speech = "ב" + place.trim() + " השעה " + hm + day + ".";
+        return r;
+    }
+}

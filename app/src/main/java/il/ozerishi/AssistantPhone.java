@@ -42,6 +42,8 @@ abstract class AssistantPhone extends AssistantPeople {
         Calendar c = Calendar.getInstance();
         String hm = new SimpleDateFormat("HH:mm", Locale.ROOT).format(c.getTime());
         Reply r = new Reply("השעה " + hm);
+        int dow = c.get(Calendar.DAY_OF_WEEK) - 1; // efrul-port: design
+        r.hero(hm, "השעה · " + (dow == 6 ? "שבת" : "יום " + DAYS[dow]) + ", " + HebDate.of(c));
         return r;
     }
 
@@ -52,6 +54,7 @@ abstract class AssistantPhone extends AssistantPeople {
         String greg = c.get(Calendar.DAY_OF_MONTH) + " " + MONTHS[c.get(Calendar.MONTH)] + " " + c.get(Calendar.YEAR);
         String heb = HebDate.of(c).toString();
         Reply r = new Reply(hebrewFirst ? "היום " + heb + "\n" + day + ", " + greg : "היום " + day + ", " + greg + "\n" + heb);
+        r.hero(hebrewFirst ? heb : greg, "היום " + day + "\n" + (hebrewFirst ? greg : heb)); // efrul-port: design
         return r;
     }
 
@@ -298,11 +301,20 @@ abstract class AssistantPhone extends AssistantPeople {
             return new Reply("ההשמעה נעצרה").act(Action.Kind.PLAY, null, "");
         }
         if (t.matches("^(ה)?(שיר|שירה) (ה)?(הבא|הבאה)$|^(תדלג|דלג|תעביר|העבר|תעבור|עבור)( על| את)?( ה)? ?(שיר|לשיר הבא|הבא|השיר הבא)$|^(הבא|הבאה|תדלג|דלג)$")) {
-            if (!Capture.isPlaying()) return null;
+            if (!playing()) return t.contains("שיר") ? notPlaying("הבא") : null; // efrul-port: skills
             return new Reply("השיר הבא").act(Action.Kind.PLAY, null, PLAY_NEXT);
         }
         Reply pl = playlist(t, raw);
         if (pl != null) return pl;
+        // efrul-port: skills - שיר קודם, השהיה והמשך (רק כשהעוזר עצמו משמיע)
+        if (t.matches("^(ה)?(שיר|שירה) (ה)?(קודם|קודמת)$|^(תחזור|חזור|תחזיר|החזר)( ל| אל)? ?(ה)?(שיר )?(ה)?(קודם|קודמת)$|^(הקודם|קודם|אחורה)$")) {
+            if (!playing()) return t.contains("שיר") ? notPlaying("קודם") : null;
+            return new Reply("השיר הקודם").act(Action.Kind.PLAY, null, PLAY_PREV);
+        }
+        if (t.matches("^(תעצור|עצור|השהה|תשהה|השהיה|הפסק|תפסיק|רגע|חכה|תחכה)( רגע| שנייה| את השיר| את המוזיקה| את המוסיקה)?$")
+                && playing() && !paused()) {
+            return new Reply("השיר הושהה. להמשך: \"תמשיך\".").act(Action.Kind.PLAY, null, PLAY_PAUSE);
+        }
         Reply mlist = musicList(t, raw);
         if (mlist != null) return mlist;
         Reply mus = music(t, raw);
@@ -873,6 +885,31 @@ abstract class AssistantPhone extends AssistantPeople {
 
     /** ערך מיוחד לפעולת PLAY: מעבר לשיר הבא ברשימה. */
     static final String PLAY_NEXT = ">next";
+    static final String PLAY_PREV = ">prev"; // efrul-port: skills
+
+    /** האם העוזר משמיע עכשיו שיר/הקלטה (false גם כשאין נגן, למשל בבדיקות). */
+    static boolean playing() {
+        try {
+            return Capture.isPlaying();
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    static boolean paused() {
+        try {
+            return Capture.isPaused();
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    /** "השיר הבא" / "השיר הקודם" כשלא מתנגן כלום אצל העוזר. */
+    private static Reply notPlaying(String which) {
+        return new Reply("אין שיר " + which + ": כרגע לא מתנגן שיר אצלי. אפשר לבקש למשל \"תנגן שירים של ...\".");
+    }
+    static final String PLAY_PAUSE = ">pause";
+    static final String PLAY_RESUME = ">resume";
 
     /** "תפעיל את השיר X", "תנגן X", "תפעיל מוזיקה". null = לא בקשה למוזיקה. */
     Reply music(String t, String raw) {
@@ -1171,7 +1208,7 @@ abstract class AssistantPhone extends AssistantPeople {
     }
 
     Reply shopping(String t, String raw) {
-        if (!t.contains("רשימ") && !t.startsWith("קניתי")) return null;
+        if (!t.contains("רשימ") && !t.contains("קניות") && !t.startsWith("קניתי")) return null; // efrul-port: typo - "תרשום ביצים לקניות"
         String s = soft(raw);
         Matcher m;
         try {
@@ -1200,6 +1237,7 @@ abstract class AssistantPhone extends AssistantPeople {
             }
             // הוספה: "תוסיף ביצים לרשימת הקניות" / "תוסיף לרשימה ביצים וחלב"
             String verbs = "^(תוסיף|הוסף|תוסיפי|הוסיפי|תכניס|הכנס|תרשום|רשום|תרשמי|שים|תשים)( את)?";
+            String LIST = "(רשימת הקניות|רשימת קניות|הרשימה|רשימה|הקניות|קניות)"; // efrul-port: typo - גם "תרשום ביצים לקניות"
             String what = null;
             if ((m = Pattern.compile(verbs + "\\s+(.+?)\\s+(אל |ל-|ל)" + LIST + "$").matcher(s)).find()) what = m.group(3);
             else if ((m = Pattern.compile(verbs + "\\s+(אל |ל-|ל)" + LIST + "\\s+(.+)$").matcher(s)).find()) what = m.group(5);
@@ -1333,6 +1371,7 @@ abstract class AssistantPhone extends AssistantPeople {
                     r.speech = r.speech + ", " + rel;
                 }
             }
+            r.hero(Zmanim.hm(z[idx]), r.text.replace(": " + Zmanim.hm(z[idx]), "")); // efrul-port: design
         }
         r.act(Action.Kind.ASK, "כל זמני " + (tomorrow ? "מחר" : "היום"), tomorrow ? "זמני מחר" : "זמני היום");
         return r;
@@ -1464,6 +1503,7 @@ abstract class AssistantPhone extends AssistantPeople {
         if (b == null) return new Reply("לא הצלחתי לקרוא את מצב הסוללה.");
         Reply r = new Reply("הסוללה: " + b[0] + "%" + (b[1] == 1 ? " (בטעינה)" : ""));
         r.speech = "הסוללה ב-" + b[0] + " אחוז" + (b[1] == 1 ? ", בטעינה" : "");
+        r.hero(b[0] + "%", "הסוללה · " + (b[1] == 1 ? "בטעינה" : b[0] <= 15 ? "כדאי לחבר למטען" : "לא בטעינה")); // efrul-port: design
         return r;
     }
 
@@ -1505,6 +1545,73 @@ abstract class AssistantPhone extends AssistantPeople {
         return new Reply("הצלצול הופעל");
     }
 
+    // ---------- efrul-port: skills - עוצמה למספר, בהירות ----------
+
+    /** "50", "חמישים", "50 אחוז" -> 50; לא מספר -> null. */
+    static Integer pctOf(String x) {
+        x = x.replaceAll("( אחוזים| אחוז|%)$", "").trim();
+        if (x.matches("\\d{1,3}")) return Integer.parseInt(x);
+        String[] w = x.split("\\s+");
+        HebNum.Num n = HebNum.parse(w, 0);
+        return n != null && n.words == w.length ? n.value : null;
+    }
+
+    private static final Pattern VOL_SET = Pattern.compile("^(?:(?:תשים|שים|תכוון|כוון|תקבע|קבע|תעלה|העלה|תוריד|הורד|תעביר|העבר|תגביר|תנמיך)(?: לי)?(?: את)? )?"
+            + "(?:ה)?(ווליום|עוצמה|עוצמת (?:ה)?(?:קול|צלצול|השמע|מוזיקה)|קול|צלצול)(?: (?:על|עד|ל-?|ב-?)| ל-?| ב-?)? ?(\\S+(?: \\S+){0,2})$");
+
+    /** "ווליום על 50", "עוצמת קול 30 אחוז", "תעלה את הווליום ל-80". */
+    Reply volumeTo(String t) {
+        Matcher m = VOL_SET.matcher(t);
+        if (!m.find()) return null;
+        String w = m.group(2).replaceFirst("^(ל-?|ב-?|על |עד )", "");
+        Integer p = pctOf(w);
+        if (p == null || p > 100) return null;
+        boolean ring = m.group(1).contains("צלצול");
+        int stream = ring ? android.media.AudioManager.STREAM_RING : android.media.AudioManager.STREAM_MUSIC;
+        int pct = Device.volumeSet(ctx, stream, p);
+        volumeAt = System.currentTimeMillis();
+        volumeRing = ring;
+        Reply r = new Reply((ring ? "עוצמת הצלצול: " : "עוצמת הקול: ") + pct + "%");
+        r.act(Action.Kind.ASK, "חזק יותר", "תגביה").act(Action.Kind.ASK, "חלש יותר", "תנמיך");
+        return r;
+    }
+
+    /** "תגביר את הבהירות", "בהירות 50", "בהירות מקסימלית", "המסך חשוך מדי". null = לא בקשה לשנות בהירות. */
+    Reply brightness(String t) {
+        if (!t.matches(".*(בהירות|תאורת (ה)?מסך|(ה)?אור (של |ב)(ה)?מסך|אור המסך|המסך (חשוך|כהה|בהיר|מסנוור)|תחשיך את המסך|תבהיר את המסך|תעמעם( את)? (ה)?מסך).*")) return null;
+        int pct = 0, dir;
+        Matcher m = Pattern.compile("(?:בהירות|תאורת (?:ה)?מסך)(?: (?:על|עד|ל-?|ב-?))? ?(\\d{1,3}(?: אחוז(?:ים)?)?)$").matcher(t);
+        if (m.find() && pctOf(m.group(1)) != null && pctOf(m.group(1)) <= 100) {
+            dir = 0;
+            pct = pctOf(m.group(1));
+        } else if (t.matches(".*(מקסימלית|מקסימום|מלאה|הכי חזקה|הכי בהירה|למקסימום).*")) {
+            dir = 0;
+            pct = 100;
+        } else if (t.matches(".*(מינימלית|מינימום|הכי חלשה|הכי נמוכה|למינימום).*")) {
+            dir = 0;
+            pct = 5;
+        } else if (t.matches(".*(תנמיך|הנמך|תוריד|הורד|פחות|בהיר מדי|מסנוור|תחשיך|להנמיך|תעמעם|החלש|תחליש|להחליש|חלש|להוריד).*")) {
+            dir = -1;
+        } else if (t.matches(".*(תגביר|הגבר|תעלה|העלה|יותר|חשוך|כהה|תבהיר|להגביר|תגביה|חזק|תחזק|לחזק|להעלות).*")) {
+            dir = 1;
+        } else {
+            return null;
+        }
+        int now = Device.brightness(ctx, pct, dir);
+        if (now < 0) {
+            Reply r = fail("כדי לשנות את הבהירות צריך לאשר לעוזר \"שינוי הגדרות מערכת\" בהגדרות.");
+            if (android.os.Build.VERSION.SDK_INT >= 23) {
+                android.content.Intent i = new android.content.Intent("android.settings.action.MANAGE_WRITE_SETTINGS",
+                        android.net.Uri.parse("package:" + ctx.getPackageName())).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                r.act(Action.Kind.INTENT, "פתח את ההגדרה", uri(i));
+            }
+            return r;
+        }
+        Reply r = new Reply("בהירות המסך: " + now + "%");
+        r.act(Action.Kind.ASK, "בהיר יותר", "תגביר את הבהירות").act(Action.Kind.ASK, "כהה יותר", "תנמיך את הבהירות");
+        return r;
+    }
+
     Reply volume(String t, int dir) {
         boolean ring = t.contains("צלצול");
         int stream = ring ? android.media.AudioManager.STREAM_RING : android.media.AudioManager.STREAM_MUSIC;
@@ -1530,6 +1637,7 @@ abstract class AssistantPhone extends AssistantPeople {
         String v = Calc.format(c.value);
         Reply r = new Reply(c.expr + " = " + v);
         r.speech = "התוצאה: " + v.replace("-", "מינוס ");
+        r.hero(v, c.expr + " ="); // efrul-port: design
         r.act(Action.Kind.COPY, "העתק", v);
         return r;
     }
