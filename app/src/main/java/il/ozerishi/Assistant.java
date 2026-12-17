@@ -272,6 +272,9 @@ final class Assistant extends AssistantLinks {
         // "פקודות שלי": שם שהמשתמש בחר גובר על הכללים הרגילים; גם ניהול הפקודות בקול
         Reply mine = commands(t);
         if (mine != null) return mine;
+        // efrul-port: phrasing - ניסוח נפוץ ("טלפן לאמא", "איזו שעה") -> אותה בקשה בניסוח שהכללים מכירים (נמדד: לפני הכללים עדיף על ניסיון חוזר בסוף)
+        Reply phrased = Phrasing.retry(this, t);
+        if (phrased != null) return phrased;
         if (t.matches("^(בוא |אני רוצה |תתחיל |התחל |פתח |תפתח )?(נכתיב |להכתיב |לעשות |נעשה )?(הכתבה|הכתבה חדשה|מצב הכתבה|הכתבה ארוכה)$")
                 || t.matches("^(אני רוצה להכתיב|תכתוב מה שאני אומר|תקליד מה שאני אומר|כתוב מה שאני אומר)$")) {
             return listStart(false, null, true);
@@ -420,6 +423,8 @@ final class Assistant extends AssistantLinks {
                 commandDepth--;
             }
         }
+        // efrul-port: phrasing - בהרצה החוזרת של ניסוח: אם לא הובן, לא מנחשים (הבקשה המקורית ממשיכה בכללים)
+        if (Phrasing.busy()) return null;
         // חלק של משפט עם "ואז" שלא הובן: לא מנחשים ערך - המשפט כולו יטופל כרגיל
         if (stepping && commandDepth == 0) return null;
         // "תפעיל את <שם>" בלי המילה "שיר" - אם יש שיר כזה בטלפון, משמיעים אותו
