@@ -93,6 +93,19 @@ public class SettingsActivity extends Activity {
         TextView title = ui.text("הגדרות", 22, ui.onSurface, true);
         title.setPadding(ui.dp(12), 0, 0, 0);
         top.addView(title, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        // חיפוש בהגדרות וקפיצה לקטגוריה (המסך ארוך, ובמכשיר מקשים הגלילה איטית)
+        TextView cats = ui.tonal("קטגוריות");
+        cats.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { openCategories(); }
+        });
+        TextView find = ui.tonal("חיפוש");
+        find.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { openSearch(); }
+        });
+        LinearLayout.LayoutParams bp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        bp.setMargins(ui.dp(6), 0, 0, 0);
+        top.addView(cats, bp);
+        top.addView(find, bp);
         root.addView(top);
 
         final int keepY = scroller != null ? scroller.getScrollY() : 0;
@@ -104,7 +117,7 @@ public class SettingsActivity extends Activity {
         firstRow = null;
 
         // השימושיים ביותר - בראש, כדי שלא יהיה צריך לדפדף עד הסוף
-        list.addView(ui.section("שיחה ואנשי קשר"));
+        addSection("שיחה ואנשי קשר");
         row("ניקוי השיחה", "מוחק את הבקשות והתשובות שעל המסך", new Runnable() {
             @Override public void run() {
                 Core.get(SettingsActivity.this).clearHistory();
@@ -125,7 +138,7 @@ public class SettingsActivity extends Activity {
         });
 
 
-        list.addView(ui.section("מראה"));
+        addSection("מראה");
         paletteRow();
         choiceRow("מצב תצוגה", Prefs.MODE_NAMES, Prefs.mode(this), new Ui.OnChoose() {
             @Override public void onChoose(int i) { Prefs.setMode(SettingsActivity.this, i); recreate(); }
@@ -143,7 +156,7 @@ public class SettingsActivity extends Activity {
             @Override public void set(boolean v) { Prefs.setKeepScreenOn(SettingsActivity.this, v); }
         });
 
-        list.addView(ui.section("פעולה ברקע"));
+        addSection("פעולה ברקע");
         toggleRow("סמל בשורת ההתראות (פתיחה מהירה, המודל נשאר טעון)", Prefs.background(this), new Toggle() {
             @Override public void set(boolean v) {
                 Prefs.setBackground(SettingsActivity.this, v);
@@ -172,7 +185,7 @@ public class SettingsActivity extends Activity {
             });
         }
 
-        list.addView(ui.section("תשובות וקול"));
+        addSection("תשובות וקול");
         choiceRow("תשובות", Prefs.OUT_NAMES, Prefs.output(this), new Ui.OnChoose() {
             @Override public void onChoose(int i) { Prefs.setOutput(SettingsActivity.this, i); render(); }
         });
@@ -189,7 +202,7 @@ public class SettingsActivity extends Activity {
             @Override public void run() { openTtsSettings(); }
         });
 
-        list.addView(ui.section("הכתבה"));
+        addSection("הכתבה");
         toggleRow("טעינה מהירה של מודל ההכתבה (תופס עוד כ-70MB)", Prefs.fastLoad(this), new Toggle() {
             @Override public void set(boolean v) {
                 Prefs.setFastLoad(SettingsActivity.this, v);
@@ -231,7 +244,7 @@ public class SettingsActivity extends Activity {
             @Override public void onChoose(int i) { Prefs.setAsrFlags(SettingsActivity.this, i); render(); }
         });
 
-        list.addView(ui.section("שיחה"));
+        addSection("שיחה");
         choiceRow("בכל פתיחה", Prefs.OPEN_NAMES, Prefs.openMode(this), new Ui.OnChoose() {
             @Override public void onChoose(int i) { Prefs.setOpenMode(SettingsActivity.this, i); render(); }
         });
@@ -243,7 +256,7 @@ public class SettingsActivity extends Activity {
             @Override public void set(boolean v) { Prefs.setAutoCall(SettingsActivity.this, v); }
         });
 
-        list.addView(ui.section("פקודות שלי"));
+        addSection("פקודות שלי");
         commandsRow();
         row("חיבור למאקרו דרואיד", MacroDroid.installed(this)
                 ? "איך מגדירים מאקרו שהעוזר מפעיל (ושעונה לו)"
@@ -251,7 +264,7 @@ public class SettingsActivity extends Activity {
             @Override public void run() { macroHelp(null, null); }
         });
 
-        list.addView(ui.section("זמני היום"));
+        addSection("זמני היום");
         choiceRow("עיר", Zmanim.cityNames(), Prefs.city(this), new Ui.OnChoose() {
             @Override public void onChoose(int i) { Prefs.setCity(SettingsActivity.this, i); Shabbat.apply(SettingsActivity.this); render(); }
         });
@@ -265,7 +278,7 @@ public class SettingsActivity extends Activity {
             @Override public void onChoose(int i) { Prefs.setDay30Rule(SettingsActivity.this, i); Reminders.recomputeYearly(SettingsActivity.this); render(); }
         });
 
-        list.addView(ui.section("מציאת הטלפון"));
+        addSection("מציאת הטלפון");
         toggleRow("צלצול חזק כשאותו מספר מתקשר 3 פעמים תוך 5 דקות (גם במצב שקט)", Prefs.findCalls(this), new Toggle() {
             @Override public void set(boolean v) {
                 Prefs.setFindCalls(SettingsActivity.this, v);
@@ -297,7 +310,7 @@ public class SettingsActivity extends Activity {
             });
         }
 
-        list.addView(ui.section("מצב לילה"));
+        addSection("מצב לילה");
         toggleRow("השתקה אוטומטית בלילה", Prefs.night(this), new Toggle() {
             @Override public void set(boolean v) {
                 Prefs.setNight(SettingsActivity.this, v);
@@ -318,7 +331,7 @@ public class SettingsActivity extends Activity {
             timeRow("עד", false);
         }
 
-        list.addView(ui.section("מצב שבת"));
+        addSection("מצב שבת");
         toggleRow("מצב שבת: השתקה בכניסת שבת וחג, והחזרת הצלצול בצאתם", Prefs.shabbat(this), new Toggle() {
             @Override public void set(boolean v) {
                 Prefs.setShabbat(SettingsActivity.this, v);
@@ -369,7 +382,7 @@ public class SettingsActivity extends Activity {
             });
         }
 
-        list.addView(ui.section("אנציקלופדיה"));
+        addSection("אנציקלופדיה");
         final Wiki wiki = Core.get(this).assistant.wiki();
         final LinearLayout zimRow = row("קבצי ZIM", "מחפש קבצים...", new Runnable() {
             @Override public void run() {
@@ -388,10 +401,10 @@ public class SettingsActivity extends Activity {
         zimValue = (TextView) zimRow.getChildAt(1);
         scanZims(wiki, false);
 
-        list.addView(ui.section("אפליקציות נלוות"));
+        addSection("אפליקציות נלוות");
         for (int k = 0; k < Link.PKGS.length; k++) companionRow(k);
 
-        list.addView(ui.section("גיבוי ושחזור"));
+        addSection("גיבוי ושחזור");
         File bf = Backup.file(this);
         row("גיבוי ההגדרות לקובץ", bf.isFile()
                 ? "גיבוי אחרון: " + Backup.dateText(bf.lastModified()) + " · " + bf.getAbsolutePath()
@@ -405,7 +418,7 @@ public class SettingsActivity extends Activity {
             @Override public void run() { shareBackup(); }
         });
 
-        list.addView(ui.section("עזרה"));
+        addSection("עזרה");
         row("מקשים", "✱ דיבור · # הגדרות · חיוג = אישור · כל מקש עוצר הקראה", new Runnable() {
             @Override public void run() { ui.message("מקשים", keysHelp()); }
         });
@@ -439,6 +452,110 @@ public class SettingsActivity extends Activity {
     }
 
     private ScrollView scroller;
+
+    private static final String SECTION_TAG = "section";
+
+    private void addSection(String name) {
+        TextView t = ui.section(name);
+        t.setTag(SECTION_TAG);
+        list.addView(t);
+    }
+
+    /** הטקסט הראשון בשורה (הכותרת שלה), או null. */
+    private static String firstText(View v) {
+        if (v instanceof TextView) {
+            CharSequence c = ((TextView) v).getText();
+            return c == null || c.length() == 0 ? null : c.toString().replace('\n', ' ').trim();
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                String s = firstText(g.getChildAt(i));
+                if (s != null) return s;
+            }
+        }
+        return null;
+    }
+
+    /** כל הטקסט בשורה (כותרת וערך) - לחיפוש. */
+    private static void allText(View v, StringBuilder out) {
+        if (v instanceof TextView) {
+            CharSequence c = ((TextView) v).getText();
+            if (c != null) out.append(' ').append(c);
+        } else if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) allText(g.getChildAt(i), out);
+        }
+    }
+
+    /** חיפוש בכל ההגדרות: רשימה עם שדה סינון; בחירה גוללת לשורה וממקדת אותה. */
+    private void openSearch() {
+        final List<View> rows = new ArrayList<>();
+        List<String> labels = new ArrayList<>();
+        String section = "";
+        for (int i = 0; i < list.getChildCount(); i++) {
+            View v = list.getChildAt(i);
+            if (SECTION_TAG.equals(v.getTag())) {
+                section = firstText(v);
+                continue;
+            }
+            if (v.getVisibility() != View.VISIBLE || !v.isFocusable() && !(v instanceof ViewGroup)) continue;
+            String title = firstText(v);
+            if (title == null || title.length() < 2) continue;
+            StringBuilder all = new StringBuilder();
+            allText(v, all);
+            String extra = all.toString().replace('\n', ' ').replaceAll("\\s+", " ").trim();
+            if (extra.startsWith(title)) extra = extra.substring(title.length()).trim();
+            if (extra.length() > 60) extra = extra.substring(0, 60) + "…";
+            labels.add(title + "  ·  " + section + (extra.length() > 0 ? "\n" + extra : ""));
+            rows.add(v);
+        }
+        ui.pick("חיפוש בהגדרות", labels.toArray(new String[0]), new Ui.OnChoose() {
+            @Override public void onChoose(int index) { jumpTo(rows.get(index)); }
+        });
+    }
+
+    /** רשימת הקטגוריות; בחירה קופצת לראש הקטגוריה. */
+    private void openCategories() {
+        final List<View> heads = new ArrayList<>();
+        List<String> names = new ArrayList<>();
+        for (int i = 0; i < list.getChildCount(); i++) {
+            View v = list.getChildAt(i);
+            if (!SECTION_TAG.equals(v.getTag())) continue;
+            names.add(firstText(v));
+            // הקפיצה ממקדת את השורה הראשונה אחרי הכותרת (כותרת לא מקבלת פוקוס)
+            heads.add(i + 1 < list.getChildCount() ? list.getChildAt(i + 1) : v);
+        }
+        ui.choose("קטגוריות", names.toArray(new String[0]), -1, new Ui.OnChoose() {
+            @Override public void onChoose(int index) { jumpTo(heads.get(index)); }
+        });
+    }
+
+    private void jumpTo(final View target) {
+        if (scroller == null || target == null) return;
+        scroller.post(new Runnable() {
+            @Override public void run() {
+                int y = target.getTop() - ui.dp(40); // גם כותרת הקטגוריה נראית
+                scroller.scrollTo(0, Math.max(0, y));
+                if (!target.requestFocus()) {
+                    View f = target instanceof ViewGroup ? ((ViewGroup) target).getFocusables(View.FOCUS_DOWN).isEmpty() ? null
+                            : ((ViewGroup) target).getFocusables(View.FOCUS_DOWN).get(0) : null;
+                    if (f != null) f.requestFocus();
+                }
+            }
+        });
+    }
+
+    /** מקש "חיפוש" (במכשירים שיש להם) או ✱ במסך ההגדרות: חיפוש בהגדרות. */
+    @Override
+    public boolean onKeyUp(int keyCode, android.view.KeyEvent event) {
+        if (keyCode == android.view.KeyEvent.KEYCODE_SEARCH
+                || keyCode == android.view.KeyEvent.KEYCODE_STAR && !(getCurrentFocus() instanceof android.widget.EditText)) {
+            openSearch();
+            return true;
+        }
+        return super.onKeyUp(keyCode, event);
+    }
 
     private TextView zimValue;
 
@@ -1615,7 +1732,8 @@ public class SettingsActivity extends Activity {
 
     private String keysHelp() {
         return "✱ או לחצן האוזנייה - התחלת דיבור, ולחיצה נוספת - עצירה.\n"
-                + "# או תפריט - הגדרות.\n"
+                + "# או תפריט - הגדרות. במסך ההגדרות: ✱ - חיפוש בהגדרות, # - חזרה.\n"
+                + "# כשהשדה ריק אחרי \"לא הבנתי\" - עריכת הבקשה בהקלדה.\n"
                 + "אישור (OK) - שליחת מה שהוקלד, או לחיצה על הכפתור המסומן.\n"
                 + "חיוג (המקש הירוק) - אישור חיוג שהעוזר הציע.\n"
                 + "חזור - עצירת הקשבה, או יציאה.\n"
