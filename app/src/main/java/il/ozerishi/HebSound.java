@@ -37,7 +37,7 @@ final class HebSound {
         return sb.toString();
     }
 
-    private static char cls(char c) {
+    static char cls(char c) {
         switch (c) {
             case 'ט': return 'ת';
             case 'ח': case 'ק': return 'כ';
