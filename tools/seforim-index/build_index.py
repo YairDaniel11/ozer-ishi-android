@@ -24,6 +24,8 @@ import argparse, json, os, re, sqlite3, sys, time
 
 _BR = re.compile(r'(?i)<br\s*/?>')
 _TAG = re.compile(r'<[^>]*>')
+# תגיות עיצוב בתוך מילה (<big>בְּ</big>רֵאשִׁית) נמחקות בלי רווח (כמו SeforimRef.INLINE)
+_INLINE = re.compile(r'(?i)</?(?:b|i|u|big|small|span|font|em|strong)(?:\s[^>]*)?>')
 _WS = re.compile(r'\s+')
 _QUOTES = set('"\'\u05F3\u05F4\u2019\u201D\u201C')
 
@@ -32,6 +34,7 @@ def clean(s):
     if s is None:
         return ""
     s = _BR.sub(" ", s)
+    s = _INLINE.sub("", s)
     s = _TAG.sub(" ", s)
     # אותו סדר החלפות כמו ב-Java (לא html.unescape - כדי להישאר זהים)
     s = (s.replace("&nbsp;", " ").replace("&quot;", '"').replace("&lt;", "<").replace("&gt;", ">")

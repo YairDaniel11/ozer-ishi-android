@@ -18,10 +18,14 @@ final class SeforimRef {
 
     // ---------- טקסט ----------
 
+    /** תגיות עיצוב שלא מפרידות בין מילים. (אותו ביטוי ב-build_index.py) */
+    static final String INLINE = "(?i)</?(?:b|i|u|big|small|span|font|em|strong)(?:\\s[^>]*)?>";
+
     /** HTML -> טקסט רגיל: בלי תגיות וישויות, רווחים מכווצים. */
     static String clean(String html) {
         if (html == null) return "";
-        String s = html.replaceAll("(?i)<br\\s*/?>", " ").replaceAll("<[^>]*>", " ");
+        // תגיות עיצוב בתוך מילה (<big>בְּ</big>רֵאשִׁית) נמחקות בלי רווח; כל השאר הופכות לרווח
+        String s = html.replaceAll("(?i)<br\\s*/?>", " ").replaceAll(INLINE, "").replaceAll("<[^>]*>", " ");
         s = s.replace("&nbsp;", " ").replace("&quot;", "\"").replace("&lt;", "<").replace("&gt;", ">")
                 .replace("&#39;", "'").replace("&amp;", "&");
         return s.replaceAll("\\s+", " ").trim();
