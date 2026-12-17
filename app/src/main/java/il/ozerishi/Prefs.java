@@ -27,6 +27,10 @@ final class Prefs {
     }
 
     /** קיצור המקש כשהסמן בשדה כתיבה של אפליקציה אחרת: הכתבה לתוך השדה (true) או פתיחת העוזר. */
+    /** כפתור מיקרופון צף ליד שדה כתיבה באפליקציות אחרות (שירות הנגישות Keys, אנדרואיד 5.1+). ברירת מחדל: כבוי. */
+    static boolean floatMic(Context c) { return sp(c).getBoolean("float_mic", false); }
+    static void setFloatMic(Context c, boolean v) { sp(c).edit().putBoolean("float_mic", v).apply(); }
+
     static boolean fieldDictation(Context c) { return sp(c).getBoolean("fieldDictation", true); }
     static void setFieldDictation(Context c, boolean v) { sp(c).edit().putBoolean("fieldDictation", v).apply(); }
 

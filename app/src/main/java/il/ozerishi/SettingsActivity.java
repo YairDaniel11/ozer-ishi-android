@@ -177,6 +177,15 @@ public class SettingsActivity extends Activity {
         toggleRow("כשהסמן בשדה כתיבה באפליקציה אחרת - הקיצור מכתיב לתוך השדה", Prefs.fieldDictation(this), new Toggle() {
             @Override public void set(boolean v) { Prefs.setFieldDictation(SettingsActivity.this, v); }
         });
+        if (Keys.floatSupported()) {
+            toggleRow("כפתור מיקרופון צף ליד שדה כתיבה באפליקציות אחרות", Prefs.floatMic(this), new Toggle() {
+                @Override public void set(boolean v) {
+                    Prefs.setFloatMic(SettingsActivity.this, v);
+                    Keys.applyFloat();
+                    if (v && !Keys.running()) shortcutHelp();
+                }
+            });
+        }
         if (Build.VERSION.SDK_INT >= 23) {
             row("עוזר ברירת מחדל (לחיצה ארוכה על הבית)", isDefaultAssistant(this)
                     ? "מוגדר: לחיצה ארוכה על הבית פותחת הקשבה"

@@ -70,7 +70,7 @@ final class Backup {
             i("size", Prefs.SIZES.length),
             b("hide_keys"), b("compact_bar"), b("keep_screen"),
             // פעולה ברקע
-            b("background"), i("shortcut_key", Prefs.KEY_CODES.length), b("fieldDictation"),
+            b("background"), i("shortcut_key", Prefs.KEY_CODES.length), b("fieldDictation"), b("float_mic"),
             // תשובות וקול
             i("output", Prefs.OUT_NAMES.length), i("rate", Prefs.RATES.length),
             // הכתבה
