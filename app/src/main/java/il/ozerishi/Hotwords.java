@@ -80,6 +80,16 @@ final class Hotwords {
                 if (cur != null) cur.close();
             }
         }
+        // שמות מהאפליקציות החיצוניות הפעילות (רחובות, עסקים) - מהקובץ ששמר AppSearch, בלי לפנות אליהן
+        try {
+            for (String p : AppSearch.vocab(c)) {
+                if (out.size() >= MAX) break;
+                String n = clean(p);
+                if (n.length() >= 2 && hebrew(n)) out.add(n);
+            }
+        } catch (Throwable t) {
+            Files.log("הטיית הזיהוי: המילים מהאפליקציות נכשלו: " + Files.why(t));
+        }
         try {
             for (Phone.App a : Phone.apps(c)) {
                 if (out.size() >= MAX) break;

@@ -77,6 +77,13 @@
         <package android:name="com.sprd.note" />
         <package android:name="com.sec.jewishcalendar" />
         <package android:name="com.android.soundrecorder" />
+        <!-- אפליקציות חיצוניות שעונות לעוזר (docs/assistant-app-integration.md): Provider עם הפעולה הזו -->
+        <intent>
+            <action android:name="il.ozerishi.action.ASSISTANT_PROVIDER" />
+        </intent>
+        <intent>
+            <action android:name="il.ozerishi.action.OPEN_ITEM" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.SHOW_ALARMS" />
         </intent>

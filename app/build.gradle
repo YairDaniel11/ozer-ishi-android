@@ -91,4 +91,6 @@ dependencies {
     implementation 'org.tukaani:xz:1.9'
 
     testImplementation 'junit:junit:4.13.2'
+    // org.json אמיתי בבדיקות (ב-android.jar יש רק stubs) - לבדיקות של AppSearch ואפליקציית הדוגמה
+    testImplementation 'org.json:json:20231013'
 }

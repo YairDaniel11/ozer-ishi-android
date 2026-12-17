@@ -31,6 +31,7 @@ public class SettingsActivity extends Activity {
 
     Ui ui;
     private final SettingsHearing hearing = new SettingsHearing(this);
+    private final SettingsApps apps = new SettingsApps(this);
     private LinearLayout list;
     private View firstRow;
 
@@ -390,6 +391,9 @@ public class SettingsActivity extends Activity {
 
         list.addView(ui.section("אפליקציות נלוות"));
         for (int k = 0; k < Link.PKGS.length; k++) companionRow(k);
+
+        list.addView(ui.section("אפליקציות שעונות לעוזר"));
+        apps.rows();
 
         list.addView(ui.section("גיבוי ושחזור"));
         File bf = Backup.file(this);

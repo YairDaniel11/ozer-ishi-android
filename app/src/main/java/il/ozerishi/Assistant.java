@@ -21,6 +21,9 @@ final class Assistant extends AssistantLinks {
         super(c);
     }
 
+    /** חיפוש באפליקציות חיצוניות (docs/assistant-app-integration.md). */
+    final AppsChat apps = new AppsChat(this);
+
     /** כמה זמן אחרי תשובה עם הצעות אפשר עוד לבחור בקול ("השני"). */
     static final long OFFER_MS = 60 * 1000L;
     /** ההצעות מהתשובה האחרונה (null = אין), ומתי הוצעו. */
@@ -264,6 +267,9 @@ final class Assistant extends AssistantLinks {
         // "פקודות שלי": שם שהמשתמש בחר גובר על הכללים הרגילים; גם ניהול הפקודות בקול
         Reply mine = commands(t);
         if (mine != null) return mine;
+        // אפליקציות חיצוניות: "חפש ב<שם> ...", ובחירה/פתיחה/"עוד" אחרי רשימה מהן
+        Reply appEarly = apps.early(t);
+        if (appEarly != null) return appEarly;
         if (t.matches("^(בוא |אני רוצה |תתחיל |התחל |פתח |תפתח )?(נכתיב |להכתיב |לעשות |נעשה )?(הכתבה|הכתבה חדשה|מצב הכתבה|הכתבה ארוכה)$")
                 || t.matches("^(אני רוצה להכתיב|תכתוב מה שאני אומר|תקליד מה שאני אומר|כתוב מה שאני אומר)$")) {
             return listStart(false, null, true);
@@ -392,6 +398,9 @@ final class Assistant extends AssistantLinks {
             return new Reply("למחוק את כל הפתקים?").act(Action.Kind.CONFIRM, "כן, למחוק", null).act(Action.Kind.CANCEL, "לא", null);
         }
 
+        // אפליקציות חיצוניות: בקשה שמתחילה בביטוי פתיחה של אחת מהן ("איפה יש...") - רק אחרי הכללים המובנים
+        Reply appLate = stepping ? null : apps.late(t);
+        if (appLate != null) return appLate;
         String q = wikiQuery(t);
         if (q != null) return lookup(q, true);
         // שם של פקודה עם שגיאת הכתבה קטנה - כשאף כלל לא הבין, לפני ניחוש ערך מהמשפט כולו
