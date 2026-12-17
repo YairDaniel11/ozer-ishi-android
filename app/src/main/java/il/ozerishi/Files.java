@@ -52,7 +52,7 @@ final class Files {
         return out;
     }
 
-    /** כל קבצי ה-ZIM (גם מפוצלים, .zimaa) בזיכרון ובכרטיס, עד 4 רמות עומק, וגם בתיקייה הפרטית. */
+    /** כל קבצי ה-ZIM (גם מפוצלים, .zimaa) בזיכרון ובכרטיס, עד 6 רמות עומק, בתיקייה הפרטית, ב-Android/data (עד אנדרואיד 10) ובמאגר המדיה. */
     static List<File> findZims(Context c) {
         List<File> out = new ArrayList<>();
         java.util.Set<String> seen = new java.util.HashSet<>();
@@ -64,6 +64,44 @@ final class Files {
         for (File r : roots) {
             File media = new File(r, "Android/media");
             if (media.isDirectory()) walk(media, 1, out, seen);
+            // קוראי ZIM (Kiwix ואחרים) שומרים גם ב-Android/data/<חבילה>/files. עד אנדרואיד 10 אפשר לקרוא שם.
+            if (android.os.Build.VERSION.SDK_INT < 30) {
+                File[] apps = new File(r, "Android/data").listFiles();
+                if (apps != null) {
+                    for (File a : apps) {
+                        File files = new File(a, "files");
+                        if (files.isDirectory()) walk(files, 2, out, seen);
+                    }
+                }
+            }
+        }
+        // מה שמערכת המדיה כבר מכירה - בכל עומק ובכל תיקייה (כך מוצאים גם קוראי ZIM אחרים)
+        for (File f : zimsFromMediaStore(c)) {
+            if (seen.add(f.getName() + ":" + f.length())) out.add(f);
+        }
+        return out;
+    }
+
+    /** קובצי ZIM שרשומים במאגר הקבצים של המערכת (MediaStore), אם יש. */
+    static List<File> zimsFromMediaStore(Context c) {
+        List<File> out = new ArrayList<>();
+        android.database.Cursor cur = null;
+        try {
+            cur = c.getContentResolver().query(android.provider.MediaStore.Files.getContentUri("external"),
+                    new String[]{android.provider.MediaStore.MediaColumns.DATA},
+                    "lower(" + android.provider.MediaStore.MediaColumns.DATA + ") LIKE ? OR lower("
+                            + android.provider.MediaStore.MediaColumns.DATA + ") LIKE ?",
+                    new String[]{"%.zim", "%.zimaa"}, null);
+            while (cur != null && cur.moveToNext()) {
+                String path = cur.getString(0);
+                if (path == null) continue;
+                File f = new File(path);
+                if (f.isFile() && f.canRead()) out.add(f);
+            }
+        } catch (Throwable t) {
+            log("חיפוש ZIM במאגר המדיה נכשל: " + t);
+        } finally {
+            if (cur != null) cur.close();
         }
         return out;
     }
@@ -151,7 +189,7 @@ final class Files {
             if (n.startsWith(".")) continue;
             if (f.isDirectory()) {
                 // לא נכנסים לתיקיות מערכת/נתוני אפליקציות (איטי ולא רלוונטי)
-                if (depth < 4 && !n.equals("Android") && !n.equals("LOST.DIR") && !n.equalsIgnoreCase("DCIM")) {
+                if (depth < 6 && !n.equals("Android") && !n.equals("LOST.DIR") && !n.equalsIgnoreCase("DCIM")) {
                     walk(f, depth + 1, out, seen);
                 }
                 continue;
