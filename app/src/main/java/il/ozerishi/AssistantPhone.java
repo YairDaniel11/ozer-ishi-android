@@ -749,6 +749,40 @@ abstract class AssistantPhone extends AssistantPeople {
             "^((תפעיל|הפעל|תפעילי|הפעילי|תנגן|נגן|תשמיע|השמע|תשמיעי|תפתח|פתח|תפתחי|פתחי|תשים|שים)( לי)?( את)? )?"
             + "(ה)?(רשימת (ה)?השמעה|רשימות (ה)?השמעה|פלייליסטים|פלייליסט|פליליסט|פלילסט)( של| בשם)?\\s*(.*)$");
 
+    /** "חפש קובץ X", "פתח את המסמך X": חיפוש לפי שם בזיכרון ובכרטיס, ופתיחה באפליקציה מתאימה. null = לא בקשה כזו. */
+    Reply findFile(String t, String raw) {
+        FileFinder.Req q = FileFinder.parse(t);
+        if (q == null) return null;
+        if (q.words.isEmpty() && q.exts.isEmpty()) {
+            return new Reply("איזה קובץ לחפש? אמור למשל: \"חפש קובץ חוזה שכירות\", או \"חפש קבצי pdf\".");
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 23 && android.os.Build.VERSION.SDK_INT < 33
+                && !granted(android.Manifest.permission.READ_EXTERNAL_STORAGE)) {
+            return needPerm("כדי לחפש קבצים בטלפון צריך הרשאה לקבצים.", raw, android.Manifest.permission.READ_EXTERNAL_STORAGE);
+        }
+        List<FileFinder.Hit> hits = FileFinder.search(ctx, q);
+        String what = q.words.isEmpty() ? "קבצים מהסוג הזה" : "קובץ בשם \"" + AssistantBase.join(q.words, " ") + "\"";
+        if (hits.isEmpty()) {
+            Reply r = new Reply("לא מצאתי " + what + " בטלפון ובכרטיס הזיכרון.");
+            if (Files.needAllFiles()) {
+                r.text += " באנדרואיד הזה צריך לאשר לעוזר \"גישה לכל הקבצים\" כדי לראות מסמכים.";
+                r.act(Action.Kind.INTENT, "אישור גישה לקבצים", uri(Files.allFilesIntent(ctx)));
+            }
+            return r;
+        }
+        if (hits.size() == 1 && q.open) {
+            java.io.File f = hits.get(0).file;
+            Reply r = new Reply("פותח את " + f.getName());
+            r.speech = "פותח";
+            return r.act(Action.Kind.VIEW, null, f.getAbsolutePath());
+        }
+        Reply r = new Reply(hits.size() == 1 ? "מצאתי קובץ אחד:" : "מצאתי " + hits.size() + (hits.size() >= FileFinder.MAX_HITS ? " קבצים ויותר" : " קבצים")
+                + ". בחר קובץ לפתיחה:");
+        r.title = "חיפוש קבצים";
+        for (FileFinder.Hit h : hits) r.choices.add(new Action(Action.Kind.VIEW, FileFinder.label(h.file), h.file.getAbsolutePath()));
+        return r;
+    }
+
     /** "תפעיל את רשימת ההשמעה X" (קובץ m3u במכשיר); "רשימות השמעה" - מה יש. null = לא בקשה כזו. */
     Reply playlist(String t, String raw) {
         boolean inside = t.endsWith(" בתוך העוזר");

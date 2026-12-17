@@ -1053,22 +1053,34 @@ public class MainActivity extends Activity implements Core.Screen {
             viewText(f);
             return;
         }
-        final String mime = f.getName().endsWith(".m4a") ? "audio/mp4" : "image/jpeg";
+        // צילום/הקלטה של העוזר, או קובץ שנמצא בחיפוש ("פתח את הקובץ...") - הסוג לפי הסיומת
+        String m = FileFinder.mime(f.getName());
+        final String mime = f.getName().endsWith(".m4a") ? "audio/mp4" : "*/*".equals(m) && f.getName().matches("(?i).*\\.jpe?g$") ? "image/jpeg" : m;
+        if (Build.VERSION.SDK_INT < 24) {
+            openUri(Uri.fromFile(f), mime, f);
+            return;
+        }
         Capture.contentUri(this, f, mime, new Capture.OnUri() {
             @Override public void uri(Uri u) {
                 if (u == null) {
                     flash("נשמר ב: " + f.getAbsolutePath());
                     return;
                 }
-                Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(u, mime)
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-                try {
-                    startActivity(i);
-                } catch (Throwable t) {
-                    flash("אין אפליקציה להצגת הקובץ");
-                }
+                openUri(u, mime, f);
             }
         });
+    }
+
+    /** פתיחה באפליקציה שמתאימה לסוג; אם הסוג לא ידוע או שאין אפליקציה - תפריט בחירה מכל האפליקציות. */
+    private void openUri(Uri u, String mime, File f) {
+        Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(u, mime)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        boolean known = !"*/*".equals(mime) && getPackageManager().resolveActivity(i, 0) != null;
+        try {
+            startActivity(known ? i : Intent.createChooser(i, "פתיחת " + f.getName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (Throwable t) {
+            flash("אין אפליקציה שפותחת את הקובץ " + f.getName());
+        }
     }
 
     /** קובץ טקסט: באפליקציה שמציגה טקסט אם יש, ואם אין - בחלון בתוך העוזר. */

@@ -454,6 +454,9 @@ final class Assistant extends AssistantLinks {
         // ניווט וחיפוש כתובת באפליקציית מפות (OsmAnd / Organic Maps / ויז...)
         Reply map = maps(t);
         if (map != null) return map;
+        // חיפוש קבצים במכשיר: "חפש קובץ...", "פתח את המסמך..."
+        Reply file = findFile(t, raw);
+        if (file != null) return file;
         // האפליקציות הנלוות (שעון, פנקס, לוח, מקליט) - לפני הקניות והכלים, כדי ש"הוסף לפתק האחרון..." לא ייתפס כקניות
         Reply comp = companion(t, raw);
         if (comp != null) return comp;
