@@ -8,8 +8,12 @@ add_library(onnxruntime SHARED IMPORTED)
 set_target_properties(onnxruntime PROPERTIES
         IMPORTED_LOCATION ${ORT_DIR}/lib/${ANDROID_ABI}/libonnxruntime.so)
 
-add_library(ozer SHARED asr_jni.cpp)
+# zstd (רק פענוח, zstd/README.md): שורות דחוסות במאגר הספרים של אוצריא
+file(GLOB ZSTD_SRC ${CMAKE_CURRENT_SOURCE_DIR}/zstd/common/*.c ${CMAKE_CURRENT_SOURCE_DIR}/zstd/decompress/*.c)
+
+add_library(ozer SHARED asr_jni.cpp zstd_jni.c zstd_dec.c ${ZSTD_SRC})
 target_include_directories(ozer PRIVATE ${ORT_DIR}/include)
+target_compile_definitions(ozer PRIVATE ZSTD_DISABLE_ASM ZSTD_TRACE=0)
 target_link_libraries(ozer onnxruntime log)
 
 # אנדרואיד 15 ומעלה תומך במכשירים עם דפי זיכרון של 16KB, ושם ספרייה שמיושרת ל-4KB לא נטענת.

@@ -50,4 +50,14 @@ final class Native {
     static native String asrError();
 
     static native void asrFree(long handle);
+
+    // ---------- zstd (מאגר הספרים של אוצריא: שורות דחוסות עם מילון) ----------
+
+    /** טוען מילון zstd. 0 = שגיאה. לשחרר ב-zstdDictFree. */
+    static native long zstdDictLoad(byte[] dict);
+
+    /** מפענח frame של zstd (dict = 0 בלי מילון). null = שגיאה. */
+    static native byte[] zstdDecompress(long dict, byte[] src);
+
+    static native void zstdDictFree(long dict);
 }

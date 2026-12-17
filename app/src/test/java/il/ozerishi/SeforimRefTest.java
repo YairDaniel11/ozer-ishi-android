@@ -1,0 +1,108 @@
+package il.ozerishi;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+
+import org.junit.Test;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+public class SeforimRefTest {
+    @Test public void normAndClean() {
+        assertEquals("בראשית ברא אלהים", SeforimRef.norm("<b>בְּרֵאשִׁ֖ית</b> בָּרָ֣א אֱלֹהִ֑ים"));
+        assertEquals("דף ב עא", SeforimRef.norm("דף ב׳ ע\"א"));
+        assertEquals("שולחן ערוך אורח חיים", SeforimRef.norm("שולחן ערוך, אורח חיים"));
+        assertEquals("a b", SeforimRef.clean("a&nbsp;<br/>b"));
+    }
+
+    @Test public void numbers() {
+        assertEquals(2, SeforimRef.num("ב"));
+        assertEquals(123, SeforimRef.num("קכג"));
+        assertEquals(15, SeforimRef.num("טו"));
+        assertEquals(16, SeforimRef.num("טז"));
+        assertEquals(1, SeforimRef.num("ראשון"));
+        assertEquals(3, SeforimRef.num("שלוש"));
+        assertEquals(12, SeforimRef.num("12"));
+        assertEquals(-1, SeforimRef.num("עם"));
+        assertEquals(-1, SeforimRef.num("אב"));
+        assertEquals(-1, SeforimRef.num("מאימתי"));
+    }
+
+    private static List<SeforimRef.Entry> bavli() {
+        List<SeforimRef.Entry> e = new ArrayList<>();
+        e.add(new SeforimRef.Entry(0, -1, 2, "פרק ראשון - מאימתי", 0));
+        e.add(new SeforimRef.Entry(1, 0, 3, "דף ב.", 1));
+        e.add(new SeforimRef.Entry(2, 0, 3, "דף ב:", 10));
+        e.add(new SeforimRef.Entry(3, 0, 3, "דף ג.", 20));
+        e.add(new SeforimRef.Entry(4, -1, 2, "פרק שני - היה קורא", 30));
+        e.add(new SeforimRef.Entry(5, 4, 3, "דף יא.", 31));
+        e.add(new SeforimRef.Entry(6, 4, 3, "דף יא:", 40));
+        return e;
+    }
+
+    @Test public void talmud() {
+        List<SeforimRef.Entry> e = bavli();
+        assertEquals(1, SeforimRef.match(e, "ב א"));
+        assertEquals(2, SeforimRef.match(e, "דף ב עמוד ב"));
+        assertEquals(2, SeforimRef.match(e, "דף ב ע\"ב"));
+        assertEquals(1, SeforimRef.match(e, "דף ב"));
+        assertEquals(5, SeforimRef.match(e, "יא"));
+        assertEquals(6, SeforimRef.match(e, "דף יא עמוד ב"));
+        assertEquals(4, SeforimRef.match(e, "פרק שני"));
+        assertEquals(-1, SeforimRef.match(e, "דף צ"));
+        assertEquals(10, SeforimRef.sectionEnd(e, 1));
+        assertEquals(30, SeforimRef.sectionEnd(e, 3));
+        assertEquals(-1, SeforimRef.sectionEnd(e, 6));
+    }
+
+    @Test public void chapters() {
+        List<SeforimRef.Entry> e = new ArrayList<>();
+        e.add(new SeforimRef.Entry(0, -1, 2, "פרק א", 0));
+        e.add(new SeforimRef.Entry(1, 0, 3, "הלכה א", 1));
+        e.add(new SeforimRef.Entry(2, 0, 3, "הלכה ב", 2));
+        e.add(new SeforimRef.Entry(3, -1, 2, "פרק ב", 3));
+        e.add(new SeforimRef.Entry(4, 3, 3, "הלכה א", 4));
+        e.add(new SeforimRef.Entry(5, 3, 3, "הלכה ב", 5));
+        assertEquals(2, SeforimRef.match(e, "פרק א הלכה ב"));
+        assertEquals(5, SeforimRef.match(e, "פרק ב הלכה ב"));
+        assertEquals(5, SeforimRef.match(e, "ב ב"));
+        assertEquals(3, SeforimRef.match(e, "פרק ב"));
+        assertEquals(119, SeforimRef.lineRef("שורה 120"));
+        assertEquals(-1, SeforimRef.lineRef("פרק ב"));
+    }
+
+    @Test public void books() {
+        List<SeforimRef.Book> all = new ArrayList<>();
+        all.add(new SeforimRef.Book(1, "ברכות", "ברכות"));
+        all.add(new SeforimRef.Book(2, "משנה ברכות", "משנה ברכות"));
+        all.add(new SeforimRef.Book(3, "משנה תורה, הלכות שבת", "משנה תורה הלכות שבת"));
+        all.add(new SeforimRef.Book(4, "שולחן ערוך, אורח חיים", "שולחן ערוך אורח חיים"));
+        Map<String, List<SeforimRef.Book>> by = new HashMap<>();
+        for (SeforimRef.Book b : all) {
+            if (!by.containsKey(b.norm)) by.put(b.norm, new ArrayList<SeforimRef.Book>());
+            by.get(b.norm).add(b);
+        }
+        SeforimRef.Found f = SeforimRef.findBook("מסכת ברכות דף ב", by, all, true);
+        assertEquals(1, f.book.id);
+        assertEquals("דף ב", f.rest);
+        assertEquals(2, SeforimRef.findBook("משנה ברכות פרק א", by, all, true).book.id);
+        f = SeforimRef.findBook("הלכות שבת פרק א", by, all, true);
+        assertEquals(3, f.book.id);
+        assertEquals("פרק א", f.rest);
+        assertEquals(4, SeforimRef.findBook("שולחן ערוך אורח חיים סימן א", by, all, true).book.id);
+        assertNull(SeforimRef.findBook("וואטסאפ", by, all, true));
+        assertNull(SeforimRef.findBook("הלכות שבת פרק א", by, all, false));
+        assertEquals(1, SeforimRef.findBook("ברכות ב א", by, all, false).book.id);
+    }
+
+    @Test public void search() {
+        assertEquals("\"שמע ישראל\"", SeforimRef.ftsQuery("שְׁמַע יִשְׂרָאֵל", true));
+        assertEquals("שמע ישראל", SeforimRef.ftsQuery("שמע ישראל", false));
+        assertNull(SeforimRef.ftsQuery("!!", true));
+        String s = SeforimRef.snippet("אאא בבב גגג דדד שמע ישראל ה' אלהינו ה' אחד וכו", "ישראל", 20);
+        assertEquals(true, s.contains("ישראל"));
+    }
+}

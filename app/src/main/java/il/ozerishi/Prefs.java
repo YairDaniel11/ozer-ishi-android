@@ -240,6 +240,10 @@ final class Prefs {
     static boolean btMic(Context c) { return sp(c).getBoolean("bt_mic", true); }
     static void setBtMic(Context c, boolean v) { sp(c).edit().putBoolean("bt_mic", v).apply(); }
 
+    /** מיקום מאגר הספרים של אוצריא/זית (seforim.db) שנמצא או נבחר - מיוחד למכשיר הזה. */
+    static String seforimDb(Context c) { return sp(c).getString("seforim_db", ""); }
+    static void setSeforimDb(Context c, String v) { sp(c).edit().putString("seforim_db", v == null ? "" : v).apply(); }
+
     /** מילת הפעלה (WakeWord, אנדרואיד 8+): הקשבה ברקע. ברירת מחדל: כבוי. */
     static boolean wakeWord(Context c) { return sp(c).getBoolean("wake_word", false); }
     static void setWakeWord(Context c, boolean v) { sp(c).edit().putBoolean("wake_word", v).apply(); }

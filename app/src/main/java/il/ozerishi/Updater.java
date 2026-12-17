@@ -135,7 +135,7 @@ final class Updater {
     private static SSLSocketFactory tls;
 
     /** פתיחת חיבור עם מעקב ידני אחרי הפניות (כדי שכל קפיצה תקבל TLS 1.2). */
-    private static HttpURLConnection open(String url, String accept) throws IOException {
+    static HttpURLConnection open(String url, String accept) throws IOException {
         for (int hop = 0; hop < 8; hop++) {
             HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
             if (c instanceof HttpsURLConnection && Build.VERSION.SDK_INT < 21) {

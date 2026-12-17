@@ -1,0 +1,563 @@
+package il.ozerishi;
+
+import android.content.Context;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * מאגר הספרים של אוצריא / זית (seforim.db) מהטלפון או מכרטיס הזיכרון: פתיחת ספר בהפניה ("ברכות ב א"),
+ * קריאת הקטע, וחיפוש בתוכן דרך קובץ אינדקס (seforim-index*.db, FTS4) שנבנה מראש
+ * (tools/seforim-index/build_index.py) ומורד מ-GitHub או מועתק מהמחשב.
+ * המאגר נפתח לקריאה בלבד. בגרסאות החדשות של אוצריא (סכמה 6+) כל שורה דחוסה ב-zstd עם מילון (zstd_dict).
+ * כל הפעולות כאן איטיות (דיסק) - לקרוא רק מתהליכון הרקע של העוזר.
+ */
+final class Seforim {
+    private Seforim() {}
+
+    /** רשימת קובצי האינדקס להורדה (נוצרת ע"י build_index.py ומועלית לשחרור ב-GitHub). */
+    static final String INDEX_MANIFEST = "https://github.com/YairDaniel11/ozer-seforim-index/releases/latest/download/index.json";
+
+    private static final String[] NAMES = {"seforim.db"};
+    private static final String[] DIRS = {"", "books", "Otzaria", "otzaria", "אוצריא", "Otzaria/books", "Zayit", "zayit",
+            "Ozer", "Download", "Download/Otzaria", "seforim", "Seforim", "SeforimLibrary"};
+
+    private static SQLiteDatabase db;
+    private static File dbFile;
+    private static boolean splitContent;   // line_content (סכמה 6+)
+    private static final Map<Long, Long> dicts = new HashMap<>(); // dictID -> מילון טעון
+    private static long anyDict;
+    private static List<SeforimRef.Book> books;
+    private static Map<String, List<SeforimRef.Book>> byNorm;
+    private static final Map<Long, String> titles = new HashMap<>();
+
+    // ---------- איתור ופתיחה ----------
+
+    /** המאגר שנבחר/נמצא, או null. מחפש אם עוד לא נמצא (עד כמה שניות). */
+    static synchronized File locate(Context c) {
+        String saved = Prefs.seforimDb(c);
+        if (saved.length() > 0 && new File(saved).isFile()) return new File(saved);
+        File f = find(c);
+        if (f != null) Prefs.setSeforimDb(c, f.getAbsolutePath());
+        return f;
+    }
+
+    /** כל המאגרים שנמצאו במקומות הרגילים ובחיפוש בעומק 3. */
+    static List<File> findAll(Context c) {
+        List<File> out = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (File root : Files.storageRoots(c)) {
+            for (String d : DIRS) {
+                for (String n : NAMES) add(new File(d.length() == 0 ? root : new File(root, d), n), out, seen);
+            }
+            scan(root, 0, out, seen);
+        }
+        return out;
+    }
+
+    private static File find(Context c) {
+        List<File> all = findAll(c);
+        File best = null;
+        for (File f : all) if (best == null || f.length() > best.length()) best = f;
+        return best;
+    }
+
+    private static void add(File f, List<File> out, Set<String> seen) {
+        if (!f.isFile() || f.length() < 1024 * 1024) return;
+        try {
+            if (seen.add(f.getCanonicalPath())) out.add(f);
+        } catch (Exception e) {
+            if (seen.add(f.getAbsolutePath())) out.add(f);
+        }
+    }
+
+    private static void scan(File dir, int depth, List<File> out, Set<String> seen) {
+        if (depth > 3) return;
+        File[] list = dir.listFiles();
+        if (list == null) return;
+        for (File f : list) {
+            String n = f.getName();
+            if (n.startsWith(".")) continue;
+            if (f.isDirectory()) {
+                if (depth == 0 && n.equals("Android")) continue;
+                scan(f, depth + 1, out, seen);
+            } else if (n.equalsIgnoreCase("seforim.db")) {
+                add(f, out, seen);
+            }
+        }
+    }
+
+    /** פותח (פעם אחת). null = הצליח, אחרת הודעת שגיאה בעברית. */
+    static synchronized String open(Context c) {
+        File f = locate(c);
+        if (f == null) {
+            return "לא מצאתי את מאגר הספרים (seforim.db) של אוצריא או זית בטלפון או בכרטיס הזיכרון."
+                    + (Files.needAllFiles() ? " באנדרואיד הזה צריך לאשר לעוזר \"גישה לכל הקבצים\"." : "");
+        }
+        if (db != null && f.equals(dbFile)) return null;
+        close();
+        try {
+            db = SQLiteDatabase.openDatabase(f.getAbsolutePath(), null,
+                    SQLiteDatabase.OPEN_READONLY | SQLiteDatabase.NO_LOCALIZED_COLLATORS);
+            dbFile = f;
+            Set<String> tables = tables(db);
+            if (!tables.contains("book") || !tables.contains("line") || !tables.contains("tocEntry")) {
+                close();
+                return "הקובץ " + f.getName() + " אינו מאגר ספרים של אוצריא או זית.";
+            }
+            splitContent = tables.contains("line_content");
+            if (tables.contains("zstd_dict")) loadDicts();
+            Files.log("מאגר ספרים: " + f.getAbsolutePath() + (splitContent ? " (סכמה 6+)" : "")
+                    + (dicts.isEmpty() ? "" : " · " + dicts.size() + " מילוני zstd"));
+            return null;
+        } catch (Throwable t) {
+            Files.log("פתיחת מאגר הספרים: " + t);
+            close();
+            String m = String.valueOf(t.getMessage());
+            if (m.contains("malformed") || m.contains("unsupported") || m.contains("syntax")) {
+                return "המאגר נוצר בגרסה חדשה של SQLite שהמכשיר הזה לא יודע לקרוא.";
+            }
+            return "לא הצלחתי לפתוח את מאגר הספרים: " + Files.why(t);
+        }
+    }
+
+    static synchronized void close() {
+        if (db != null) {
+            try {
+                db.close();
+            } catch (Throwable ignored) {
+            }
+        }
+        db = null;
+        dbFile = null;
+        books = null;
+        byNorm = null;
+        titles.clear();
+        for (long d : dicts.values()) {
+            try {
+                Native.zstdDictFree(d);
+            } catch (Throwable ignored) {
+            }
+        }
+        dicts.clear();
+        anyDict = 0;
+    }
+
+    private static Set<String> tables(SQLiteDatabase d) {
+        Set<String> out = new HashSet<>();
+        Cursor cur = d.rawQuery("SELECT name FROM sqlite_master WHERE type IN ('table','view')", null);
+        try {
+            while (cur.moveToNext()) out.add(cur.getString(0));
+        } finally {
+            cur.close();
+        }
+        return out;
+    }
+
+    private static void loadDicts() {
+        Cursor cur = db.rawQuery("SELECT dict FROM zstd_dict", null);
+        try {
+            while (cur.moveToNext()) {
+                byte[] b = cur.getBlob(0);
+                if (b == null || b.length < 8) continue;
+                long h = Native.zstdDictLoad(b);
+                if (h == 0) continue;
+                // מזהה המילון: בתים 4-7 (little endian) אחרי ה-magic של מילון zstd
+                long id = (b[4] & 0xFFL) | (b[5] & 0xFFL) << 8 | (b[6] & 0xFFL) << 16 | (b[7] & 0xFFL) << 24;
+                dicts.put(id, h);
+                if (anyDict == 0) anyDict = h;
+            }
+        } finally {
+            cur.close();
+        }
+    }
+
+    /** טקסט של שורה: מחרוזת כמו שהיא, או BLOB דחוס ב-zstd. */
+    private static String content(Cursor cur, int col) {
+        if (cur.isNull(col)) return "";
+        if (cur.getType(col) != Cursor.FIELD_TYPE_BLOB) return cur.getString(col);
+        byte[] b = cur.getBlob(col);
+        if (b == null) return "";
+        byte[] out = null;
+        try {
+            out = Native.zstdDecompress(dictFor(b), b);
+        } catch (Throwable t) {
+            Files.log("פענוח שורה: " + t);
+        }
+        if (out == null) return "";
+        try {
+            return new String(out, "UTF-8");
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /** המילון שה-frame מבקש (לפי ה-header של zstd), או הראשון. */
+    private static long dictFor(byte[] f) {
+        if (f.length < 6 || (f[0] & 0xFF) != 0x28 || (f[1] & 0xFF) != 0xB5) return anyDict;
+        int fhd = f[4] & 0xFF;
+        int dictFlag = fhd & 3;
+        boolean single = (fhd & 0x20) != 0;
+        int pos = 5 + (single ? 0 : 1);
+        int size = dictFlag == 0 ? 0 : dictFlag == 1 ? 1 : dictFlag == 2 ? 2 : 4;
+        if (size == 0 || f.length < pos + size) return anyDict;
+        long id = 0;
+        for (int i = 0; i < size; i++) id |= (f[pos + i] & 0xFFL) << (8 * i);
+        Long h = dicts.get(id);
+        return h != null ? h : anyDict;
+    }
+
+    // ---------- ספרים ----------
+
+    private static void loadBooks() {
+        if (books != null) return;
+        List<SeforimRef.Book> all = new ArrayList<>();
+        Map<String, List<SeforimRef.Book>> by = new HashMap<>();
+        Cursor cur = db.rawQuery("SELECT id, title FROM book ORDER BY id", null);
+        try {
+            while (cur.moveToNext()) {
+                SeforimRef.Book b = new SeforimRef.Book(cur.getLong(0), cur.getString(1), SeforimRef.norm(cur.getString(1)));
+                all.add(b);
+                titles.put(b.id, b.title);
+                put(by, b.norm, b);
+            }
+        } finally {
+            cur.close();
+        }
+        if (tables(db).contains("book_acronym")) {
+            Map<Long, SeforimRef.Book> ids = new HashMap<>();
+            for (SeforimRef.Book b : all) ids.put(b.id, b);
+            Cursor a = db.rawQuery("SELECT bookId, term FROM book_acronym", null);
+            try {
+                while (a.moveToNext()) {
+                    SeforimRef.Book b = ids.get(a.getLong(0));
+                    String n = SeforimRef.norm(a.getString(1));
+                    if (b != null && n.length() > 1 && !by.containsKey(n)) put(by, n, b);
+                }
+            } finally {
+                a.close();
+            }
+        }
+        books = all;
+        byNorm = by;
+    }
+
+    private static void put(Map<String, List<SeforimRef.Book>> m, String k, SeforimRef.Book b) {
+        List<SeforimRef.Book> l = m.get(k);
+        if (l == null) m.put(k, l = new ArrayList<>());
+        l.add(b);
+    }
+
+    /** קטע שנקרא מהספר. */
+    static final class Passage {
+        String book, where, text;
+        int from, next;     // lineIndex של תחילת הקטע ושל הקטע הבא (-1 = סוף)
+    }
+
+    /** כמה לכל היותר בקטע אחד. */
+    private static final int MAX_LINES = 60, MAX_CHARS = 5000;
+
+    /**
+     * "ברכות ב א", "משנה תורה הלכות שבת פרק א", "תהלים כג", "ברכות שורה 120".
+     * null בתוצאה = אין ספר כזה; err[0] = שגיאה.
+     */
+    static synchronized Passage read(Context c, String request, boolean loose, String[] err) {
+        String e = open(c);
+        if (e != null) {
+            err[0] = e;
+            return null;
+        }
+        try {
+            loadBooks();
+            SeforimRef.Found f = SeforimRef.findBook(request, byNorm, books, loose);
+            if (f == null) return null;
+            Passage p = new Passage();
+            p.book = f.book.title;
+            List<SeforimRef.Entry> toc = toc(f.book.id);
+            int start = 0, end = -1;
+            p.where = "";
+            int li = SeforimRef.lineRef(f.rest);
+            if (li >= 0) {
+                start = li;
+                p.where = "שורה " + (li + 1);
+            } else if (f.rest.length() > 0) {
+                int i = SeforimRef.match(toc, f.rest);
+                if (i < 0) {
+                    err[0] = "לא מצאתי \"" + f.rest + "\" ב" + f.book.title + ".";
+                    return null;
+                }
+                start = toc.get(i).line;
+                end = SeforimRef.sectionEnd(toc, i);
+                p.where = SeforimRef.clean(toc.get(i).text);
+            }
+            readLines(f.book.id, start, end, p);
+            return p;
+        } catch (Throwable t) {
+            Files.log("קריאה ממאגר הספרים: " + t);
+            err[0] = "שגיאה בקריאה ממאגר הספרים: " + Files.why(t);
+            return null;
+        }
+    }
+
+    private static List<SeforimRef.Entry> toc(long bookId) {
+        List<SeforimRef.Entry> out = new ArrayList<>();
+        Map<Long, Integer> idx = new HashMap<>();
+        List<Long> parents = new ArrayList<>();
+        Cursor cur = db.rawQuery("SELECT t.id, t.parentId, t.level, x.text, l.lineIndex FROM tocEntry t"
+                + " JOIN tocText x ON x.id = t.textId JOIN line l ON l.id = t.lineId"
+                + " WHERE t.bookId = ? ORDER BY l.lineIndex, t.level", new String[]{String.valueOf(bookId)});
+        try {
+            while (cur.moveToNext()) {
+                idx.put(cur.getLong(0), out.size());
+                parents.add(cur.isNull(1) ? -1L : cur.getLong(1));
+                out.add(new SeforimRef.Entry(out.size(), -1, cur.getInt(2), cur.getString(3), cur.getInt(4)));
+            }
+        } finally {
+            cur.close();
+        }
+        // ההורים לפי מיקום ברשימה
+        List<SeforimRef.Entry> fixed = new ArrayList<>(out.size());
+        for (int i = 0; i < out.size(); i++) {
+            SeforimRef.Entry e = out.get(i);
+            Integer p = idx.get(parents.get(i));
+            fixed.add(new SeforimRef.Entry(i, p == null ? -1 : p, e.level, e.text, e.line));
+        }
+        return fixed;
+    }
+
+    private static void readLines(long bookId, int from, int end, Passage p) {
+        String sql = splitContent
+                ? "SELECT l.lineIndex, lc.content FROM line l LEFT JOIN line_content lc ON lc.id = l.id"
+                : "SELECT l.lineIndex, l.content FROM line l";
+        sql += " WHERE l.bookId = ? AND l.lineIndex >= ?" + (end >= 0 ? " AND l.lineIndex < ?" : "")
+                + " ORDER BY l.lineIndex LIMIT " + (MAX_LINES + 1);
+        String[] args = end >= 0 ? new String[]{String.valueOf(bookId), String.valueOf(from), String.valueOf(end)}
+                : new String[]{String.valueOf(bookId), String.valueOf(from)};
+        StringBuilder sb = new StringBuilder();
+        int last = from - 1, n = 0;
+        boolean more = false;
+        Cursor cur = db.rawQuery(sql, args);
+        try {
+            while (cur.moveToNext()) {
+                if (n >= MAX_LINES || sb.length() >= MAX_CHARS) {
+                    more = true;
+                    break;
+                }
+                String t = SeforimRef.clean(content(cur, 1));
+                last = cur.getInt(0);
+                n++;
+                if (t.length() == 0) continue;
+                if (sb.length() > 0) sb.append('\n');
+                sb.append(t);
+            }
+        } finally {
+            cur.close();
+        }
+        p.from = from;
+        p.text = sb.toString();
+        p.next = more ? last + 1 : end; // end = הכותרת הבאה, או -1 בסוף הספר
+    }
+
+    // ---------- חיפוש באינדקס ----------
+
+    static final class Hit {
+        String book, ref, snippet;
+        int line;
+    }
+
+    /** קובצי האינדקס ליד המאגר, בתיקיית Ozer ובהורדות. */
+    static List<File> indexes(Context c) {
+        List<File> out = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        List<File> dirs = new ArrayList<>();
+        File d = locate(c);
+        if (d != null) dirs.add(d.getParentFile());
+        dirs.add(Files.dataDir(c));
+        for (File root : Files.storageRoots(c)) dirs.add(new File(root, "Download"));
+        for (File dir : dirs) {
+            File[] list = dir == null ? null : dir.listFiles();
+            if (list == null) continue;
+            for (File f : list) {
+                String n = f.getName().toLowerCase(java.util.Locale.ROOT);
+                if (n.startsWith("seforim-index") && n.endsWith(".db") && seen.add(f.getAbsolutePath())) out.add(f);
+            }
+        }
+        return out;
+    }
+
+    /** חיפוש בתוכן. err[0] = שגיאה / אין אינדקס. */
+    static synchronized List<Hit> search(Context c, String query, int max, String[] err) {
+        List<Hit> out = new ArrayList<>();
+        String e = open(c);
+        if (e != null) {
+            err[0] = e;
+            return out;
+        }
+        List<File> idx = indexes(c);
+        if (idx.isEmpty()) {
+            err[0] = "כדי לחפש בתוכן הספרים צריך קובץ אינדקס (seforim-index). אפשר להוריד אותו מההגדרות של העוזר, "
+                    + "או להעתיק מהמחשב לתיקייה של המאגר.";
+            return out;
+        }
+        loadBooks();
+        long maxId = maxLineId();
+        int stale = 0;
+        for (boolean phrase : new boolean[]{true, false}) {
+            String q = SeforimRef.ftsQuery(query, phrase);
+            if (q == null) {
+                err[0] = "על מה לחפש?";
+                return out;
+            }
+            for (File f : idx) {
+                SQLiteDatabase x = null;
+                try {
+                    x = SQLiteDatabase.openDatabase(f.getAbsolutePath(), null,
+                            SQLiteDatabase.OPEN_READONLY | SQLiteDatabase.NO_LOCALIZED_COLLATORS);
+                    if (phrase && !matches(x, maxId)) {
+                        stale++;
+                        continue;
+                    }
+                    if (!phrase && !matches(x, maxId)) continue;
+                    Cursor cur = x.rawQuery("SELECT docid FROM fts WHERE fts MATCH ? LIMIT " + (max - out.size()), new String[]{q});
+                    try {
+                        while (cur.moveToNext() && out.size() < max) {
+                            Hit h = hit(cur.getLong(0), query);
+                            if (h != null) out.add(h);
+                        }
+                    } finally {
+                        cur.close();
+                    }
+                } catch (Throwable t) {
+                    Files.log("חיפוש באינדקס " + f.getName() + ": " + t);
+                } finally {
+                    if (x != null) x.close();
+                }
+                if (out.size() >= max) break;
+            }
+            if (!out.isEmpty()) break;
+        }
+        if (out.isEmpty() && stale == idx.size()) {
+            err[0] = "קובץ האינדקס נבנה למהדורה אחרת של מאגר הספרים. צריך להוריד אינדקס שמתאים למאגר שבטלפון.";
+        }
+        return out;
+    }
+
+    private static long maxLineId() {
+        Cursor cur = db.rawQuery("SELECT max(id) FROM line", null);
+        try {
+            return cur.moveToFirst() ? cur.getLong(0) : -1;
+        } finally {
+            cur.close();
+        }
+    }
+
+    /** האינדקס נבנה מאותה מהדורה (אותו מספר שורות מקסימלי). */
+    private static boolean matches(SQLiteDatabase x, long maxId) {
+        Cursor cur = x.rawQuery("SELECT value FROM meta WHERE key = 'max_line_id'", null);
+        try {
+            return !cur.moveToFirst() || Long.parseLong(cur.getString(0)) == maxId;
+        } catch (NumberFormatException e) {
+            return true;
+        } finally {
+            cur.close();
+        }
+    }
+
+    private static Hit hit(long lineId, String query) {
+        String sql = splitContent
+                ? "SELECT l.bookId, l.lineIndex, lc.content FROM line l LEFT JOIN line_content lc ON lc.id = l.id WHERE l.id = ?"
+                : "SELECT l.bookId, l.lineIndex, l.content FROM line l WHERE l.id = ?";
+        Cursor cur = db.rawQuery(sql, new String[]{String.valueOf(lineId)});
+        try {
+            if (!cur.moveToFirst()) return null;
+            Hit h = new Hit();
+            h.book = titles.get(cur.getLong(0));
+            if (h.book == null) h.book = "";
+            h.line = cur.getInt(1);
+            h.ref = h.book + " שורה " + (h.line + 1);
+            h.snippet = SeforimRef.snippet(content(cur, 2), query, 90);
+            return h;
+        } finally {
+            cur.close();
+        }
+    }
+
+    // ---------- הורדת אינדקס ----------
+
+    /** קובץ להורדה מהרשימה (index.json). */
+    static final class Pack {
+        String name, url, title;
+        long size, maxLineId;
+    }
+
+    /** הרשימה מ-GitHub. זורק שגיאה בעברית. */
+    static List<Pack> packs() throws Exception {
+        HttpURLConnection conn = Updater.open(INDEX_MANIFEST, null);
+        String json;
+        try {
+            InputStream in = conn.getInputStream();
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+            json = bo.toString("UTF-8");
+        } finally {
+            conn.disconnect();
+        }
+        org.json.JSONArray a = new org.json.JSONObject(json).getJSONArray("files");
+        List<Pack> out = new ArrayList<>();
+        for (int i = 0; i < a.length(); i++) {
+            org.json.JSONObject o = a.getJSONObject(i);
+            Pack p = new Pack();
+            p.name = o.getString("name");
+            p.url = o.getString("url");
+            p.title = o.optString("title", p.name);
+            p.size = o.optLong("size", 0);
+            p.maxLineId = o.optLong("max_line_id", -1);
+            if (p.name.matches("seforim-index[\\w.-]*\\.db") && p.url.startsWith("https://")) out.add(p);
+        }
+        return out;
+    }
+
+    /** מוריד לתיקיית המאגר (או Ozer). מחזיר את הקובץ. ארוך - בתהליכון רקע. */
+    static File download(Context c, Pack p) throws Exception {
+        File db0 = locate(c);
+        File dir = db0 != null && db0.getParentFile().canWrite() ? db0.getParentFile() : Files.dataDir(c);
+        File part = new File(dir, p.name + ".part");
+        File dest = new File(dir, p.name);
+        HttpURLConnection conn = Updater.open(p.url, null);
+        try {
+            InputStream in = conn.getInputStream();
+            OutputStream out = new FileOutputStream(part);
+            try {
+                byte[] buf = new byte[65536];
+                int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            } finally {
+                out.close();
+            }
+        } finally {
+            conn.disconnect();
+        }
+        if (dest.exists() && !dest.delete()) throw new java.io.IOException("לא הצלחתי להחליף את " + dest.getName());
+        if (!part.renameTo(dest)) throw new java.io.IOException("לא הצלחתי לשמור את " + dest.getName());
+        return dest;
+    }
+
+    /** מהדורת המאגר שבטלפון (לבחירת אינדקס מתאים), או -1. */
+    static synchronized long editionOf(Context c) {
+        if (open(c) != null) return -1;
+        return maxLineId();
+    }
+}

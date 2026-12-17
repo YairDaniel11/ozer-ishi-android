@@ -464,6 +464,9 @@ final class Assistant extends AssistantLinks {
         if (list != null) return list;
         Reply dev = phoneTools(t, raw);
         if (dev != null) return dev;
+        // ספרי אוצריא/זית: "קרא ברכות ב א", "חפש בספרים ..."
+        Reply sf = seforim(t, raw);
+        if (sf != null) return sf;
         // פתקים: חיפוש
         if ((m = Pattern.compile("^(מה רשמתי|חפש בפתקים|תחפש בפתקים|מצא בפתקים|יש פתק|יש לי פתק)\\s+(על|לגבי|בנושא|עם|של|ש)?\\s*(.+)$").matcher(t)).find()) {
             return searchNotes(m.group(3));

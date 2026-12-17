@@ -319,6 +319,7 @@ abstract class AssistantTools extends AssistantPhone {
                 + "• מצלמה והקלטה: \"צלם תמונה\", \"צלם סלפי\", \"צלם בעוד 5 שניות\", \"תקליט\", \"השמע את ההקלטה האחרונה\"\n"
                 + "• מפות וניווט (OsmAnd, Organic Maps, ויז): \"נווט לרחוב הרצל 5 בני ברק\", \"תראה במפה את הכותל\", \"נווט לחיפה בויז\"\n"
                 + "• קבצים בטלפון ובכרטיס: \"חפש קובץ חוזה שכירות\", \"פתח את המסמך תהילים\", \"חפש קבצי pdf\"\n"
+                + "• ספרי אוצריא/זית (מהטלפון או מהכרטיס): \"קרא ברכות דף ב עמוד א\", \"פתח באוצריא תהלים כג\", \"חפש בספרים שמע ישראל\"\n"
                 + "• עוד: \"איפה אני\", \"תהילים יומי\", \"כמה בגימטריה שלום\", \"מה פירוש המילה...\", \"הפעל סטופר\", \"מה העתקתי\", \"העתק את התשובה\", \"היסטוריה\", \"חפש בהיסטוריה...\", \"חזור על זה\", \"הפעל מצב לילה\"\n"
                 + "• סיכום יומי: \"בוקר טוב\" - תאריך, פרשה, חגים קרובים, זמנים, יומן וסוללה\n"
                 + "• דף יומי: \"מה הדף היומי\", \"מה הדף היומי מחר\"; דרשו: \"מה העמוד היומי\", \"מה הדף היומי בהלכה\"\n"
@@ -543,6 +544,79 @@ abstract class AssistantTools extends AssistantPhone {
     }
 
     // ----- דף יומי -----
+
+    // ---------- ספרי אוצריא / זית (seforim.db) ----------
+
+    private static final Pattern BOOKS_WHERE = Pattern.compile(
+            "\\s*(באוצריא|בזית|במאגר הספרים|בספרים|בספריה|בספרייה|בספרי הקודש)(?![א-ת])\\s*");
+    private static final Pattern READ = Pattern.compile(
+            "^(פתח|תפתח|תפתחי|הצג|תציג|תראה|הראה|קרא|תקרא|תקראי|הקרא|תקריא|תקריאי)( לי)?( את)?\\s+(.+)$");
+    private static final Pattern SEARCH = Pattern.compile(
+            "^(חפש|תחפש|תחפשי|חיפוש|מצא|תמצא)( לי)?\\s+(ב|ב-)?(ספרים|אוצריא|זית|ספריה|ספרייה|ספרי הקודש|ספרי קודש|מאגר הספרים)(?![א-ת])( את| על)?\\s*(.*)$");
+    private static final Pattern WHERE_WRITTEN = Pattern.compile(
+            "^(איפה|היכן|מאיפה|מה המקור|מה המקור של|מה המקור ל|מקור ל|המקור של)( כתוב| נאמר| מופיע| מובא)?( ש)?\\s+(.+)$");
+
+    /** "קרא ברכות ב א", "פתח באוצריא תהלים כג", "חפש בספרים שמע ישראל", "איפה כתוב ..." */
+    Reply seforim(String t, String raw) {
+        Matcher m = SEARCH.matcher(t);
+        if (m.find()) return seforimSearch(m.group(6));
+        if ((m = WHERE_WRITTEN.matcher(t)).find() && (m.group(2) != null || m.group(1).contains("מקור"))) {
+            // רק כשיש מאגר - אחרת "איפה כתוב..." נשאר לשאר העוזר
+            if (Prefs.seforimDb(ctx).length() == 0) return null;
+            return seforimSearch(m.group(4));
+        }
+        if (!(m = READ.matcher(t)).find()) return null;
+        String rest = m.group(4);
+        boolean marked = BOOKS_WHERE.matcher(" " + rest + " ").find()
+                || rest.matches("^(ה)?(ספר|מסכת|גמרא)(?![א-ת]).*");
+        // בלי מילה מפורשת - רק אם כבר יש מאגר, ורק בשם ספר מדויק
+        if (!marked && Prefs.seforimDb(ctx).length() == 0) return null;
+        if (rest.matches("^(ה)?(פתק|פתקים|הודעה|הודעות|מייל|קובץ|קבצים|מסמך|אפליקציה|אפליקציית|הגדרות|יומן|תזכורות|רשימת)(?![א-ת]).*")) return null;
+        rest = BOOKS_WHERE.matcher(" " + rest + " ").replaceAll(" ").trim();
+        boolean aloud = m.group(1).matches("קרא|תקרא|תקראי|הקרא|תקריא|תקריאי");
+        String[] err = new String[1];
+        Seforim.Passage p = Seforim.read(ctx, rest, marked, err);
+        if (p == null) {
+            if (err[0] != null) return marked || err[0].startsWith("לא מצאתי \"") ? fail(err[0]) : null;
+            return marked ? fail("לא מצאתי ספר בשם \"" + rest + "\" במאגר הספרים.") : null;
+        }
+        String head = p.book + (p.where.length() > 0 ? " · " + p.where : "");
+        Reply r = new Reply(p.text.length() > 0 ? p.text : "(אין טקסט בקטע הזה)");
+        r.title = head;
+        r.speech = aloud && p.text.length() > 0 ? head + ". " + cut(p.text, 3000) : head;
+        String verb = aloud ? "קרא" : "פתח";
+        if (p.next >= 0) r.act(Action.Kind.ASK, "המשך", verb + " בספרים " + p.book + " שורה " + (p.next + 1));
+        return r;
+    }
+
+    private static String cut(String s, int max) {
+        if (s.length() <= max) return s;
+        int sp = s.lastIndexOf(' ', max);
+        return s.substring(0, sp > max / 2 ? sp : max) + "...";
+    }
+
+    private Reply seforimSearch(String q) {
+        q = q == null ? "" : q.trim();
+        if (q.length() == 0) return new Reply("מה לחפש בספרים? אמור למשל: \"חפש בספרים שמע ישראל\".");
+        String[] err = new String[1];
+        List<Seforim.Hit> hits = Seforim.search(ctx, q, 25, err);
+        if (hits.isEmpty()) {
+            if (err[0] != null) {
+                Reply r = fail(err[0]);
+                if (err[0].contains("אינדקס")) r.act(Action.Kind.INTENT, "הורדת אינדקס", uri(SettingsActivity.seforimIntent(ctx)));
+                return r;
+            }
+            return new Reply("לא מצאתי \"" + q + "\" בספרים.");
+        }
+        Reply r = new Reply("מצאתי " + hits.size() + (hits.size() >= 25 ? " מקומות ויותר" : hits.size() == 1 ? " מקום" : " מקומות")
+                + " עם \"" + q + "\". בחר כדי לפתוח:");
+        r.title = "חיפוש בספרים";
+        r.speech = "מצאתי ב" + hits.get(0).book + (hits.size() > 1 ? " ועוד " + (hits.size() - 1) + " מקומות" : "") + ".";
+        for (Seforim.Hit h : hits) {
+            r.choices.add(new Action(Action.Kind.ASK, h.book + " · " + h.snippet, "פתח בספרים " + h.ref));
+        }
+        return r;
+    }
 
     Reply dafYomi(int offset) {
         Calendar c = Calendar.getInstance();
