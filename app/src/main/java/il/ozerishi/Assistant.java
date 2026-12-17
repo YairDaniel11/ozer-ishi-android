@@ -79,14 +79,16 @@ final class Assistant extends AssistantLinks {
      * "תדליק פנס ואז תגביר", "תפתח את צליל ואחר כך תפעיל את השיר ...": כל חלק מטופל לפי הסדר, והתשובות מתאחדות.
      * הפעולות האוטומטיות של כל החלקים מתבצעות ברצף (שתי אפליקציות - השנייה נפתחת מעל הראשונה).
      * null = לא לפצל (אין "ואז", בקשה שבה "ואז" הוא תוכן, או שהחלק הראשון לא הובן - אז המשפט כולו מטופל כרגיל).
+     * efrul-port: compound - החיתוך ב-{@link Compound#steps}: גם ו'/פסיק לפני פועל מרשימה סגורה או מילת שאלה.
      */
-    Reply multiStep(String t) {
+    Reply multiStep(String raw, String t) {
         if (stepping) return null;
-        List<String> parts = splitSteps(t);
+        // efrul-port: compound - גם "תדליק פנס ותזכיר לי...", "מה השעה וכמה סוללה" (Compound.split), לא רק "ואז"
+        List<String> parts = Compound.steps(normalize(raw).equals(t) ? raw : t, t);
         if (parts == null) return null;
-        // פקודה שלי ששמה כולל "ואז" - היא גוברת
+        // פקודה שלי ששמה עצמו נחתך לחלקים - היא גוברת
         Commands.Match hit = Commands.find(usableCommands(), t, false);
-        if (hit != null && splitSteps(hit.name) != null) return null;
+        if (hit != null && Compound.steps(hit.name, normalize(hit.name)) != null) return null;
         List<Reply> done = new ArrayList<>();
         String left = null;
         stepping = true;
@@ -94,8 +96,9 @@ final class Assistant extends AssistantLinks {
         try {
             for (int i = 0; i < parts.size(); i++) {
                 String p = parts.get(i);
-                Reply r = handleInner(p, p);
-                if (i == 0 && (r == null || r.error)) return null;
+                Reply r = handleInner(p, normalize(p));
+                // efrul-port: compound - רק חלק ראשון שלא הובן מחזיר את המשפט כולו; שגיאה של בקשה מובנת ("אין WiFi") - ממשיכים
+                if (i == 0 && (r == null || r.notUnderstood || r.error && "התכוונת ל…?".equals(r.title))) return null;
                 if (r == null) r = fail("לא הבנתי את \"" + p + "\".");
                 done.add(r);
                 // שאלה שמחכה לתשובה (אישור, בחירה, הרשאה, רשימה) - עוצרים כאן ולא ממשיכים לחלק הבא
@@ -114,8 +117,9 @@ final class Assistant extends AssistantLinks {
         boolean allErr = true;
         Reply last = done.get(done.size() - 1);
         Reply out = new Reply("");
+        out.title = done.get(0).title; // efrul-port: compound - הכרטיס בכותרת של החלק הראשון, כמו תשובה רגילה
         for (Reply r : done) {
-            String block = r.title != null ? (r.text != null && r.text.length() > 0 ? r.title + ": " + r.text : r.title) : r.text;
+            String block = r.title != null && r != done.get(0) ? (r.text != null && r.text.length() > 0 ? r.title + ": " + r.text : r.title) : r.text;
             if (block != null && block.length() > 0) text.append(text.length() > 0 ? "\n" : "").append(block);
             String sp = r.speakText();
             if (sp != null && sp.trim().length() > 0) speech.append(speech.length() > 0 ? " " : "").append(sp.trim());
@@ -263,7 +267,7 @@ final class Assistant extends AssistantLinks {
         Reply rule = RuleSkills.handle(this, t);
         if (rule != null) return rule;
         // "תדליק פנס ואז תגביר": כמה בקשות במשפט אחד, לפי הסדר
-        Reply steps = multiStep(t);
+        Reply steps = multiStep(raw, t);
         if (steps != null) return steps;
         // "פקודות שלי": שם שהמשתמש בחר גובר על הכללים הרגילים; גם ניהול הפקודות בקול
         Reply mine = commands(t);
