@@ -59,6 +59,8 @@ abstract class AssistantBase {
         List<Action> offer;
         /** תשובת "לא הבנתי את הבקשה" (לא נשמר בהיסטוריה) - להצעת תיקון שמיעה אם הבקשה הבאה מוקלדת. */
         boolean notUnderstood;
+        /** מאיפה בקוד נוצרה התשובה (ליומן האבחון). */
+        final String origin = Diag.origin(); // efrul-port: diag
 
         Reply(String text) {
             this.text = text;
