@@ -321,7 +321,7 @@ abstract class AssistantTools extends AssistantPhone {
                 + "• קבצים בטלפון ובכרטיס: \"חפש קובץ חוזה שכירות\", \"פתח את המסמך תהילים\", \"חפש קבצי pdf\"\n"
                 + "• עוד: \"איפה אני\", \"תהילים יומי\", \"כמה בגימטריה שלום\", \"מה פירוש המילה...\", \"הפעל סטופר\", \"מה העתקתי\", \"העתק את התשובה\", \"היסטוריה\", \"חפש בהיסטוריה...\", \"חזור על זה\", \"הפעל מצב לילה\"\n"
                 + "• סיכום יומי: \"בוקר טוב\" - תאריך, פרשה, חגים קרובים, זמנים, יומן וסוללה\n"
-                + "• דף יומי: \"מה הדף היומי\", \"מה הדף היומי מחר\"\n"
+                + "• דף יומי: \"מה הדף היומי\", \"מה הדף היומי מחר\"; דרשו: \"מה העמוד היומי\", \"מה הדף היומי בהלכה\"\n"
                 + "• תאריכים: \"מתי כ\"ג אדר השנה\", \"מתי י' שבט הבא\", \"מה התאריך העברי של 5 במרץ\", \"כמה ימים עד 12.3.2027\"\n"
                 + "• תזכורות לפי זמני היום: \"תזכיר לי עשר דקות לפני השקיעה להתפלל מנחה\", \"...בצאת הכוכבים\", \"...לפני הדלקת נרות\"\n"
                 + "• תזכורות חוזרות: \"תזכיר לי כל יום בשמונה לקחת כדור\", \"כל ערב שבת לפני הדלקת נרות להפריש חלה\"; \"מחק תזכורת 2\"\n"
@@ -349,6 +349,12 @@ abstract class AssistantTools extends AssistantPhone {
         Matcher m;
         if (t.matches("^(בוקר טוב|בוקר אור|סיכום יומי|סיכום היום|סיכום בוקר|תדריך יומי|תדריך בוקר|מה מחכה לי היום)( לך| עוזר| עוזר אישי)?$")) {
             return daily(t.startsWith("בוקר"));
+        }
+        // לוחות דרשו - לפני "הדף היומי" ("הדף היומי בהלכה" מכיל את המילים)
+        boolean halacha = t.matches(".*(הדף היומי בהלכה|דף היומי בהלכה|דף יומי בהלכה|הלכה יומית|ההלכה היומית|הלכה היומית|משנה ברורה היומי|המשנה ברורה היומית|משנה ברורה יומי).*");
+        boolean amud = t.matches(".*(העמוד היומי|עמוד היומי|עמוד יומי).*");
+        if (halacha || amud || t.matches(".*(?<![א-ת])(ב|של |ה)?דרשו(?![א-ת]).*")) {
+            return dirshu(t.contains("מחר") ? 1 : t.contains("אתמול") ? -1 : 0, amud || !halacha, halacha || !amud);
         }
         if (t.matches(".*(הדף היומי|דף יומי|דף היומי|הדף של היום|איזה דף היום|איזה דף לומדים).*")) {
             return dafYomi(t.contains("מחר") ? 1 : t.contains("אתמול") ? -1 : 0);
@@ -549,6 +555,59 @@ abstract class AssistantTools extends AssistantPhone {
         r.speech = "הדף היומי " + when + ": מסכת " + DafYomi.NAMES[d[0]] + ", דף " + d[1];
         if (offset != 1) r.act(Action.Kind.ASK, "הדף של מחר", "מה הדף היומי מחר");
         r.act(Action.Kind.COPY, "העתק", DafYomi.text(d));
+        return r;
+    }
+
+    /** העמוד היומי והדף היומי בהלכה של דרשו (ראו StudyCalendar). */
+    Reply dirshu(int offset, boolean wantAmud, boolean wantHalacha) {
+        Calendar c = Calendar.getInstance();
+        c.add(Calendar.DAY_OF_MONTH, offset);
+        String day = StudyCalendar.key(c);
+        java.util.TreeMap<String, String[]> cal = StudyCalendar.load(ctx, day);
+        String[] e = cal.get(day);
+        String when = offset == 0 ? "היום" : offset == 1 ? "מחר" : "אתמול";
+        StringBuilder text = new StringBuilder(), speech = new StringBuilder(), copy = new StringBuilder();
+        boolean missing = false;
+        if (wantAmud) {
+            String a = e != null && e[0].length() > 0 ? e[0] : null;
+            if (a == null) {
+                int[] x = StudyCalendar.amud(HebDate.rdOf(c));
+                if (x != null) a = StudyCalendar.amudText(x);
+            }
+            if (a != null) {
+                text.append("העמוד היומי: ").append(StudyCalendar.spoken(a));
+                speech.append("העמוד היומי ").append(when).append(": ").append(StudyCalendar.spoken(a)).append(". ");
+                copy.append("עמוד יומי: ").append(a);
+            } else {
+                text.append("העמוד היומי: אין לי לוח לתאריך הזה.");
+                missing = true;
+            }
+        }
+        if (wantHalacha) {
+            if (text.length() > 0) text.append("\n");
+            if (e == null) {
+                text.append("הדף היומי בהלכה: אין לי לוח לתאריך הזה.");
+                missing = true;
+            } else if (e[1].length() == 0) {
+                text.append("הדף היומי בהלכה: אין שיעור חדש ").append(when).append(" לפי הלוח.");
+                speech.append("בדף היומי בהלכה אין שיעור חדש ").append(when).append(". ");
+            } else {
+                text.append("הדף היומי בהלכה (משנה ברורה): ").append(e[1]);
+                speech.append("הדף היומי בהלכה: משנה ברורה ").append(e[1].replace("/", " ו").replace(" - ", " עד ")).append(". ");
+                if (copy.length() > 0) copy.append("\n");
+                copy.append("דף יומי בהלכה: משנה ברורה ").append(e[1]);
+            }
+        }
+        if (missing) {
+            text.append("\n\nאת לוח הלימוד של דרשו (הקובץ ").append(StudyCalendar.FILE)
+                    .append(") אפשר להעתיק לתיקיית Ozer בטלפון או להוריד לתיקיית ההורדות, והעוזר ימצא אותו.");
+        }
+        Reply r = new Reply(text.toString());
+        r.title = "דרשו " + when;
+        r.speech = speech.length() > 0 ? speech.toString().trim() : null;
+        if (offset != 1) r.act(Action.Kind.ASK, "של מחר", wantAmud && !wantHalacha ? "מה העמוד היומי מחר"
+                : wantHalacha && !wantAmud ? "מה הדף היומי בהלכה מחר" : "מה לומדים מחר בדרשו");
+        if (copy.length() > 0) r.act(Action.Kind.COPY, "העתק", copy.toString());
         return r;
     }
 
