@@ -417,10 +417,13 @@ final class Assistant extends AssistantLinks {
         // "תפעיל את <שם>" בלי המילה "שיר" - אם יש שיר כזה בטלפון, משמיעים אותו
         Reply song = playByNameOnly(t);
         if (song != null) return song;
+        // efrul-port: nlu - המסווג הקטן: כוונה בטוחה -> אותה בקשה בניסוח שהכללים מכירים
+        Reply nlu = NluHook.fallback(this, t);
+        if (nlu != null) return nlu;
         // לא זוהתה בקשה: אולי זה שם של ערך
         Reply r = lookup(t, false);
         if (r != null) return r;
-        return notUnderstood(t, commandNames());
+        return NluHook.notUnderstood(this, t, notUnderstood(t, commandNames())); // efrul-port: nlu (או: התכוונת ל...?)
     }
 
     Reply extra(String t, String raw) {

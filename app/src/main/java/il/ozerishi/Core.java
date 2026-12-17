@@ -213,6 +213,7 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
     }
 
     private void releaseNow(int level) {
+        il.ozerishi.nlu.Nlu.trim(); // efrul-port: nlu - המסווג הקטן נטען שוב כשיצטרכו
         if (started > 0 || Prefs.background(app) || !recognizer.isLoaded()) return;
         Files.log("המערכת ביקשה לפנות זיכרון (רמה " + level + ") - משחרר את מודל ההכתבה עכשיו");
         main.removeCallbacks(releaseModel);
