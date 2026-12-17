@@ -491,6 +491,7 @@ final class Assistant extends AssistantLinks {
         if (radio != null) return radio;
         if ((m = Pattern.compile("^(פתחי|תפתחי|פתח|תפתח|כנס ל|תיכנס ל|תכנס ל|היכנס ל|הפעל את|תפעיל את)\\s*(את )?(אפליקציית |האפליקציה |אפליקציה |יישום |היישום )?(.+)$").matcher(t)).find()) {
             Reply app = openApp(m.group(4));
+            if (app == null) app = openAppFor(m.group(4));
             if (app != null) return app;
         }
         // לוח עברי: עומר, ראש חודש, חגים

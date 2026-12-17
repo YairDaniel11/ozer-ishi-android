@@ -970,6 +970,40 @@ abstract class AssistantPhone extends AssistantPeople {
         return r;
     }
 
+    /**
+     * "תפתח לי תפילת ערבית בתפילון": אפליקציה בסוף המשפט ועוד משהו בתוכה. אפליקציה אחרת לא חושפת מסכים פנימיים
+     * (גם לא מה שהווידג'טים שלה פותחים), ולכן פותחים את האפליקציה ואומרים איך להגיע ישר לשם (17.12.2026).
+     */
+    Reply openAppFor(String rest) {
+        String r = rest.trim().replaceFirst("^לי ", "");
+        String[] w = r.split(" ");
+        for (int k = Math.min(3, w.length - 1); k >= 1; k--) {
+            StringBuilder tail = new StringBuilder();
+            for (int i = w.length - k; i < w.length; i++) tail.append(i > w.length - k ? " " : "").append(w[i]);
+            String name = tail.toString().replaceFirst("^ב(אפליקציית |אפליקציה |אפליקצית )?", "");
+            if (name.equals(tail.toString()) || name.length() < 2) continue;
+            StringBuilder what = new StringBuilder();
+            for (int i = 0; i < w.length - k; i++) what.append(i > 0 ? " " : "").append(w[i]);
+            Phone.App a;
+            try {
+                a = Phone.findApp(ctx, name);
+            } catch (Throwable e) {
+                a = null;
+            }
+            if (a == null) continue;
+            // רק התאמה חזקה לשם האפליקציה: מילה אחרת אחרי ב' (למשל "בבית") לא תפתח אפליקציה בטעות
+            String lab = Contacts.norm(a.label).toLowerCase(java.util.Locale.ROOT), q = Contacts.norm(name);
+            if (q.length() < 3 || !(lab.startsWith(q) || q.startsWith(lab))) continue;
+            Reply out = new Reply("פותח את " + a.label + ". את \"" + what + "\" אני לא יכול לבחור בתוכה: אפליקציה אחרת"
+                    + " לא מאפשרת לפתוח מבחוץ מסך מסוים. אם היא מציעה קיצור דרך, אפשר להוסיף אותו בהגדרות > פקודות שלי"
+                    + " ולקרוא לו \"" + what + "\".");
+            out.speech = "פותח את " + a.label;
+            out.act(Action.Kind.INTENT, null, uri(a.intent()));
+            return out;
+        }
+        return null;
+    }
+
     Reply shopping(String t, String raw) {
         if (!t.contains("רשימ") && !t.startsWith("קניתי")) return null;
         String s = soft(raw);
