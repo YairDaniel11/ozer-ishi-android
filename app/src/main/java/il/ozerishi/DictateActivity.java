@@ -28,6 +28,8 @@ public class DictateActivity extends Activity implements Core.Screen {
     private boolean heard;
     /** נפתח בבקשת הכתבה מאפליקציה אחרת - מחזירים תוצאה במקום להדביק */
     private boolean forResult;
+    /** efrul-port: design - המראה החדש: כרטיס צף (null = החלון הקודם). */
+    private QuickCard quick;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -37,19 +39,31 @@ public class DictateActivity extends Activity implements Core.Screen {
         if (forResult) setResult(RESULT_CANCELED);
         core = Core.get(this);
         ui = new Ui(this);
-        LinearLayout box = ui.column();
-        box.setBackgroundDrawable(ui.shape(ui.surface, 24));
-        box.setPadding(ui.dp(20), ui.dp(16), ui.dp(20), ui.dp(16));
-        box.addView(ui.text(forResult ? "הכתבה" : "הכתבה לשדה", 18, ui.primary, true));
-        text = ui.text("", 20, ui.onSurface, false);
-        text.setMinHeight(ui.dp(64));
-        text.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-        box.addView(text);
-        hint = ui.text("", 14, ui.onSurfaceVariant, false);
-        box.addView(hint);
-        setContentView(box);
-        getWindow().setLayout(Math.min(getResources().getDisplayMetrics().widthPixels, ui.dp(420)),
-                android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        if (Look.on(this)) { // efrul-port: design
+            quick = new QuickCard(this, ui, forResult ? "הכתבה" : "הכתבה לשדה", new Runnable() {
+                @Override public void run() { primaryKey(); }
+            }, new Runnable() {
+                @Override public void run() { cancel(); }
+            });
+            text = quick.text;
+            hint = quick.hint;
+            setContentView(quick.root);
+            quick.applyWindow(this);
+        } else {
+            LinearLayout box = ui.column();
+            box.setBackgroundDrawable(ui.shape(ui.surface, 24));
+            box.setPadding(ui.dp(20), ui.dp(16), ui.dp(20), ui.dp(16));
+            box.addView(ui.text(forResult ? "הכתבה" : "הכתבה לשדה", 18, ui.primary, true));
+            text = ui.text("", 20, ui.onSurface, false);
+            text.setMinHeight(ui.dp(64));
+            text.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+            box.addView(text);
+            hint = ui.text("", 14, ui.onSurfaceVariant, false);
+            box.addView(hint);
+            setContentView(box);
+            getWindow().setLayout(Math.min(getResources().getDisplayMetrics().widthPixels, ui.dp(420)),
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
         core.attach(this);
         core.boot();
         if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -83,11 +97,16 @@ public class DictateActivity extends Activity implements Core.Screen {
             case KeyEvent.KEYCODE_ENTER:
             case KeyEvent.KEYCODE_STAR:
             case KeyEvent.KEYCODE_CALL:
-                if (core.recognizer.isRecording()) core.recognizer.stop(); // הטקסט הסופי יגיע ב-onFinal
-                else if (!core.recognizer.isBusy()) start();
+                primaryKey();
                 return true;
         }
         return super.onKeyDown(keyCode, e);
+    }
+
+    /** אישור / ✱ (וגם הצ'יפ הראשי במראה החדש): בהקשבה - סיום, אחריה - להקשיב שוב. */
+    private void primaryKey() {
+        if (core.recognizer.isRecording()) core.recognizer.stop(); // הטקסט הסופי יגיע ב-onFinal
+        else if (!core.recognizer.isBusy()) start();
     }
 
     private void cancel() {
@@ -115,6 +134,7 @@ public class DictateActivity extends Activity implements Core.Screen {
     }
 
     @Override public void onRecognizerState(Recognizer.State s) {
+        if (quick != null) quick.state(s == Recognizer.State.LISTENING, s == Recognizer.State.PROCESSING); // efrul-port: design
         if (s == Recognizer.State.LISTENING) {
             if (!heard) text.setText(core.recognizer.isLoaded() ? "" : "שומע אותך, מכין את ההכתבה...");
             hint.setText("מקשיב... · אישור / ✱ = סיום · חזור = ביטול");
@@ -125,7 +145,9 @@ public class DictateActivity extends Activity implements Core.Screen {
         }
     }
 
-    @Override public void onLevel(float level) { }
+    @Override public void onLevel(float level) {
+        if (quick != null) quick.level(level); // efrul-port: design
+    }
 
     @Override public void onPartial(String t) {
         heard = t.length() > 0;
