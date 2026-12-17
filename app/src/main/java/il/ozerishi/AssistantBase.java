@@ -61,6 +61,13 @@ abstract class AssistantBase {
         boolean notUnderstood;
         /** מאיפה בקוד נוצרה התשובה (ליומן האבחון). */
         final String origin = Diag.origin(); // efrul-port: diag
+        // efrul-port: design - תצוגה בלבד (המראה החדש); בלעדיהם הכרטיס מוצג כרגיל מ-title/text
+        /** ערך בולט וגדול בכרטיס (שעה, אחוז, תוצאה). */
+        String hero;
+        /** במראה החדש, כשיש hero: השורה שמתחתיו במקום text (null = text). */
+        String heroNote;
+        /** שורות מסודרות (מסלול, יציאות); במראה החדש מוצגות במקום text. */
+        final List<CardRow> rows = new ArrayList<>();
 
         Reply(String text) {
             this.text = text;
@@ -80,6 +87,13 @@ abstract class AssistantBase {
 
         Reply act(Action.Kind k, String label, String arg) {
             actions.add(new Action(k, label, arg));
+            return this;
+        }
+
+        /** efrul-port: design - ערך בולט, והשורה שמתחתיו במראה החדש (note = null - הטקסט הרגיל). */
+        Reply hero(String value, String note) {
+            hero = value;
+            heroNote = note;
             return this;
         }
     }

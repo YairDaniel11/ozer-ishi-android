@@ -22,6 +22,8 @@ abstract class AssistantPhone extends AssistantPeople {
         Calendar c = Calendar.getInstance();
         String hm = new SimpleDateFormat("HH:mm", Locale.ROOT).format(c.getTime());
         Reply r = new Reply("השעה " + hm);
+        int dow = c.get(Calendar.DAY_OF_WEEK) - 1; // efrul-port: design
+        r.hero(hm, "השעה · " + (dow == 6 ? "שבת" : "יום " + DAYS[dow]) + ", " + HebDate.of(c));
         return r;
     }
 
@@ -32,6 +34,7 @@ abstract class AssistantPhone extends AssistantPeople {
         String greg = c.get(Calendar.DAY_OF_MONTH) + " " + MONTHS[c.get(Calendar.MONTH)] + " " + c.get(Calendar.YEAR);
         String heb = HebDate.of(c).toString();
         Reply r = new Reply(hebrewFirst ? "היום " + heb + "\n" + day + ", " + greg : "היום " + day + ", " + greg + "\n" + heb);
+        r.hero(hebrewFirst ? heb : greg, "היום " + day + "\n" + (hebrewFirst ? greg : heb)); // efrul-port: design
         return r;
     }
 
@@ -1167,6 +1170,7 @@ abstract class AssistantPhone extends AssistantPeople {
                     r.speech = r.speech + ", " + rel;
                 }
             }
+            r.hero(Zmanim.hm(z[idx]), r.text.replace(": " + Zmanim.hm(z[idx]), "")); // efrul-port: design
         }
         r.act(Action.Kind.ASK, "כל זמני " + (tomorrow ? "מחר" : "היום"), tomorrow ? "זמני מחר" : "זמני היום");
         return r;
@@ -1298,6 +1302,7 @@ abstract class AssistantPhone extends AssistantPeople {
         if (b == null) return new Reply("לא הצלחתי לקרוא את מצב הסוללה.");
         Reply r = new Reply("הסוללה: " + b[0] + "%" + (b[1] == 1 ? " (בטעינה)" : ""));
         r.speech = "הסוללה ב-" + b[0] + " אחוז" + (b[1] == 1 ? ", בטעינה" : "");
+        r.hero(b[0] + "%", "הסוללה · " + (b[1] == 1 ? "בטעינה" : b[0] <= 15 ? "כדאי לחבר למטען" : "לא בטעינה")); // efrul-port: design
         return r;
     }
 
@@ -1364,6 +1369,7 @@ abstract class AssistantPhone extends AssistantPeople {
         String v = Calc.format(c.value);
         Reply r = new Reply(c.expr + " = " + v);
         r.speech = "התוצאה: " + v.replace("-", "מינוס ");
+        r.hero(v, c.expr + " ="); // efrul-port: design
         r.act(Action.Kind.COPY, "העתק", v);
         return r;
     }

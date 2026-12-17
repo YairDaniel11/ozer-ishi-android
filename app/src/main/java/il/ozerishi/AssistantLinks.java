@@ -1137,6 +1137,11 @@ abstract class AssistantLinks extends AssistantCommands {
             if (i < 3) say.append(say.length() > 0 ? ". " : "").append("קו ").append(x[0]).append(head).append(", ").append(busIn((Integer) x[3]));
         }
         Reply r = new Reply(sb.toString());
+        // efrul-port: design - במראה החדש: שורה לכל יציאה (תג הקו, הכיוון, השעה ובעוד כמה זמן)
+        for (int i = 0; i < deps.size() && i < 8; i++) {
+            Object[] x = deps.get(i);
+            r.rows.add(CardRow.departure((String) x[0], (String) x[1], (String) x[2], busIn((Integer) x[3])));
+        }
         r.title = (line != null ? "קו " + line + " ב" : "") + where;
         r.speech = (name.length() > 0 ? "בתחנה " + name : "בתחנה " + code) + ": " + say + ".";
         // קו מסוים: נפתח מסך תחנות הכיוון עם התחנה הזו מודגשת (קודם נפתח הקו מהתחנה הראשונה - צילום 9)
@@ -1233,9 +1238,42 @@ abstract class AssistantLinks extends AssistantCommands {
         }
         JSONObject j0 = order.get(0);
         Reply r = new Reply(sb.toString());
+        journeyRows(r, j0, to, js); // efrul-port: design
         r.title = "מ" + from + " ל" + to;
         r.speech = "יציאה ב-" + j0.optString("departure") + ", הגעה ב-" + j0.optString("arrival") + say + ".";
         r.act(Action.Kind.INTENT, "פתח במובידוס", uri(open));
         return r;
+    }
+
+    /**
+     * efrul-port: design - המסלול הראשון כציר זמן במראה החדש (נסיעה, הליכה, יעד); מתחתיו הסיכום ועוד יציאות.
+     * הטקסט המלא (כל המסלולים) נשאר ב-text - להעתקה, לשיתוף ולמראה הקודם.
+     */
+    private static void journeyRows(Reply r, JSONObject j, String to, org.json.JSONArray all) {
+        org.json.JSONArray legs = j.optJSONArray("legs");
+        for (int k = 0; legs != null && k < legs.length(); k++) {
+            JSONObject g = legs.optJSONObject(k);
+            if (g == null) continue;
+            JSONObject gf = g.optJSONObject("from"), gt = g.optJSONObject("to");
+            String fromName = gf == null ? null : gf.optString("name", null);
+            String toName = gt == null ? null : gt.optString("name", null);
+            if ("walk".equals(g.optString("type"))) {
+                r.rows.add(CardRow.walk(g.optInt("minutes"), toName, g.optString("departure", null)));
+            } else {
+                r.rows.add(CardRow.ride(g.optString("line", null), g.optString("headsign", null), g.optString("departure", null),
+                        fromName, toName, g.optString("arrival", null)));
+            }
+        }
+        if (r.rows.isEmpty()) return;
+        r.rows.add(CardRow.end(to, j.optString("arrival", null)));
+        int tr = j.optInt("transfers");
+        StringBuilder foot = new StringBuilder();
+        foot.append(j.optInt("duration_minutes")).append(" דקות · ")
+                .append(tr == 0 ? "בלי החלפות" : tr == 1 ? "החלפה אחת" : tr + " החלפות");
+        for (int i = 1; all != null && i < all.length() && i < 3; i++) {
+            JSONObject o = all.optJSONObject(i);
+            if (o != null) foot.append(i == 1 ? "\nעוד יציאות: " : ", ").append(o.optString("departure"));
+        }
+        r.hero(j.optString("departure") + " – " + j.optString("arrival"), foot.toString());
     }
 }

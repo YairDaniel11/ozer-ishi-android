@@ -254,6 +254,7 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
                 r.title = o.has("title") ? o.getString("title") : null;
                 r.speech = o.has("speech") ? o.getString("speech") : null;
                 r.error = o.optBoolean("error", false);
+                if (o.has("hero")) r.hero(o.getString("hero"), o.has("heroNote") ? o.getString("heroNote") : null); // efrul-port: design
                 readActions(o.optJSONArray("actions"), r.actions);
                 readActions(o.optJSONArray("choices"), r.choices);
                 history.add(new Entry(null, r));
@@ -314,6 +315,7 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
                             if (r.title != null) o.put("title", r.title);
                             if (r.speech != null) o.put("speech", r.speech);
                             if (r.error) o.put("error", true);
+                            if (r.hero != null) o.put("hero", r.hero).put("heroNote", r.heroNote); // efrul-port: design
                             o.put("actions", writeActions(r.actions));
                             o.put("choices", writeActions(r.choices));
                         }
