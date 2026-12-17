@@ -290,6 +290,10 @@ final class Prefs {
     static void setRulesDue(Context c, String v) { sp(c).edit().putString("rules_due", v).apply(); }
     static void setCommands(Context c, String v) { sp(c).edit().putString("commands", v).apply(); }
 
+    // efrul-port: learned - "התכוונת ל..." שנלמד (Learned): שורה לכל ניסוח, "בקשה\tבחירה"
+    static String learned(Context c) { return sp(c).getString("learned", ""); }
+    static void setLearned(Context c, String v) { sp(c).edit().putString("learned", v).apply(); }
+
     /** "תיקוני שמיעה" (בפורמט של HearingFixes.format). */
     static String hearingFixes(Context c) { return sp(c).getString("hearingFixes", ""); }
     static void setHearingFixes(Context c, String v) { sp(c).edit().putString("hearingFixes", v).apply(); }

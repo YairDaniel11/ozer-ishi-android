@@ -21,6 +21,9 @@ final class Assistant extends AssistantLinks {
         super(c);
     }
 
+    /** efrul-port: learned - הבקשה האחרונה שלא הובנה וההצעות שלה (Learned). */
+    final Learned.Watch learnWatch = new Learned.Watch();
+
     /** כמה זמן אחרי תשובה עם הצעות אפשר עוד לבחור בקול ("השני"). */
     static final long OFFER_MS = 60 * 1000L;
     /** ההצעות מהתשובה האחרונה (null = אין), ומתי הוצעו. */
@@ -193,7 +196,9 @@ final class Assistant extends AssistantLinks {
             closed = "(" + kind + " הקודמת נסגרה אחרי 10 דקות בלי דיבור" + (saved.error ? "" : " ונשמרה") + ".)";
             Files.log("מצב רשימה/הכתבה נסגר אוטומטית: " + saved.title);
         }
+        Learned.before(this, t); // efrul-port: learned - בחירה בהצעה של "לא הבנתי" הקודם נלמדת
         Reply r = handleInner(raw, t);
+        Learned.after(this, t, r); // efrul-port: learned
         if (closed != null) r.text = closed + "\n\n" + r.text;
         // הצעות/בחירות בתשובה: המשפט הבא (עד דקה) יכול לבחור בקול ("השני", "כן", "ביטול")
         offerListen = !r.choices.isEmpty();
@@ -272,6 +277,9 @@ final class Assistant extends AssistantLinks {
         // "פקודות שלי": שם שהמשתמש בחר גובר על הכללים הרגילים; גם ניהול הפקודות בקול
         Reply mine = commands(t);
         if (mine != null) return mine;
+        // efrul-port: learned - "שכח מה שלמדת", "מה למדת"
+        Reply learnedCmd = Learned.command(this, t);
+        if (learnedCmd != null) return learnedCmd;
         // efrul-port: phrasing - ניסוח נפוץ ("טלפן לאמא", "איזו שעה") -> אותה בקשה בניסוח שהכללים מכירים (נמדד: לפני הכללים עדיף על ניסיון חוזר בסוף)
         Reply phrased = Phrasing.retry(this, t);
         if (phrased != null) return phrased;
@@ -423,13 +431,16 @@ final class Assistant extends AssistantLinks {
                 commandDepth--;
             }
         }
-        // efrul-port: phrasing - בהרצה החוזרת של ניסוח: אם לא הובן, לא מנחשים (הבקשה המקורית ממשיכה בכללים)
-        if (Phrasing.busy()) return null;
+        // efrul-port: phrasing, learned - בהרצה החוזרת של ניסוח/בחירה שנלמדה: אם לא הובן, לא מנחשים
+        if (Phrasing.busy() || Learned.busy()) return null;
         // חלק של משפט עם "ואז" שלא הובן: לא מנחשים ערך - המשפט כולו יטופל כרגיל
         if (stepping && commandDepth == 0) return null;
         // "תפעיל את <שם>" בלי המילה "שיר" - אם יש שיר כזה בטלפון, משמיעים אותו
         Reply song = playByNameOnly(t);
         if (song != null) return song;
+        // efrul-port: learned - בקשה שבפעם הקודמת לא הובנה והמשתמש בחר לה הצעה: הבחירה רצה ישר
+        Reply learned = Learned.run(this, t);
+        if (learned != null) return learned;
         // efrul-port: nlu - המסווג הקטן: כוונה בטוחה -> אותה בקשה בניסוח שהכללים מכירים
         Reply nlu = NluHook.fallback(this, t);
         if (nlu != null) return nlu;

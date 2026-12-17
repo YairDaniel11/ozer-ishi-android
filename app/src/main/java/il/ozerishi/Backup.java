@@ -82,6 +82,7 @@ final class Backup {
             // פקודות שלי
             s("commands"),
             s("rules"), // efrul-port: rules
+            s("learned"), // efrul-port: learned
             // זמני היום
             i("city", Zmanim.CITIES.length), i("candles", Zmanim.CANDLE_NAMES.length),
             // תזכורות שנתיות עבריות
