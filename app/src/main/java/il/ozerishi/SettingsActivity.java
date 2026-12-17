@@ -185,6 +185,46 @@ public class SettingsActivity extends Activity {
             });
         }
 
+        if (WakeWord.supported()) {
+            toggleRow("מילת הפעלה: להקשיב ברקע ל\"" + Prefs.wakePhrase(this) + "\" (צורך סוללה)", Prefs.wakeWord(this), new Toggle() {
+                @Override public void set(boolean v) {
+                    Prefs.setWakeWord(SettingsActivity.this, v);
+                    if (v && Build.VERSION.SDK_INT >= 33) ask("android.permission.POST_NOTIFICATIONS");
+                    WakeWord.apply(SettingsActivity.this);
+                    render();
+                }
+            });
+            if (Prefs.wakeWord(this)) {
+                row("מילת ההפעלה", Prefs.wakePhrase(this), new Runnable() {
+                    @Override public void run() {
+                        ui.input("מילת ההפעלה (מילה או שתיים, למשל: עוזר)", Prefs.wakePhrase(SettingsActivity.this), new Ui.OnText() {
+                            @Override public void onText(String s) {
+                                if (s != null && s.trim().length() >= 2) Prefs.setWakePhrase(SettingsActivity.this, s);
+                                // טעינה מחדש של השירות עם המילה החדשה
+                                stopService(new Intent(SettingsActivity.this, WakeWord.class));
+                                WakeWord.apply(SettingsActivity.this);
+                                render();
+                            }
+                        });
+                    }
+                });
+                if (Build.VERSION.SDK_INT >= 29 && !isDefaultAssistant(this)
+                        && !android.provider.Settings.canDrawOverlays(this)) {
+                    row("כדי שהעוזר ייפתח מעצמו", "צריך לבחור אותו כעוזר ברירת מחדל, או לאשר \"הצגה מעל אפליקציות אחרות\". "
+                            + "בלי זה תופיע התראה ללחיצה. לחיצה לאישור ההצגה", new Runnable() {
+                        @Override public void run() {
+                            try {
+                                startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                        android.net.Uri.parse("package:" + getPackageName())));
+                            } catch (Throwable t) {
+                                ui.message("הצגה מעל אפליקציות", "לא הצלחתי לפתוח את ההגדרה: " + Files.why(t));
+                            }
+                        }
+                    });
+                }
+            }
+        }
+
         addSection("תשובות וקול");
         choiceRow("תשובות", Prefs.OUT_NAMES, Prefs.output(this), new Ui.OnChoose() {
             @Override public void onChoose(int i) { Prefs.setOutput(SettingsActivity.this, i); render(); }

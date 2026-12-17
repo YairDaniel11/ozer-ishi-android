@@ -43,6 +43,11 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
 
     private static Core instance;
 
+    /** המופע אם כבר נוצר, בלי ליצור (מילת ההפעלה בודקת אם יש הקשבה פעילה). */
+    static synchronized Core peek() {
+        return instance;
+    }
+
     static synchronized Core get(Context c) {
         if (instance == null) instance = new Core(c.getApplicationContext());
         return instance;

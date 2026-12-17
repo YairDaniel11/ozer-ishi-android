@@ -89,6 +89,7 @@ public class MainActivity extends Activity implements Core.Screen {
         core.attach(this);
         core.boot();
         Background.apply(this);
+        WakeWord.apply(this); // מילת הפעלה (אם הופעלה) - מהחזית, כי מהרקע אסור להפעיל מיקרופון
         if (b == null) {
             Files.log("פתיחה: " + Build.MANUFACTURER + " " + Build.MODEL + ", אנדרואיד " + Build.VERSION.RELEASE
                     + " (API " + Build.VERSION.SDK_INT + ")");

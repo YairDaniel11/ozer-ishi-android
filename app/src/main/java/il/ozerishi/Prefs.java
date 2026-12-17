@@ -236,6 +236,15 @@ final class Prefs {
     static boolean btMic(Context c) { return sp(c).getBoolean("bt_mic", true); }
     static void setBtMic(Context c, boolean v) { sp(c).edit().putBoolean("bt_mic", v).apply(); }
 
+    /** מילת הפעלה (WakeWord, אנדרואיד 8+): הקשבה ברקע. ברירת מחדל: כבוי. */
+    static boolean wakeWord(Context c) { return sp(c).getBoolean("wake_word", false); }
+    static void setWakeWord(Context c, boolean v) { sp(c).edit().putBoolean("wake_word", v).apply(); }
+    static String wakePhrase(Context c) {
+        String p = sp(c).getString("wake_phrase", "");
+        return p == null || p.trim().length() < 2 ? WakeWord.DEFAULT_PHRASE : p.trim();
+    }
+    static void setWakePhrase(Context c, String v) { sp(c).edit().putString("wake_phrase", v == null ? "" : v.trim()).apply(); }
+
     static int pause(Context c) { return Math.min(sp(c).getInt("pause", 1), PAUSES.length - 1); }
     static void setPause(Context c, int v) { sp(c).edit().putInt("pause", v).apply(); }
 

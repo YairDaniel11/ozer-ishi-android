@@ -1,0 +1,340 @@
+package il.ozerishi;
+
+import android.annotation.TargetApi;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.media.AudioFormat;
+import android.media.AudioRecord;
+import android.media.MediaRecorder;
+import android.os.Build;
+import android.os.IBinder;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * מילת הפעלה ("עוזר"): שירות רקע שמקשיב כל הזמן, ומעביר למודל ההכתבה רק קטעים שיש בהם דיבור
+ * (לפי עוצמה). כשהמודל שומע את מילת ההפעלה - העוזר נפתח במצב הקשבה.
+ * רק באנדרואיד 8 ומעלה ורק כשהמשתמש מפעיל (כבוי כברירת מחדל): ב-Qin ובמכשירים חלשים זה מרוקן את הסוללה
+ * ותופס את המעבד. כשהמסך של העוזר פתוח, השירות לא מקשיב (שם יש מיקרופון משלו).
+ * המודל נטען כאן במופע נפרד (כ-100MB) ומשוחרר בזמן שהעוזר פתוח.
+ */
+@TargetApi(26)
+public class WakeWord extends Service {
+
+    static final String DEFAULT_PHRASE = "עוזר";
+    private static final String CHANNEL = "wake";
+    private static final int ID = 7301;
+    private static final int SR = 16000, CHUNK = 1600; // 0.1 שניה
+    private static final int PRE = 3;          // 0.3 שניה לפני תחילת הדיבור
+    private static final int END_SILENCE = 6;  // 0.6 שניה שקט מסיימת קטע
+    private static final int MAX_CHUNKS = 30;  // קטע של 3 שניות לכל היותר
+
+    private volatile boolean running;
+    private Thread thread;
+
+    static boolean supported() {
+        return Build.VERSION.SDK_INT >= 26;
+    }
+
+    /** מפעיל/עוצר לפי ההגדרה. לקרוא כשהאפליקציה בחזית (אנדרואיד 14 לא מתיר להפעיל מיקרופון מהרקע). */
+    static void apply(Context c) {
+        if (!supported()) return;
+        Intent i = new Intent(c, WakeWord.class);
+        try {
+            if (Prefs.wakeWord(c)
+                    && c.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                c.startForegroundService(i);
+            } else {
+                c.stopService(i);
+            }
+        } catch (Throwable t) {
+            Files.log("מילת הפעלה: " + t);
+        }
+    }
+
+    /**
+     * האם הטקסט שזוהה מכיל את מילת ההפעלה כמילה (או כמה מילים) שלמה. עם ה/ו לפניה ("העוזר") - גם.
+     * פונקציה טהורה (נבדקת ב-WakeWordTest).
+     */
+    static boolean heard(String text, String phrase) {
+        if (text == null || phrase == null) return false;
+        String t = " " + AssistantBase.normalize(text).replaceAll("[^א-תa-z0-9 ]", " ").replaceAll("\\s+", " ").trim() + " ";
+        String p = AssistantBase.normalize(phrase).replaceAll("[^א-תa-z0-9 ]", " ").replaceAll("\\s+", " ").trim();
+        if (p.length() < 2) return false;
+        return t.contains(" " + p + " ") || t.contains(" ה" + p + " ") || t.contains(" ו" + p + " ")
+                || t.contains(" היי " + p + " ");
+    }
+
+    /** סף דיבור לפי רעש הרקע: פי 3 מהרעש, ולפחות 250 (שקט בחדר כ-110-160 לפי היומן). */
+    static double threshold(double noise) {
+        return Math.max(250, noise * 3);
+    }
+
+    @Override public void onCreate() {
+        super.onCreate();
+        Files.initLog(this);
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                startForeground(ID, note("מקשיב למילה \"" + Prefs.wakePhrase(this) + "\""),
+                        android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
+            } else {
+                startForeground(ID, note("מקשיב למילה \"" + Prefs.wakePhrase(this) + "\""));
+            }
+        } catch (Throwable t) {
+            Files.log("מילת הפעלה: השירות לא התחיל: " + t);
+            stopSelf();
+            return;
+        }
+        running = true;
+        thread = new Thread(new Runnable() {
+            @Override public void run() { loop(); }
+        }, "wake-word");
+        thread.setPriority(Thread.MIN_PRIORITY);
+        thread.start();
+    }
+
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        if (!Prefs.wakeWord(this)) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        return START_STICKY;
+    }
+
+    @Override public void onDestroy() {
+        running = false;
+        if (thread != null) thread.interrupt();
+        super.onDestroy();
+    }
+
+    @Override public IBinder onBind(Intent intent) {
+        return null;
+    }
+
+    // ---------- ההקשבה ----------
+
+    private long handle;
+    private Recognizer.Tokens tokens;
+
+    /** העוזר פתוח או מקשיב - לא נוגעים במיקרופון ומשחררים את המודל. */
+    private boolean hold() {
+        if (MainActivity.foreground) return true;
+        Core core = Core.peek();
+        return core != null && (core.recognizer.isRecording() || core.recognizer.inListenSession());
+    }
+
+    private void loop() {
+        long cooldownUntil = 0;
+        while (running) {
+            if (hold() || System.currentTimeMillis() < cooldownUntil) {
+                free();
+                sleep(1000);
+                continue;
+            }
+            if (handle == 0 && !load()) {
+                sleep(60000); // המודל עוד לא מותקן / שגיאה - ננסה שוב בעוד דקה
+                continue;
+            }
+            int r = listen();
+            if (r == 1) {
+                trigger();
+                cooldownUntil = System.currentTimeMillis() + 4000;
+            } else if (r < 0) {
+                sleep(5000); // המיקרופון תפוס (שיחה, אפליקציה אחרת)
+            }
+        }
+        free();
+    }
+
+    private boolean load() {
+        try {
+            File dir = ModelInstaller.dir(this);
+            File tk = new File(dir, "tokens.txt");
+            if (!tk.exists()) return false;
+            tokens = Recognizer.Tokens.load(tk);
+            long h = 0;
+            ModelInstaller.Packed pk = ModelInstaller.packed(this);
+            if (pk != null) h = Native.asrLoadApk(pk.apk, pk.off, pk.len, 1);
+            if (h == 0) h = Native.asrLoad(dir.getAbsolutePath(), 1);
+            if (h == 0) {
+                Files.log("מילת הפעלה: טעינת המודל נכשלה: " + Native.asrError());
+                return false;
+            }
+            handle = h;
+            // העדפת מילת ההפעלה בפענוח (כמו העדפת השמות בהקשבה הרגילה)
+            List<String> ph = new ArrayList<>();
+            ph.add(Prefs.wakePhrase(this));
+            int[][] enc = Hotwords.encode(ph, tokens, new int[1]);
+            if (enc[1].length > 0) Native.asrSetHotwords(handle, enc[0], enc[1], Prefs.HOTWORDS_BOOST[2], Prefs.HOTWORDS_BEAM);
+            Files.log("מילת הפעלה: מקשיב ל\"" + Prefs.wakePhrase(this) + "\"");
+            return true;
+        } catch (Throwable t) {
+            Files.log("מילת הפעלה: " + Files.why(t));
+            return false;
+        }
+    }
+
+    private void free() {
+        if (handle != 0) {
+            try {
+                Native.asrFree(handle);
+            } catch (Throwable ignored) {
+            }
+            handle = 0;
+        }
+    }
+
+    /** 1 = נשמעה מילת ההפעלה; 0 = צריך להמשיך (העוזר נפתח / השירות נעצר); -1 = המיקרופון לא נפתח. */
+    private int listen() {
+        int min = AudioRecord.getMinBufferSize(SR, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
+        AudioRecord rec;
+        try {
+            rec = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, SR, AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT, Math.max(min, SR * 2 * 2));
+            if (rec.getState() != AudioRecord.STATE_INITIALIZED) {
+                rec.release();
+                return -1;
+            }
+            rec.startRecording();
+        } catch (Throwable t) {
+            Files.log("מילת הפעלה: המיקרופון לא נפתח: " + t);
+            return -1;
+        }
+        String phrase = Prefs.wakePhrase(this);
+        short[][] pre = new short[PRE][];
+        int preN = 0;
+        double noise = 150;
+        boolean inSpeech = false;
+        int silent = 0, chunks = 0;
+        try {
+            while (running && !hold()) {
+                short[] b = new short[CHUNK];
+                int n = 0;
+                while (n < CHUNK) {
+                    int k = rec.read(b, n, CHUNK - n);
+                    if (k <= 0) return -1;
+                    n += k;
+                }
+                double rms = rms(b);
+                boolean loud = rms > threshold(noise);
+                if (!inSpeech) {
+                    if (!loud) {
+                        noise = noise * 0.95 + rms * 0.05;
+                        pre[preN % PRE] = b;
+                        preN++;
+                        continue;
+                    }
+                    inSpeech = true;
+                    silent = 0;
+                    chunks = 0;
+                    Native.asrReset(handle);
+                    for (int i = Math.max(0, preN - PRE); i < preN; i++) {
+                        short[] p = pre[i % PRE];
+                        if (p != null) Native.asrAccept(handle, p, p.length, false);
+                    }
+                }
+                Native.asrAccept(handle, b, b.length, false);
+                chunks++;
+                silent = loud ? 0 : silent + 1;
+                if (heard(tokens.text(Native.asrTokens(handle)), phrase)) return 1;
+                if (silent >= END_SILENCE || chunks >= MAX_CHUNKS) {
+                    Native.asrAccept(handle, null, 0, true);
+                    boolean hit = heard(tokens.text(Native.asrTokens(handle)), phrase);
+                    inSpeech = false;
+                    preN = 0;
+                    if (hit) return 1;
+                }
+            }
+            return 0;
+        } catch (Throwable t) {
+            Files.log("מילת הפעלה: " + Files.why(t));
+            return -1;
+        } finally {
+            try {
+                rec.stop();
+            } catch (Throwable ignored) {
+            }
+            rec.release();
+        }
+    }
+
+    private static double rms(short[] b) {
+        double s = 0;
+        for (short v : b) s += (double) v * v;
+        return Math.sqrt(s / b.length);
+    }
+
+    /** פותח את העוזר במצב הקשבה. ברקע באנדרואיד 10+ זה מותר רק לעוזר ברירת המחדל או עם "הצגה מעל אפליקציות". */
+    private void trigger() {
+        Files.log("מילת הפעלה: נשמעה");
+        free(); // המודל של המסך הראשי ייטען במקומו
+        Intent i = new Intent(this, MainActivity.class);
+        i.setAction(Widget.ACTION_LISTEN);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        if (AssistService.showSession()) return;
+        boolean canOpen = Build.VERSION.SDK_INT < 29 || android.provider.Settings.canDrawOverlays(this);
+        if (canOpen) {
+            try {
+                startActivity(i);
+                return;
+            } catch (Throwable t) {
+                Files.log("מילת הפעלה: פתיחת העוזר נכשלה: " + t);
+            }
+        }
+        // בלי הרשאה לפתוח מסך מהרקע: התראה בולטת, לחיצה עליה פותחת הקשבה
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            nm.notify(ID + 1, alert(i));
+        } catch (Throwable t) {
+            Files.log("מילת הפעלה: התראה: " + t);
+        }
+    }
+
+    private Notification note(String text) {
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        NotificationChannel ch = new NotificationChannel(CHANNEL, "מילת הפעלה", NotificationManager.IMPORTANCE_LOW);
+        ch.setShowBadge(false);
+        nm.createNotificationChannel(ch);
+        Intent open = new Intent(this, MainActivity.class);
+        open.setAction(Widget.ACTION_LISTEN);
+        open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        return new Notification.Builder(this, CHANNEL)
+                .setSmallIcon(R.drawable.ic_notify)
+                .setContentTitle("עוזר אישי")
+                .setContentText(text)
+                .setOngoing(true)
+                .setShowWhen(false)
+                .setContentIntent(PendingIntent.getActivity(this, 20001, open,
+                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE))
+                .build();
+    }
+
+    private Notification alert(Intent listen) {
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        nm.createNotificationChannel(new NotificationChannel(CHANNEL + "_hit", "מילת הפעלה - נשמעה", NotificationManager.IMPORTANCE_HIGH));
+        return new Notification.Builder(this, CHANNEL + "_hit")
+                .setSmallIcon(R.drawable.ic_notify)
+                .setContentTitle("שמעתי \"" + Prefs.wakePhrase(this) + "\"")
+                .setContentText("לחץ כדי לדבר")
+                .setAutoCancel(true)
+                .setTimeoutAfter(15000)
+                .setContentIntent(PendingIntent.getActivity(this, 20002, listen,
+                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE))
+                .build();
+    }
+
+    private static void sleep(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException ignored) {
+        }
+    }
+}

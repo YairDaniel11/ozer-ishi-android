@@ -38,6 +38,9 @@
     <!-- פעולה ברקע (סמל בשורת ההתראות) -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- מילת הפעלה: לפתוח את העוזר מהרקע (אנדרואיד 10+) כשהוא לא עוזר ברירת המחדל - רק באישור המשתמש -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
 
     <!-- ממשק החיבור לאפליקציות הנלוות (שעון, פנקס, לוח, מקליט): מוצהר בכל חמש האפליקציות באותו שם,
@@ -238,6 +241,11 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Keeps the offline speech model loaded for an instant voice assistant" />
         </service>
+        <!-- מילת הפעלה (אנדרואיד 8+, רק כשמופעל בהגדרות) -->
+        <service
+            android:name=".WakeWord"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
         <!-- מגיש את קובץ העדכון למתקין (אנדרואיד 7+) -->
         <!-- שירותי העוזר לאפליקציות הנלוות (ecosystem 2.3 שלב ב'): info, transcribe, transcript. call() בלבד -->
         <provider
