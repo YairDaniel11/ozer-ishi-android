@@ -298,6 +298,29 @@
                 android:name="android.speech"
                 android:resource="@xml/recognition_service" />
         </service>
+        <!-- efrul-port: rules - כללי אוטומציה: מטען (עד אנדרואיד 7), שיחה נכנסת, שעון של כלל, הפעלה מחדש.
+             כבוי עד שנשמר כלל (RuleRunner.sync), כדי שבלי כללים שיחות וטעינה לא יעירו את התהליך -->
+        <receiver
+            android:name=".RuleRunner$Receiver"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.ACTION_POWER_CONNECTED" />
+                <action android:name="android.intent.action.ACTION_POWER_DISCONNECTED" />
+                <action android:name="android.intent.action.PHONE_STATE" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+        <!-- efrul-port: rules - גישה להתראות (באישור המשתמש): "כשמגיעה הודעה מ... תקריא אותה" -->
+        <service
+            android:name=".NotifyListener"
+            android:exported="true"
+            android:label="עוזר אישי"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
         <receiver
             android:name=".Reminders$Receiver"
             android:exported="false">

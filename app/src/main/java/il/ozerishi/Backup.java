@@ -81,6 +81,7 @@ final class Backup {
             s("nicknames"), s("emergency"),
             // פקודות שלי
             s("commands"),
+            s("rules"), // efrul-port: rules
             // זמני היום
             i("city", Zmanim.CITIES.length), i("candles", Zmanim.CANDLE_NAMES.length),
             // תזכורות שנתיות עבריות
@@ -113,6 +114,7 @@ final class Backup {
             "crash_at", "crash_shown", "night_saved", "shabbat_saved", "alarm_saved", "shabbat_until",
             "shabbat_reminded", "recent_calls", "asked_perm", "asr_load_ms", "asr_flags", "update_check",
             "update_later_tag", "update_later_at", "root_key", "migrate_offered_",
+            "rules_due", // efrul-port: rules - שעונים ממתינים של כללים במכשיר הזה
     };
 
     static boolean excluded(String key) {

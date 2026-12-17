@@ -258,6 +258,10 @@ final class Assistant extends AssistantLinks {
         if (t.matches("^(חירום|מצב חירום|עזרה דחופה|הצילו|קריאת חירום|שיחת חירום|אני צריך עזרה דחופה|אני צריכה עזרה דחופה|תעזור לי דחוף|עזרה מהר)$")) {
             return emergency();
         }
+        // efrul-port: rules - "כש-Y תעשה Z", "הכללים שלי", "מחק את הכלל 2"; לפני "ואז" (הפעולה של כלל יכולה לכלול "ואז").
+        // "כשאני אומר..." ו"כשאתה שומע..." נשארים לפקודות שלי (Rules.parse מחזיר null)
+        Reply rule = RuleSkills.handle(this, t);
+        if (rule != null) return rule;
         // "תדליק פנס ואז תגביר": כמה בקשות במשפט אחד, לפי הסדר
         Reply steps = multiStep(t);
         if (steps != null) return steps;

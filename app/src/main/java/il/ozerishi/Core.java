@@ -86,6 +86,7 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         if (Prefs.openMode(c) == Prefs.OPEN_CONTINUE) whenReady(warm);
         else warm.run();
         RootKeys.apply(c);
+        RuleRunner.start(c); // efrul-port: rules - ה-receiver לפי הכללים, והאזנה למטען באנדרואיד 8+
         // תשובות ממאקרו דרואיד ("פקודות שלי") מגיעות כתשובה רגילה בשיחה
         MacroDroid.init(c, new MacroDroid.Sink() {
             @Override public void reply(Assistant.Reply r) { deliver(r); }
@@ -594,6 +595,11 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
                 Diag.record(app, d); // efrul-port: diag (אחרי שהתשובה נשלחה)
             }
         });
+    }
+
+    /** efrul-port: rules - כלל אוטומציה רץ בתהליכון של המוח, אחרי הבקשות שכבר בתור (RuleRunner). */
+    void onBrain(Runnable r) {
+        brain.execute(r);
     }
 
     void confirm() {

@@ -282,6 +282,12 @@ final class Prefs {
 
     /** "פקודות שלי" (בפורמט של Commands.format). בהעדפות הפרטיות - לא בתיקייה Ozer. */
     static String commands(Context c) { return sp(c).getString("commands", ""); }
+
+    // efrul-port: rules - כללי אוטומציה (Rules.encode), והשעונים הממתינים שלהם (מצב של המכשיר, לא בגיבוי)
+    static String rules(Context c) { return sp(c).getString("rules", ""); }
+    static void setRules(Context c, String v) { sp(c).edit().putString("rules", v).apply(); }
+    static String rulesDue(Context c) { return sp(c).getString("rules_due", ""); }
+    static void setRulesDue(Context c, String v) { sp(c).edit().putString("rules_due", v).apply(); }
     static void setCommands(Context c, String v) { sp(c).edit().putString("commands", v).apply(); }
 
     /** "תיקוני שמיעה" (בפורמט של HearingFixes.format). */

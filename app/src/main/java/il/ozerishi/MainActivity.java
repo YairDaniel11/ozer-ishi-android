@@ -1625,6 +1625,7 @@ public class MainActivity extends Activity implements Core.Screen {
                 }
             });
         }
+        if (RuleRunner.tapped(core, intent)) return; // efrul-port: rules - לחיצה על התראה של כלל עם פעולה שמחכה
         String text = intent.getStringExtra(Reminders.EXTRA_TEXT);
         if (text == null) return;
         intent.removeExtra(Reminders.EXTRA_TEXT);
