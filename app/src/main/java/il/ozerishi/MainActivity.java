@@ -757,6 +757,11 @@ public class MainActivity extends Activity implements Core.Screen {
     }
 
     @Override public void onReply(Assistant.Reply r) {
+        // "לא הבנתי": הבקשה חוזרת לתיקון - בהקלדה ישר לשדה, בקול דרך כפתור "ערוך בהקלדה"
+        if (r.notUnderstood && !r.append && lastAsked != null && lastAsked.length() > 0) {
+            if (voiceInput) r.act(Assistant.Action.Kind.EDIT, "ערוך בהקלדה", lastAsked);
+            else editRequest(lastAsked, false);
+        }
         final View first = r.append ? appendToLast(r) : addReply(r, true);
         offerHearingFix(r);
         updateEmpty();
@@ -842,6 +847,10 @@ public class MainActivity extends Activity implements Core.Screen {
                 break;
             case ASK:
                 submit(a.arg, false);
+                break;
+            case EDIT:
+                core.speaker.stop();
+                editRequest(a.arg, true);
                 break;
             case LISTEN:
                 core.speaker.stop();
@@ -1329,6 +1338,21 @@ public class MainActivity extends Activity implements Core.Screen {
     }
 
     /** הודעה קצרה בשורת המצב, שנעלמת אחרי רגע. */
+    /** מחזיר בקשה לשדה ההקלדה (הסמן בסוף) כדי לתקן אותה ולשלוח שוב. focus - גם להעביר את המיקוד ולפתוח מקלדת. */
+    private void editRequest(String text, boolean focus) {
+        if (text == null) return;
+        input.setText(text);
+        input.setSelection(input.length());
+        if (!focus) return;
+        input.requestFocus();
+        try {
+            android.view.inputmethod.InputMethodManager im =
+                    (android.view.inputmethod.InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (im != null) im.showSoftInput(input, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+        } catch (Throwable ignored) {
+        }
+    }
+
     private boolean ttsHelpShown;
 
     /** אין מנוע הקראה עברי: מה להתקין, וכפתור שפותח את הגדרות ההקראה של המערכת. */
