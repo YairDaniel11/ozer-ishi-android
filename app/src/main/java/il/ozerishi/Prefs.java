@@ -309,6 +309,10 @@ final class Prefs {
     static boolean compactBar(Context c) { return sp(c).getBoolean("compact_bar", false); }
     static void setCompactBar(Context c, boolean v) { sp(c).edit().putBoolean("compact_bar", v).apply(); }
 
+    /** efrul-port: design - "מראה חדש" (העיצוב של efrul: שורת בקשה אחת, ערך בולט, צ'יפים). כבוי = המראה הקודם. */
+    static boolean newLook(Context c) { return sp(c).getBoolean("new_look", true); }
+    static void setNewLook(Context c, boolean v) { sp(c).edit().putBoolean("new_look", v).apply(); }
+
     /** פעולה ברקע: סמל קבוע בשורת ההתראות, המודל נשאר טעון. */
     static boolean background(Context c) { return sp(c).getBoolean("background", false); }
     static void setBackground(Context c, boolean v) { sp(c).edit().putBoolean("background", v).apply(); }
@@ -360,6 +364,6 @@ final class Prefs {
 
     /** מפתח שמשתנה כשמשהו שמשפיע על המראה משתנה - כדי לבנות את המסך מחדש. */
     static String looksKey(Context c) {
-        return palette(c) + "/" + mode(c) + "/" + textSize(c) + "/" + Ui.systemDark(c) + "/" + hideKeyHints(c) + "/" + compactBar(c);
+        return palette(c) + "/" + mode(c) + "/" + textSize(c) + "/" + Ui.systemDark(c) + "/" + hideKeyHints(c) + "/" + compactBar(c) + "/" + newLook(c); // efrul-port: design
     }
 }

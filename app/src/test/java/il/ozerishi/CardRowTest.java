@@ -56,6 +56,12 @@ public class CardRowTest {
         assertNull(CardRow.departure("4", "", "12:40", null).title);
     }
 
+    @Test public void heroSize() {
+        assertEquals(28f, Look.heroSp("14:05"), 0f);
+        assertEquals(28f, Look.heroSp("80%"), 0f);
+        assertEquals(22f, Look.heroSp("כ\"ו בכסלו תשפ\"ז"), 0f);
+        assertEquals(28f, Look.heroSp(null), 0f);
+    }
 
     /** ערך בולט ושורות הם תצוגה בלבד: הטקסט, הכותרת וההקראה נשארים כמו קודם (גם במראה הקודם). */
     @Test public void heroDoesNotChangeReply() {

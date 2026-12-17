@@ -134,6 +134,9 @@ public class SettingsActivity extends Activity {
         choiceRow("גודל טקסט", Prefs.SIZE_NAMES, Prefs.textSize(this), new Ui.OnChoose() {
             @Override public void onChoose(int i) { Prefs.setTextSize(SettingsActivity.this, i); render(); }
         });
+        toggleRow("מראה חדש (שורת בקשה אחת, ערך בולט, צ'יפים)", Prefs.newLook(this), new Toggle() { // efrul-port: design
+            @Override public void set(boolean v) { Prefs.setNewLook(SettingsActivity.this, v); }
+        });
         toggleRow("מסך קטן: להסתיר את שורת המקשים", Prefs.hideKeyHints(this), new Toggle() {
             @Override public void set(boolean v) { Prefs.setHideKeyHints(SettingsActivity.this, v); }
         });
