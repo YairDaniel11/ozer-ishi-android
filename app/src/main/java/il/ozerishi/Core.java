@@ -68,6 +68,7 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
     private Core(Context c) {
         app = c;
         installCrashHandler(c);
+        Diag.init(c); // efrul-port: diag
         assistant = new Assistant(c);
         recognizer = new Recognizer(this, c);
         speaker = new Speaker(c);
@@ -575,8 +576,10 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
             save();
         }
         Files.log("בקשה: " + text);
+        final String src = Diag.takeSource(); // efrul-port: diag
         brain.execute(new Runnable() {
             @Override public void run() {
+                Diag.Req d = Diag.begin(src, text); // efrul-port: diag
                 Assistant.Reply r;
                 try {
                     r = assistant.handle(text);
@@ -585,14 +588,22 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
                     r = new Assistant.Reply("משהו השתבש בטיפול בבקשה.");
                     r.error = true;
                 }
+                Diag.done(d, r, assistant); // efrul-port: diag
                 deliver(r);
+                Diag.record(app, d); // efrul-port: diag (אחרי שהתשובה נשלחה)
             }
         });
     }
 
     void confirm() {
         brain.execute(new Runnable() {
-            @Override public void run() { deliver(assistant.confirm()); }
+            @Override public void run() {
+                Diag.Req d = Diag.begin(Diag.CONFIRM, "(אישור)"); // efrul-port: diag
+                Assistant.Reply r = assistant.confirm();
+                Diag.done(d, r, assistant); // efrul-port: diag
+                deliver(r);
+                Diag.record(app, d); // efrul-port: diag
+            }
         });
     }
 
@@ -706,6 +717,7 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
             Files.log("תיקוני שמיעה נכשלו: " + t);
         }
         final String text = fixed == null ? raw : fixed;
+        Diag.heard(raw, text); // efrul-port: diag
         Files.log("זוהה: \"" + raw + "\"" + (text == null || text.equals(raw) ? "" : " -> אחרי תיקוני שמיעה: \"" + text + "\""));
         main.post(new Runnable() {
             @Override public void run() {

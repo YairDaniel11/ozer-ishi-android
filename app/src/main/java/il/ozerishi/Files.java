@@ -222,6 +222,7 @@ final class Files {
             writeUtf8(logFile, "", false);
         } catch (Throwable ignored) {
         }
+        Diag.reset(); // efrul-port: diag
         log("היומן אופס אחרי שליחה");
     }
 
@@ -257,6 +258,7 @@ final class Files {
     }
 
     static synchronized void log(String s) {
+        Diag.note(s); // efrul-port: diag
         try {
             android.util.Log.i("Ozer", s);
         } catch (Throwable ignored) { // efrul-port: corpus - ב-JVM (בדיקות) Log הוא נייטיב

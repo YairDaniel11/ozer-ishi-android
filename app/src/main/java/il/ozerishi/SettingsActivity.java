@@ -105,9 +105,10 @@ public class SettingsActivity extends Activity {
 
         // השימושיים ביותר - בראש, כדי שלא יהיה צריך לדפדף עד הסוף
         list.addView(ui.section("שיחה ואנשי קשר"));
-        row("ניקוי השיחה", "מוחק את הבקשות והתשובות שעל המסך", new Runnable() {
+        row("ניקוי השיחה", "מוחק את הבקשות והתשובות שעל המסך, וגם את פירוטן ביומן", new Runnable() {
             @Override public void run() {
                 Core.get(SettingsActivity.this).clearHistory();
+                Diag.clear(SettingsActivity.this); // efrul-port: diag
                 ui.message("ניקוי השיחה", "השיחה נוקתה. היא תיעלם כשתחזור למסך הראשי.");
             }
         });
@@ -409,7 +410,7 @@ public class SettingsActivity extends Activity {
         row("מקשים", "✱ דיבור · # הגדרות · חיוג = אישור · כל מקש עוצר הקראה", new Runnable() {
             @Override public void run() { ui.message("מקשים", keysHelp()); }
         });
-        row("שליחת יומן תקלות", "שולח את log.txt דרך תפריט השיתוף", new Runnable() {
+        row("שליחת יומן תקלות", "שולח את היומן ואת פירוט הבקשות דרך תפריט השיתוף", new Runnable() {
             @Override public void run() { shareLog(); }
         });
         row("אודות", versionName(), new Runnable() {
@@ -1575,6 +1576,7 @@ public class SettingsActivity extends Activity {
             }
         } catch (Throwable ignored) {
         }
+        text = Diag.recentText(a, 20000) + text; // efrul-port: diag (הבקשות האחרונות לפני היומן)
         Intent send = new Intent(Intent.ACTION_SEND);
         send.setType("text/plain");
         send.putExtra(Intent.EXTRA_SUBJECT, "יומן עוזר אישי " + versionName(a));
@@ -1584,7 +1586,7 @@ public class SettingsActivity extends Activity {
         if (Build.VERSION.SDK_INT < 24 && f != null && f.isFile()) {
             try {
                 File copy = new File(f.getParentFile(), "log-sent.txt");
-                Files.writeUtf8(copy, Files.readUtf8(f), false);
+                Diag.writeExport(a, copy, f); // efrul-port: diag (מכשיר, הגדרות, פירוט הבקשות, קריסות, היומן)
                 send.putExtra(Intent.EXTRA_STREAM, Uri.fromFile(copy));
             } catch (Throwable ignored) {
             }

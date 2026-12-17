@@ -147,7 +147,7 @@ public class MainActivity extends Activity implements Core.Screen {
         final String ask = core.takeReturnAsk(voice);
         if (ask != null) {
             feed.post(new Runnable() {
-                @Override public void run() { if (!isFinishing()) submit(ask, voice[0]); }
+                @Override public void run() { if (!isFinishing()) { Diag.source(Diag.SETTINGS); submit(ask, voice[0]); } } // efrul-port: diag
             });
         }
     }
@@ -335,7 +335,7 @@ public class MainActivity extends Activity implements Core.Screen {
             final String ex = Assistant.EXAMPLES[i];
             TextView c = ui.chip(ex);
             c.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { submit(ex, false); }
+                @Override public void onClick(View v) { Diag.source(Diag.CHIP); submit(ex, false); } // efrul-port: diag
             });
             (i % 2 == 0 ? r1 : r2).addView(c, ui.margins(Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT), 3, 3, 3, 3));
         }
@@ -560,7 +560,7 @@ public class MainActivity extends Activity implements Core.Screen {
                 row.setOnClickListener(new View.OnClickListener() {
                     // בקשה (ASK) נשלחת כרגיל; בחירה מסוג אחר (שיר, הקלטה) מתבצעת
                     @Override public void onClick(View v) {
-                        if (a.kind == Assistant.Action.Kind.ASK) submit(a.arg, false);
+                        if (a.kind == Assistant.Action.Kind.ASK) { Diag.source(Diag.BUTTON); submit(a.arg, false); } // efrul-port: diag
                         else perform(a);
                     }
                 });
@@ -706,6 +706,7 @@ public class MainActivity extends Activity implements Core.Screen {
         if (!cont) addUser(text.trim());
         updateEmpty();
         scrollToEnd();
+        if (byVoice) Diag.source(Diag.VOICE); // efrul-port: diag
         core.ask(text.trim(), !cont);
     }
 
@@ -797,6 +798,7 @@ public class MainActivity extends Activity implements Core.Screen {
                 flash("הועתק");
                 break;
             case MORE:
+                Diag.source(Diag.BUTTON); // efrul-port: diag
                 submit("המשך", false);
                 break;
             case CONFIRM:
@@ -821,6 +823,7 @@ public class MainActivity extends Activity implements Core.Screen {
                 core.deliver(new Assistant.Reply("בוטל."));
                 break;
             case ASK:
+                Diag.source(Diag.BUTTON); // efrul-port: diag
                 submit(a.arg, false);
                 break;
             case LISTEN:
@@ -1555,12 +1558,14 @@ public class MainActivity extends Activity implements Core.Screen {
                 }
                 // במצב הכתבה/רשימה - "חזור" שומר ויוצא מהמצב (שלא יהיה אפשר "להיתקע" בו)
                 if (core.assistant.inList()) {
+                    Diag.source(Diag.KEY); // efrul-port: diag
                     submit(core.assistant.inDict() ? "עצור הכתבה" : "סיים", false);
                     swallowUp = code;
                     return true;
                 }
                 // מחכים לשם של פקודה - "חזור" מבטל
                 if (core.assistant.naming()) {
+                    Diag.source(Diag.KEY); // efrul-port: diag
                     submit("ביטול", false);
                     swallowUp = code;
                     return true;
@@ -1650,7 +1655,7 @@ public class MainActivity extends Activity implements Core.Screen {
         if (code == 10) {
             String retry = retryAfterPermit;
             retryAfterPermit = null;
-            if (all && retry != null) core.ask(retry, false);
+            if (all && retry != null) { Diag.source(Diag.RETRY); core.ask(retry, false); } // efrul-port: diag
             else if (!all) deniedReply();
         }
         if (code == 11) {
@@ -1686,6 +1691,7 @@ public class MainActivity extends Activity implements Core.Screen {
                         @Override public void run() { core.recognizer.transcribe(new File(dir, "test.wav")); }
                     });
                 } else {
+                    Diag.source(Diag.TEST); // efrul-port: diag
                     submit(t, false);
                 }
             }
