@@ -22,4 +22,10 @@ public class SuggestTest {
         assertEquals(2, Suggest.distance("abc", "a"));
         assertEquals(0, Suggest.distance("", ""));
     }
+
+    @Test public void thanksFromTypingNoiseIsDropped() {
+        assertEquals(true, Recognizer.phantom("תודה רבה.", 2));
+        assertEquals(false, Recognizer.phantom("תודה רבה.", 6));
+        assertEquals(false, Recognizer.phantom("כן", 1));
+    }
 }

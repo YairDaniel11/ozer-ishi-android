@@ -285,7 +285,15 @@ abstract class AssistantCommands extends AssistantTools {
             return needPerm("כדי לחייג מקיצור הדרך צריך הרשאת חיוג.", c.name(), android.Manifest.permission.CALL_PHONE);
         }
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        return new Reply("מפעיל את " + c.label).act(Action.Kind.INTENT, null, uri(i));
+        // קיצור דרך של איש קשר: "מתקשר ל..." ולא "מפעיל את..." (צילום 26)
+        boolean call = Intent.ACTION_CALL.equals(i.getAction()) || Intent.ACTION_DIAL.equals(i.getAction())
+                || "android.intent.action.CALL_PRIVILEGED".equals(i.getAction())
+                || i.getData() != null && "tel".equals(i.getData().getScheme());
+        String label = c.label.replaceFirst("^(התקשר|תתקשר|חייג|שיחה)\\s*(ל|אל\\s+|ל-)?", "").trim();
+        if (label.length() == 0) label = c.label;
+        Reply r = new Reply(call ? "מתקשר ל" + label : "מפעיל את " + c.label).act(Action.Kind.INTENT, null, uri(i));
+        if (call) r.speech = "מתקשר ל" + label;
+        return r;
     }
 
     /** בקשה לעוזר בשם אחר. המילים שאחרי השם (אם מותר) מצטרפות בסוף הבקשה. */

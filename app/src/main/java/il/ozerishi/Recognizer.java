@@ -75,6 +75,8 @@ final class Recognizer {
         volatile boolean quick;
         /** המודל לא שומע מילים חדשות כבר MODEL_END_FRAMES. */
         volatile boolean modelEnd;
+        /** הרצף הארוך ביותר של קטעים (0.1 שניה) חזקים ברציפות: דיבור נמשך, הקלדה היא נקישות קצרות. */
+        volatile int maxRun;
     }
 
     /** מתחילת start ועד סוף ההקשבה (כולל טעינת המודל אם צריך). */
@@ -560,6 +562,7 @@ final class Recognizer {
                         if (rms < noise) noise = rms;
                         if (rms > thr) {
                             loud++;
+                            if (loud > s.maxRun) s.maxRun = loud;
                             silent = 0;
                             silentSamples = 0;
                             if (loud >= 2) speech = true;
@@ -588,8 +591,8 @@ final class Recognizer {
                 } catch (Throwable t) {
                     Files.log("שגיאת מיקרופון: " + t);
                 } finally {
-                    if (started) Files.log(String.format(Locale.ROOT, "מיקרופון: רעש %.0f, שיא %.0f, דיבור %s",
-                            noise, peak, speech ? "זוהה" : "לא זוהה"));
+                    if (started) Files.log(String.format(Locale.ROOT, "מיקרופון: רעש %.0f, שיא %.0f, דיבור %s, רצף %d",
+                            noise, peak, speech ? "זוהה" : "לא זוהה", s.maxRun));
                     recording = false;
                     if (r != null) {
                         try { r.stop(); } catch (Throwable ignored) { }
@@ -724,7 +727,21 @@ final class Recognizer {
             else sink.done(text, sec);
             return;
         }
-        listener.onFinal(tokens.text(Native.asrTokens(handle)));
+        String text = tokens.text(Native.asrTokens(handle));
+        if (s != null && phantom(text, s.maxRun)) {
+            Files.log("\"" + text.trim() + "\" בלי דיבור נמשך (רצף " + s.maxRun + ") - כנראה רעש, לא נשלח");
+            text = "";
+        }
+        listener.onFinal(text);
+    }
+
+    /**
+     * "תודה רבה" שהמודל "שומע" ברעש בלי דיבור (הקלדה ליד הטלפון - מהיומן, 17.12.2026). דיבור אמיתי של
+     * "תודה רבה" נמשך לפחות 0.4 שניה ברציפות; נקישות הן קטעים קצרים. רק לביטויים האלה - "כן" יכול להיות קצר.
+     */
+    static boolean phantom(String text, int maxRun) {
+        if (text == null || maxRun >= 4) return false;
+        return text.trim().replaceAll("[.!?,]+$", "").matches("^(תודה|תודה רבה|תודה רבה לכם|תודה רבה לך)$");
     }
 
     // ---------- מילון הטוקנים ----------

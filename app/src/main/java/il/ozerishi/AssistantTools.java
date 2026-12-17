@@ -59,6 +59,23 @@ abstract class AssistantTools extends AssistantPhone {
         return r;
     }
 
+    /** מה שנכתב עד עכשיו ברשימה/בהכתבה, להקראה ("הקרא לי", כפתור "הקרא" בכרטיס). "" אם ריק. */
+    String listReadout() {
+        List<String> items = listItems;
+        if (items == null || items.isEmpty()) return "";
+        if (dictMode) return dictText(items).trim();
+        return android.text.TextUtils.join(", ", items);
+    }
+
+    static final String READ_BACK = "^(הקרא|תקרא|תקריא|הקריא|קרא|הקריאי|תקריאי)( לי)?( את)?( מה)?( ש)?( מה שכתבת| מה שכתבתי| מה שרשמת| כתבת| כתבתי| רשמת| ההכתבה| הרשימה| הכל| הכול| עד עכשיו)?$";
+
+    Reply readBack() {
+        String all = listReadout();
+        if (all.length() == 0) return listLine(dictMode ? "(עוד לא נכתב כלום)" : "(הרשימה ריקה)", dictMode ? "עוד לא נכתב כלום" : "הרשימה ריקה");
+        Reply r = listLine(dictMode ? "(הקראה של מה שנכתב)" : "עד עכשיו " + listItems.size() + " פריטים.", all);
+        return r;
+    }
+
     String listCardTitle() {
         if (dictMode) return "הכתבה";
         return listShop ? "רשימת קניות" : listTitle != null ? "רשימה: " + listTitle : "רשימה";
@@ -91,6 +108,7 @@ abstract class AssistantTools extends AssistantPhone {
             String gone = items.remove(items.size() - 1);
             return listLine("✗ נמחק: " + gone, "נמחק");
         }
+        if (t.matches(READ_BACK)) return readBack();
         if (t.matches("^(מה ברשימה|תקריא את הרשימה|הקרא את הרשימה|תקריא|כמה פריטים|כמה יש|מה יש ברשימה)$")) {
             if (items.isEmpty()) return listLine("(הרשימה ריקה)", "הרשימה ריקה");
             return listLine("עד עכשיו " + items.size() + " פריטים.", "עד עכשיו: " + android.text.TextUtils.join(", ", items));
@@ -117,6 +135,8 @@ abstract class AssistantTools extends AssistantPhone {
             String gone = parts.remove(parts.size() - 1);
             return listLine("✗ נמחק: " + gone, "נמחק");
         }
+        // "הקרא לי" בתוך הכתבה: מקריאים את מה שנכתב, ולא כותבים את המילים (צילום 8)
+        if (t.matches(READ_BACK)) return readBack();
         // "מחק מילה" - המילה האחרונה בלבד
         if (t.matches("^(מחק|תמחק|הסר|תסיר)( את)? (ה)?מילה( האחרונה| אחרונה)?$")) {
             if (parts.isEmpty()) return listLine("(עוד לא נכתב כלום)", "");

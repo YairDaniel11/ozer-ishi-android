@@ -36,4 +36,13 @@ public class WikiTest {
         assertEquals(1, p.size());
         assertEquals("זו פסקה ראשונה ארוכה מספיק כדי להיכלל בתוצאה.", p.get(0));
     }
+
+    @Test
+    public void categoryNoteIsNotTheDefinition() {
+        // כמו "מים" בוויקימילון: הפסקה היחידה היא הערה על הקטגוריה, וההגדרה ברשימה
+        String html = "<p>הקטגוריה \"מים\" בוויקימילון כוללת עוד ערכים רבים.</p><ol><li>נוזל שקוף בלי טעם וריח.</li></ol>";
+        List<String> p = Wiki.paragraphs(html);
+        assertEquals(1, p.size());
+        assertEquals("נוזל שקוף בלי טעם וריח.", p.get(0));
+    }
 }

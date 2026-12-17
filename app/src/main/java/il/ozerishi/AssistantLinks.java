@@ -1006,6 +1006,33 @@ abstract class AssistantLinks extends AssistantCommands {
     // =====================================================================
 
     /** מספר (תחנה/קו) מתחילת הטקסט: ספרות או מילים ("אלפיים מאה שמונים ושש" / "שבעים ואחת"). null אם אין. */
+    /** "עלות" של מסלול לסידור: דקות עד ההגעה (מהיציאה הראשונה של כולם) ועוד 8 דקות לכל החלפה. */
+    static int journeyCost(JSONObject j) {
+        int arr = hhmm(j.optString("arrival"));
+        int dep = hhmm(j.optString("departure"));
+        int dur = j.optInt("duration_minutes", arr >= 0 && dep >= 0 ? (arr - dep + 1440) % 1440 : 0);
+        int base = arr >= 0 ? arr : dep >= 0 ? dep + dur : dur;
+        // אחרי חצות: הגעה ב-00:10 מאוחרת מ-23:50
+        if (dep >= 0 && arr >= 0 && arr < dep) base += 1440;
+        return base + 8 * j.optInt("transfers");
+    }
+
+    static int hhmm(String s) {
+        java.util.regex.Matcher m = Pattern.compile("^(\\d{1,2}):(\\d{2})").matcher(s == null ? "" : s.trim());
+        return m.find() ? Integer.parseInt(m.group(1)) * 60 + Integer.parseInt(m.group(2)) : -1;
+    }
+
+    /** מספר החיוג לתחנה ("...,12575#*#") עם קו מסוים ("...,12575#9#"). */
+    static String dialForLine(String num, String line) {
+        if (!line.matches("[0-9]+[א-ת]?")) return num;
+        return num.endsWith("#*#") ? num.substring(0, num.length() - 2) + line + "#" : num;
+    }
+
+    /** "2-2, 2, 7, 6, 4" / "2-6 ו-5-6": קבוצות ספרות שהמזהה הפריד - מספר אחד. */
+    static String joinDigits(String s) {
+        return s == null ? null : s.replaceAll("(?<=[0-9])\\s*(?:[-,.]|ו-?)\\s*(?=[0-9])", "");
+    }
+
     static String leadingNumber(String s) {
         if (s == null) return null;
         String[] w = s.trim().split("\\s+");
@@ -1022,12 +1049,12 @@ abstract class AssistantLinks extends AssistantCommands {
         if (t.matches("^(תזכיר|הזכר|תזכירי|תרשום|רשום|תרשמי|רשמי|כתוב|תכתוב|פתק|שלח|תשלח|מה זה|מה פירוש).*")) return null;
         Matcher m;
         String stop = null, line = null;
-        if ((m = Pattern.compile("(?<![א-ת])(ב|מ|ל|ה|מה|בה|לה)?תחנה( מספר)? (.+)$").matcher(t)).find()) stop = leadingNumber(m.group(3));
+        if ((m = Pattern.compile("(?<![א-ת])(ו)?(ב|מ|ל|ה|מה|בה|לה)?תחנה( מספר)? (.+)$").matcher(t)).find()) stop = leadingNumber(joinDigits(m.group(4)));
         if ((m = Pattern.compile("(?<![א-ת])(ה|ב|ל)?קו( מספר)? (.+)$").matcher(t)).find()) line = leadingNumber(m.group(3));
         Matcher route = ROUTE.matcher(t);
         boolean isRoute = route.find();
         boolean bus = t.matches(".*(?<![א-ת])(ה)?(אוטובוס|אוטובוסים|תחבורה ציבורית)(?![א-ת]).*");
-        boolean lineQ = line != null && (t.matches(".*(מתי|לאן|איפה|מסלול|כיוון|כיוונים|תחנות|עובר|נוסע|יוצא|מגיע).*")
+        boolean lineQ = line != null && (t.matches(".*(מתי|לאן|איפה|מסלול|כיוון|כיוונים|תחנות|עובר|נוסע|יוצא|מגיע|זמני|זמנים|יציאה|יציאות|לוח).*")
                 || t.matches("^(ה)?קו( מספר)? \\S+( \\S+)?$"));
         if (stop == null && !lineQ && !isRoute && !bus) return null;
         if (!Moovidos.installed(ctx)) {
@@ -1045,7 +1072,11 @@ abstract class AssistantLinks extends AssistantCommands {
                 }
                 return moovRoute(from.trim(), to);
             }
-            if (lineQ) return moovLine(line);
+            if (lineQ) {
+                // "קו 9 של חברת דן" - רק הקו של החברה הזו
+                Matcher ag = Pattern.compile("(?:של |ב)?(?:חברת|חברה|מפעיל) (\\S+(?: \\S+)?)$").matcher(t);
+                return moovLine(line, ag.find() ? ag.group(1) : null);
+            }
         } catch (org.json.JSONException e) {
             return fail("משהו השתבש בתשובה של מובידוס.");
         }
@@ -1084,7 +1115,7 @@ abstract class AssistantLinks extends AssistantCommands {
                 org.json.JSONArray ds = dir.optJSONArray("departures");
                 for (int k = 0; ds != null && k < ds.length(); k++) {
                     JSONObject x = ds.getJSONObject(k);
-                    deps.add(new Object[]{ln, dir.optString("headsign"), x.optString("time"), x.optInt("in_minutes")});
+                    deps.add(new Object[]{ln, dir.optString("headsign"), x.optString("time"), x.optInt("in_minutes"), dir.optString("variant_id", "")});
                 }
             }
         }
@@ -1108,24 +1139,36 @@ abstract class AssistantLinks extends AssistantCommands {
         Reply r = new Reply(sb.toString());
         r.title = (line != null ? "קו " + line + " ב" : "") + where;
         r.speech = (name.length() > 0 ? "בתחנה " + name : "בתחנה " + code) + ": " + say + ".";
+        // קו מסוים: נפתח מסך תחנות הכיוון עם התחנה הזו מודגשת (קודם נפתח הקו מהתחנה הראשונה - צילום 9)
+        String variant = line != null ? (String) deps.get(0)[4] : "";
+        if (variant.length() > 0 && !"null".equals(variant)) {
+            open = Moovidos.open("line_stops?variant_id=" + Moovidos.enc(variant) + "&stop=" + Moovidos.enc(code));
+        }
         r.act(Action.Kind.INTENT, "פתח במובידוס", uri(open));
         JSONObject dial = d.optJSONObject("dial");
-        String tel = dial == null ? null : dial.optString("uri", null);
-        if (tel != null && tel.length() > 0 && !"null".equals(tel)) {
-            r.act(Action.Kind.INTENT, "חייג למוקד הקווים", uri(new Intent(Intent.ACTION_DIAL, android.net.Uri.parse(tel))));
+        String num = dial == null ? null : dial.optString("number", null);
+        if (num != null && num.length() > 0 && !"null".equals(num)) {
+            // קו מסוים: "#9#" במקום "#*#" (כל הקווים); והחיוג עצמו, לא רק הקלדת המספר (צילומים 10-12)
+            if (line != null) num = dialForLine(num, line);
+            r.act(Action.Kind.CALL, "חייג למוקד הקווים", num);
         }
         return r;
     }
 
-    Reply moovLine(String line) throws org.json.JSONException {
+    Reply moovLine(String line, String agency) throws org.json.JSONException {
         Intent open = Moovidos.open("line/" + line);
         Moovidos.Answer a = Moovidos.query(ctx, new JSONObject().put("type", "line").put("line", line), 60000);
         if (!a.ok) return moovFail(a, open);
         org.json.JSONArray routes = a.data.optJSONArray("routes");
         if (routes == null || routes.length() == 0) return moovFail(new Moovidos.Answer(false, null, "not_found"), open);
         StringBuilder sb = new StringBuilder();
+        boolean anyAgency = false;
+        for (int i = 0; agency != null && i < routes.length(); i++) {
+            if (routes.getJSONObject(i).optString("agency").contains(agency)) anyAgency = true;
+        }
         for (int i = 0; i < routes.length(); i++) {
             JSONObject ro = routes.getJSONObject(i);
+            if (anyAgency && !ro.optString("agency").contains(agency)) continue;
             List<String> heads = new ArrayList<>();
             org.json.JSONArray dirs = ro.optJSONArray("directions");
             for (int j = 0; dirs != null && j < dirs.length(); j++) {
@@ -1155,9 +1198,16 @@ abstract class AssistantLinks extends AssistantCommands {
             r.act(Action.Kind.INTENT, "פתח במובידוס", uri(open));
             return r;
         }
+        // הקצר קודם: לפי שעת ההגעה, וכל החלפה "עולה" 8 דקות (קודם - הסדר של מובידוס, ונסיעה עם החלפה והליכה
+        // הופיעה לפני קו ישיר - צילום 21)
+        final List<JSONObject> order = new ArrayList<>();
+        for (int i = 0; i < js.length(); i++) order.add(js.getJSONObject(i));
+        Collections.sort(order, new Comparator<JSONObject>() {
+            @Override public int compare(JSONObject x, JSONObject y) { return journeyCost(x) - journeyCost(y); }
+        });
         StringBuilder sb = new StringBuilder(), say = new StringBuilder();
-        for (int i = 0; i < js.length() && i < 3; i++) {
-            JSONObject j = js.getJSONObject(i);
+        for (int i = 0; i < order.size() && i < 3; i++) {
+            JSONObject j = order.get(i);
             if (sb.length() > 0) sb.append("\n\n");
             sb.append(j.optString("departure")).append(" - ").append(j.optString("arrival"))
                     .append(" (").append(j.optInt("duration_minutes")).append(" דקות");
@@ -1181,7 +1231,7 @@ abstract class AssistantLinks extends AssistantCommands {
                 if (i == 0) say.append(". ").append(step);
             }
         }
-        JSONObject j0 = js.getJSONObject(0);
+        JSONObject j0 = order.get(0);
         Reply r = new Reply(sb.toString());
         r.title = "מ" + from + " ל" + to;
         r.speech = "יציאה ב-" + j0.optString("departure") + ", הגעה ב-" + j0.optString("arrival") + say + ".";

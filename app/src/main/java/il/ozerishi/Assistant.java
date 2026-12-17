@@ -310,7 +310,7 @@ final class Assistant extends AssistantLinks {
             return agenda(days);
         }
         // תוספות לחיוג (מהיומן, 17.12.2026): "תתקשר לאבא עוד ארבע דקות" - תזכורת; "התקשר שוב על רמקול" - רמקול
-        if ((m = Pattern.compile("^(תתקשר|התקשר|חייג|תחייג|צלצל|תצלצל|תתקשרי|התקשרי)( אל| ל| ל-|)\\s*(.+?)\\s+(?:ב)?עוד\\s+(.+?(?:דקות|דקה|שעה|שעות|שניות))$").matcher(t)).find()
+        if ((m = Pattern.compile("^(תתקשר|התקשר|חייג|תחייג|צלצל|תצלצל|תתקשרי|התקשרי)( אליו(?= )| אליה(?= )| אל(?= )| ל-| ל|)\\s*(.+?)\\s+(?:ב)?עוד\\s+(.+?(?:דקות|דקה|שעה|שעות|שניות))$").matcher(t)).find()
                 && commandDepth < 3) {
             String req = "תזכיר לי בעוד " + m.group(4) + " להתקשר ל" + stripL(m.group(3));
             commandDepth++;
@@ -336,7 +336,7 @@ final class Assistant extends AssistantLinks {
         if (t.matches("^(תתקשר|התקשר|חייג) אליו$") && lastPerson != null && !lastPerson.numbers.isEmpty()) {
             return askCall(lastPerson.name, lastPerson.numbers.get(0));
         }
-        if ((m = Pattern.compile("^(תתקשר|התקשר|חייג|תחייג|צלצל|תצלצל|תתקשרי|התקשרי)( אל| ל| ל-|)\\s*(.+)$").matcher(t)).find()) {
+        if ((m = Pattern.compile("^(תתקשר|התקשר|חייג|תחייג|צלצל|תצלצל|תתקשרי|התקשרי)( אליו(?= )| אליה(?= )| אל(?= )| ל-| ל|)\\s*(.+)$").matcher(t)).find()) {
             return call(spelled(stripL(m.group(3))));
         }
         if ((m = Pattern.compile("^(מה )?(ה)?(מספר|טלפון|מספר הטלפון|הטלפון|המספר)( של| ל)\\s*(.+)$").matcher(t)).find()) {

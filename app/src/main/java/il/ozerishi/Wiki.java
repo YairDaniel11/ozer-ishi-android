@@ -212,8 +212,10 @@ final class Wiki {
         Matcher m = P.matcher(html);
         while (m.find() && out.size() < 40) {
             String t = clean(m.group(1));
-            if (t.length() >= 25) out.add(t);
+            if (t.length() >= 25 && !META.matcher(t).find()) out.add(t);
         }
+        // בוויקימילון הפסקה היחידה היא לפעמים הערה ("הקטגוריה מים בוויקימילון") וההגדרות ברשימה -
+        // ההערה כבר סוננה (META), אז עוברים להגדרות (מהצילום, 17.12.2026)
         if (!out.isEmpty()) return out;
         // אין פסקאות - ההגדרות מהרשימות הממוספרות (בלי דוגמאות ותתי-רשימות)
         Matcher o = OL.matcher(html);
@@ -230,6 +232,9 @@ final class Wiki {
         }
         return out;
     }
+
+    /** פסקאות של הסבר על הדף עצמו, לא על הנושא. */
+    private static final Pattern META = Pattern.compile("^(הקטגוריה|קטגוריה:|ערך זה|דף זה|ראו גם|לפירושים נוספים|ערך מורחב|יש להבחין)");
 
     private static String clean(String s) {
         String t = DROP.matcher(s).replaceAll(" ");

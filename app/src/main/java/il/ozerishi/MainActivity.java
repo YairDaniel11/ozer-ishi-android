@@ -633,7 +633,10 @@ public class MainActivity extends Activity implements Core.Screen {
                         core.speaker.stop();
                         return;
                     }
-                    boolean ok = speak(r.readText());
+                    // כרטיס של רשימה/הכתבה פעילה: מקריאים את מה שנכתב עד עכשיו, לא את ההוראות
+                    String read = core.assistant.inList() && r.title != null && r.title.equals(core.assistant.listCardTitle())
+                            ? core.assistant.listReadout() : "";
+                    boolean ok = speak(read.length() > 0 ? read : r.readText());
                     Files.log("כפתור הקרא: " + (ok ? "ההקראה התחילה" : core.speaker.available() ? "לא התחילה (טקסט ריק?)" : "אין מנוע הקראה"));
                     if (!ok) flash(core.speaker.available() ? "אין מה להקריא." : "אין מנוע הקראה פעיל במכשיר.");
                 }

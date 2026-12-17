@@ -46,4 +46,28 @@ public class TransitTest {
         assertFalse(AssistantLinks.ROUTE.matcher("מה המרחק לירושלים").find());
         assertFalse(AssistantLinks.ROUTE.matcher("איך קוראים לך").find());
     }
+
+    @Test public void splitStopNumbers() {
+        assertEquals("222764", AssistantLinks.leadingNumber(AssistantLinks.joinDigits("2-2, 2, 7, 6, 4")));
+        assertEquals("2656", AssistantLinks.leadingNumber(AssistantLinks.joinDigits("2-6 ו-5-6")));
+        assertEquals("2186 קו 9", AssistantLinks.joinDigits("2186 קו 9"));
+    }
+
+    @Test public void dialOneLine() {
+        assertEquals("031234567,12575#9#", AssistantLinks.dialForLine("031234567,12575#*#", "9"));
+        assertEquals("031234567,12575#*#", AssistantLinks.dialForLine("031234567,12575#*#", "קו"));
+    }
+
+    @Test public void shorterJourneyFirst() throws Exception {
+        org.json.JSONObject a = new org.json.JSONObject("{\"departure\":\"11:58\",\"arrival\":\"12:20\",\"duration_minutes\":22,\"transfers\":1}");
+        org.json.JSONObject b = new org.json.JSONObject("{\"departure\":\"12:05\",\"arrival\":\"12:24\",\"duration_minutes\":19,\"transfers\":0}");
+        assertTrue(AssistantLinks.journeyCost(b) < AssistantLinks.journeyCost(a));
+    }
+
+    @Test public void normalizedStopNumbers() {
+        String t = AssistantBase.normalize("מה האוטובוס הקרוב, התחנה 2, 5, 7, 5");
+        assertEquals("2575", AssistantLinks.leadingNumber(AssistantLinks.joinDigits(t.substring(t.indexOf("תחנה") + 5))));
+        t = AssistantBase.normalize("קו תשע, קרוב תחנה, 2-6 ו-5-6");
+        assertEquals("2656", AssistantLinks.leadingNumber(AssistantLinks.joinDigits(t.substring(t.indexOf("תחנה") + 5))));
+    }
 }

@@ -1077,6 +1077,18 @@ abstract class AssistantPhone extends AssistantPeople {
         Calendar day = Calendar.getInstance();
         if (tomorrow) day.add(Calendar.DAY_OF_MONTH, 1);
         if (t.matches(".*(זמני היום|זמני תפילה|זמני התפילה|זמנים להיום|זמני מחר|כל הזמנים|לוח זמנים).*")) return zmanimList(day, tomorrow);
+        // חצות הלילה = 12 שעות אחרי חצות היום (באמצע בין השקיעה לנץ). קודם "חצות הלילה" ענה "חצות היום" (צילום 3)
+        if (t.matches(".*חצות (ה)?לילה.*|.*חצות בלילה.*|.*לילה.*חצות.*") && !t.matches("^(מה זה|מה זאת|מה פירוש|מה הפירוש).*")) {
+            Zmanim.City c = city();
+            int[] z = Zmanim.of(day, c);
+            if (z == null) return new Reply("לא ניתן לחשב את הזמנים למיקום הזה.");
+            String when = tomorrow ? "מחר בלילה" : "הלילה";
+            Reply r = new Reply("חצות הלילה " + when + ": " + Zmanim.hm(z[Zmanim.CHATZOT] + 720));
+            r.title = c.name;
+            r.speech = "חצות הלילה " + when + " ב" + Zmanim.hm(z[Zmanim.CHATZOT] + 720);
+            r.act(Action.Kind.ASK, "כל זמני " + (tomorrow ? "מחר" : "היום"), tomorrow ? "זמני מחר" : "זמני היום");
+            return r;
+        }
         int idx = -1, len = 0;
         for (String[] kw : ZMAN_WORDS) {
             if (kw[0].length() > len && t.contains(kw[0])) {
@@ -1132,6 +1144,7 @@ abstract class AssistantPhone extends AssistantPeople {
         if (z == null) return new Reply("לא ניתן לחשב את הזמנים למיקום הזה.");
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < z.length; i++) sb.append(Zmanim.NAMES[i]).append(": ").append(Zmanim.hm(z[i])).append("\n");
+        sb.append("חצות הלילה: ").append(Zmanim.hm(z[Zmanim.CHATZOT] + 720)).append("\n");
         sb.append("(חישוב אסטרונומי בגובה פני הים - לא תחליף ללוח מוסמך)");
         Reply r = new Reply(sb.toString());
         r.title = "זמני " + (tomorrow ? "מחר" : "היום") + " - " + c.name;
