@@ -208,6 +208,9 @@ public class SettingsActivity extends Activity {
         toggleRow("סינון דיבור של אנשים אחרים בסביבה (רק מי שקרוב למיקרופון)", Prefs.nearOnly(this), new Toggle() {
             @Override public void set(boolean v) { Prefs.setNearOnly(SettingsActivity.this, v); }
         });
+        toggleRow("להקשיב דרך המיקרופון של אוזניות בלוטות' כשהן מחוברות", Prefs.btMic(this), new Toggle() {
+            @Override public void set(boolean v) { Prefs.setBtMic(SettingsActivity.this, v); }
+        });
         toggleRow("שליחה מיד אחרי הדיבור", Prefs.autoSend(this), new Toggle() {
             @Override public void set(boolean v) { Prefs.setAutoSend(SettingsActivity.this, v); }
         });
@@ -454,6 +457,7 @@ public class SettingsActivity extends Activity {
             askedAssist = false;
             render(); // חזרה מבחירת העוזר - לעדכן אם הוגדר
         }
+        askLogReset(ui);
     }
 
     /** (בלי הפניה ל-AssistService, שלא קיים באנדרואיד 4.4) האם העוזר שלנו מוגדר כרגע כעוזר ברירת המחדל (קריאה זהירה - המפתחות לא מתועדים). */
@@ -1543,6 +1547,20 @@ public class SettingsActivity extends Activity {
         shareLog(this, ui);
     }
 
+    /** נפתח מסך השיתוף של היומן, ועוד לא נשאל אם לאפס אותו. */
+    static boolean logShared;
+
+    /** בחזרה מהשיתוף: לאפס את היומן רק אם השליחה הצליחה. */
+    static void askLogReset(Ui ui) {
+        if (!logShared) return;
+        logShared = false;
+        ui.confirm("שליחת היומן", "היומן נשלח בהצלחה?\nאם כן - מתחילים יומן חדש, כדי שבשליחה הבאה יהיה רק מה שקרה מעכשיו. "
+                        + "אם השליחה נכשלה - היומן נשאר, ואפשר לשלוח שוב.",
+                "כן, נשלח", "לא, להשאיר", new Runnable() {
+                    @Override public void run() { Files.resetLog(); }
+                }, null);
+    }
+
     /** שליחת log.txt דרך תפריט השיתוף (גם מכרטיס "האפליקציה נסגרה בגלל שגיאה" במסך הראשי). */
     static void shareLog(Activity a, Ui ui) {
         File f = Files.logFile();
@@ -1559,7 +1577,7 @@ public class SettingsActivity extends Activity {
         send.putExtra(Intent.EXTRA_SUBJECT, "יומן עוזר אישי " + versionName(a));
         send.putExtra(Intent.EXTRA_TEXT, "עוזר אישי " + versionName(a) + "\n" + Build.MANUFACTURER + " " + Build.MODEL
                 + ", אנדרואיד " + Build.VERSION.RELEASE + "\n\n" + text);
-        // file:// מותר רק עד אנדרואיד 6. מצרפים עותק - היומן עצמו מתאפס מיד אחרי השליחה
+        // file:// מותר רק עד אנדרואיד 6. מצרפים עותק - היומן עצמו מתאפס אחרי שהשליחה מאושרת
         if (Build.VERSION.SDK_INT < 24 && f != null && f.isFile()) {
             try {
                 File copy = new File(f.getParentFile(), "log-sent.txt");
@@ -1570,8 +1588,9 @@ public class SettingsActivity extends Activity {
         }
         try {
             a.startActivity(Intent.createChooser(send, "שליחת יומן"));
-            // בכל שליחה - יומן חדש, כדי שהשליחה הבאה תכיל רק את מה שקרה מאז (בקשת המשתמש, 11.12.2026)
-            Files.resetLog();
+            // היומן מתאפס רק אחרי שהמשתמש מאשר שהשליחה הצליחה (askLogReset, בחזרה למסך): אנדרואיד לא מדווח
+            // אם השיתוף נכשל, ושליחה בבלוטות' שנכשלה מחקה את היומן (17.12.2026)
+            logShared = true;
         } catch (Throwable t) {
             ui.message("שליחת יומן", "אין אפליקציה לשיתוף. הקובץ נמצא ב-" + (f != null ? f.getAbsolutePath() : "?"));
         }

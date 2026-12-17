@@ -232,6 +232,10 @@ final class Prefs {
     static boolean nearOnly(Context c) { return sp(c).getBoolean("near_only", false); }
     static void setNearOnly(Context c, boolean v) { sp(c).edit().putBoolean("near_only", v).apply(); }
 
+    /** מיקרופון האוזנייה כשמחוברות אוזניות בלוטות' (SCO). ברירת מחדל: פעיל. */
+    static boolean btMic(Context c) { return sp(c).getBoolean("bt_mic", true); }
+    static void setBtMic(Context c, boolean v) { sp(c).edit().putBoolean("bt_mic", v).apply(); }
+
     static int pause(Context c) { return Math.min(sp(c).getInt("pause", 1), PAUSES.length - 1); }
     static void setPause(Context c, int v) { sp(c).edit().putInt("pause", v).apply(); }
 

@@ -492,7 +492,7 @@ final class Recognizer {
                 final LinkedBlockingQueue<short[]> q = s.q;
                 AudioRecord r = null;
                 android.media.audiofx.NoiseSuppressor ns = null;
-                boolean started = false, endBeep = false;
+                boolean started = false, endBeep = false, sco = false;
                 int count = 0, silent = 0, silentSamples = 0, loud = 0;
                 boolean speech = false;
                 final int end = endSilence;
@@ -502,6 +502,8 @@ final class Recognizer {
                 try {
                     // מוזיקה שמתנגנת נעצרת לפני הצפצוף, וחוזרת כשהמיקרופון נסגר
                     takeFocus();
+                    // אוזניות בלוטות' מחוברות: מקליטים מהמיקרופון שלהן (לפני פתיחת ההקלטה)
+                    sco = BtMic.start(audioCtx);
                     // ה-AudioRecord נוצר לפני הצפצוף (היצירה לוקחת זמן במכשירים ישנים), אבל ההקלטה
                     // מתחילה רק אחריו: בחלק מהמכשירים אין צליל יציאה כשההקלטה כבר פתוחה.
                     r = openRecord();
@@ -599,6 +601,7 @@ final class Recognizer {
                         r.release();
                     }
                     if (ns != null) try { ns.release(); } catch (Throwable ignored) { }
+                    if (sco) BtMic.stop(audioCtx);
                     // צפצוף סיום, נמוך וקצר יותר: אפשר להפסיק לדבר (רק בעצירה אוטומטית)
                     if (endBeep) beep(587, 90, 0.3, 0);
                     dropFocus(); // המוזיקה ממשיכה כבר עכשיו, בזמן עיבוד הסוף

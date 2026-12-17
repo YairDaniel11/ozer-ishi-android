@@ -127,6 +127,7 @@ public class MainActivity extends Activity implements Core.Screen {
         foreground = true;
         Guard.stopRinging(this); // "מצא את הטלפון": פתיחת העוזר עוצרת את הצלצול
         Migrate.offer(this, ui); // הפנקס/הלוח הותקנו ויש בעוזר מה להעביר - הצעה פעם אחת
+        SettingsActivity.askLogReset(ui); // חזרה משליחת היומן (מכרטיס השגיאה)
         if (shownClearGen < 0) {
             shownClearGen = core.clearGen;
         } else if (shownClearGen != core.clearGen) {
