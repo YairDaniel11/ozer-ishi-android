@@ -449,6 +449,22 @@ abstract class AssistantPeople extends AssistantBase {
         return paragraph();
     }
 
+    /** שאלת ידע ("מה בירת צרפת"): המשפט מהערך שעונה עליה, ו"המשך" קורא את הערך מתחילתו. */
+    Reply fact(Knowledge.Q k) {
+        Wiki.Article a = wiki.count(ctx) == 0 ? null : wiki.lookup(ctx, k.topic);
+        if (a == null) return lookup(k.topic, true); // אין קובצי ZIM / אין ערך - ההודעות הרגילות
+        article = a;
+        articlePos = 0;
+        String ans = Knowledge.answer(a.paragraphs, k);
+        if (ans == null) return paragraph();
+        Reply r = new Reply(ans);
+        r.title = a.title;
+        r.speech = ans;
+        r.act(Action.Kind.MORE, "לקריאת הערך", null);
+        r.act(Action.Kind.COPY, "העתק", ans);
+        return r;
+    }
+
     /** קטע הבא של הערך: כמה פסקאות, עד כ-600 תווים (פסקה ארוכה - לבד). */
     Reply paragraph() {
         boolean first = articlePos == 0;

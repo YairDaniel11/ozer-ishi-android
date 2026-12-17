@@ -70,11 +70,11 @@ public class CorpusEvalTest {
             {"טלי", "053-1231231"}, {"הבית", "02-5555555"}};
 
     /**
-     * תוויות של המקור לכישורים שאין בעוזר שלנו (ניווט, מפה, בהירות, נא לא להפריע, מסכי מערכת, קריאת מסך/התראות,
+     * תוויות של המקור לכישורים שאין בעוזר שלנו (נא לא להפריע, מסכי מערכת, קריאת מסך/התראות,
      * וואטסאפ, "מה מתנגן"). בבקשות כאלה התשובה הנכונה היא לא לעשות כלום - כמו oos.
      * כשמוסיפים כישור כזה - להוציא את התווית מכאן ולהוסיף לה מיפוי ב-predict.
      */
-    static final Set<String> MISSING = new HashSet<>(Arrays.asList("navigate", "map_search", "dnd_on", "dnd_off",
+    static final Set<String> MISSING = new HashSet<>(Arrays.asList("dnd_on", "dnd_off",
             "back", "home", "lock_screen", "screen_read", "notifs_read", "music_now"));
 
     /** משפחות: מטפל אחד שמכסה כמה תוויות (כשאי אפשר לדעת מה בדיוק בוצע - בעיקר כשהמטפל קרס ב-JVM). */
@@ -96,6 +96,7 @@ public class CorpusEvalTest {
         EQUIV.put("date_convert", set("hebdate"));
         EQUIV.put("volume_set", set("volume_up", "volume_down"));
         EQUIV.put("reply_msg", set("sms"));
+        EQUIV.put("navigate", set("transit")); // "איך מגיעים ל..." עם מובידוס - מסלול בתחבורה ציבורית
         EQUIV.put("oos", set("nu", "no_skill", "help", "transit"));
         // שגרה ("כשאני אומר X, תעשה Y" בבקשות המורכבות): אצלנו - "פקודות שלי"
         EQUIV.put("routine", set("my_commands"));
@@ -291,6 +292,8 @@ public class CorpusEvalTest {
         if (t.startsWith("מה אפשר לבקש") || t.startsWith("נעים להכיר")) return "help";
         if (t.equals("מזג האוויר")) return "no_skill";
         if (t.equals("מצב חירום")) return "emergency";
+        if (t.equals("ניווט") || s.startsWith("מנווט ")) return "navigate"; // ניווט (17.12.2026)
+        if (t.equals("מפה") || s.startsWith("מחפש במפה")) return "map_search";
         if (has(r, AssistantBase.Action.Kind.CLEAR_CHAT)) return "clear_chat";
         if (s.startsWith("עוד לא אמרתי כלום")) return "repeat";
         if (s.startsWith("בוטל")) return "cancel";
@@ -763,6 +766,6 @@ public class CorpusEvalTest {
         score(x, "call");
         assertTrue(x.outcome, x.outcome.equals("acted"));
         assertTrue(ok("flashlight_*", "flashlight_off"));
-        assertTrue(outOfScope("navigate") && outOfScope("oos") && !outOfScope("call"));
+        assertTrue(outOfScope("dnd_on") && outOfScope("oos") && !outOfScope("call"));
     }
 }

@@ -77,7 +77,7 @@ final class Backup {
             b("fastLoad"), b("beep"), b("near_only"), b("bt_mic"), b("pause_music"), i("pause", Prefs.PAUSES.length), i("hotwords", Prefs.HOTWORDS_NAMES.length), b("autosend"), b("listen_open"),
             s("hearingFixes"),
             // שיחה ואנשי קשר
-            i("open_mode", Prefs.OPEN_NAMES.length), s("musicApp"), i("calls", Prefs.CALLS.length), b("auto_call"),
+            i("open_mode", Prefs.OPEN_NAMES.length), s("musicApp"), s("navApp"), s("homeAddress"), i("calls", Prefs.CALLS.length), b("auto_call"),
             s("nicknames"), s("emergency"),
             // פקודות שלי
             s("commands"),

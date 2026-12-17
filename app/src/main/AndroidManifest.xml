@@ -71,6 +71,20 @@
         <package android:name="com.arlosoft.macrodroid" />
         <!-- "מתי האוטובוס בתחנה..." - האפליקציה "מובידוס" (אם מותקנת) -->
         <package android:name="ari.moovidos.com" />
+        <!-- "נווט לחיפה": אפליקציות הניווט (בחירה בהגדרות), וכל אפליקציה שפותחת מיקום geo: -->
+        <package android:name="com.waze" />
+        <package android:name="net.osmand" />
+        <package android:name="net.osmand.plus" />
+        <package android:name="com.google.android.apps.maps" />
+        <package android:name="app.organicmaps" />
+        <package android:name="com.mapswithme.maps.pro" />
+        <package android:name="com.here.app.maps" />
+        <package android:name="com.sygic.aura" />
+        <package android:name="com.generalmagic.magicearth" />
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="geo" />
+        </intent>
         <!-- האפליקציות הנלוות (Link), והמקוריות שהן מחליפות (מצב בהגדרות > אפליקציות נלוות) -->
         <package android:name="il.ozerishi.clock" />
         <package android:name="il.ozerishi.notes" />

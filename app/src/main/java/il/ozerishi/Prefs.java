@@ -37,6 +37,12 @@ final class Prefs {
     /** חבילת נגן המוזיקה לשירים; "" = השמעה בתוך העוזר. */
     static String musicApp(Context c) { return sp(c).getString("musicApp", ""); }
     static void setMusicApp(Context c, String v) { sp(c).edit().putString("musicApp", v).apply(); }
+    /** אפליקציית הניווט ("" = עוד לא נבחרה: שואלים בפעם הראשונה; "geo" = אנדרואיד שואל בכל פעם). */
+    static String navApp(Context c) { return sp(c).getString("navApp", ""); }
+    static void setNavApp(Context c, String v) { sp(c).edit().putString("navApp", v).apply(); }
+    /** כתובת הבית ל"תנווט הביתה". */
+    static String homeAddress(Context c) { return sp(c).getString("homeAddress", ""); }
+    static void setHomeAddress(Context c, String v) { sp(c).edit().putString("homeAddress", v).apply(); }
 
     static int palette(Context c) { return sp(c).getInt("palette", 0); }
     static void setPalette(Context c, int v) { sp(c).edit().putInt("palette", v).apply(); }

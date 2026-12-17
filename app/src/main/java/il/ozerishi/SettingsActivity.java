@@ -241,6 +241,7 @@ public class SettingsActivity extends Activity {
             @Override public void onChoose(int i) { Prefs.setOpenMode(SettingsActivity.this, i); render(); }
         });
         musicRow();
+        navRow();
         choiceRow("כמה שיחות להציג ב\"מי התקשר\"", Prefs.CALLS_NAMES, Prefs.callsChoice(this), new Ui.OnChoose() {
             @Override public void onChoose(int i) { Prefs.setCallsChoice(SettingsActivity.this, i); render(); }
         });
@@ -730,6 +731,38 @@ public class SettingsActivity extends Activity {
         }
         choiceRow("השמעת שירים (\"תפעיל את השיר...\")", names.toArray(new String[0]), idx, new Ui.OnChoose() {
             @Override public void onChoose(int i) { Prefs.setMusicApp(SettingsActivity.this, pkgs.get(i)); render(); }
+        });
+    }
+
+    /** באיזו אפליקציה לנווט ("נווט לחיפה"): וייז, OsmAnd וכל אפליקציית מפות שמותקנת. 17.12.2026. */
+    private void navRow() {
+        final List<String> pkgs = new ArrayList<>();
+        final List<String> names = new ArrayList<>();
+        pkgs.add("");
+        names.add("לשאול בפעם הראשונה");
+        for (Navigate.App a : Navigate.installed(this)) {
+            pkgs.add(a.pkg);
+            names.add(a.label);
+        }
+        pkgs.add(Navigate.SYSTEM);
+        names.add("אנדרואיד ישאל בכל פעם");
+        String cur = Prefs.navApp(this);
+        int idx = Math.max(0, pkgs.indexOf(cur));
+        if (cur.length() > 0 && !pkgs.contains(cur)) { // האפליקציה שנבחרה הוסרה
+            pkgs.add(cur);
+            names.add(cur + " (לא מותקנת)");
+            idx = pkgs.size() - 1;
+        }
+        choiceRow("ניווט (\"נווט לחיפה\")", names.toArray(new String[0]), idx, new Ui.OnChoose() {
+            @Override public void onChoose(int i) { Prefs.setNavApp(SettingsActivity.this, pkgs.get(i)); render(); }
+        });
+        final String home = Prefs.homeAddress(this);
+        row("כתובת הבית (ל\"תנווט הביתה\")", home.length() > 0 ? home : "לא נשמרה", new Runnable() {
+            @Override public void run() {
+                ui.input("כתובת הבית (למשל: הרצל 10 חולון)", home, new Ui.OnText() {
+                    @Override public void onText(String text) { Prefs.setHomeAddress(SettingsActivity.this, text); render(); }
+                });
+            }
         });
     }
 

@@ -434,6 +434,9 @@ final class Assistant extends AssistantLinks {
 
         String q = wikiQuery(t);
         if (q != null) return lookup(q, true);
+        // שאלת ידע ("מה בירת צרפת", "מי המציא את הטלפון") - תשובה מתוך הערך בקובצי ה-ZIM
+        Knowledge.Q know = Knowledge.parse(t);
+        if (know != null) return fact(know);
         // שם של פקודה עם שגיאת הכתבה קטנה - כשאף כלל לא הבין, לפני ניחוש ערך מהמשפט כולו
         Reply near = fuzzyCommand(t);
         if (near != null) return near;
@@ -488,6 +491,9 @@ final class Assistant extends AssistantLinks {
         // תחבורה ציבורית דרך מובידוס: "מתי האוטובוס בתחנה 2186", "קו 71", "איך מגיעים מ... ל..."
         Reply tr = transcribeCmd(t);
         if (tr != null) return tr;
+        // ניווט וחיפוש במפה באפליקציה שהמשתמש בחר ("נווט לחיפה", "חפש במפה בית כנסת") - לפני התחבורה הציבורית
+        Reply nav = navigate(t);
+        if (nav != null) return nav;
         Reply bus = transit(t);
         if (bus != null) return bus;
         // האפליקציות הנלוות (שעון, פנקס, לוח, מקליט) - לפני הקניות והכלים, כדי ש"הוסף לפתק האחרון..." לא ייתפס כקניות
