@@ -376,6 +376,11 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
                         modelKnown();
                         return;
                     }
+                    // efrul-port: lite - גרסה קלה בלי מודל: אין מה לחלץ; הסבר והצעת ייבוא (ModelImport)
+                    if (ModelImport.missing(app)) {
+                        ModelImport.onBoot(Core.this);
+                        return;
+                    }
                     if (!ModelInstaller.installed(app)) {
                         setStatus("מכין את מודל ההכתבה (פעם ראשונה בלבד)...");
                         long t0 = System.currentTimeMillis();
@@ -391,7 +396,8 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
                         Files.log("המודל חולץ ב-" + (System.currentTimeMillis() - t0) + "ms");
                     }
                     File dir = ModelInstaller.dir(app);
-                    recognizer.load(dir);
+                    // efrul-port: lite - מודל שיובא: עם ההקשר, כדי שגם הוא ייהנה מהטעינה המהירה (מטמון, Prefs.fastLoad)
+                    recognizer.load(dir, null, ModelImport.lite(app) ? app : null);
                     modelKnown();
                 } catch (Throwable t) {
                     Files.log("חילוץ המודל נכשל: " + t);
@@ -399,6 +405,14 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
                 }
             }
         });
+    }
+
+    /** efrul-port: lite - מודל ההכתבה יובא או נמחק: שוכחים את הקודם וטוענים מחדש, בלי להפעיל מחדש. תהליכון ראשי. */
+    void modelChanged() {
+        recognizer.forget();
+        booted = false;
+        setStatus("");
+        boot();
     }
 
     // ---------- תמלול קבצים (מהעוזר: "תמלל את ההקלטה האחרונה"; מהמקליט: LinkProvider.transcribe) ----------
@@ -433,6 +447,13 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
             f = toTranscribe.peek();
         }
         if (f == null) return;
+        if (ModelImport.missing(app)) { // efrul-port: lite - בלי מודל אין תמלול (אחרת התור מחכה לנצח)
+            synchronized (toTranscribe) {
+                toTranscribe.clear();
+            }
+            deliver(ModelImport.info(app, "כדי לתמלל הקלטות צריך את מודל ההכתבה."));
+            return;
+        }
         transcribing = true;
         if (recognizer.hasModel()) {
             startTranscribe(f);
@@ -555,7 +576,7 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         }
     };
 
-    private void setStatus(final String s) {
+    void setStatus(final String s) { // efrul-port: lite - גם ההתקדמות של ייבוא המודל (ModelImport)
         main.post(new Runnable() {
             @Override public void run() {
                 status = s;

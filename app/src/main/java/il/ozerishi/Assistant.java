@@ -460,6 +460,8 @@ final class Assistant extends AssistantLinks {
         // גיבוי/שחזור הגדרות - לפני ה"שומר" (אחרת "תשמור את ההגדרות" נרשם כפתק)
         Reply backup = settingsBackup(t);
         if (backup != null) return backup;
+        Reply model = ModelImport.command(this, t); // efrul-port: lite - "ייבא את מודל ההכתבה"
+        if (model != null) return model;
         Reply minyan = minyan(t);
         if (minyan != null) return minyan;
         // תחבורה ציבורית דרך מובידוס: "מתי האוטובוס בתחנה 2186", "קו 71", "איך מגיעים מ... ל..."

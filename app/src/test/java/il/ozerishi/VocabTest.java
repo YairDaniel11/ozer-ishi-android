@@ -39,7 +39,8 @@ public class VocabTest {
             "MainActivity.java", "SettingsActivity.java", "SettingsHearing.java", "Ui.java", "Look.java", "Dock.java",
             "Diag.java", "DiagText.java", "Updater.java", "ModelInstaller.java", "Migrate.java", "Widget.java",
             "QuickCard.java", "CardRow.java", "RailView.java", "LevelBars.java", "Logo.java", "ChipFlowLayout.java",
-            "TypeIme.java", "VoiceInputActivity.java", "DictateActivity.java"));
+            "TypeIme.java", "VoiceInputActivity.java", "DictateActivity.java",
+            "ModelZip.java", "ModelSearch.java", "ModelImportActivity.java")); // efrul-port: lite - הודעות, לא כללים
     private static final Pattern WORD = Pattern.compile("[א-ת]{2,}");
     private static final Pattern QUOTED = Pattern.compile("\\\\\"([^\"\\\\]{2,80})\\\\\"");
     private static final Pattern CALL = Pattern.compile("(matches|contains|startsWith|endsWith|equals|compile|indexOf|replaceAll|replaceFirst)\\(\\s*$");

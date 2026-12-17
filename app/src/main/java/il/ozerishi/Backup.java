@@ -116,6 +116,7 @@ final class Backup {
             "shabbat_reminded", "recent_calls", "asked_perm", "asr_load_ms", "asr_flags", "update_check",
             "update_later_tag", "update_later_at", "root_key", "migrate_offered_",
             "rules_due", // efrul-port: rules - שעונים ממתינים של כללים במכשיר הזה
+            ModelImport.PREF_OFFERED, // efrul-port: lite - מה כבר הוצע לייבוא במכשיר הזה
     };
 
     static boolean excluded(String key) {

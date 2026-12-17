@@ -174,10 +174,33 @@ final class ModelInstaller {
         return sb.toString().trim();
     }
 
+    private static Boolean bundled;
+
+    /**
+     * efrul-port: lite - המודל ארוז ב-APK (הגרסה המלאה). בגרסה הקלה (gradle -Plite) אין assets/asr,
+     * והמודל מגיע מקובץ zip (ModelImport). התוכן של ה-APK לא משתנה בזמן ריצה - נבדק פעם אחת.
+     */
+    static boolean bundled(Context c) {
+        Boolean b = bundled;
+        if (b != null) return b;
+        boolean yes;
+        try {
+            AssetFileDescriptor fd = c.getAssets().openFd("asr/" + FILES[0]);
+            yes = fd.getLength() > 1000000;
+            fd.close();
+        } catch (Throwable t) {
+            yes = false;
+        }
+        bundled = yes;
+        return yes;
+    }
+
     static boolean installed(Context c) {
         File marker = new File(dir(c), "installed");
+        // בגרסה הקלה אין גדלים ב-APK להשוות אליהם: החתימה היא גודלי הקבצים שיובאו (ModelImport כותב אותה)
+        String want = bundled(c) ? stamp(c) : ModelZip.complete(dir(c)) ? ModelZip.stamp(ModelZip.sizes(dir(c))) : null;
         try {
-            if (!marker.isFile() || !Files.readUtf8(marker).trim().equals(stamp(c))) return false;
+            if (want == null || !marker.isFile() || !Files.readUtf8(marker).trim().equals(want)) return false;
         } catch (IOException e) {
             return false;
         }

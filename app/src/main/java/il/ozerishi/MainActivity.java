@@ -1382,6 +1382,10 @@ public class MainActivity extends Activity implements Core.Screen {
         if (rec.isBusy()) return;
         // גם כשהמודל עוד נטען או שוחרר: ההקשבה מתחילה מיד, והמודל נטען בזמן שמדברים.
         // רק ברגע הראשון אחרי הפתיחה (לפני שהמודל הוגדר) - מחכים להגדרה, זה קצר מאוד.
+        if (!rec.hasModel() && ModelImport.missing(this)) { // efrul-port: lite - אין מודל: הסבר והצעת ייבוא במקום לחכות
+            core.deliver(ModelImport.info(this, null));
+            return;
+        }
         if (!rec.hasModel()) {
             String s = core.status();
             flash(s.length() > 0 ? s : "מכין את ההכתבה...");

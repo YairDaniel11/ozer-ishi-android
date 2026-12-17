@@ -51,6 +51,11 @@ public class SpeechService extends RecognitionService implements Core.Screen {
             error(listener, SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS);
             return;
         }
+        if (ModelImport.missing(this)) { // efrul-port: lite - בלי מודל ההכתבה: שגיאה מיד, לא להשאיר את האפליקציה השנייה מחכה
+            Files.log("הכתבה לאפליקציה אחרת: מודל ההכתבה לא מותקן (גרסה קלה)");
+            error(listener, SpeechRecognizer.ERROR_SERVER);
+            return;
+        }
         cb = listener;
         began = false;
         discard = false;

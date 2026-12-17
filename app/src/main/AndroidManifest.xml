@@ -171,6 +171,13 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <!-- efrul-port: lite - בחירת קובץ מודל ההכתבה (zip) לגרסה הקלה; מסך שקוף שרק פותח את בורר הקבצים -->
+        <activity
+            android:name=".ModelImportActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:label="ייבוא מודל ההכתבה" />
         <!-- exported: גלגל ההגדרות ליד "עוזר דיגיטלי" בהגדרות המערכת פותח את המסך הזה -->
         <activity
             android:name=".SettingsActivity"

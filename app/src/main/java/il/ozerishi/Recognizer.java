@@ -179,6 +179,13 @@ final class Recognizer {
         return true;
     }
 
+    /** efrul-port: lite - המודל יובא מחדש או נמחק: שחרור מהזיכרון ושכחת התיקייה (hasModel() = false עד load). */
+    void forget() {
+        modelDir = null;
+        packed = null;
+        release();
+    }
+
     /** האם המודל שוחרר מהזיכרון (נטען בעבר ואינו טעון כרגע). */
     boolean isReleased() { return modelDir != null && !loaded; }
 

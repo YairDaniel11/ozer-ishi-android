@@ -194,6 +194,7 @@ public class SettingsActivity extends Activity {
         });
 
         list.addView(ui.section("הכתבה"));
+        ModelImport.settingsRow(this); // efrul-port: lite - רק בגרסה הקלה
         toggleRow("טעינה מהירה של מודל ההכתבה (תופס עוד כ-70MB)", Prefs.fastLoad(this), new Toggle() {
             @Override public void set(boolean v) {
                 Prefs.setFastLoad(SettingsActivity.this, v);

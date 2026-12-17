@@ -40,6 +40,8 @@ final class Updater {
     private Updater() {}
 
     private static final String API = "https://api.github.com/repos/YairDaniel11/ozer-ishi-android/releases/latest";
+    /** דף הגרסה האחרונה (להורדה ידנית; בגרסה הקלה - גם קובץ מודל ההכתבה). */
+    static final String PAGE = "https://github.com/YairDaniel11/ozer-ishi-android/releases/latest";
     private static final long CHECK_EVERY = 12 * 3600 * 1000L;
     private static final long POSTPONE = 3 * 24 * 3600 * 1000L;
     static final String AUTHORITY = "il.ozerishi.apk";
@@ -168,8 +170,12 @@ final class Updater {
         throw new IOException("יותר מדי הפניות");
     }
 
-    /** הגרסה האחרונה ב-GitHub. */
-    static Info check() throws Exception {
+    /** הגרסה האחרונה ב-GitHub (APK מאותו סוג כמו המותקן: מלא או קל). */
+    static Info check(Context c) throws Exception {
+        return check(ModelImport.lite(c));
+    }
+
+    static Info check(boolean lite) throws Exception {
         HttpURLConnection c = open(API, "application/vnd.github+json");
         ByteArrayOutputStream buf = new ByteArrayOutputStream();
         InputStream in = c.getInputStream();
@@ -187,13 +193,13 @@ final class Updater {
         i.notes = o.optString("body", "");
         JSONArray assets = o.optJSONArray("assets");
         if (assets != null) {
-            for (int k = 0; k < assets.length(); k++) {
+            List<String> names = new ArrayList<>();
+            for (int k = 0; k < assets.length(); k++) names.add(assets.getJSONObject(k).optString("name", ""));
+            int k = ModelSearch.pickApk(names, lite); // efrul-port: lite - אותו סוג כמו המותקן
+            if (k >= 0) {
                 JSONObject a = assets.getJSONObject(k);
-                if (a.optString("name", "").endsWith(".apk")) {
-                    i.url = a.optString("browser_download_url", null);
-                    i.size = a.optLong("size", 0);
-                    break;
-                }
+                i.url = a.optString("browser_download_url", null);
+                i.size = a.optLong("size", 0);
             }
         }
         if (i.tag.length() == 0 || i.url == null) throw new IOException("לא נמצא קובץ התקנה בגרסה האחרונה");
@@ -270,7 +276,7 @@ final class Updater {
             @Override public void run() {
                 try {
                     clean(app);
-                    final Info i = check();
+                    final Info i = check(app);
                     if (!newer(i.tag, current(app))) return;
                     if (i.tag.equals(Prefs.postponedTag(app))
                             && System.currentTimeMillis() - Prefs.postponedAt(app) < POSTPONE) return;
@@ -299,7 +305,7 @@ final class Updater {
                 Info found = null;
                 String err = null;
                 try {
-                    found = check();
+                    found = check(a);
                 } catch (Throwable t) {
                     err = Files.why(t);
                     Files.log("בדיקת עדכון: " + t);
