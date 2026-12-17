@@ -48,14 +48,14 @@ public class TransitTest {
     }
 
     @Test public void splitStopNumbers() {
-        assertEquals("222764", AssistantLinks.leadingNumber(AssistantLinks.joinDigits("2-2, 2, 7, 6, 4")));
-        assertEquals("2656", AssistantLinks.leadingNumber(AssistantLinks.joinDigits("2-6 ו-5-6")));
-        assertEquals("2186 קו 9", AssistantLinks.joinDigits("2186 קו 9"));
+        assertEquals("331849", AssistantLinks.leadingNumber(AssistantLinks.joinDigits("3-3, 1, 8, 4, 9")));
+        assertEquals("4173", AssistantLinks.leadingNumber(AssistantLinks.joinDigits("4-1 ו-7-3")));
+        assertEquals("5031 קו 9", AssistantLinks.joinDigits("5031 קו 9"));
     }
 
     @Test public void dialOneLine() {
-        assertEquals("031234567,12575#9#", AssistantLinks.dialForLine("031234567,12575#*#", "9"));
-        assertEquals("031234567,12575#*#", AssistantLinks.dialForLine("031234567,12575#*#", "קו"));
+        assertEquals("031234567,14193#9#", AssistantLinks.dialForLine("031234567,14193#*#", "9"));
+        assertEquals("031234567,14193#*#", AssistantLinks.dialForLine("031234567,14193#*#", "קו"));
     }
 
     @Test public void shorterJourneyFirst() throws Exception {
@@ -65,9 +65,9 @@ public class TransitTest {
     }
 
     @Test public void normalizedStopNumbers() {
-        String t = AssistantBase.normalize("מה האוטובוס הקרוב, התחנה 2, 5, 7, 5");
-        assertEquals("2575", AssistantLinks.leadingNumber(AssistantLinks.joinDigits(t.substring(t.indexOf("תחנה") + 5))));
-        t = AssistantBase.normalize("קו תשע, קרוב תחנה, 2-6 ו-5-6");
-        assertEquals("2656", AssistantLinks.leadingNumber(AssistantLinks.joinDigits(t.substring(t.indexOf("תחנה") + 5))));
+        String t = AssistantBase.normalize("מה האוטובוס הקרוב, התחנה 4, 1, 9, 3");
+        assertEquals("4193", AssistantLinks.leadingNumber(AssistantLinks.joinDigits(t.substring(t.indexOf("תחנה") + 5))));
+        t = AssistantBase.normalize("קו תשע, קרוב תחנה, 4-1 ו-7-3");
+        assertEquals("4173", AssistantLinks.leadingNumber(AssistantLinks.joinDigits(t.substring(t.indexOf("תחנה") + 5))));
     }
 }

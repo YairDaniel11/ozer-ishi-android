@@ -1022,7 +1022,7 @@ abstract class AssistantLinks extends AssistantCommands {
         return m.find() ? Integer.parseInt(m.group(1)) * 60 + Integer.parseInt(m.group(2)) : -1;
     }
 
-    /** מספר החיוג לתחנה ("...,12575#*#") עם קו מסוים ("...,12575#9#"). */
+    /** מספר החיוג לתחנה ("...,14193#*#") עם קו מסוים ("...,14193#9#"). */
     static String dialForLine(String num, String line) {
         if (!line.matches("[0-9]+[א-ת]?")) return num;
         return num.endsWith("#*#") ? num.substring(0, num.length() - 2) + line + "#" : num;
