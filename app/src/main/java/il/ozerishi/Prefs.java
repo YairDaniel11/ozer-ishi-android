@@ -342,6 +342,9 @@ final class Prefs {
     static int callsCount(Context c) { return CALLS[callsChoice(c)]; }
     static long lastUpdateCheck(Context c) { return sp(c).getLong("update_check", 0); }
     static void setLastUpdateCheck(Context c, long t) { sp(c).edit().putLong("update_check", t).apply(); }
+    /** כמה פעמים הוצג לבד ההסבר "אין קול עברי להקראה" (מוצג לבד עד 3 פעמים; מכפתור "הקרא" - תמיד). */
+    static int ttsHelpCount(Context c) { return sp(c).getInt("tts_help_count", 0); }
+    static void addTtsHelpCount(Context c) { sp(c).edit().putInt("tts_help_count", ttsHelpCount(c) + 1).apply(); }
     static String postponedTag(Context c) { return sp(c).getString("update_later_tag", ""); }
     static long postponedAt(Context c) { return sp(c).getLong("update_later_at", 0); }
     static void setPostponed(Context c, String tag, long t) {

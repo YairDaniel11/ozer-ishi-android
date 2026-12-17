@@ -652,7 +652,8 @@ public class MainActivity extends Activity implements Core.Screen {
                             ? core.assistant.listReadout() : "";
                     boolean ok = speak(read.length() > 0 ? read : r.readText());
                     Files.log("כפתור הקרא: " + (ok ? "ההקראה התחילה" : core.speaker.available() ? "לא התחילה (טקסט ריק?)" : "אין מנוע הקראה"));
-                    if (!ok) flash(core.speaker.available() ? "אין מה להקריא." : "אין מנוע הקראה פעיל במכשיר.");
+                    if (core.speaker.hebrewMissing()) showTtsHelp();
+                    else if (!ok) flash("אין מה להקריא.");
                 }
             });
             actions.addView(speak);
@@ -769,6 +770,12 @@ public class MainActivity extends Activity implements Core.Screen {
         listenAfterSpeech = voiceInput && core.assistant.wantsListen();
         emptyRetried = false;
         boolean spoke = Prefs.output(this) != Prefs.OUT_SHOW && speak(r.speakText());
+        // ההקראה מופעלת אבל אין קול עברי: מסבירים מה להתקין (פעם בפתיחה, עד 3 פעמים בסך הכול)
+        if (Prefs.output(this) != Prefs.OUT_SHOW && !ttsHelpShown && core.speaker.hebrewMissing() && Prefs.ttsHelpCount(this) < 3) {
+            ttsHelpShown = true;
+            Prefs.addTtsHelpCount(this);
+            showTtsHelp();
+        }
         if (listenAfterSpeech && !spoke) {
             listenAfterSpeech = false;
             listenAgain();
@@ -1322,6 +1329,25 @@ public class MainActivity extends Activity implements Core.Screen {
     }
 
     /** הודעה קצרה בשורת המצב, שנעלמת אחרי רגע. */
+    private boolean ttsHelpShown;
+
+    /** אין מנוע הקראה עברי: מה להתקין, וכפתור שפותח את הגדרות ההקראה של המערכת. */
+    private void showTtsHelp() {
+        ui.confirm("אין קול עברי להקראה", Speaker.installHelp(!core.speaker.available()), "הגדרות הקראה", "סגור", new Runnable() {
+            @Override public void run() {
+                try {
+                    startActivity(new Intent("com.android.settings.TTS_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                } catch (Throwable t) {
+                    try {
+                        startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));
+                    } catch (Throwable ignored) {
+                        flash("לא הצלחתי לפתוח את ההגדרות.");
+                    }
+                }
+            }
+        }, null);
+    }
+
     private void flash(final String msg) {
         status.setText(msg);
         status.setVisibility(View.VISIBLE);
