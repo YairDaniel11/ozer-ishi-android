@@ -1008,7 +1008,7 @@ abstract class AssistantPhone extends AssistantPeople {
     }
 
     Reply shopping(String t, String raw) {
-        if (!t.contains("רשימ") && !t.startsWith("קניתי")) return null;
+        if (!t.contains("רשימ") && !t.contains("קניות") && !t.startsWith("קניתי")) return null; // efrul-port: typo - "תרשום ביצים לקניות"
         String s = soft(raw);
         Matcher m;
         try {
@@ -1037,6 +1037,7 @@ abstract class AssistantPhone extends AssistantPeople {
             }
             // הוספה: "תוסיף ביצים לרשימת הקניות" / "תוסיף לרשימה ביצים וחלב"
             String verbs = "^(תוסיף|הוסף|תוסיפי|הוסיפי|תכניס|הכנס|תרשום|רשום|תרשמי|שים|תשים)( את)?";
+            String LIST = "(רשימת הקניות|רשימת קניות|הרשימה|רשימה|הקניות|קניות)"; // efrul-port: typo - גם "תרשום ביצים לקניות"
             String what = null;
             if ((m = Pattern.compile(verbs + "\\s+(.+?)\\s+(אל |ל-|ל)" + LIST + "$").matcher(s)).find()) what = m.group(3);
             else if ((m = Pattern.compile(verbs + "\\s+(אל |ל-|ל)" + LIST + "\\s+(.+)$").matcher(s)).find()) what = m.group(5);
