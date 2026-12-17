@@ -279,6 +279,8 @@ abstract class AssistantPhone extends AssistantPeople {
             if (!Capture.isPlaying()) return null;
             return new Reply("השיר הבא").act(Action.Kind.PLAY, null, PLAY_NEXT);
         }
+        Reply pl = playlist(t, raw);
+        if (pl != null) return pl;
         Reply mlist = musicList(t, raw);
         if (mlist != null) return mlist;
         Reply mus = music(t, raw);
@@ -710,6 +712,20 @@ abstract class AssistantPhone extends AssistantPeople {
             }
         }
         if (list.size() > 300) list = list.subList(0, 300);
+        // נבחר נגן אחר בהגדרות (והוא לא מקבל חיפוש לפי אמן/אלבום): שולחים לו את השירים כרשימת השמעה
+        if (!inside) {
+            List<String> ps = new ArrayList<>();
+            for (Phone.Song s : list) ps.add(s.path);
+            String plName = by == Phone.BY_ALL ? "כל השירים" : name[0] != null ? name[0] : q;
+            android.content.Intent pi = Playlists.inPlayer(ctx, plName, ps);
+            if (pi != null) {
+                Reply r = new Reply(plName + " (" + list.size() + " שירים)");
+                r.title = "פותח בנגן";
+                r.speech = "";
+                r.act(Action.Kind.INTENT, null, uri(pi)).act(Action.Kind.ASK, "השמע בתוך העוזר", raw + " בתוך העוזר");
+                return r;
+            }
+        }
         StringBuilder paths = new StringBuilder();
         StringBuilder names = new StringBuilder();
         for (int i = 0; i < list.size(); i++) {
@@ -726,6 +742,76 @@ abstract class AssistantPhone extends AssistantPeople {
                 .act(Action.Kind.PLAY, "עצור", "")
                 .act(Action.Kind.PLAY, "השיר הבא", PLAY_NEXT);
         Files.log("משמיע רשימה: " + what + " (" + list.size() + ")");
+        return r;
+    }
+
+    static final Pattern PLAYLIST = Pattern.compile(
+            "^((תפעיל|הפעל|תפעילי|הפעילי|תנגן|נגן|תשמיע|השמע|תשמיעי|תפתח|פתח|תפתחי|פתחי|תשים|שים)( לי)?( את)? )?"
+            + "(ה)?(רשימת (ה)?השמעה|רשימות (ה)?השמעה|פלייליסטים|פלייליסט|פליליסט|פלילסט)( של| בשם)?\\s*(.*)$");
+
+    /** "תפעיל את רשימת ההשמעה X" (קובץ m3u במכשיר); "רשימות השמעה" - מה יש. null = לא בקשה כזו. */
+    Reply playlist(String t, String raw) {
+        boolean inside = t.endsWith(" בתוך העוזר");
+        if (inside) t = t.substring(0, t.length() - " בתוך העוזר".length()).trim();
+        Matcher m = PLAYLIST.matcher(t);
+        if (!m.matches()) return null;
+        String q = m.group(m.groupCount()).trim();
+        boolean verb = m.group(1) != null;
+        String perm = android.os.Build.VERSION.SDK_INT >= 33 ? "android.permission.READ_MEDIA_AUDIO"
+                : android.Manifest.permission.READ_EXTERNAL_STORAGE;
+        if (android.os.Build.VERSION.SDK_INT >= 23 && !granted(perm)) {
+            return needPerm("כדי למצוא רשימות השמעה בטלפון צריך הרשאה לקבצים.", raw, perm);
+        }
+        List<java.io.File> all = Playlists.find(ctx);
+        // רשימות שהעוזר עצמו יצר (כל השירים, אמן...) לא מוצגות ברשימה הכללית
+        String mine = Playlists.dir(ctx).getAbsolutePath();
+        List<java.io.File> hits = new ArrayList<>();
+        for (java.io.File f : all) {
+            boolean own = f.getParentFile() != null && f.getParentFile().getAbsolutePath().equals(mine);
+            if (q.length() == 0 ? !own : Playlists.matches(Playlists.title(f), q)) hits.add(f);
+        }
+        if (hits.isEmpty()) {
+            return fail(q.length() == 0 ? "לא מצאתי בטלפון קובצי רשימת השמעה (m3u)."
+                    : "לא מצאתי בטלפון רשימת השמעה בשם \"" + q + "\".");
+        }
+        if (hits.size() > 1 || (q.length() == 0 && !verb)) {
+            Reply r = new Reply(hits.size() == 1 ? "רשימת השמעה אחת:" : "איזו רשימה להשמיע?");
+            r.title = "רשימות השמעה";
+            for (int i = 0; i < hits.size() && i < 12; i++) {
+                String n = Playlists.title(hits.get(i));
+                r.choices.add(new Action(Action.Kind.ASK, n, "תפעיל את רשימת ההשמעה " + n + (inside ? " בתוך העוזר" : "")));
+            }
+            return r;
+        }
+        java.io.File f = hits.get(0);
+        List<String> songs;
+        try {
+            songs = Playlists.songs(f);
+        } catch (Throwable e) {
+            return fail("לא הצלחתי לקרוא את רשימת ההשמעה. " + Files.why(e));
+        }
+        String name = Playlists.title(f);
+        if (songs.isEmpty()) return fail("ברשימת ההשמעה \"" + name + "\" אין שירים שנמצאים בטלפון.");
+        if (!inside) {
+            android.content.Intent pi = Playlists.inPlayer(ctx, name, songs);
+            if (pi != null) {
+                Reply r = new Reply(name + " (" + songs.size() + " שירים)");
+                r.title = "פותח בנגן";
+                r.speech = "";
+                r.act(Action.Kind.INTENT, null, uri(pi)).act(Action.Kind.ASK, "השמע בתוך העוזר", "תפעיל את רשימת ההשמעה " + name + " בתוך העוזר");
+                return r;
+            }
+        }
+        if (songs.size() > 300) songs = songs.subList(0, 300);
+        StringBuilder paths = new StringBuilder();
+        for (int i = 0; i < songs.size(); i++) paths.append(i > 0 ? "\n" : "").append(songs.get(i));
+        Reply r = new Reply(name + " (" + songs.size() + " שירים)");
+        r.title = "משמיע רשימת השמעה";
+        r.speech = "";
+        r.act(Action.Kind.PLAY, null, paths.toString())
+                .act(Action.Kind.PLAY, "עצור", "")
+                .act(Action.Kind.PLAY, "השיר הבא", PLAY_NEXT);
+        Files.log("משמיע רשימת השמעה: " + name + " (" + songs.size() + ")");
         return r;
     }
 

@@ -239,6 +239,12 @@
             android:authorities="il.ozerishi.apk"
             android:exported="false"
             android:grantUriPermissions="true" />
+        <!-- רשימת השמעה (m3u) שנפתחת בנגן שנבחר בהגדרות -->
+        <provider
+            android:name=".Playlists$Provider"
+            android:authorities="il.ozerishi.playlist"
+            android:exported="false"
+            android:grantUriPermissions="true" />
         <!-- קיצור מקש מכל מקום וצילום מסך (שירות נגישות) -->
         <!-- קיצור מקש עם root, בלי נגישות (su -c getevent) -->
         <service

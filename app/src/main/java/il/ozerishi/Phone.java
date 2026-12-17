@@ -431,6 +431,13 @@ final class Phone {
             String k = Contacts.norm(a[0]);
             if (q.equals(k) || q.equals("ה" + k)) alias = a[1];
         }
+        // "פתח מוזיקה" / "פתח נגן": הנגן שנבחר בהגדרות, לא נגן המערכת
+        if ("music".equals(alias)) {
+            String chosen = Prefs.musicApp(c);
+            if (chosen.length() > 0) {
+                for (App a : apps(c)) if (a.pkg.equals(chosen)) return a;
+            }
+        }
         App best = null;
         int bestScore = 0;
         for (App a : apps(c)) {
