@@ -76,8 +76,14 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         if (Prefs.openMode(c) == Prefs.OPEN_CONTINUE) load();
         trackForeground(c);
         trackMemory(c);
-        // אינדקס השירים נבנה ברקע - כדי ש"תפעיל את השיר..." הראשון לא יחכה לו
-        Phone.warmSongs(c);
+        // אינדקס השירים נבנה ברקע - כדי ש"תפעיל את השיר..." הראשון לא יחכה לו. אם המודל נטען עכשיו,
+        // רק אחרי שסיים: בטלפון חלש שתי העבודות יחד האטו את הטעינה (נתקעה על 99%, 17.12.2026)
+        final Context ctx = c;
+        Runnable warm = new Runnable() {
+            @Override public void run() { Phone.warmSongs(ctx); }
+        };
+        if (Prefs.openMode(c) == Prefs.OPEN_CONTINUE) whenReady(warm);
+        else warm.run();
         RootKeys.apply(c);
         // תשובות ממאקרו דרואיד ("פקודות שלי") מגיעות כתשובה רגילה בשיחה
         MacroDroid.init(c, new MacroDroid.Sink() {
@@ -533,8 +539,12 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
             if (loadStart == 0) return;
             long expected = Math.max(5000, Prefs.asrLoadMs(app));
             long el = android.os.SystemClock.uptimeMillis() - loadStart;
-            int pct = (int) Math.min(99, el * 100 / expected);
-            status = "טוען את מודל ההכתבה... " + pct + "%";
+            if (el < expected) {
+                status = "טוען את מודל ההכתבה... " + Math.min(99, el * 100 / expected) + "%";
+            } else {
+                // עבר הזמן הצפוי: לא להיתקע על 99% שנראה כמו תקיעה - להראות שהטעינה ממשיכה
+                status = "טוען את מודל ההכתבה... עוד רגע (" + (el / 1000) + " שניות)";
+            }
             if (view != null) view.onStatus(status);
             main.postDelayed(this, 700);
         }

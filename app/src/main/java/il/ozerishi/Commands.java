@@ -237,15 +237,26 @@ final class Commands {
     // ---------- השוואת שמות ----------
 
     /** מילה מקופלת: בלי ניקוד וגרשיים, אותיות סופיות כרגילות, אותיות קטנות. */
+    /**
+     * מהודרים פעם אחת: replaceAll/split עם מחרוזת מהדרים ביטוי בכל קריאה, ובטלפון חלש זה מה שהפך את בניית
+     * אינדקס השירים (343 שירים) ל-100 שניות של עבודה (מהיומן, 17.12.2026).
+     */
+    private static final java.util.regex.Pattern NON_WORD = java.util.regex.Pattern.compile("[^\\p{L}\\p{N}]");
+    private static final java.util.regex.Pattern SPLIT = java.util.regex.Pattern.compile("[^\\p{L}\\p{M}\\p{N}'\"׳״]+");
+
     static String key1(String w) {
-        return HebText.fold(w).replaceAll("[^\\p{L}\\p{N}]", "");
+        String f = HebText.fold(w);
+        // רוב המילים כבר נקיות - בלי ביטוי בכלל
+        boolean clean = true;
+        for (int i = 0; i < f.length() && clean; i++) clean = Character.isLetterOrDigit(f.charAt(i));
+        return clean ? f : NON_WORD.matcher(f).replaceAll("");
     }
 
     /** המילים של הטקסט, כפי שנכתבו (בלי סימנים). */
     static List<String> tokens(String s) {
         List<String> out = new ArrayList<>();
         if (s == null) return out;
-        for (String w : s.split("[^\\p{L}\\p{M}\\p{N}'\"׳״]+")) {
+        for (String w : SPLIT.split(s)) {
             if (key1(w).length() > 0) out.add(w);
         }
         return out;
