@@ -75,7 +75,7 @@ public class CorpusEvalTest {
      * כשמוסיפים כישור כזה - להוציא את התווית מכאן ולהוסיף לה מיפוי ב-predict.
      */
     static final Set<String> MISSING = new HashSet<>(Arrays.asList("navigate", "map_search", "brightness", "dnd_on", "dnd_off",
-            "back", "home", "lock_screen", "screen_read", "notifs_read", "whatsapp", "music_now"));
+            "back", "home", "lock_screen", "screen_read", "notifs_read", "music_now"));
 
     /** משפחות: מטפל אחד שמכסה כמה תוויות (כשאי אפשר לדעת מה בדיוק בוצע - בעיקר כשהמטפל קרס ב-JVM). */
     static final Map<String, Set<String>> FAMILY = new HashMap<>();
@@ -297,6 +297,8 @@ public class CorpusEvalTest {
         // אנשים
         if (t.startsWith("להתקשר ל") || s.startsWith("מתקשר ל") || s.startsWith("למי להתקשר") || s.startsWith("אין שיחה נכנסת")
                 || s.startsWith("לא מצאתי שיחה יוצאת")) return "call";
+        // וואטסאפ: אישור "לשלוח בוואטסאפ ל...", או (בלי וואטסאפ במכשיר, כמו בטלפון המדומה) הצעה כנה ל-SMS
+        if (t.startsWith("לשלוח בוואטסאפ") || t.startsWith("וואטסאפ לא מותקן") || s.startsWith("פותח את וואטסאפ")) return "whatsapp";
         if (t.startsWith("לשלוח ל") || s.startsWith("מה לכתוב בהודעה") || s.startsWith("ההודעה נשלחה") || s.startsWith("פותח את ההודעות לשליחה")) return "sms";
         if (s.startsWith("לא מצאתי איש קשר")) return "contact_missing";
         if (t.contains("כינוי") || s.startsWith("אין כינויים")) return "nickname";

@@ -110,6 +110,7 @@ abstract class AssistantBase {
     String pendingCallName;
     boolean pendingClearNotes;
     String pendingSmsNumber, pendingSmsName, pendingSmsText;
+    String pendingWhatsApp; // efrul-port: whatsapp - החבילה של וואטסאפ כשההודעה הממתינה היא לוואטסאפ
     boolean pendingClearReminders;
     Contacts.Person lastPerson;
     Phone.Call lastCaller;
@@ -343,6 +344,13 @@ abstract class AssistantBase {
                 r.act(Action.Kind.CALL, null, pendingCall);
                 return r;
             }
+            if (pendingSmsNumber != null && pendingWhatsApp != null) { // efrul-port: whatsapp
+                String n = WhatsApp.intl(pendingSmsNumber);
+                Reply r = new Reply("פותח את וואטסאפ עם ההודעה ל" + pendingSmsName + ". נשאר ללחוץ שם על שלח.");
+                r.act(Action.Kind.INTENT, null, WhatsApp.intent(pendingWhatsApp, n, pendingSmsText));
+                Files.log("וואטסאפ נפתח לשליחה ל" + pendingSmsName);
+                return r;
+            }
             if (pendingSmsNumber != null) {
                 if (!Device.canSendSms(ctx)) {
                     // אין הרשאה / אין טלפון: פותחים את אפליקציית ההודעות עם הטקסט מוכן
@@ -395,6 +403,7 @@ abstract class AssistantBase {
         pendingSmsNumber = null;
         pendingSmsName = null;
         pendingSmsText = null;
+        pendingWhatsApp = null; // efrul-port: whatsapp
         pendingDeleteCmd = null;
         pendingRestore = false;
         pendingLater = null;

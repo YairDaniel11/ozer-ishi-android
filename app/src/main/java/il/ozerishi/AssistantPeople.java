@@ -197,6 +197,45 @@ abstract class AssistantPeople extends AssistantBase {
         return r;
     }
 
+    /** efrul-port: whatsapp - האם השם הוא איש קשר (או כינוי) מוכר. */
+    boolean knowsContact(String name) {
+        try {
+            Reply[] err = {null};
+            return !people(name, err).isEmpty();
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    // efrul-port: whatsapp
+    /** "שלח בוואטסאפ לאבא שאני בדרך": אותו אישור כמו SMS, ואחריו וואטסאפ נפתח עם ההודעה. null = לא בקשת וואטסאפ. */
+    Reply whatsapp(String t) {
+        String rest = WhatsApp.request(t);
+        if (rest == null) return null;
+        Reply r = sms(rest);
+        for (int i = 0; i < r.choices.size(); i++) {
+            Action a = r.choices.get(i);
+            if (a.arg != null && a.arg.startsWith("שלח הודעה ל")) {
+                r.choices.set(i, new Action(a.kind, a.label, "שלח בוואטסאפ ל" + a.arg.substring("שלח הודעה ל".length())));
+            }
+        }
+        if (pendingSmsNumber == null) return r;
+        String pkg = WhatsApp.installed(ctx);
+        if (pkg == null || WhatsApp.intl(pendingSmsNumber) == null) {
+            // אין וואטסאפ במכשיר (או מספר שוואטסאפ לא מכיר): נשאר אישור ל-SMS, ואומרים את זה בכותרת
+            r.title = (pkg == null ? "וואטסאפ לא מותקן במכשיר. " : "") + "לשלוח כ-SMS ל" + pendingSmsName + "?";
+            r.speech = (pkg == null ? "וואטסאפ לא מותקן במכשיר. " : "") + "לשלוח כהודעת SMS ל" + pendingSmsName + ": "
+                    + pendingSmsText + "? אמור כן או לחץ שלח.";
+            return r;
+        }
+        pendingWhatsApp = pkg;
+        Reply w = new Reply(pendingSmsText);
+        w.title = "לשלוח בוואטסאפ ל" + pendingSmsName + "?";
+        w.speech = "לשלוח בוואטסאפ ל" + pendingSmsName + ": " + pendingSmsText + "? אמור כן או לחץ פתח בוואטסאפ.";
+        w.act(Action.Kind.CONFIRM, "פתח בוואטסאפ", null).act(Action.Kind.CANCEL, "ביטול", null);
+        return w;
+    }
+
     // ---------- חיפוש בפתקים ----------
 
     Reply searchNotes(String q) {

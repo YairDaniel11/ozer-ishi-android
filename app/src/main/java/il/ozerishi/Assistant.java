@@ -280,6 +280,9 @@ final class Assistant extends AssistantLinks {
         // efrul-port: learned - "שכח מה שלמדת", "מה למדת"
         Reply learnedCmd = Learned.command(this, t);
         if (learnedCmd != null) return learnedCmd;
+        // efrul-port: whatsapp - לפני הניסוחים והפתקים ("תכתוב בווטסאפ לרחל..." נרשם כפתק, "...לדני בוואטסאפ ש..." נשלח כ-SMS)
+        Reply wa = whatsapp(t);
+        if (wa != null) return wa;
         // efrul-port: phrasing - ניסוח נפוץ ("טלפן לאמא", "איזו שעה") -> אותה בקשה בניסוח שהכללים מכירים (נמדד: לפני הכללים עדיף על ניסיון חוזר בסוף)
         Reply phrased = Phrasing.retry(this, t);
         if (phrased != null) return phrased;
@@ -391,6 +394,11 @@ final class Assistant extends AssistantLinks {
             return new Reply("למחוק את כל התזכורות?").act(Action.Kind.CONFIRM, "כן, למחוק", null).act(Action.Kind.CANCEL, "לא", null);
         }
 
+        // efrul-port: whatsapp - "תכתוב לאבא" בלי תוכן: הודעה לאיש קשר, לא פתק "לאבא"
+        if ((m = Pattern.compile("^(תכתוב|כתוב) (?:הודעה )?ל-?(\\S+(?: \\S+)?)$").matcher(t)).find()
+                && !m.group(2).matches("^(י|עצמי|רשימה|פתק|יומן|זכרון)( .*)?$") && knowsContact(m.group(2))) {
+            return new Reply("מה לכתוב ל" + m.group(2) + "? למשל: \"שלח הודעה ל" + m.group(2) + " שאני בדרך\".");
+        }
         if (t.matches("^(תעשה |תיצור |צור |תפתח |פתח |תכתוב |כתוב |תרשום |רשום )?(לי )?(פתק|פתק חדש|פתק בבקשה)( חדש)?$")) {
             noteAskAt = System.currentTimeMillis();
             Reply r = new Reply("מה לרשום בפתק?");
