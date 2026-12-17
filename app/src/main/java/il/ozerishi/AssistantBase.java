@@ -513,6 +513,7 @@ abstract class AssistantBase {
     }
 
     static String uri(android.content.Intent i) {
+        if (i == null) return null; // בבדיקות על בדלי android שרשור כמו putExtra מחזיר null
         return i.toUri(android.content.Intent.URI_INTENT_SCHEME);
     }
 
