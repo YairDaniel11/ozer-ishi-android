@@ -328,11 +328,73 @@ jobs:
           rm -rf apk-libs
           [ "$bad" = 0 ] || { echo "a 64-bit library is not 16KB aligned"; exit 1; }
 
+      # הגרסה הקלה (ozer-ishi_lite.apk, בלי מודל ההכתבה) ומודל ההכתבה כקובץ נפרד (ozer-ishi-asr-model.zip):
+      # ארבעת הקבצים כמו שהם, manifest.txt (גרסה, וגודל ו-SHA-256 לכל קובץ - ModelZip בודק לפיו) ורישיון.
+      # בעוזר הקל: "ייבא את מודל ההכתבה", או הגדרות > הכתבה > מודל ההכתבה. השיטה מהענף של efrul.
+      - name: Model zip and lite APK
+        run: |
+          set -e
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/ozer-ishi.apk dist/
+          M=app/src/main/assets/asr
+          T="$RUNNER_TEMP/model" && rm -rf "$T" && mkdir -p "$T"
+          {
+            echo "ozer-ishi-asr-model 1"
+            echo "model ivrit-ai/zipformer2-66m-streaming-he"
+            echo "rev $ASR_REV"
+            echo "app v$VERSION"
+            for f in encoder.int8.onnx decoder.int8.onnx joiner.int8.onnx tokens.txt; do
+              echo "file $f $(stat -c %s "$M/$f") $(sha256sum "$M/$f" | cut -d' ' -f1)"
+            done
+          } > "$T/manifest.txt"
+          {
+            echo "ozer-ishi-asr-model.zip - the dictation model of Ozer Ishi, for the lite APK (ozer-ishi_lite.apk)"
+            echo "Model: ivrit-ai/zipformer2-66m-streaming-he (sherpa-onnx, int8), revision $ASR_REV"
+            echo "https://huggingface.co/ivrit-ai/zipformer2-66m-streaming-he"
+            echo "License: CC BY 4.0 - https://creativecommons.org/licenses/by/4.0/"
+            echo "The four model files are unchanged; they are only packed into this zip."
+            echo ""
+            echo "מודל ההכתבה של עוזר אישי, לגרסה הקלה: להעתיק לטלפון (למשל לתיקיית ההורדות) ולהקליד בעוזר \"ייבא את מודל ההכתבה\"."
+          } > "$T/LICENSE-model.txt"
+          # manifest.txt ראשון: כך האפליקציה בודקת מקום פנוי לפי הגודל המדויק עוד לפני שהיא כותבת משהו
+          zip -j -X dist/ozer-ishi-asr-model.zip "$T/manifest.txt" "$M/encoder.int8.onnx" "$M/decoder.int8.onnx" \
+            "$M/joiner.int8.onnx" "$M/tokens.txt" "$T/LICENSE-model.txt"
+          # אריזה מאפס: באריזה המצטברת Gradle מוחק את המודל מתוך ה-APK הקיים ומשאיר את המקום ריק
+          # (בענף של efrul הקלה יצאה בגודל של המלאה) - לכן מוחקים את ה-APK ומריצים את האריזה מחדש
+          rm -f app/build/outputs/apk/debug/*.apk
+          gradle assembleDebug :app:packageDebug --rerun -Plite --no-daemon
+          cp app/build/outputs/apk/debug/ozer-ishi_lite.apk dist/
+          # המודל רק במלאה; המסווג ואוצר המילים (משאבי Java) גם בקלה
+          unzip -l dist/ozer-ishi.apk > "$RUNNER_TEMP/full.txt"
+          unzip -l dist/ozer-ishi_lite.apk > "$RUNNER_TEMP/lite.txt"
+          grep 'assets/asr/encoder.int8.onnx' "$RUNNER_TEMP/full.txt"
+          if grep 'assets/asr/' "$RUNNER_TEMP/lite.txt"; then echo "the lite APK contains the model"; exit 1; fi
+          grep 'il/ozerishi/nlu/intent_v2.bin' "$RUNNER_TEMP/lite.txt"
+          grep 'il/ozerishi/vocab.txt' "$RUNNER_TEMP/lite.txt"
+          FULL_B=$(stat -c %s dist/ozer-ishi.apk); LITE_B=$(stat -c %s dist/ozer-ishi_lite.apk)
+          echo "full $FULL_B bytes, lite $LITE_B bytes"
+          if [ $((FULL_B - LITE_B)) -lt 50000000 ]; then echo "the lite APK is not smaller by the model (~70MB)"; exit 1; fi
+          unzip -l dist/ozer-ishi-asr-model.zip
+          cat "$T/manifest.txt"
+          ls -la dist
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: ozer-ishi
-          path: app/build/outputs/apk/debug/*.apk
+          path: dist/ozer-ishi.apk
+
+      - name: Upload lite APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ozer-ishi-lite
+          path: dist/ozer-ishi_lite.apk
+
+      - name: Upload model zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: ozer-ishi-asr-model
+          path: dist/ozer-ishi-asr-model.zip
 
       - name: Publish to GitHub Release
         # רק דחיפה ל-main. הפעלה ידנית על ענף = בדיקת בנייה, ה-APK נשאר רק ב-Artifacts
@@ -341,8 +403,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="v$VERSION"
-          gh release create "$TAG" app/build/outputs/apk/debug/*.apk \
+          mb() { echo $(( ($(stat -c %s "$1") + 524288) / 1048576 )); }
+          NOTES="עוזר אישי - עוזר קולי בעברית, אופליין. מינימום אנדרואיד 4.4. armeabi-v7a (Qin), arm64-v8a (מכשירים חדשים) ו-x86_64 (בדיקה ב'גשר').
+
+          שתי גרסאות - להתקין אחת מהן:
+          • ozer-ishi.apk ($(mb dist/ozer-ishi.apk)MB) - המלאה, עם מודל ההכתבה בפנים.
+          • ozer-ishi_lite.apk ($(mb dist/ozer-ishi_lite.apk)MB) - הקלה, בלי מודל ההכתבה: הקלדה עובדת מיד, ולהכתבה מורידים גם את ozer-ishi-asr-model.zip ($(mb dist/ozer-ishi-asr-model.zip)MB), מעתיקים לטלפון (למשל לתיקיית ההורדות) ומקלידים בעוזר \"ייבא את מודל ההכתבה\" (או הגדרות > הכתבה > מודל ההכתבה).
+          עדכון מתוך האפליקציה מוריד את אותה גרסה שמותקנת (מלאה או קלה); מודל שיובא נשאר גם אחרי עדכון.
+
+          מודל ההכתבה: ivrit-ai/zipformer2-66m-streaming-he, ברישיון CC-BY-4.0."
+          NOTES=$(printf '%s\n' "$NOTES" | sed 's/^ *//')
+          # המלאה ראשונה, והקלה והמודל אחריה: המעדכן של גרסאות קודמות לוקח את ה-APK הראשון ברשימה
+          gh release create "$TAG" dist/ozer-ishi.apk \
             --target "${{ github.sha }}" \
             --title "$TAG" \
-            --notes "עוזר אישי - עוזר קולי בעברית, אופליין. מינימום אנדרואיד 4.4. כולל את מודל ההכתבה, armeabi-v7a (Qin), arm64-v8a (מכשירים חדשים) ו-x86_64 (בדיקה ב'גשר')." \
+            --notes "$NOTES" \
             --latest
+          gh release upload "$TAG" dist/ozer-ishi_lite.apk dist/ozer-ishi-asr-model.zip
