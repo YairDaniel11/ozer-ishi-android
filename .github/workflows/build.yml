@@ -396,6 +396,20 @@ jobs:
           name: ozer-ishi-asr-model
           path: dist/ozer-ishi-asr-model.zip
 
+      - name: Private draft release (manual run on a branch)
+        # הפעלה ידנית על ענף שאינו main: ה-APK נשמר גם בטיוטת Release פרטית (רואים רק בעלי המאגר),
+        # כי הורדת Artifacts חסומה בחלק מהרשתות. טיוטה לא מופיעה ב-releases/latest, אז העדכון באפליקציה לא רואה אותה.
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="draft-${GITHUB_REF_NAME//\//-}-${{ github.run_number }}"
+          gh release create "$TAG" dist/ozer-ishi.apk dist/ozer-ishi_lite.apk \
+            --draft \
+            --target "${{ github.sha }}" \
+            --title "טיוטה: ${GITHUB_REF_NAME} #${{ github.run_number }}" \
+            --notes "בנייה ידנית מהענף ${GITHUB_REF_NAME} (${{ github.sha }}). טיוטה פרטית, לא גרסה רשמית."
+
       - name: Publish to GitHub Release
         # רק דחיפה ל-main. הפעלה ידנית על ענף = בדיקת בנייה, ה-APK נשאר רק ב-Artifacts
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
