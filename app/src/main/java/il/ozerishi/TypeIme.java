@@ -51,14 +51,32 @@ public class TypeIme extends InputMethodService implements Core.Screen {
         new Thread(new Runnable() {
             @Override public void run() {
                 String cur = firstLine(Link.su("settings get secure default_input_method"));
+                if (cur.equals(ID)) {
+                    // נשארנו "מקלדת" מהכתבה קודמת שלא הסתיימה (למשל העוזר נסגר באמצע): קודם מחזירים
+                    String saved = savedPrev(app);
+                    if (saved.length() > 0) Link.su("ime set " + saved + " ; ime disable " + ID);
+                    savePrev(app, "");
+                }
                 // לא "חבילה/מחלקה" = su סירב או נכשל: פותחים את העוזר במקום
                 if (cur.indexOf('/') < 0 || cur.equals(ID)) {
                     openAssistant(app);
                     return;
                 }
                 prev = cur;
+                savePrev(app, cur); // אם התהליך נסגר באמצע - יודעים לאן לחזור
                 gotField = false;
+                final int my = ++session;
                 Link.su("ime enable " + ID + " ; ime set " + ID);
+                // שומר: הכתבה לא נשארת פתוחה (והמקלדת לא נשארת מוחלפת) יותר מדקה וחצי
+                H.postDelayed(new Runnable() {
+                    @Override public void run() {
+                        if (prev == null || session != my) return;
+                        Files.log("הכתבה לשדה (root): לא הסתיימה בזמן - מחזיר את המקלדת");
+                        TypeIme t = instance;
+                        if (t != null) t.cancel();
+                        else restore();
+                    }
+                }, WATCHDOG_MS);
                 H.postDelayed(new Runnable() {
                     @Override public void run() {
                         if (gotField || prev == null) return;
@@ -69,6 +87,42 @@ public class TypeIme extends InputMethodService implements Core.Screen {
                 }, PROBE_MS);
             }
         }, "type-ime").start();
+    }
+
+    private static final long WATCHDOG_MS = 90000;
+    private static volatile int session;
+    private static Context appCtx;
+
+    private static android.content.SharedPreferences store(Context c) {
+        return c.getSharedPreferences("type_ime", Context.MODE_PRIVATE);
+    }
+
+    private static String savedPrev(Context c) { return store(c).getString("prev", ""); }
+
+    private static void savePrev(Context c, String p) {
+        appCtx = c.getApplicationContext();
+        store(c).edit().putString("prev", p).commit();
+    }
+
+    /**
+     * בפתיחת העוזר: אם הכתבה קודמת נקטעה (התהליך נסגר) והמקלדת נשארה שלנו - מחזירים את הקודמת.
+     * רץ רק כשנשמרה מקלדת קודמת, כדי לא להריץ su בכל פתיחה.
+     */
+    static void repairIfStuck(final Context c) {
+        if (prev != null || savedPrev(c).length() == 0) return;
+        final Context app = c.getApplicationContext();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String saved = savedPrev(app);
+                if (prev != null || saved.length() == 0) return;
+                String cur = firstLine(Link.su("settings get secure default_input_method"));
+                if (cur.equals(ID)) {
+                    Files.log("הכתבה לשדה: המקלדת נשארה מוחלפת מהכתבה קודמת - מחזיר");
+                    Link.su("ime set " + saved + " ; ime disable " + ID);
+                }
+                if (prev == null) savePrev(app, "");
+            }
+        }, "type-ime-repair").start();
     }
 
     private static String firstLine(String s) {
@@ -85,7 +139,11 @@ public class TypeIme extends InputMethodService implements Core.Screen {
         if (p == null) return;
         new Thread(new Runnable() {
             // גם מבטלים את ההפעלה, כדי שלא תישאר "מקלדת" נוספת ברשימה ובהתראה של בחירת המקלדת
-            @Override public void run() { Link.su("ime set " + p + " ; ime disable " + ID); }
+            @Override public void run() {
+                Link.su("ime set " + p + " ; ime disable " + ID);
+                Context c = appCtx;
+                if (c != null && prev == null) savePrev(c, "");
+            }
         }, "type-ime-restore").start();
     }
 
@@ -125,7 +183,8 @@ public class TypeIme extends InputMethodService implements Core.Screen {
 
     @Override public boolean onEvaluateFullscreenMode() { return false; }
 
-    @Override public boolean onEvaluateInputViewShown() { return true; }
+    /** החלונית מוצגת רק באמצע הכתבה - אף פעם לא "לבד" (18.12.2026: "מה זו החלונית שקופצת לי?"). */
+    @Override public boolean onEvaluateInputViewShown() { return prev != null && gotField && !done; }
 
     @Override public void onStartInput(EditorInfo info, boolean restarting) {
         super.onStartInput(info, restarting);
@@ -200,7 +259,14 @@ public class TypeIme extends InputMethodService implements Core.Screen {
     private void start() {
         if (done || prev == null) return;
         Recognizer rec = core.recognizer;
-        if (rec.isRecording() || rec.isBusy()) return;
+        if (rec.isRecording() || rec.isBusy()) {
+            // העוזר כבר מקשיב/מעבד: לא נשארים תקועים עם חלונית ומקלדת מוחלפת
+            if (text != null) text.setText("העוזר כבר מקשיב. נסה שוב בעוד רגע.");
+            H.postDelayed(new Runnable() {
+                @Override public void run() { if (!done) finishDictation(); }
+            }, 1500);
+            return;
+        }
         core.speaker.stop();
         rec.setPause(Prefs.PAUSES[Prefs.PAUSES.length - 1]);
         rec.start(Prefs.beep(this));

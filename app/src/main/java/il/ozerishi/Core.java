@@ -91,6 +91,7 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         if (Prefs.openMode(c) == Prefs.OPEN_CONTINUE) whenReady(warm);
         else warm.run();
         RootKeys.apply(c);
+        TypeIme.repairIfStuck(c); // הכתבה לשדה שנקטעה השאירה את המקלדת מוחלפת
         RuleRunner.start(c); // efrul-port: rules - ה-receiver לפי הכללים, והאזנה למטען באנדרואיד 8+
         // תשובות ממאקרו דרואיד ("פקודות שלי") מגיעות כתשובה רגילה בשיחה
         MacroDroid.init(c, new MacroDroid.Sink() {
@@ -162,6 +163,10 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
     static final long RELEASE_AFTER_MS = 10 * 60 * 1000L;
     /** כמה מסכים של האפליקציה פתוחים (onStart בלי onStop). 0 = האפליקציה ברקע. */
     private int started;
+    /** כמה מסכים של העוזר בחזית עכשיו (גם ההגדרות): מקש ה-root לא פועל כשהעוזר עצמו פתוח. */
+    private static volatile int resumed;
+
+    static boolean ownScreenInFront() { return resumed > 0; }
 
     private final Runnable releaseModel = new Runnable() {
         @Override public void run() {
@@ -192,8 +197,8 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
             }
 
             @Override public void onActivityCreated(android.app.Activity a, android.os.Bundle b) { }
-            @Override public void onActivityResumed(android.app.Activity a) { }
-            @Override public void onActivityPaused(android.app.Activity a) { }
+            @Override public void onActivityResumed(android.app.Activity a) { resumed++; }
+            @Override public void onActivityPaused(android.app.Activity a) { if (resumed > 0) resumed--; }
             @Override public void onActivitySaveInstanceState(android.app.Activity a, android.os.Bundle b) { }
             @Override public void onActivityDestroyed(android.app.Activity a) { }
         });
@@ -689,16 +694,25 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
     /** עולה בכל ניקוי - כדי שהמסך יבנה את השיחה מחדש (גם כשהניקוי נעשה מההגדרות). */
     volatile int clearGen;
 
+    /** ניקוי מלא (מההגדרות "ניקוי השיחה"): גם השיחה על המסך וגם יומן הבקשות ("היסטוריה"). */
     void clearHistory() {
+        clearScreen();
+        io.execute(new Runnable() {
+            @Override public void run() { RequestLog.clear(app); }
+        });
+    }
+
+    /**
+     * ניקוי השיחה שעל המסך בלבד (מקש חזור, "שיחה חדשה בכל פתיחה"): יומן הבקשות נשאר,
+     * כדי שהפקודה "היסטוריה" תמצא את הבקשות הקודמות (18.12.2026: ההיסטוריה נמחקה בכל חזור).
+     */
+    void clearScreen() {
         synchronized (history) {
             history.clear();
         }
         clearGen++;
         assistant.clearPending();
         save();
-        io.execute(new Runnable() {
-            @Override public void run() { RequestLog.clear(app); }
-        });
     }
 
     // ---------- Recognizer.Listener (תהליכון רקע) ----------

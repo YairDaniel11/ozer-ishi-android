@@ -2086,7 +2086,8 @@ public class SettingsActivity extends Activity {
         }
         if (Link.hasSu()) {
             TextView rt = ui.text("במכשיר עם root אפשר גם בלי נגישות: העוזר קורא את המקשים ישירות מהמערכת, וגם מכתיב לתוך שדות כתיבה. "
-                    + "אחרי הלחיצה כאן - לחץ פעמיים על המקש הרצוי (תוך 10 שניות; בפעם הראשונה צריך לאשר root)."
+                    + "אחרי הלחיצה כאן - לחץ פעמיים על המקש הרצוי (תוך 10 שניות; בפעם הראשונה צריך לאשר root). "
+                    + "חצים, אישור, חזור ומקשי שיחה לא נלמדים: לחיצה ארוכה עליהם היא שימוש רגיל. מתאים מקש ספרה שלא משתמשים בו בלחיצה ארוכה."
                     + (Prefs.rootKey(this).length() > 0 ? "\n\nהמקש שנלמד עכשיו: " + RootKeys.label(Prefs.rootKey(this)) + "." : ""),
                     15, ui.onSurfaceVariant, false);
             rt.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(4));
@@ -2115,7 +2116,7 @@ public class SettingsActivity extends Activity {
                 runOnUiThread(new Runnable() {
                     @Override public void run() {
                         if (key == null) {
-                            ui.message("קיצור מקש", "לא זוהו שתי לחיצות על אותו מקש. אולי ה-root לא אושר לעוזר. אפשר לנסות שוב.");
+                            ui.message("קיצור מקש", "לא זוהו שתי לחיצות על אותו מקש מתאים (חצים, אישור, חזור ומקשי שיחה לא נלמדים). אולי ה-root לא אושר לעוזר. אפשר לנסות שוב.");
                             return;
                         }
                         Prefs.setRootKey(SettingsActivity.this, key);
