@@ -135,6 +135,15 @@ public class SettingsActivity extends Activity {
                 ui.message("ניקוי השיחה", "השיחה נוקתה. היא תיעלם כשתחזור למסך הראשי.");
             }
         });
+        // 18.12.2026: "איך אני מגיע להיסטוריה? לא מצאתי" - עד עכשיו רק בקול/בהקלדה "היסטוריה"
+        row("היסטוריית בקשות", "הבקשות האחרונות שלך (אפשר גם להגיד \"היסטוריה\" או \"חפש בהיסטוריה...\")", new Runnable() {
+            @Override public void run() {
+                Core.get(SettingsActivity.this).askOnReturn("היסטוריה", false);
+                startActivity(new Intent(SettingsActivity.this, MainActivity.class)
+                        .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+                finish();
+            }
+        });
         nicknamesRow();
         String em = Prefs.emergency(this);
         row("איש קשר לחירום", em.length() > 0 ? em + " (\"חירום\" מכין לו SMS עם המיקום)" : "לא הוגדר - לחיצה להגדרה", new Runnable() {
@@ -588,12 +597,22 @@ public class SettingsActivity extends Activity {
             String extra = all.toString().replace('\n', ' ').replaceAll("\\s+", " ").trim();
             if (extra.startsWith(title)) extra = extra.substring(title.length()).trim();
             if (extra.length() > 60) extra = extra.substring(0, 60) + "…";
-            labels.add(title + "  ·  " + section + (extra.length() > 0 ? "\n" + extra : ""));
+            String also = searchAlias(title);
+            labels.add(title + "  ·  " + section + (extra.length() > 0 ? "\n" + extra : "") + (also.length() > 0 ? "\n(" + also + ")" : ""));
             rows.add(v);
         }
         ui.pick("חיפוש בהגדרות", labels.toArray(new String[0]), new Ui.OnChoose() {
             @Override public void onChoose(int index) { jumpTo(rows.get(index)); }
         });
+    }
+
+    /** מילים נוספות שמוצאות שורה בחיפוש (18.12.2026: חיפוש "לוג" לא מצא את שליחת היומן). */
+    static String searchAlias(String title) {
+        if (title == null) return "";
+        if (title.contains("יומן")) return "לוג, log, באג, תקלה, שגיאה";
+        if (title.contains("היסטוריית")) return "היסטוריה, בקשות קודמות";
+        if (title.contains("קיצור מקש") || title.contains("לחיצה ארוכה")) return "מקש, כפתור, קיצור";
+        return "";
     }
 
     /** רשימת הקטגוריות; בחירה קופצת לראש הקטגוריה. */
@@ -1946,10 +1965,15 @@ public class SettingsActivity extends Activity {
 
     /** נפתח מסך השיתוף של היומן, ועוד לא נשאל אם לאפס אותו. */
     static boolean logShared;
+    private static long logSharedAt;
+    private static final long LOG_ASK_AFTER_MS = 30000;
 
     /** בחזרה מהשיתוף: לאפס את היומן רק אם השליחה הצליחה. */
     static void askLogReset(final Activity a, final Ui ui) {
         if (!logShared) return;
+        // לא בחזרה הראשונה אחרי השיתוף: בבלוטות' המסך חוזר לעוזר כשהבלוטות' נדלק, ואז השאלה
+        // "נשלח בהצלחה?" קפצה באמצע השליחה (18.12.2026). שואלים רק אחרי שעברה חצי דקה מהשיתוף.
+        if (android.os.SystemClock.uptimeMillis() - logSharedAt < LOG_ASK_AFTER_MS) return;
         // לא מיד בחזרה: בשליחה בבלוטות' המסך חוזר לרגע (הפעלת הבלוטות'), ואז נפתחת בחירת המכשיר.
         // שואלים רק אם אחרי 2.5 שניות העוזר עדיין מוצג ובפוקוס; אחרת - בחזרה הבאה (18.12.2026)
         a.getWindow().getDecorView().postDelayed(new Runnable() {
@@ -2000,6 +2024,7 @@ public class SettingsActivity extends Activity {
             // היומן מתאפס רק אחרי שהמשתמש מאשר שהשליחה הצליחה (askLogReset, בחזרה למסך): אנדרואיד לא מדווח
             // אם השיתוף נכשל, ושליחה בבלוטות' שנכשלה מחקה את היומן (17.12.2026)
             logShared = true;
+            logSharedAt = android.os.SystemClock.uptimeMillis();
         } catch (Throwable t) {
             ui.message("שליחת יומן", "אין אפליקציה לשיתוף. הקובץ נמצא ב-" + (f != null ? f.getAbsolutePath() : "?"));
         }
