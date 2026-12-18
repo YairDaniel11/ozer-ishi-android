@@ -85,7 +85,10 @@ final class Moovidos {
                     .setPackage(PKG)
                     .putExtra("query", q.toString())
                     .putExtra("reply", reply)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    // MULTIPLE_TASK: השאילתה במשימה נפרדת. בלי זה, כשמובידוס פתוחה ברקע, המשימה שלה (במסך שהיה
+                    // פתוח שם) עלתה לחזית במקום להציג רק את הזמנים אצל העוזר (18.12.2026)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK
+                            | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS | Intent.FLAG_ACTIVITY_NO_ANIMATION);
             Files.log("מובידוס: שאילתה " + q);
             app.startActivity(i);
             if (!done.await(timeoutMs, TimeUnit.MILLISECONDS) || got[0] == null) {

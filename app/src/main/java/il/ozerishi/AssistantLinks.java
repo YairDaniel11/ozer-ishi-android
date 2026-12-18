@@ -102,6 +102,15 @@ abstract class AssistantLinks extends AssistantCommands {
             return cancelAlarm(m.group(6), delete);
         }
         if (t.matches("^(בטל|תבטל|בטלי|עצור|תעצור|עצרי|הפסק|תפסיק|כבה|תכבה|מחק|תמחק|מחקי|הסר|תסיר)( את)? (כל )?(ה)?(טיימר|טיימרים)$")) return cancelTimer();
+        // "תאריך את הטיימר בעשר דקות", "תוסיף לטיימר חמש דקות", "תוסיף עשר דקות לטיימר"
+        Matcher ext = Pattern.compile("^(?:תאריך|הארך|תאריכי|האריכי|להאריך|תוסיף|הוסף|תוסיפי|הוסיפי)(?: לי)?(?: את)? (?:ה)?טיימר(?: עוד| ב-?| בעוד)? ?(.+)$"
+                + "|^(?:תוסיף|הוסף|תוסיפי|הוסיפי)(?: עוד)? (.+?) (?:ל|ב)(?:ה)?טיימר$|^(?:תוסיף|הוסף|תוסיפי|הוסיפי) ל(?:ה)?טיימר(?: עוד)? (.+)$").matcher(t);
+        if (ext.find()) {
+            String d = ext.group(1) != null ? ext.group(1) : ext.group(2) != null ? ext.group(2) : ext.group(3);
+            String[] w = d.trim().replaceFirst("^(עוד |ב-?|בעוד )", "").split("\\s+");
+            int min = HebNum.duration(w, 0, new int[]{0});
+            if (min > 0) return extendTimer(min);
+        }
         if (t.matches("^(כמה|כמה זמן|מה) (נשאר|נותר|עוד נשאר)( ב| ל| עד ה| עד סוף ה)?(ה)?טיימר$|^(מה )?מצב (ה)?טיימר$|^(מה|מתי) (ה)?טיימר (נגמר|ייגמר|מסתיים)$")) {
             return timerLeft();
         }
@@ -383,6 +392,51 @@ abstract class AssistantLinks extends AssistantCommands {
         Reply r = new Reply(n == 1 ? "הטיימר בוטל." : n + " טיימרים בוטלו.");
         r.speech = r.text;
         return r;
+    }
+
+    /**
+     * הארכת הטיימר הקרוב ב-addMin דקות: מבטלים אותו ומפעילים טיימר חדש לזמן שנשאר ועוד התוספת.
+     * אין טיימר פעיל - טיימר חדש לזמן הזה.
+     */
+    Reply extendTimer(int addMin) {
+        long now = System.currentTimeMillis();
+        long end = -1, clockId = -1;
+        Reminders.Item inner = null;
+        if (ClockLink.available(ctx)) {
+            Link.Result res = ClockLink.timerList(ctx);
+            if (res.ok) for (JSONObject o : res.list()) {
+                if (!"running".equals(o.optString("state"))) continue;
+                long e = o.optLong("end_at", 0);
+                if (e <= 0) e = now + o.optLong("left", 0) * 1000L;
+                if (e > now && (end < 0 || e < end)) {
+                    end = e;
+                    clockId = o.optLong("id", -1);
+                }
+            }
+        }
+        for (Reminders.Item i : internalTimers()) {
+            if (end < 0 || i.at < end) {
+                end = i.at;
+                inner = i;
+                clockId = -1;
+            }
+        }
+        if (end < 0) return timer(addMin + " דקות");
+        int sec = (int) Math.max(60, (end - now) / 1000 + addMin * 60L);
+        if (inner != null) Reminders.remove(ctx, inner.id);
+        else if (clockId > 0) {
+            Link.Result res = ClockLink.timerCancel(ctx, clockId);
+            if (!res.ok) return linkFail(res, Link.CLOCK);
+            res = ClockLink.timerSet(ctx, sec, "");
+            if (!res.ok) return linkFail(res, Link.CLOCK);
+            Reply r = new Reply("הוספתי " + addMin + " דקות לטיימר. נשארו עכשיו " + leftText(sec * 1000L) + " (עד " + hm(now + sec * 1000L) + ").");
+            r.speech = "הוספתי " + addMin + " דקות. נשארו " + leftText(sec * 1000L) + ".";
+            return r.act(Action.Kind.ASK, "כמה נשאר", "כמה נשאר בטיימר");
+        }
+        Reply r = new Reply("הוספתי " + addMin + " דקות לטיימר. נשארו עכשיו " + leftText(sec * 1000L) + " (עד " + hm(now + sec * 1000L) + ").");
+        r.speech = "הוספתי " + addMin + " דקות. נשארו " + leftText(sec * 1000L) + ".";
+        r.act(Action.Kind.TIMER, null, sec + "|");
+        return r.act(Action.Kind.ASK, "כמה נשאר", "כמה נשאר בטיימר");
     }
 
     Reply timerLeft() {

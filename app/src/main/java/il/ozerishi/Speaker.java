@@ -46,9 +46,47 @@ final class Speaker {
     Speaker(Context c) {
         ctx = c.getApplicationContext();
         audio = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
-        tts = new TextToSpeech(ctx, new TextToSpeech.OnInitListener() {
-            @Override public void onInit(int status) { onReady(status); }
+        create();
+    }
+
+    /** המנוע שהיה ברירת המחדל כשנטען (לזיהוי החלפה בהגדרות המערכת). */
+    private volatile String engine;
+
+    private void create() {
+        final TextToSpeech[] made = new TextToSpeech[1];
+        made[0] = new TextToSpeech(ctx, new TextToSpeech.OnInitListener() {
+            @Override public void onInit(int status) {
+                if (made[0] != null && made[0] != tts) return; // מנוע ישן שהוחלף בינתיים
+                onReady(status);
+            }
         });
+        tts = made[0];
+    }
+
+    /**
+     * המשתמש החליף מנוע הקראה בהגדרות המערכת: טוען מחדש את המנוע, בלי לסגור את האפליקציה
+     * (קודם ההחלפה נקלטה רק אחרי סגירה ופתיחה). נקרא בחזרה לעוזר (onResume).
+     */
+    void checkEngine() {
+        if (speaking || (!ready && !failed)) return;
+        String now;
+        try {
+            now = android.provider.Settings.Secure.getString(ctx.getContentResolver(), "tts_default_synth");
+        } catch (Throwable t) {
+            return;
+        }
+        if (now == null || now.length() == 0 || now.equals(engine)) return;
+        Files.log("מנוע ההקראה הוחלף ל-" + now + " - טוען מחדש");
+        TextToSpeech old = tts;
+        ready = false;
+        failed = false;
+        noHebrew = false;
+        engine = now;
+        create();
+        try {
+            old.shutdown();
+        } catch (Throwable ignored) {
+        }
     }
 
     void setListener(Listener l) { listener = l; }
@@ -71,7 +109,8 @@ final class Speaker {
         }
         int lang = tts.setLanguage(new Locale("he", "IL"));
         noHebrew = lang == TextToSpeech.LANG_MISSING_DATA || lang == TextToSpeech.LANG_NOT_SUPPORTED;
-        Files.log("מנוע הקראה: " + tts.getDefaultEngine() + ", עברית: " + langName(lang));
+        engine = tts.getDefaultEngine();
+        Files.log("מנוע הקראה: " + engine + ", עברית: " + langName(lang));
         tts.setSpeechRate(rate);
         tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
             @Override public void onStart(String id) { }
@@ -126,7 +165,7 @@ final class Speaker {
         }
         tts.stop();
         final int my = ++gen;
-        List<String> parts = sentences(text);
+        List<String> parts = sentences(unbracket(text));
         speaking = true;
         audio.requestAudioFocus(focus, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK);
         for (int i = 0; i < parts.size(); i++) {
@@ -178,6 +217,12 @@ final class Speaker {
     }
 
     /** חלוקה למשפטים: נקודה/שאלה/קריאה/שורה חדשה; משפט ארוך מאוד מחולק בפסיקים. */
+    /** יש מנועים שמדלגים על מה שבתוך סוגריים: הופכים אותם להפסקה קצרה (פסיק), כדי שגם הם יוקראו. */
+    static String unbracket(String text) {
+        return text.replaceAll("\\s*[(\\[]\\s*", ", ").replaceAll("\\s*[)\\]]\\s*([.,;:!?])", "$1").replaceAll("\\s*[)\\]]\\s*", ", ")
+                .replaceAll("^,\\s*", "").replaceAll(",\\s*,", ",").trim();
+    }
+
     static List<String> sentences(String text) {
         List<String> out = new ArrayList<>();
         StringBuilder cur = new StringBuilder();

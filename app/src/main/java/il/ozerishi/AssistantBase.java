@@ -81,6 +81,11 @@ abstract class AssistantBase {
 
         /** לכפתור "הקרא": גם כשההקראה האוטומטית ריקה בכוונה (שורות רשימה/הכתבה). */
         String readText() {
+            // הטקסט כולל סוגריים ("מחפש מיקום (עד דקה וחצי...)", שם שיר "(קליף רשמי)") וההקראה הקצרה בלעדיהם:
+            // "הקרא" מקריא את כל מה שעל המסך
+            if (speech != null && text != null && text.indexOf('(') >= 0 && speech.indexOf('(') < 0 && speech.length() < text.length()) {
+                return title != null ? title + ". " + text : text;
+            }
             String s = speakText();
             if (s != null && s.trim().length() > 0) return s;
             return title != null ? title + ". " + text : text;
