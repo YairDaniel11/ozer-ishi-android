@@ -63,6 +63,41 @@ final class HebNum {
         return null;
     }
 
+    /**
+     * מספר גדול במילים מהמילה i: "אלפיים חמש מאות שבעים וחמש" -> 2575, "שלושת אלפים ומאה" -> 3100.
+     * null אם אין שם מאות או אלפים (למספר קטן - parse).
+     */
+    static Num big(String[] w, int i) {
+        int k = i, value = 0;
+        boolean any = false;
+        // אלפים
+        if (k < w.length) {
+            String a = stripVav(w[k]);
+            if (a.equals("אלף")) { value = 1000; k++; any = true; }
+            else if (a.equals("אלפיים")) { value = 2000; k++; any = true; }
+            else if (k + 1 < w.length && w[k + 1].equals("אלפים") && UNITS.containsKey(a)) { value = UNITS.get(a) * 1000; k += 2; any = true; }
+        }
+        // מאות
+        if (k < w.length) {
+            String a = stripVav(w[k]);
+            if (a.equals("מאה")) { value += 100; k++; any = true; }
+            else if (a.equals("מאתיים")) { value += 200; k++; any = true; }
+            else if (k + 1 < w.length && w[k + 1].equals("מאות") && UNITS.containsKey(a) && UNITS.get(a) < 10) { value += UNITS.get(a) * 100; k += 2; any = true; }
+        }
+        if (!any) return null;
+        // עשרות ויחידות ("שבעים וחמש", "וחמש", "ושלושים")
+        if (k < w.length) {
+            String[] rest = new String[w.length - k];
+            for (int j = k; j < w.length; j++) rest[j - k] = j == k ? stripVav(w[j]) : w[j];
+            Num n = parse(rest, 0);
+            if (n != null && n.value < 100) {
+                value += n.value;
+                k += n.words;
+            }
+        }
+        return new Num(value, k - i);
+    }
+
     // ---------- מספרי טלפון מדוברים ----------
 
     /** רצף ספרות שהוכתב: הספרות ומספר המילים שנצרכו. */

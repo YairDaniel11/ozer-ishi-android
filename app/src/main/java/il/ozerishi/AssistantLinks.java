@@ -1043,6 +1043,8 @@ abstract class AssistantLinks extends AssistantCommands {
         if (s == null) return null;
         String[] w = s.trim().split("\\s+");
         if (w.length == 0 || w[0].length() == 0) return null;
+        HebNum.Num big = HebNum.big(w, 0); // "אלפיים חמש מאות שבעים וחמש"
+        if (big != null) return String.valueOf(big.value);
         HebNum.Digits d = HebNum.digits(w, 0);
         return d == null ? null : d.digits;
     }
@@ -1211,7 +1213,9 @@ abstract class AssistantLinks extends AssistantCommands {
         boolean bus = t.matches(".*(?<![א-ת])(ה)?(אוטובוס|אוטובוסים|תחבורה ציבורית)(?![א-ת]).*");
         boolean lineQ = line != null && (t.matches(".*(מתי|לאן|איפה|מסלול|כיוון|כיוונים|תחנות|עובר|נוסע|יוצא|מגיע|זמני|זמנים|יציאה|יציאות|לוח).*")
                 || t.matches("^(ה)?קו( מספר)? \\S+( \\S+)?$"));
-        if (stop == null && !lineQ && !isRoute && !bus) return null;
+        // "תחנה" / "תחנת אוטובוס" לבד - לשאול איזו תחנה (קודם: "לא הבנתי")
+        boolean stopWord = t.matches("^(?:ה|ב|ל)?(?:תחנה|תחנת אוטובוס|תחנות|תחנה של אוטובוס)(?: מספר)?$");
+        if (stop == null && !lineQ && !isRoute && !bus && !stopWord) return null;
         if (!Moovidos.installed(ctx)) {
             if (isRoute && stop == null && line == null && !bus) return null; // "איך מגיעים ל..." - אולי שאלה אחרת
             return fail("כדי לדעת זמני אוטובוסים ומסלולים צריך להתקין את האפליקציה \"מובידוס\".");

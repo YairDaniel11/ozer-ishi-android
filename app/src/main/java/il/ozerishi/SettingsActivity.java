@@ -653,7 +653,7 @@ public class SettingsActivity extends Activity {
             askedAssist = false;
             render(); // חזרה מבחירת העוזר - לעדכן אם הוגדר
         }
-        askLogReset(ui);
+        askLogReset(this, ui);
     }
 
     /** (בלי הפניה ל-AssistService, שלא קיים באנדרואיד 4.4) האם העוזר שלנו מוגדר כרגע כעוזר ברירת המחדל (קריאה זהירה - המפתחות לא מתועדים). */
@@ -1946,9 +1946,20 @@ public class SettingsActivity extends Activity {
     static boolean logShared;
 
     /** בחזרה מהשיתוף: לאפס את היומן רק אם השליחה הצליחה. */
-    static void askLogReset(Ui ui) {
+    static void askLogReset(final Activity a, final Ui ui) {
         if (!logShared) return;
-        logShared = false;
+        // לא מיד בחזרה: בשליחה בבלוטות' המסך חוזר לרגע (הפעלת הבלוטות'), ואז נפתחת בחירת המכשיר.
+        // שואלים רק אם אחרי 2.5 שניות העוזר עדיין מוצג ובפוקוס; אחרת - בחזרה הבאה (18.12.2026)
+        a.getWindow().getDecorView().postDelayed(new Runnable() {
+            @Override public void run() {
+                if (!logShared || a.isFinishing() || !a.hasWindowFocus()) return;
+                logShared = false;
+                confirmLogReset(ui);
+            }
+        }, 2500);
+    }
+
+    private static void confirmLogReset(Ui ui) {
         ui.confirm("שליחת היומן", "היומן נשלח בהצלחה?\nאם כן - מתחילים יומן חדש, כדי שבשליחה הבאה יהיה רק מה שקרה מעכשיו. "
                         + "אם השליחה נכשלה - היומן נשאר, ואפשר לשלוח שוב.",
                 "כן, נשלח", "לא, להשאיר", new Runnable() {
@@ -2073,7 +2084,8 @@ public class SettingsActivity extends Activity {
         }
         if (Link.hasSu()) {
             TextView rt = ui.text("במכשיר עם root אפשר גם בלי נגישות: העוזר קורא את המקשים ישירות מהמערכת, וגם מכתיב לתוך שדות כתיבה. "
-                    + "אחרי הלחיצה כאן - לחץ פעם אחת על המקש הרצוי (תוך 10 שניות; בפעם הראשונה צריך לאשר root).",
+                    + "אחרי הלחיצה כאן - לחץ פעמיים על המקש הרצוי (תוך 10 שניות; בפעם הראשונה צריך לאשר root)."
+                    + (Prefs.rootKey(this).length() > 0 ? "\n\nהמקש שנלמד עכשיו: " + RootKeys.label(Prefs.rootKey(this)) + "." : ""),
                     15, ui.onSurfaceVariant, false);
             rt.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(4));
             inner.addView(rt);
@@ -2094,19 +2106,19 @@ public class SettingsActivity extends Activity {
 
     /** לימוד מקש לקיצור עם root: מחכה ללחיצה אחת, שומר את שם המקש ומפעיל את RootKeys. */
     private void learnRootKey() {
-        android.widget.Toast.makeText(this, "לחץ עכשיו פעם אחת על המקש", android.widget.Toast.LENGTH_LONG).show();
+        android.widget.Toast.makeText(this, "לחץ עכשיו פעמיים על המקש", android.widget.Toast.LENGTH_LONG).show();
         new Thread(new Runnable() {
             @Override public void run() {
                 final String key = RootKeys.learn(10000);
                 runOnUiThread(new Runnable() {
                     @Override public void run() {
                         if (key == null) {
-                            ui.message("קיצור מקש", "לא זוהתה לחיצה. אולי ה-root לא אושר לעוזר. אפשר לנסות שוב.");
+                            ui.message("קיצור מקש", "לא זוהו שתי לחיצות על אותו מקש. אולי ה-root לא אושר לעוזר. אפשר לנסות שוב.");
                             return;
                         }
                         Prefs.setRootKey(SettingsActivity.this, key);
                         RootKeys.apply(SettingsActivity.this);
-                        ui.message("קיצור מקש", "המקש נלמד (" + key + "). מעכשיו לחיצה ארוכה עליו מכל מקום פותחת הקשבה, ובתוך שדה כתיבה - מכתיבה לתוכו. בלי נגישות.\n\n"
+                        ui.message("קיצור מקש", "המקש נלמד (" + RootKeys.label(key) + "). מעכשיו לחיצה ארוכה עליו (חצי שנייה ושחרור) מכל מקום פותחת הקשבה, ובתוך שדה כתיבה - מכתיבה לתוכו. לחיצה קצרה עובדת כרגיל.\n\n"
                                 + "לביטול: \"לחיצה ארוכה מכל מקום\" > כבוי.");
                         render();
                     }

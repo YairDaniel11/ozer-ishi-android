@@ -43,7 +43,10 @@ final class WorldClock {
     };
 
     private static final Pattern ASK = Pattern.compile(
-            "^(?:מה|כמה) (?:ה)?שעה(?: עכשיו)? (?:ב|ב-)(.+?)(?: עכשיו)?$|^(?:ה)?שעה (?:ב|ב-)(.+?)(?: עכשיו)?$|^מה השעון (?:ב|ב-)(.+)$");
+            "^(?:מה|כמה|איזו|איזה) (?:ה)?שעה(?: עכשיו)? (?:ב|ב-)(.+?)(?: עכשיו)?$|^(?:ה)?שעה (?:ב|ב-)(.+?)(?: עכשיו)?$|^מה השעון (?:ב|ב-)(.+)$");
+    /** פתיחות שלא משנות את השאלה: "תגיד לי מה השעה בלונדון", "אתה יודע מה השעה בפריז". */
+    private static final String LEAD = "^(?:(?:תגיד|תגידי|אמור|תאמר|תאמרי) לי |(?:אתה יודע|את יודעת|תבדוק|תבדקי) |(?:בבקשה|רגע) )+";
+    private static final String ABROAD = "חו\"ל|חול|חוץ לארץ|חוצה לארץ|העולם|מקום אחר|ארץ אחרת|מדינה אחרת";
 
     /** "ניו יורק" -> שם אזור הזמן, או null. */
     static String zone(String place) {
@@ -56,6 +59,12 @@ final class WorldClock {
 
     /** תשובה לבקשה, או null אם זו לא שאלה על שעה במקום אחר / המקום לא מוכר. */
     static AssistantBase.Reply answer(String t, long now) {
+        t = t.replaceFirst(LEAD, "").replaceFirst("( בבקשה| עכשיו)+$", "").trim();
+        if (t.matches("^(?:(?:מה|תפתח|פתח|תראה|הראה|תפעיל|הפעל) (?:את )?)?(?:ה)?שעון (?:ה)?עולמי$|^(?:ה)?שעות בעולם$|^(?:מה|איזו|איזה) (?:ה)?שע(?:ה|ות) (?:ב|ב-)(?:" + ABROAD + ")$")) {
+            AssistantBase.Reply r = new AssistantBase.Reply("באיזו עיר או מדינה? למשל: \"מה השעה בניו יורק\", \"מה השעה בלונדון\".");
+            r.speech = "באיזו עיר? למשל, מה השעה בניו יורק.";
+            return r;
+        }
         Matcher m = ASK.matcher(t);
         if (!m.find()) return null;
         String place = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(3);

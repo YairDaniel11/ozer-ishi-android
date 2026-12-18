@@ -132,7 +132,7 @@ public class MainActivity extends Activity implements Core.Screen {
         foreground = true;
         Guard.stopRinging(this); // "מצא את הטלפון": פתיחת העוזר עוצרת את הצלצול
         Migrate.offer(this, ui); // הפנקס/הלוח הותקנו ויש בעוזר מה להעביר - הצעה פעם אחת
-        SettingsActivity.askLogReset(ui); // חזרה משליחת היומן (מכרטיס השגיאה)
+        SettingsActivity.askLogReset(this, ui); // חזרה משליחת היומן (מכרטיס השגיאה)
         if (shownClearGen < 0) {
             shownClearGen = core.clearGen;
         } else if (shownClearGen != core.clearGen) {
@@ -262,7 +262,12 @@ public class MainActivity extends Activity implements Core.Screen {
             @Override public boolean onKeyPreIme(int keyCode, KeyEvent e) {
                 if ((keyCode == KeyEvent.KEYCODE_STAR || keyCode == KeyEvent.KEYCODE_POUND) && length() == 0) {
                     if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
-                        if (core.speaker.isSpeaking() || Capture.isPlaying()) {
+                        if (keyCode == KeyEvent.KEYCODE_POUND && editOffer != null) {
+                            core.speaker.stop(); // # לעריכה עובד גם באמצע ההקראה של "לא הבנתי"
+                            poundKey();
+                        } else if (keyCode == KeyEvent.KEYCODE_STAR && micOverSong()) {
+                            // ✱ בזמן שיר: השהיה והקשבה (קודם השיר נעצר, ואי אפשר היה לבקש "השיר הבא")
+                        } else if (core.speaker.isSpeaking() || Capture.isPlaying()) {
                             core.speaker.stop();
                             stopPlayback();
                         } else if (keyCode == KeyEvent.KEYCODE_STAR) toggleMic();
@@ -309,7 +314,7 @@ public class MainActivity extends Activity implements Core.Screen {
             @Override public void onClick(View v) { sendTyped(); }
         });
         if (look != null) { // efrul-port: design - שורת בקשה אחת: הקלדה והקשבה באותה גלולה
-            dock = new Dock(this, ui, input, mic, send, compact, new Runnable() {
+            dock = new Dock(this, ui, input, mic, send, compact, showKeyUi() ? null : new Runnable() {
                 @Override public void run() { typeInstead(); }
             });
             composer.addView(dock.root);
@@ -799,10 +804,11 @@ public class MainActivity extends Activity implements Core.Screen {
         // "לא הבנתי": הבקשה חוזרת לתיקון - בהקלדה ישר לשדה, בקול דרך כפתור "ערוך בהקלדה"
         if (r.notUnderstood && !r.append && lastAsked != null && lastAsked.length() > 0) {
             if (voiceInput) {
-                r.act(Assistant.Action.Kind.EDIT, "ערוך בהקלדה (#)", lastAsked);
+                r.act(Assistant.Action.Kind.EDIT, showKeyUi() ? "ערוך בהקלדה (#)" : "ערוך בהקלדה", lastAsked);
                 editOffer = lastAsked;
             } else editRequest(lastAsked, false);
         }
+        resumeSongAfterMic(r);
         final View first = r.append ? appendToLast(r) : addReply(r, true);
         offerHearingFix(r);
         updateEmpty();
@@ -984,6 +990,8 @@ public class MainActivity extends Activity implements Core.Screen {
                     Capture.pause();
                 } else if (AssistantPhone.PLAY_RESUME.equals(a.arg)) {
                     if (!Capture.resume()) flash("אין שיר מושהה");
+                } else if (a.arg.startsWith(">ext-")) {
+                    mediaKey(a.arg);
                 } else if (a.arg.indexOf('\n') >= 0) {
                     List<File> files = new ArrayList<>();
                     for (String p : a.arg.split("\n")) files.add(new File(p));
@@ -1177,6 +1185,69 @@ public class MainActivity extends Activity implements Core.Screen {
         Files.log("הקלטה קולית התחילה");
         mic.setImageResource(R.drawable.ic_stop);
     }
+
+    private static boolean within(View v, View parent) {
+        if (parent == null) return false;
+        for (android.view.ViewParent p = v.getParent(); p != null; p = p.getParent()) if (p == parent) return true;
+        return false;
+    }
+
+    /** a מתחת ל-b במסך (ולא חזרה למעלה, למשל להצעה בשורה אחרת). */
+    private static boolean below(View a, View b) {
+        int[] la = new int[2], lb = new int[2];
+        a.getLocationOnScreen(la);
+        b.getLocationOnScreen(lb);
+        return la[1] > lb[1];
+    }
+
+    /** מקש מדיה לנגן אחר (keyplayer וכו') - "השיר הבא" כשהשיר לא מתנגן אצל העוזר. */
+    private void mediaKey(String what) {
+        int code = AssistantPhone.PLAY_EXT_NEXT.equals(what) ? KeyEvent.KEYCODE_MEDIA_NEXT
+                : AssistantPhone.PLAY_EXT_PREV.equals(what) ? KeyEvent.KEYCODE_MEDIA_PREVIOUS
+                : AssistantPhone.PLAY_EXT_PAUSE.equals(what) ? KeyEvent.KEYCODE_MEDIA_PAUSE : KeyEvent.KEYCODE_MEDIA_PLAY;
+        try {
+            android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+            am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, code));
+            am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, code));
+            if (code == KeyEvent.KEYCODE_MEDIA_PAUSE) AssistantPhone.externalMusicAt = 0;
+        } catch (Throwable t) {
+            Files.log("מקש מדיה נכשל: " + t);
+            flash("הנגן לא קיבל את הפקודה");
+        }
+    }
+
+    /** ✱ בזמן שיר של העוזר: השיר מושהה בזמן ההקשבה (כדי שאפשר יהיה לבקש "השיר הבא"), ולא נעצר. */
+    private boolean songPausedForMic;
+
+    private boolean micOverSong() {
+        if (!Capture.isPlaying() || core.speaker.isSpeaking() || Capture.isRecording()) return false;
+        if (Capture.pause()) songPausedForMic = true;
+        toggleMic();
+        return true;
+    }
+
+    /** אחרי ההקשבה: השיר שהושהה ממשיך, אלא אם הבקשה עצמה עסקה בשיר (הבא / עצור / השהה / שיר אחר). */
+    private void resumeSongAfterMic(Assistant.Reply r) {
+        if (!songPausedForMic) return;
+        songPausedForMic = false;
+        if (r == null) {
+            Capture.resume();
+            return;
+        }
+        for (Assistant.Action a : r.actions) if (a.kind == Assistant.Action.Kind.PLAY) return;
+        // התשובה מוקראת: השיר ממשיך אחרי ההקראה (onSpeechDone), לא עליה
+        resumeSongPending = true;
+        input.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (resumeSongPending && !core.speaker.isSpeaking()) {
+                    resumeSongPending = false;
+                    Capture.resume();
+                }
+            }
+        }, 1500);
+    }
+
+    private boolean resumeSongPending;
 
     private void stopPlayback() {
         Capture.stopPlay();
@@ -1589,6 +1660,7 @@ public class MainActivity extends Activity implements Core.Screen {
             return;
         }
         if (text.trim().length() == 0) {
+            resumeSongAfterMic(null);
             input.setText("");
             // תשובה לשאלת אישור ("להתקשר ל...?") שלא נשמעה: מקשיבים פעם נוספת לבד (מהיומן: "כן" זוהה כריק)
             if (!emptyRetried && core.assistant.wantsListen()) {
@@ -1605,6 +1677,7 @@ public class MainActivity extends Activity implements Core.Screen {
         if (Prefs.autoSend(this) || core.assistant.inList()) { // במצב רשימה/הכתבה - תמיד ישר
             submit(text, true);
         } else {
+            resumeSongAfterMic(null);
             input.setText(text);
             input.setSelection(input.length());
             input.requestFocus();
@@ -1616,6 +1689,7 @@ public class MainActivity extends Activity implements Core.Screen {
      * שנעלמת אחרי 2.5 שניות בשורת המצב (קל לפספס, במיוחד כשמדברים ולא מסתכלים על המסך).
      */
     @Override public void onError(String message) {
+        resumeSongAfterMic(null);
         flash(message);
         if (isFinishing()) return;
         Assistant.Reply r = new Assistant.Reply(message);
@@ -1639,6 +1713,10 @@ public class MainActivity extends Activity implements Core.Screen {
     }
 
     @Override public void onSpeechDone() {
+        if (resumeSongPending) {
+            resumeSongPending = false;
+            Capture.resume();
+        }
         if (!Capture.isPlaying()) stopSpeech.setVisibility(View.GONE);
         if (listenAfterSpeech) {
             listenAfterSpeech = false;
@@ -1678,6 +1756,21 @@ public class MainActivity extends Activity implements Core.Screen {
         }
         if (!down) return super.dispatchKeyEvent(e);
         boolean volume = code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN || code == KeyEvent.KEYCODE_VOLUME_MUTE;
+        // # אחרי "לא הבנתי": עריכה בהקלדה מכל מקום במסך (לא רק כשעומדים על הכפתור), גם באמצע ההקראה
+        if (code == KeyEvent.KEYCODE_POUND && editOffer != null && !(input.hasFocus() && input.length() > 0)) {
+            if (e.getRepeatCount() == 0) {
+                core.speaker.stop();
+                poundKey();
+            }
+            swallowUp = code;
+            return true;
+        }
+        // ✱ / מקש החיפוש בזמן שיר (בלי הקראה): השיר מושהה ומקשיבים - "השיר הבא", "עצור"
+        if ((code == KeyEvent.KEYCODE_STAR || code == KeyEvent.KEYCODE_SEARCH || code == 231) && e.getRepeatCount() == 0
+                && !(input.hasFocus() && input.length() > 0) && micOverSong()) {
+            swallowUp = code;
+            return true;
+        }
         // כל מקש בזמן הקראה או השמעת הקלטה - עוצר אותה (והלחיצה לא עושה שום דבר אחר)
         if ((core.speaker.isSpeaking() || Capture.isPlaying()) && !volume && e.getRepeatCount() == 0) {
             core.speaker.stop();
@@ -1702,6 +1795,28 @@ public class MainActivity extends Activity implements Core.Screen {
                 if (e.getRepeatCount() == 0) poundKey();
                 swallowUp = code;
                 return true;
+            case KeyEvent.KEYCODE_DPAD_DOWN: {
+                // חץ למטה מההצעות (במסך הפתיחה או מעל השדה) - לשדה הטקסט. קודם רק חץ שמאלה הגיע אליו
+                View f = getCurrentFocus();
+                if (f != null && f != input && input.isShown() && input.isEnabled()) {
+                    View next = f.focusSearch(View.FOCUS_DOWN);
+                    if (next == null || within(f, suggestBox) || !below(next, f)) {
+                        input.requestFocus();
+                        return true;
+                    }
+                }
+                break;
+            }
+            case KeyEvent.KEYCODE_DPAD_CENTER:
+            case KeyEvent.KEYCODE_ENTER:
+                // במכשיר מקשים: לחיצה ארוכה על OK (לא בשדה הטקסט) מעתיקה את התשובה האחרונה - כמו לחיצה ארוכה על כרטיס במגע
+                if (e.getRepeatCount() == 1 && !input.hasFocus() && core.assistant.lastReply != null) {
+                    perform(new Assistant.Action(Assistant.Action.Kind.COPY, "העתק", Assistant.copyText(core.assistant.lastReply)));
+                    swallowUp = code;
+                    return true;
+                }
+                if (e.getRepeatCount() > 1 && swallowUp == code) return true;
+                break;
             case KeyEvent.KEYCODE_MENU:
                 if (e.getRepeatCount() == 0) openSettings();
                 swallowUp = code;

@@ -298,9 +298,11 @@ abstract class AssistantPhone extends AssistantPeople {
             return new Reply("עוצר את ההקלטה").act(Action.Kind.MEMO, null, "stop");
         }
         if (t.matches("^(עצור|תעצור|הפסק|תפסיק|עצרי|הפסיקי)( את)? (ה)?(השמעה|ניגון|מוזיקה|מוסיקה|שיר|נגינה)$")) {
+            if (!playing() && externalMusic()) return new Reply("עוצר את המוזיקה").act(Action.Kind.PLAY, null, PLAY_EXT_PAUSE);
             return new Reply("ההשמעה נעצרה").act(Action.Kind.PLAY, null, "");
         }
         if (t.matches("^(ה)?(שיר|שירה) (ה)?(הבא|הבאה)$|^(תדלג|דלג|תעביר|העבר|תעבור|עבור)( על| את)?( ה)? ?(שיר|לשיר הבא|הבא|השיר הבא)$|^(הבא|הבאה|תדלג|דלג)$")) {
+            if (!playing() && externalMusic()) return new Reply("השיר הבא").act(Action.Kind.PLAY, null, PLAY_EXT_NEXT);
             if (!playing()) return t.contains("שיר") ? notPlaying("הבא") : null; // efrul-port: skills
             return new Reply("השיר הבא").act(Action.Kind.PLAY, null, PLAY_NEXT);
         }
@@ -308,12 +310,16 @@ abstract class AssistantPhone extends AssistantPeople {
         if (pl != null) return pl;
         // efrul-port: skills - שיר קודם, השהיה והמשך (רק כשהעוזר עצמו משמיע)
         if (t.matches("^(ה)?(שיר|שירה) (ה)?(קודם|קודמת)$|^(תחזור|חזור|תחזיר|החזר)( ל| אל)? ?(ה)?(שיר )?(ה)?(קודם|קודמת)$|^(הקודם|קודם|אחורה)$")) {
+            if (!playing() && externalMusic()) return new Reply("השיר הקודם").act(Action.Kind.PLAY, null, PLAY_EXT_PREV);
             if (!playing()) return t.contains("שיר") ? notPlaying("קודם") : null;
             return new Reply("השיר הקודם").act(Action.Kind.PLAY, null, PLAY_PREV);
         }
         if (t.matches("^(תעצור|עצור|השהה|תשהה|השהיה|הפסק|תפסיק|רגע|חכה|תחכה)( רגע| שנייה| את השיר| את המוזיקה| את המוסיקה)?$")
-                && playing() && !paused()) {
+                && playing()) { // גם כשמושהה (✱ בזמן שיר משהה אותו עד שהבקשה מטופלת)
             return new Reply("השיר הושהה. להמשך: \"תמשיך\".").act(Action.Kind.PLAY, null, PLAY_PAUSE);
+        }
+        if (t.matches("^(תעצור|עצור|השהה|תשהה|הפסק|תפסיק)( את)? (ה)?(שיר|מוזיקה|מוסיקה)$") && externalMusic()) {
+            return new Reply("עוצר את המוזיקה").act(Action.Kind.PLAY, null, PLAY_EXT_PAUSE);
         }
         Reply mlist = musicList(t, raw);
         if (mlist != null) return mlist;
@@ -886,6 +892,16 @@ abstract class AssistantPhone extends AssistantPeople {
     /** ערך מיוחד לפעולת PLAY: מעבר לשיר הבא ברשימה. */
     static final String PLAY_NEXT = ">next";
     static final String PLAY_PREV = ">prev"; // efrul-port: skills
+    /** נגן אחר (למשל keyplayer): מקשי מדיה של המערכת - הבא, הקודם, השהיה, המשך. */
+    static final String PLAY_EXT_NEXT = ">ext-next", PLAY_EXT_PREV = ">ext-prev", PLAY_EXT_PAUSE = ">ext-pause", PLAY_EXT_RESUME = ">ext-resume";
+    /** מתי נשמעה לאחרונה מוזיקה מנגן אחר כשהתחילה הקשבה (Recognizer); 0 = אף פעם. */
+    static volatile long externalMusicAt;
+
+    /** נגן אחר ניגן כשלחצו להכתבה, ב-10 הדקות האחרונות (ההקשבה עצמה משהה אותו, ולכן isMusicActive כבר false). */
+    static boolean externalMusic() {
+        long at = externalMusicAt;
+        return at > 0 && System.currentTimeMillis() - at < 10 * 60 * 1000L;
+    }
 
     /** האם העוזר משמיע עכשיו שיר/הקלטה (false גם כשאין נגן, למשל בבדיקות). */
     static boolean playing() {
@@ -1550,6 +1566,7 @@ abstract class AssistantPhone extends AssistantPeople {
     /** "50", "חמישים", "50 אחוז" -> 50; לא מספר -> null. */
     static Integer pctOf(String x) {
         x = x.replaceAll("( אחוזים| אחוז|%)$", "").trim();
+        x = x.replaceAll("^(ל|ב|על |עד )(?=\\S)", "").trim(); // "לחמישים", "בחמישים אחוז"
         if (x.matches("\\d{1,3}")) return Integer.parseInt(x);
         String[] w = x.split("\\s+");
         HebNum.Num n = HebNum.parse(w, 0);
@@ -1580,7 +1597,7 @@ abstract class AssistantPhone extends AssistantPeople {
     Reply brightness(String t) {
         if (!t.matches(".*(בהירות|תאורת (ה)?מסך|(ה)?אור (של |ב)(ה)?מסך|אור המסך|המסך (חשוך|כהה|בהיר|מסנוור)|תחשיך את המסך|תבהיר את המסך|תעמעם( את)? (ה)?מסך).*")) return null;
         int pct = 0, dir;
-        Matcher m = Pattern.compile("(?:בהירות|תאורת (?:ה)?מסך)(?: (?:על|עד|ל-?|ב-?))? ?(\\d{1,3}(?: אחוז(?:ים)?)?)$").matcher(t);
+        Matcher m = Pattern.compile("(?:בהירות|תאורת)(?: (?:ה)?מסך)?(?: (?:על|עד|ל-?|ב-?))? ?(\\d{1,3}%?(?: אחוז(?:ים)?)?|[א-ת]+(?: [א-ת]+){0,3})$").matcher(t);
         if (m.find() && pctOf(m.group(1)) != null && pctOf(m.group(1)) <= 100) {
             dir = 0;
             pct = pctOf(m.group(1));

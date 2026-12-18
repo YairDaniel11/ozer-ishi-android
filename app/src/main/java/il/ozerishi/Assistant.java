@@ -48,7 +48,9 @@ final class Assistant extends AssistantLinks {
 
     @Override
     boolean wantsListen() {
-        return super.wantsListen() || offerListen && offering() || noteAsking();
+        // תשובה עם רשימת הצעות/בחירות כבר לא פותחת את המיקרופון לבד (18.12.2026: "כל הזמן מתחיל להקשיב לי"):
+        // בוחרים במקשים, או לוחצים ✱ ואומרים "השני". רק שאלה שמחכה לתשובה (אישור, רשימה, פתק) מקשיבה שוב.
+        return super.wantsListen() || noteAsking();
     }
 
     /** "הראשון" / "השני" / "האחרון" / "כן" / "ביטול" אחרי תשובה עם הצעות. null = זו לא תשובה לבחירה. */
@@ -340,6 +342,9 @@ final class Assistant extends AssistantLinks {
         if (t.matches("^(המשך|תמשיך|נגן|תנגן|תמשיך לנגן|המשך לנגן|תמשיך את השיר|תמשיך להשמיע|הפעל|תפעיל)$") && paused()) {
             return new Reply("ממשיך").act(Action.Kind.PLAY, null, PLAY_RESUME);
         }
+        if (t.matches("^(המשך|תמשיך|תמשיך לנגן|המשך לנגן|תמשיך את השיר|תמשיך להשמיע|תמשיך את המוזיקה)$") && !playing() && externalMusic()) {
+            return new Reply("ממשיך").act(Action.Kind.PLAY, null, PLAY_EXT_RESUME);
+        }
         if (t.matches("^(המשך|תמשיך|עוד|הלאה|ועוד|המשך לקרוא|תמשיך לקרוא)$")) return more();
         // "מתי פרשת וישב", "מתי היה יום שישי של פרשת וישב"
         Reply pd = parashaDate(t);
@@ -603,6 +608,11 @@ final class Assistant extends AssistantLinks {
         // מחשבון
         if ((m = Pattern.compile("^(כמה זה|כמה יוצא|כמה|תחשב לי|תחשב|חשב לי|חשב|תחשבי|חשבי|מה התוצאה של|מה זה|מה יוצא|מה)\\s+(.+)$").matcher(t)).find()) { // "מה" - efrul-port: understanding
             Reply c = calc(m.group(2));
+            if (c != null) return c;
+        }
+        // "חמש בחזקת שתיים", "שורש ממספר 16", "תגיד לי מה החזקה של 5" - לא מתחילים במספר או ב"כמה"
+        if (t.matches("^(?:תגיד לי |אמור לי |תגידי לי )?(?:מה )?(?:ה)?(?:שורש|חזקה)( .*|$)") || t.matches("^\\S+(?: \\S+){0,3} (?:בחזקת \\S+(?: \\S+)?|בריבוע|בשלישית)$")) {
+            Reply c = calc(t.replaceFirst("^(?:תגיד לי |אמור לי |תגידי לי )?(?:מה )?", ""));
             if (c != null) return c;
         }
         if (t.matches("^[\\d(\\-].*")) {

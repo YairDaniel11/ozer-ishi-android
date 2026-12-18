@@ -127,6 +127,11 @@ final class Recognizer {
     private final android.content.Context audioCtx;
 
     private synchronized void takeFocus() {
+        try { // נגן אחר מנגן עכשיו? ("השיר הבא" יישלח אליו כמקש מדיה). הנגן של העוזר נבדק בנפרד
+            AudioManager am = (AudioManager) audioCtx.getSystemService(android.content.Context.AUDIO_SERVICE);
+            if (am != null && am.isMusicActive() && !Capture.isPlaying()) AssistantPhone.externalMusicAt = System.currentTimeMillis();
+        } catch (Throwable ignored) {
+        }
         if (focused || !Prefs.pauseMusic(audioCtx)) return;
         try {
             AudioManager am = (AudioManager) audioCtx.getSystemService(android.content.Context.AUDIO_SERVICE);
@@ -708,6 +713,8 @@ final class Recognizer {
                         String part = tokens.text(t);
                         if (!longPause && part.trim().matches("^(תתקשר|התקשר|חייג|תחייג|צלצל|תצלצל|תתקשרי|התקשרי|להתקשר)(\\s.*|$)")) longPause = true;
                         if (s != null) s.quick = !longPause && QUICK.matcher(part.trim()).matches();
+                        // "תודה רבה" מרעש (הקלדה ליד הטלפון): לא להציג בשדה עד שיש דיבור רציף (כמו בסוף - phantom)
+                        if (s != null && phantom(part, s.maxRun)) part = "";
                         listener.onPartial(part);
                     }
                     if (s != null && t.length > 0 && !s.modelEnd && endSilence > 0 && !longPause) {

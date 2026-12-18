@@ -130,7 +130,8 @@ final class Moovidos {
     static Intent open(String path) {
         return new Intent(Intent.ACTION_VIEW, Uri.parse("moovidos://" + path))
                 .setPackage(PKG)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                // CLEAR_TASK: כשמובידוס כבר פתוחה, בלי זה היא רק עולה לחזית במסך שהיה בה ולא בתחנה המבוקשת
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
     }
 
     static String enc(String s) {

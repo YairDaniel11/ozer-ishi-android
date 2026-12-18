@@ -28,9 +28,12 @@ final class Calc {
 
     // efrul-port: understanding - שורש וחזקה ("מה השורש של 144", "2 בחזקת 10", "7 בריבוע")
     private static final java.util.regex.Pattern SQRT = java.util.regex.Pattern.compile(
-            "^(?:ה)?שורש(?: (?:ה)?ריבועי)?(?: של| מ-?)? ?(\\S+(?: \\S+)?)$");
+            "^(?:ה)?שורש(?: (?:ה)?ריבועי)?(?: של| ממספר| מהמספר| מ-?)? ?(?:המספר |מספר )?(\\S+(?: \\S+){0,3})$");
     private static final java.util.regex.Pattern POW = java.util.regex.Pattern.compile(
-            "^(\\S+(?: \\S+)?) (?:בחזקת (\\S+(?: \\S+)?)|(בריבוע|בשלישית))$");
+            "^(?:המספר |מספר )?(\\S+(?: \\S+){0,3}) (?:בחזקת (\\S+(?: \\S+)?)|(בריבוע|בשלישית))$");
+    /** "חזקה ממספר 5", "חזקה מ5", "מה החזקה של 5" - ריבוע המספר. */
+    private static final java.util.regex.Pattern SQUARE = java.util.regex.Pattern.compile(
+            "^(?:ה)?חזקה(?: (?:ה)?(?:שנייה|ריבועית))?(?: של| ממספר| מהמספר| מ-?)? ?(?:המספר |מספר )?(\\S+(?: \\S+){0,3})$");
 
     private static Double num(String x) {
         x = x.trim();
@@ -47,6 +50,12 @@ final class Calc {
             if (v == null) return null;
             if (v < 0) return new Result("√" + format(v), 0, "אין שורש למספר שלילי.");
             return new Result("√" + format(v), Math.sqrt(v), null);
+        }
+        mm = SQUARE.matcher(text.trim());
+        if (mm.find()) {
+            Double b = num(mm.group(1));
+            if (b == null) return null;
+            return new Result(format(b) + "^2", b * b, null);
         }
         mm = POW.matcher(text.trim());
         if (mm.find()) {

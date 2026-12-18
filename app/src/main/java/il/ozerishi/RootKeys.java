@@ -101,7 +101,10 @@ public class RootKeys extends Service {
                         fired = false;
                         downAt = at;
                         h.removeCallbacks(longPress);
-                        h.postDelayed(longPress, LONG_MS);
+                        // עם זמני אירועים (-t) מחליטים רק לפיהם. ב-Qin הפלט של getevent מגיע באיחור ובמנות:
+                        // שורת השחרור של לחיצה קצרה הגיעה לפעמים אחרי יותר מ-600ms, והטיימר "זיהה" לחיצה ארוכה
+                        // על כל לחיצה על המקש (18.12.2026: חזור/המקש הימני פתחו הכתבה והקשבה בכל אפליקציה).
+                        if (at < 0) h.postDelayed(longPress, LONG_MS);
                     } else if (v.equals("REPEAT") || v.matches("0+2")) {
                         if (!fired && heldLong(downAt, at)) fire();
                     } else if (v.equals("UP") || v.matches("0+0")) {
@@ -132,6 +135,20 @@ public class RootKeys extends Service {
         h.post(longPress);
     }
 
+    /** שם המקש לתצוגה: "KEY_0" -> "0", "KEY_BACK" -> "חזור". */
+    static String label(String key) {
+        if (key == null || key.length() == 0) return "כבוי";
+        String k = key.startsWith("KEY_") ? key.substring(4) : key;
+        if (k.matches("\\d")) return k;
+        if (k.equals("BACK")) return "חזור";
+        if (k.equals("STAR") || k.equals("KPASTERISK")) return "✱";
+        if (k.equals("POUND") || k.equals("NUMERIC_POUND")) return "#";
+        if (k.equals("VOLUMEUP")) return "הגברת עוצמה";
+        if (k.equals("VOLUMEDOWN")) return "הנמכת עוצמה";
+        if (k.equals("UP") || k.equals("DOWN") || k.equals("LEFT") || k.equals("RIGHT")) return "חץ / מקש מערכת (" + key + ")";
+        return key;
+    }
+
     /** האם המקש הוחזק לפחות LONG_MS לפי זמני האירועים (-1 = לא ידוע). */
     static boolean heldLong(long down, long now) {
         return down >= 0 && now >= 0 && now - down >= LONG_MS;
@@ -154,7 +171,7 @@ public class RootKeys extends Service {
     }
 
     /**
-     * לימוד המקש: מחכה עד ms ללחיצה הראשונה ומחזיר את שם המקש (KEY_...), או null.
+     * לימוד המקש: מחכה עד ms לשתי לחיצות ברצף על אותו מקש ומחזיר את שמו (KEY_...), או null.
      * נקרא מתהליכון רקע. בפעם הראשונה ה-root מבקש אישור - גם הזמן הזה בתוך ms.
      */
     static String learn(final long ms) {
@@ -171,11 +188,18 @@ public class RootKeys extends Service {
             killer.start();
             BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), "UTF-8"));
             String line;
+            // אותו מקש פעמיים ברצף: לחיצה אחת מקרית (חץ, אישור, חזור) נלמדה פעם כמקש הקיצור,
+            // ואז כל לחיצה רגילה עליו פתחה את העוזר (18.12.2026)
+            String first = null;
             while ((line = r.readLine()) != null) {
                 Matcher m = KEY.matcher(line);
                 if (m.find() && (m.group(2).equals("DOWN") || m.group(2).matches("0+1"))) {
-                    p.destroy();
-                    return m.group(1);
+                    String k = m.group(1);
+                    if (k.equals(first)) {
+                        p.destroy();
+                        return k;
+                    }
+                    first = k;
                 }
             }
         } catch (Throwable t) {

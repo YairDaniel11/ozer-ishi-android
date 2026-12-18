@@ -28,7 +28,7 @@ final class Dock {
     private final GradientDrawable normal, focused, listening;
     private boolean on, typeInstead;
 
-    /** onKeyboard - כפתור המקלדת בזמן הקשבה (עצירה ומעבר להקלדה). */
+    /** onKeyboard - כפתור המקלדת בזמן הקשבה (עצירה ומעבר להקלדה); null = בלי הכפתור (מכשיר מקשים). */
     Dock(Context c, Ui ui, EditText input, ImageView mic, ImageView send, boolean compact, final Runnable onKeyboard) {
         this.ui = ui;
         this.input = input;
@@ -69,14 +69,16 @@ final class Dock {
         partial.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         partial.setPadding(0, ui.dp(6), 0, ui.dp(6));
         listenRow.addView(partial, ui.margins(Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1), 10, 0, 0, 0));
-        ImageView kb = ui.icon(R.drawable.ic_keyboard, "הקלדה במקום דיבור", 0, ui.onSurfaceVariant, compact ? 36 : 44);
-        kb.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                typeInstead = true;
-                onKeyboard.run();
-            }
-        });
-        listenRow.addView(kb, ui.margins((LinearLayout.LayoutParams) kb.getLayoutParams(), 0, 0, 4, 0));
+        if (onKeyboard != null) { // במכשיר מקשים אין כפתור מקלדת: מקלידים ישר במקשים (18.12.2026)
+            ImageView kb = ui.icon(R.drawable.ic_keyboard, "הקלדה במקום דיבור", 0, ui.onSurfaceVariant, compact ? 36 : 44);
+            kb.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    typeInstead = true;
+                    onKeyboard.run();
+                }
+            });
+            listenRow.addView(kb, ui.margins((LinearLayout.LayoutParams) kb.getLayoutParams(), 0, 0, 4, 0));
+        }
         listenRow.setVisibility(View.GONE);
         pill.addView(listenRow, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 

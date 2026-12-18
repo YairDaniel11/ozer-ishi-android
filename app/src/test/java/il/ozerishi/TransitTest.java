@@ -17,6 +17,10 @@ public class TransitTest {
         assertEquals("71", AssistantLinks.leadingNumber("71 לגילה"));
         assertEquals("71", AssistantLinks.leadingNumber("שבעים ואחת"));
         assertEquals("2186", AssistantLinks.leadingNumber("שתיים אחת שמונה שש"));
+        assertEquals("2575", AssistantLinks.leadingNumber("אלפיים חמש מאות שבעים וחמש"));
+        assertEquals("3100", AssistantLinks.leadingNumber("שלושת אלפים ומאה"));
+        assertEquals("1240", AssistantLinks.leadingNumber("אלף מאתיים וארבעים"));
+        assertEquals("700", AssistantLinks.leadingNumber("שבע מאות"));
         assertNull(AssistantLinks.leadingNumber("הבאה"));
         assertNull(AssistantLinks.leadingNumber(""));
     }
