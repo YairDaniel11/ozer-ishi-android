@@ -57,18 +57,35 @@ final class WorldClock {
         return null;
     }
 
+    /** כותרת השאלה "באיזו עיר?": תשובה של שם מקום לבד ("לונדון") מובנת כהמשך שלה. */
+    static final String ASK_TITLE = "שעה בעולם";
+
+    private static AssistantBase.Reply whichPlace() {
+        AssistantBase.Reply r = new AssistantBase.Reply("באיזו עיר או מדינה? למשל: \"מה השעה בניו יורק\", \"מה השעה בלונדון\".");
+        r.title = ASK_TITLE;
+        r.speech = "באיזו עיר? למשל, מה השעה בניו יורק.";
+        return r;
+    }
+
+    /** המשך לשאלה "באיזו עיר?": "לונדון", "בלונדון", "בפריז" -> התשובה; null אם זה לא מקום מוכר. */
+    static AssistantBase.Reply followUp(String t, long now) {
+        String p = t.trim().replaceFirst("^(?:ב|ב-)(?=\\S)", "");
+        if (zone(p) == null) p = t.trim();
+        if (zone(p) == null) return null;
+        return answer("מה השעה ב" + p, now);
+    }
+
     /** תשובה לבקשה, או null אם זו לא שאלה על שעה במקום אחר / המקום לא מוכר. */
     static AssistantBase.Reply answer(String t, long now) {
         t = t.replaceFirst(LEAD, "").replaceFirst("( בבקשה| עכשיו)+$", "").trim();
         if (t.matches("^(?:(?:מה|תפתח|פתח|תראה|הראה|תפעיל|הפעל) (?:את )?)?(?:ה)?שעון (?:ה)?עולמי$|^(?:ה)?שעות בעולם$|^(?:מה|איזו|איזה) (?:ה)?שע(?:ה|ות) (?:ב|ב-)(?:" + ABROAD + ")$")) {
-            AssistantBase.Reply r = new AssistantBase.Reply("באיזו עיר או מדינה? למשל: \"מה השעה בניו יורק\", \"מה השעה בלונדון\".");
-            r.speech = "באיזו עיר? למשל, מה השעה בניו יורק.";
-            return r;
+            return whichPlace();
         }
         Matcher m = ASK.matcher(t);
         if (!m.find()) return null;
         String place = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(3);
         String z = zone(place);
+        if (z == null && place.trim().matches("^(?:ה)?(?:" + ABROAD + ")$")) return whichPlace(); // "שעה בחו\"ל"
         if (z == null) return null;
         TimeZone tz = TimeZone.getTimeZone(z);
         Calendar there = Calendar.getInstance(tz);

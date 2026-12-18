@@ -44,4 +44,33 @@ public class SkillsTest {
         // "תעצור" בלי שיר מתנגן - לא עושה כלום
         assertTrue(p.a.handle("תעצור").actions.isEmpty());
     }
+
+    /** 18.12.2026: "לא יודע שעות בחו\"ל" - אחרי "באיזו עיר?" שם מקום לבד לא הובן. */
+    @Test public void abroadTimeFollowUp() {
+        CorpusEvalTest.Phone p = new CorpusEvalTest.Phone();
+        assertTrue(p.a.handle("מה השעה בחו\"ל").text.startsWith("באיזו עיר"));
+        assertTrue(p.a.handle("לונדון").text.startsWith("השעה בלונדון"));
+        assertTrue(p.a.handle("שעה בחו\"ל").text.startsWith("באיזו עיר"));
+        assertTrue(p.a.handle("בפריז").text.startsWith("השעה בפריז"));
+        // בלי שאלה לפני - שם עיר לבד לא נענה כשעה
+        CorpusEvalTest.Phone q = new CorpusEvalTest.Phone();
+        assertFalse(q.a.handle("לונדון").text.startsWith("השעה"));
+    }
+
+    /** 18.12.2026: "לא מבין בקשה בהירות מסך 52", "לא מבין חזקה ממספר 5". */
+    @Test public void reportedPhrases() {
+        CorpusEvalTest.Phone p = new CorpusEvalTest.Phone();
+        assertTrue(p.a.handle("בהירות מסך 52").text.contains("בהירות"));
+        assertTrue(p.a.handle("בהירות 52").text.contains("בהירות"));
+        assertTrue(p.a.handle("חזקה ממספר 5").text.contains("25"));
+    }
+
+    /** 18.12.2026: אחרי "באיזו תחנה?" מספר לבד לא הובן. */
+    @Test public void bareStopNumber() {
+        CorpusEvalTest.Phone p = new CorpusEvalTest.Phone();
+        assertNotNull(p.a.stopFollowUp("2575"));
+        assertNotNull(p.a.stopFollowUp("אלפיים חמש מאות שבעים וחמש"));
+        assertNull(p.a.stopFollowUp("שלום"));
+        assertNull(p.a.stopFollowUp("2575 ועוד משהו"));
+    }
 }

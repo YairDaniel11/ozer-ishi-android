@@ -1207,6 +1207,23 @@ abstract class AssistantLinks extends AssistantCommands {
         return new Reply(what + " (" + Maps.labelOf(pkg) + ")").act(Action.Kind.INTENT, null, uri(Maps.intent(pkg, q.place, q.navigate)));
     }
 
+    /** כותרת השאלה "באיזו תחנה?": מספר לבד אחריה ("2575") הוא מספר התחנה. */
+    static final String STOP_ASK = "תחנת אוטובוס";
+
+    /** המשך ל"באיזו תחנה?": מספר לבד (ספרות או מילים) -> זמני התחנה; null אם זה לא מספר. */
+    Reply stopFollowUp(String t) {
+        String s = joinDigits(t.trim()).trim();
+        String num = null;
+        if (s.matches("\\d{1,6}")) num = s;
+        else {
+            String[] w = s.split("\\s+");
+            HebNum.Num n = HebNum.big(w, 0);
+            if (n != null && n.words == w.length) num = String.valueOf(n.value);
+        }
+        if (num == null) return null;
+        return transit("תחנה " + num);
+    }
+
     Reply transit(String t) {
         if (t.matches("^(תזכיר|הזכר|תזכירי|תרשום|רשום|תרשמי|רשמי|כתוב|תכתוב|פתק|שלח|תשלח|מה זה|מה פירוש).*")) return null;
         Matcher m;
@@ -1245,6 +1262,7 @@ abstract class AssistantLinks extends AssistantCommands {
             return fail("משהו השתבש בתשובה של מובידוס.");
         }
         Reply r = new Reply("באיזו תחנה? אפשר לומר למשל: \"מתי האוטובוס בתחנה 2186\", \"מתי קו 71 בתחנה 2186\" או \"איך מגיעים מרמות לגילה\".");
+        r.title = STOP_ASK;
         r.act(Action.Kind.INTENT, "פתח את מובידוס", uri(Moovidos.open("search?q=")));
         return r;
     }

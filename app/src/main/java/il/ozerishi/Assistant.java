@@ -351,6 +351,18 @@ final class Assistant extends AssistantLinks {
         if (pd != null) return pd;
         Reply ext = extra(t, raw);
         if (ext != null) return ext;
+        // תשובה ל"באיזו עיר?" (18.12.2026: "לא יודע שעות בחו\"ל" - "לונדון" לבד לא הובן)
+        if (lastReply != null && WorldClock.ASK_TITLE.equals(lastReply.title)
+                && System.currentTimeMillis() - offeredAt < 2 * 60 * 1000L) {
+            Reply f = WorldClock.followUp(t, System.currentTimeMillis());
+            if (f != null) return f;
+        }
+        // מספר לבד אחרי "באיזו תחנה?" (18.12.2026: "לא מבין את המילה תחנה")
+        if (lastReply != null && STOP_ASK.equals(lastReply.title)
+                && System.currentTimeMillis() - offeredAt < 2 * 60 * 1000L) {
+            Reply f = stopFollowUp(t);
+            if (f != null) return f;
+        }
         Reply wc = WorldClock.answer(t, System.currentTimeMillis()); // efrul-port: skills - "מה השעה בניו יורק"
         if (wc != null) return wc;
         if (t.matches(".*(מה השעה|מה השעה עכשיו|כמה השעה|השעה עכשיו).*")) return time();
