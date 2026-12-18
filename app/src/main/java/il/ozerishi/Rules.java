@@ -484,7 +484,8 @@ final class Rules {
     /** "2", "שתיים", "השני": מספר הכלל; -1 = לא מספר. */
     static int number(String which) {
         String s = which.trim();
-        if (s.matches("\\d+")) return Integer.parseInt(s);
+        if (s.matches("\\d{1,6}")) return Integer.parseInt(s);
+        if (s.matches("\\d+")) return -1; // מספר ענק - לא קריסה
         String[] ord = {"הראשון", "השני", "השלישי", "הרביעי", "החמישי", "השישי", "השביעי", "השמיני", "התשיעי", "העשירי"};
         for (int i = 0; i < ord.length; i++) if (ord[i].equals(s)) return i + 1;
         HebNum.Num n = HebNum.parse(s.split(" "), 0);

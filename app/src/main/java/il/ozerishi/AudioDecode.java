@@ -95,7 +95,7 @@ final class AudioDecode {
                     int ii = codec.dequeueInputBuffer(10000);
                     if (ii >= 0) {
                         ByteBuffer b = ins[ii];
-                        b.clear();
+                        ((java.nio.Buffer) b).clear(); // דרך Buffer: ב-4.4 אין ByteBuffer.clear() שמחזיר ByteBuffer
                         int n = ex.readSampleData(b, 0);
                         if (n < 0) {
                             codec.queueInputBuffer(ii, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
@@ -110,8 +110,8 @@ final class AudioDecode {
                 if (oi >= 0) {
                     if (info.size > 0) {
                         ByteBuffer b = outs[oi];
-                        b.position(info.offset);
-                        b.limit(info.offset + info.size);
+                        ((java.nio.Buffer) b).position(info.offset);
+                        ((java.nio.Buffer) b).limit(info.offset + info.size);
                         ShortBuffer s = b.slice().order(ByteOrder.LITTLE_ENDIAN).asShortBuffer();
                         int frames = s.remaining() / Math.max(1, channels);
                         if (mono.length < frames) mono = new short[frames];

@@ -22,7 +22,7 @@ final class Dock {
     private final Ui ui;
     private final LinearLayout pill, typeRow, listenRow;
     private final EditText input;
-    private final ImageView send;
+    private final ImageView send, mic;
     private final LevelBars bars;
     private final TextView partial;
     private final GradientDrawable normal, focused, listening;
@@ -33,6 +33,7 @@ final class Dock {
         this.ui = ui;
         this.input = input;
         this.send = send;
+        this.mic = mic;
         float radius = compact ? 22 : 28;
         normal = ui.shape(ui.surfaceHigh, radius);
         focused = ui.shape(ui.surfaceHigh, radius);
@@ -102,6 +103,8 @@ final class Dock {
         partial.setHint(hint);
         bars.setActive(listening, processing);
         bars.setVisibility(show ? View.VISIBLE : View.GONE);
+        // השדה נעלם בזמן ההקשבה: אם הוא היה בפוקוס, הפוקוס עובר למיקרופון ולא קופץ להגדרות שבראש המסך
+        if (show && typeRow.findFocus() != null) mic.requestFocus();
         typeRow.setVisibility(show ? View.GONE : View.VISIBLE);
         listenRow.setVisibility(show ? View.VISIBLE : View.GONE);
         if (!show) textChanged();

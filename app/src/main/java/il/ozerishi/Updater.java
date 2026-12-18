@@ -473,7 +473,7 @@ final class Updater {
                 final String e = err;
                 Main.H.post(new Runnable() {
                     @Override public void run() {
-                        d.dialog.dismiss();
+                        try { d.dialog.dismiss(); } catch (Throwable ignored) { } // המסך נסגר בינתיים
                         if (a.isFinishing()) return;
                         if (i == null) {
                             ui.message("עדכון גרסה", "הבדיקה נכשלה.\n" + e);

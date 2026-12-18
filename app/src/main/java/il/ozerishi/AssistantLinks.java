@@ -1182,7 +1182,12 @@ abstract class AssistantLinks extends AssistantCommands {
         if (pkg != null && !Maps.installed(ctx, pkg)) {
             return fail("האפליקציה " + Maps.labelOf(pkg) + " לא מותקנת.");
         }
-        if (pkg == null) pkg = Maps.firstInstalled(ctx);
+        if (pkg == null) {
+            // אפליקציית הניווט שנבחרה בהגדרות קודמת לראשונה שמותקנת (קודם "נווט ל..." התעלם מהבחירה)
+            String pref = Prefs.navApp(ctx);
+            if (pref.length() > 0 && !pref.equals(Navigate.SYSTEM) && Maps.installed(ctx, pref)) pkg = pref;
+            else pkg = Maps.firstInstalled(ctx);
+        }
         if (q.place.length() == 0) {
             Reply r = new Reply(q.navigate ? "לאן לנווט? אמור למשל: נווט לרחוב הרצל 5 בני ברק." : "מה לחפש במפה?");
             if (pkg != null) r.act(Action.Kind.INTENT, "פתח את " + Maps.labelOf(pkg),

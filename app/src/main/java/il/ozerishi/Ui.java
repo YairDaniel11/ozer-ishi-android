@@ -638,7 +638,8 @@ final class Ui {
     }
 
     private static View firstFocusable(View v) {
-        if (v.isFocusable() && v.getVisibility() == View.VISIBLE) return v;
+        if (v.getVisibility() != View.VISIBLE) return null; // גם הילדים של קבוצה מוסתרת לא מקבלים פוקוס
+        if (v.isFocusable()) return v;
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;
             for (int i = 0; i < g.getChildCount(); i++) {
