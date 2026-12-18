@@ -304,9 +304,11 @@ public class SettingsActivity extends Activity {
         choiceRow("העדפת שמות אנשי קשר ופקודות בזיהוי", Prefs.HOTWORDS_NAMES, Prefs.hotwords(this), new Ui.OnChoose() {
             @Override public void onChoose(int i) { Prefs.setHotwords(SettingsActivity.this, i); render(); }
         });
-        choiceRow("ניסוי מנוע ההכתבה (למדידה, פועל מהטעינה הבאה)", Prefs.ASR_FLAG_NAMES, Prefs.asrFlags(this), new Ui.OnChoose() {
-            @Override public void onChoose(int i) { Prefs.setAsrFlags(SettingsActivity.this, i); render(); }
-        });
+        if (Prefs.ASR_FLAGS_ENABLED) {
+            choiceRow("ניסוי מנוע ההכתבה (למדידה, פועל מהטעינה הבאה)", Prefs.ASR_FLAG_NAMES, Prefs.asrFlags(this), new Ui.OnChoose() {
+                @Override public void onChoose(int i) { Prefs.setAsrFlags(SettingsActivity.this, i); render(); }
+            });
+        }
 
         addSection("שיחה");
         choiceRow("בכל פתיחה", Prefs.OPEN_NAMES, Prefs.openMode(this), new Ui.OnChoose() {

@@ -74,7 +74,9 @@ final class Prefs {
     static void setHotwords(Context c, int v) { sp(c).edit().putInt("hotwords", v).apply(); }
 
     static final String[] ASR_FLAG_NAMES = {"רגיל", "זיכרון מתוכנן ל-encoder", "בלי אריזת משקלים (prepacking)", "שניהם"};
-    static int asrFlags(Context c) { return Math.max(0, Math.min(sp(c).getInt("asr_flags", 0), ASR_FLAG_NAMES.length - 1)); }
+    /** הניסוי כבוי ומוסתר מההגדרות (18.12.2026): ערך שנשמר קודם לא משפיע. true = לחזור למדידה. */
+    static final boolean ASR_FLAGS_ENABLED = false;
+    static int asrFlags(Context c) { if (!ASR_FLAGS_ENABLED) return 0; return Math.max(0, Math.min(sp(c).getInt("asr_flags", 0), ASR_FLAG_NAMES.length - 1)); }
     static void setAsrFlags(Context c, int v) { sp(c).edit().putInt("asr_flags", v).apply(); }
     static void setBeep(Context c, boolean v) { sp(c).edit().putBoolean("beep", v).apply(); }
 
