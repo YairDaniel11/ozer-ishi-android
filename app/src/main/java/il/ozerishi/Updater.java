@@ -42,6 +42,8 @@ final class Updater {
     private static final String API = "https://api.github.com/repos/YairDaniel11/ozer-ishi-android/releases/latest";
     /** דף הגרסה האחרונה (להורדה ידנית; בגרסה הקלה - גם קובץ מודל ההכתבה). */
     static final String PAGE = "https://github.com/YairDaniel11/ozer-ishi-android/releases/latest";
+    /** כל הגרסאות (מהחדשה): קובץ מודל ההכתבה לא חייב להיות בגרסה האחרונה. */
+    private static final String RELEASES = "https://api.github.com/repos/YairDaniel11/ozer-ishi-android/releases?per_page=15";
     private static final long CHECK_EVERY = 12 * 3600 * 1000L;
     private static final long POSTPONE = 3 * 24 * 3600 * 1000L;
     static final String AUTHORITY = "il.ozerishi.apk";
@@ -138,6 +140,11 @@ final class Updater {
 
     /** פתיחת חיבור עם מעקב ידני אחרי הפניות (כדי שכל קפיצה תקבל TLS 1.2). */
     static HttpURLConnection open(String url, String accept) throws IOException {
+        return open(url, accept, 0);
+    }
+
+    /** from > 0: המשך הורדה מהבית הזה (Range); התשובה 206, או 200 כשהשרת שולח את הכול מההתחלה. */
+    static HttpURLConnection open(String url, String accept, long from) throws IOException {
         for (int hop = 0; hop < 8; hop++) {
             HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
             if (c instanceof HttpsURLConnection && Build.VERSION.SDK_INT < 21) {
@@ -152,6 +159,7 @@ final class Updater {
             c.setReadTimeout(30000);
             c.setRequestProperty("User-Agent", "ozer-ishi-android");
             if (accept != null) c.setRequestProperty("Accept", accept);
+            if (from > 0) c.setRequestProperty("Range", "bytes=" + from + "-");
             int code = c.getResponseCode();
             if (code >= 300 && code < 400) {
                 String loc = c.getHeaderField("Location");
@@ -160,7 +168,7 @@ final class Updater {
                 url = new URL(new URL(url), loc).toString();
                 continue;
             }
-            if (code != 200) {
+            if (code != 200 && !(code == 206 && from > 0)) {
                 c.disconnect();
                 throw new IOException(code == 403 || code == 418 || code == 451
                         ? "השרת חסם את הבקשה (אולי בגלל סינון הרשת, או יותר מדי בדיקות בזמן קצר). כדאי לנסות מאוחר יותר."
@@ -179,18 +187,7 @@ final class Updater {
     }
 
     static Info check(boolean lite) throws Exception {
-        HttpURLConnection c = open(API, "application/vnd.github+json");
-        ByteArrayOutputStream buf = new ByteArrayOutputStream();
-        InputStream in = c.getInputStream();
-        try {
-            byte[] b = new byte[8192];
-            int n;
-            while ((n = in.read(b)) > 0) buf.write(b, 0, n);
-        } finally {
-            in.close();
-            c.disconnect();
-        }
-        JSONObject o = new JSONObject(buf.toString("UTF-8"));
+        JSONObject o = new JSONObject(json(API));
         Info i = new Info();
         i.tag = o.optString("tag_name", "");
         i.notes = o.optString("body", "");
@@ -207,6 +204,98 @@ final class Updater {
         }
         if (i.tag.length() == 0 || i.url == null) throw new IOException("לא נמצא קובץ התקנה בגרסה האחרונה");
         return i;
+    }
+
+    private static String json(String url) throws IOException {
+        HttpURLConnection c = open(url, "application/vnd.github+json");
+        ByteArrayOutputStream buf = new ByteArrayOutputStream();
+        InputStream in = c.getInputStream();
+        try {
+            byte[] b = new byte[8192];
+            int n;
+            while ((n = in.read(b)) > 0) buf.write(b, 0, n);
+        } finally {
+            in.close();
+            c.disconnect();
+        }
+        return buf.toString("UTF-8");
+    }
+
+    /** קובץ מודל ההכתבה בגרסה הציבורית החדשה ביותר שיש בה אותו (גרסה קלה). */
+    static Info checkModel() throws Exception {
+        Info i = modelAsset(json(RELEASES));
+        if (i == null) throw new IOException("קובץ מודל ההכתבה עוד לא פורסם בדף הגרסאות של עוזר אישי.");
+        return i;
+    }
+
+    /** מתוך רשימת הגרסאות של GitHub (מהחדשה לישנה): הראשונה שאינה טיוטה או גרסת ניסיון ויש בה את קובץ המודל. null = אין. Java טהור עם org.json. */
+    static Info modelAsset(String json) throws org.json.JSONException {
+        JSONArray rels = new JSONArray(json);
+        for (int r = 0; r < rels.length(); r++) {
+            JSONObject rel = rels.optJSONObject(r);
+            if (rel == null || rel.optBoolean("draft") || rel.optBoolean("prerelease")) continue;
+            JSONArray assets = rel.optJSONArray("assets");
+            if (assets == null) continue;
+            for (int k = 0; k < assets.length(); k++) {
+                JSONObject a = assets.optJSONObject(k);
+                if (a == null || !ModelSearch.NAME.equalsIgnoreCase(a.optString("name", ""))) continue;
+                String url = a.optString("browser_download_url", "");
+                if (!url.startsWith("https://")) continue;
+                Info i = new Info();
+                i.tag = rel.optString("tag_name", "");
+                i.url = url;
+                i.size = a.optLong("size", 0);
+                return i;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * הורדה לקובץ f עם המשך: חלק שכבר ירד (f.part) נשמר בין ניסיונות, כי ברשת איטית הורדה של עשרות MB נקטעת.
+     * size = הגודל הצפוי (0 = לא ידוע).
+     */
+    static File fetch(String url, long size, File f, Progress p, AtomicBoolean cancel) throws IOException {
+        if (f.isFile() && size > 0 && f.length() == size) return f;
+        File tmp = new File(f.getPath() + ".part");
+        long have = tmp.isFile() ? tmp.length() : 0;
+        if (size > 0 && have >= size) {
+            tmp.delete();
+            have = 0;
+        }
+        HttpURLConnection conn = open(url, null, have);
+        boolean resume = have > 0 && conn.getResponseCode() == 206;
+        if (!resume) have = 0;
+        int len = conn.getContentLength();
+        long total = size > 0 ? size : len > 0 ? have + len : 0;
+        InputStream in = conn.getInputStream();
+        OutputStream out = new FileOutputStream(tmp, resume);
+        try {
+            byte[] b = new byte[64 * 1024];
+            long got = have;
+            int n, last = -1;
+            while ((n = in.read(b)) > 0) {
+                if (cancel.get()) throw new IOException("בוטל");
+                out.write(b, 0, n);
+                got += n;
+                int pct = total > 0 ? (int) (got * 100 / total) : 0;
+                if (pct != last) {
+                    last = pct;
+                    p.onProgress(pct);
+                }
+            }
+        } finally {
+            try { out.close(); } catch (IOException ignored) { }
+            try { in.close(); } catch (IOException ignored) { }
+            conn.disconnect();
+        }
+        if (size > 0 && tmp.length() != size) {
+            if (tmp.length() > size) tmp.delete();
+            throw new IOException("ההורדה נקטעה באמצע. כדאי לנסות שוב - היא תמשיך מאיפה שנעצרה.");
+        }
+        f.delete();
+        if (!tmp.renameTo(f)) throw new IOException("לא הצלחתי לשמור את הקובץ");
+        return f;
     }
 
     static File dir(Context c) {

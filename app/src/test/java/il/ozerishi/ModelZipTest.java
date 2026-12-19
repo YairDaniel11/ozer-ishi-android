@@ -251,5 +251,38 @@ public class ModelZipTest {
         assertFalse(ModelImport.isCommand("ייבוא תיקוני שמיעה"));
         assertFalse(ModelImport.isCommand("מה השעה"));
         assertFalse(ModelImport.isCommand("הכתבה"));
+        assertFalse(ModelImport.isCommand(ModelImport.DOWNLOAD));
+    }
+
+    @Test public void downloadPhrases() {
+        assertTrue(ModelImport.isDownload(ModelImport.DOWNLOAD));
+        assertTrue(ModelImport.isDownload("תוריד את מודל ההכתבה"));
+        assertTrue(ModelImport.isDownload("להוריד מודל הכתבה מהאינטרנט"));
+        assertTrue(ModelImport.isDownload("הורד את מודל זיהוי הדיבור"));
+        assertFalse(ModelImport.isDownload("איך מורידים את מודל ההכתבה"));
+        assertTrue(ModelImport.isCommand("איך מורידים את מודל ההכתבה"));
+        assertFalse(ModelImport.isDownload("הורד את העוצמה"));
+        assertFalse(ModelImport.isDownload(ModelImport.COMMAND));
+    }
+
+    private static String asset(String name, long size) {
+        return "{\"name\":\"" + name + "\",\"size\":" + size
+                + ",\"browser_download_url\":\"https://example.com/dl/" + name + "\"}";
+    }
+
+    @Test public void modelAssetFromReleases() throws Exception {
+        String json = "["
+                + "{\"tag_name\":\"v2.1\",\"draft\":true,\"prerelease\":false,\"assets\":[" + asset(ModelSearch.NAME, 1) + "]},"
+                + "{\"tag_name\":\"v2.0\",\"draft\":false,\"prerelease\":false,\"assets\":[" + asset("ozer-ishi.apk", 5) + "]},"
+                + "{\"tag_name\":\"v1.9\",\"draft\":false,\"prerelease\":true,\"assets\":[" + asset(ModelSearch.NAME, 2) + "]},"
+                + "{\"tag_name\":\"v1.8\",\"draft\":false,\"prerelease\":false,\"assets\":["
+                + asset("ozer-ishi_lite.apk", 3) + "," + asset(ModelSearch.NAME, 59000000) + "]}"
+                + "]";
+        Updater.Info i = Updater.modelAsset(json);
+        assertEquals("v1.8", i.tag);
+        assertEquals(59000000, i.size);
+        assertEquals("https://example.com/dl/" + ModelSearch.NAME, i.url);
+        assertNull(Updater.modelAsset("[{\"tag_name\":\"v1.4\",\"assets\":[" + asset("ozer-ishi.apk", 5) + "]}]"));
+        assertNull(Updater.modelAsset("[]"));
     }
 }

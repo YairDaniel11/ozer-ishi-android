@@ -33,6 +33,8 @@ final class ModelImport {
 
     /** הבקשה שמפעילה את הייבוא (גם הכפתורים שולחים אותה). */
     static final String COMMAND = "ייבא את מודל ההכתבה";
+    /** הבקשה שמורידה את הקובץ מדף הגרסאות ומייבאת אותו (כפתור "הורדה אוטומטית"). */
+    static final String DOWNLOAD = "הורד את מודל ההכתבה";
     /** מפתח בהעדפות: מה כבר הוצע (intro, או הקובץ שנמצא) - כדי לא להציע שוב בכל פתיחה. ב-Backup.EXCLUDED. */
     static final String PREF_OFFERED = "model_offered";
     static final String STATUS_MISSING = "גרסה קלה: אין מודל הכתבה · לייבוא הקלד \"" + COMMAND + "\"";
@@ -42,7 +44,12 @@ final class ModelImport {
             + "|(איפה|איך (מייבאים|מתקינים|משיגים|מורידים)( את)?) (ה)?מודל (ה)?הכתבה"
             + "|(ה)?מודל (ה)?הכתבה$");
 
+    private static final Pattern DL = Pattern.compile(
+            "^(הורד|תוריד|להוריד|הורדה של|הורדת|תביא|הבא)( את)? (ה)?מודל (ה)?(הכתבה|דיבור|זיהוי הדיבור)( מהאינטרנט| מהרשת| מגיטהאב| מ-?github)?$");
+
     private static final AtomicBoolean running = new AtomicBoolean();
+    /** השלב הראשון (הורדה) של "הורד את מודל ההכתבה"; אחריו אותו ייבוא כמו מקובץ. */
+    private static volatile boolean downloading;
     /** אחרי מחיקה מההגדרות: בלי כרטיס הצעה מיד (הקובץ עוד בטלפון, והמשתמש בדיוק מחק). */
     private static volatile boolean quietOnce;
     private static volatile int percent = -1;
@@ -75,11 +82,16 @@ final class ModelImport {
         return t != null && ASK.matcher(t.trim()).matches();
     }
 
+    /** הבקשה היא "הורד את מודל ההכתבה". Java טהור - נבדק ב-JVM. */
+    static boolean isDownload(String t) {
+        return t != null && DL.matcher(t.trim()).matches();
+    }
+
     // ---------- הסברים ----------
 
     /** איפה משיגים את הקובץ. */
     static String where() {
-        return "מורידים את הקובץ " + ModelSearch.NAME + " (כ-55MB) מדף הגרסאות של עוזר אישי ב-GitHub - מאותה גרסה"
+        return "מורידים את הקובץ " + ModelSearch.NAME + " (כ-57MB) מדף הגרסאות של עוזר אישי ב-GitHub - מאותה גרסה"
                 + " שממנה הורדת את האפליקציה - ומעבירים אותו לטלפון: לתיקיית ההורדות (Download), לכרטיס הזיכרון"
                 + " או לתיקיית Ozer (גם בבלוטות' או בכבל). העוזר מוצא אותו לבד, או שבוחרים אותו מהקבצים.";
     }
@@ -89,11 +101,14 @@ final class ModelImport {
         if (running()) return progressReply();
         Assistant.Reply r = new Assistant.Reply((lead != null ? lead + "\n\n" : "")
                 + "זו הגרסה הקלה של עוזר אישי: בקשות בהקלדה עובדות כרגיל, אבל כדי לדבר צריך את מודל ההכתבה"
-                + " (כ-70MB בזיכרון הטלפון; אחרי הייבוא הוא עובד בלי אינטרנט).\n\n" + where()
+                + " (כ-70MB בזיכרון הטלפון; אחרי הייבוא הוא עובד בלי אינטרנט).\n\n"
+                + "הכי פשוט: \"הורדה אוטומטית\" - העוזר מוריד את הקובץ מהאינטרנט (כ-57MB, עדיף ב-WiFi) ומייבא אותו לבד.\n\n"
+                + "בלי אינטרנט בטלפון, או כשהאתר חסום ברשת: " + where()
                 + "\n\nאחר כך: הקלד \"" + COMMAND + "\", או בהגדרות ← הכתבה ← \"מודל ההכתבה\".");
         r.title = "מודל ההכתבה לא מותקן";
-        r.speech = (lead != null ? lead + " " : "") + "בגרסה הקלה צריך לייבא את מודל ההכתבה. הפרטים על המסך.";
-        r.act(Assistant.Action.Kind.ASK, "חיפוש וייבוא", COMMAND);
+        r.speech = (lead != null ? lead + " " : "") + "בגרסה הקלה צריך את מודל ההכתבה. אפשר להוריד אותו אוטומטית - הפרטים על המסך.";
+        r.act(Assistant.Action.Kind.ASK, "הורדה אוטומטית", DOWNLOAD);
+        r.act(Assistant.Action.Kind.ASK, "חיפוש בטלפון", COMMAND);
         r.act(Assistant.Action.Kind.INTENT, "בחירת קובץ", pickerUri(c));
         r.act(Assistant.Action.Kind.INTENT, "דף ההורדה",
                 new Intent(Intent.ACTION_VIEW, Uri.parse(Updater.PAGE)).toUri(Intent.URI_INTENT_SCHEME));
@@ -101,7 +116,8 @@ final class ModelImport {
     }
 
     private static Assistant.Reply progressReply() {
-        Assistant.Reply r = new Assistant.Reply("ייבוא מודל ההכתבה כבר רץ" + (percent >= 0 ? " (" + percent + "%)" : "")
+        Assistant.Reply r = new Assistant.Reply((downloading ? "הורדת מודל ההכתבה כבר רצה" : "ייבוא מודל ההכתבה כבר רץ")
+                + (percent >= 0 ? " (" + percent + "%)" : "")
                 + ". אודיע כשיסתיים.");
         r.speech = r.text;
         return r;
@@ -115,7 +131,8 @@ final class ModelImport {
 
     /** "ייבא את מודל ההכתבה": מחפש את הקובץ ומתחיל, או מסביר מאיפה להביא אותו. null = לא הבקשה הזו. */
     static Assistant.Reply command(AssistantBase a, String t) {
-        if (!isCommand(t)) return null;
+        boolean dl = isDownload(t);
+        if (!dl && !isCommand(t)) return null;
         Context c = a.ctx;
         if (!lite(c)) {
             Assistant.Reply r = new Assistant.Reply("מודל ההכתבה ארוז בגרסה הזו של עוזר אישי - אין צורך לייבא אותו.");
@@ -128,6 +145,7 @@ final class ModelImport {
             r.speech = "מודל ההכתבה כבר מותקן.";
             return r;
         }
+        if (dl) return download(c);
         File f = find(c);
         if (f == null) return info(c, "לא מצאתי בטלפון את הקובץ " + ModelSearch.NAME + ".");
         start(c, f);
@@ -136,6 +154,101 @@ final class ModelImport {
         r.title = "ייבוא מודל ההכתבה";
         r.speech = "מייבא את מודל ההכתבה. אודיע כשיסתיים.";
         return r;
+    }
+
+    // ---------- הורדה ----------
+
+    /** "הורד את מודל ההכתבה": מתחיל הורדה ברקע, או מסביר למה אי אפשר. */
+    static Assistant.Reply download(Context c) {
+        if (!Updater.online(c)) return info(c, "אין עכשיו חיבור לאינטרנט, אז אי אפשר להוריד את מודל ההכתבה.");
+        if (!startDownload(c)) return progressReply();
+        Assistant.Reply r = new Assistant.Reply("מוריד את מודל ההכתבה (כ-57MB) מדף הגרסאות של עוזר אישי, ואז מייבא אותו."
+                + " ההתקדמות בשורת המצב, ואפשר להמשיך להשתמש בעוזר בינתיים. אם ההורדה נקטעת, ניסיון נוסף ימשיך מאיפה שנעצרה.");
+        r.title = "הורדת מודל ההכתבה";
+        r.speech = "מוריד את מודל ההכתבה. אודיע כשיסתיים.";
+        return r;
+    }
+
+    /** false = הורדה או ייבוא כבר רצים. */
+    static boolean startDownload(Context c) {
+        if (!running.compareAndSet(false, true)) return false;
+        downloading = true;
+        percent = 0;
+        final Context app = c.getApplicationContext();
+        new Thread(new Runnable() {
+            @Override public void run() { downloadWork(app); }
+        }, "asr-download").start();
+        return true;
+    }
+
+    /** תיקיית ההורדה: התיקייה של האפליקציה בזיכרון החיצוני (בלי הרשאות), או הפנימית. */
+    private static File downloadDir(Context c) {
+        File d = c.getExternalFilesDir("model");
+        if (d == null) d = new File(c.getCacheDir(), "model");
+        if (!d.isDirectory()) d.mkdirs();
+        return d;
+    }
+
+    private static void downloadWork(final Context app) {
+        final Core core = Core.get(app);
+        core.setStatus("מוריד את מודל ההכתבה...");
+        File f = null;
+        String err = null;
+        long t0 = System.currentTimeMillis();
+        try {
+            Updater.Info i = Updater.checkModel();
+            File dir = downloadDir(app);
+            long part = new File(dir, ModelSearch.NAME + ".part").length();
+            if (i.size > 0 && dir.getUsableSpace() < i.size - part + (5L << 20)) {
+                err = "אין מספיק מקום פנוי בטלפון: צריך כ-" + mb(i.size) + "MB לקובץ, ועוד כ-80MB למודל עצמו.";
+            } else {
+                Files.log("הורדת מודל ההכתבה: " + i.tag + (i.size > 0 ? " (" + i.size + " בתים)" : "")
+                        + (part > 0 ? " · ממשיך מ-" + part : ""));
+                f = Updater.fetch(i.url, i.size, new File(dir, ModelSearch.NAME), new Updater.Progress() {
+                    int last = -1;
+                    @Override public void onProgress(int pct) {
+                        percent = pct;
+                        if (pct / 2 != last) {
+                            last = pct / 2;
+                            core.setStatus("מוריד את מודל ההכתבה... " + pct + "%");
+                        }
+                    }
+                }, new AtomicBoolean());
+                Files.log("מודל ההכתבה ירד ב-" + (System.currentTimeMillis() - t0) + "ms");
+            }
+        } catch (Throwable t) {
+            Files.log("הורדת מודל ההכתבה נכשלה: " + t);
+            err = Files.why(t);
+        }
+        if (err != null) {
+            final String e = err;
+            main().post(new Runnable() {
+                @Override public void run() {
+                    running.set(false);
+                    downloading = false;
+                    percent = -1;
+                    core.setStatus(missing(app) ? STATUS_MISSING : "");
+                    Assistant.Reply r = AssistantBase.fail("הורדת מודל ההכתבה נכשלה: " + e
+                            + "\n\nאפשר לנסות שוב, או להוריד את הקובץ במחשב או בטלפון אחר: " + where());
+                    r.title = "הורדת מודל ההכתבה";
+                    r.act(Assistant.Action.Kind.ASK, "לנסות שוב", DOWNLOAD);
+                    r.act(Assistant.Action.Kind.INTENT, "בחירת קובץ", pickerUri(app));
+                    r.act(Assistant.Action.Kind.INTENT, "דף ההורדה",
+                            new Intent(Intent.ACTION_VIEW, Uri.parse(Updater.PAGE)).toUri(Intent.URI_INTENT_SCHEME));
+                    core.deliver(r);
+                    Toast.makeText(app, "הורדת מודל ההכתבה נכשלה", Toast.LENGTH_LONG).show();
+                }
+            });
+            return;
+        }
+        downloading = false;
+        percent = 0;
+        final File zip = f;
+        // אותו ייבוא כמו מקובץ (running כבר מסומן; work משחרר אותו בסוף)
+        work(app, new Source() {
+            @Override public InputStream open() throws IOException { return new FileInputStream(zip); }
+        }, zip.length(), zip.getName());
+        zip.delete(); // אחרי הייבוא הקובץ מיותר; ואם הוא פגום - שהניסיון הבא יוריד אותו מחדש
     }
 
     // ---------- בפתיחה ----------
@@ -353,13 +466,13 @@ final class ModelImport {
     static void settingsRow(final SettingsActivity a) {
         if (!lite(a)) return;
         final boolean installed = ModelInstaller.installed(a);
-        String value = running() ? "מייבא..." + (percent >= 0 ? " " + percent + "%" : "")
+        String value = running() ? (downloading ? "מוריד..." : "מייבא...") + (percent >= 0 ? " " + percent + "%" : "")
                 : installed ? "מותקן (יובא מקובץ) · לחיצה להחלפה או למחיקה"
                 : "לא מותקן (גרסה קלה) · לחיצה לייבוא - בלעדיו אין הכתבה";
         a.row("מודל ההכתבה", value, new Runnable() {
             @Override public void run() {
                 if (running()) {
-                    a.ui.message("מודל ההכתבה", "הייבוא רץ" + (percent >= 0 ? " (" + percent + "%)" : "") + ". אודיע כשיסתיים.");
+                    a.ui.message("מודל ההכתבה", (downloading ? "ההורדה רצה" : "הייבוא רץ") + (percent >= 0 ? " (" + percent + "%)" : "") + ". אודיע כשיסתיים.");
                 } else if (installed) {
                     a.ui.choose("מודל ההכתבה", new String[]{"ייבוא מחדש מקובץ", "מחיקת המודל"}, -1, new Ui.OnChoose() {
                         @Override public void onChoose(int i) {
@@ -377,17 +490,31 @@ final class ModelImport {
                         }
                     });
                 } else {
-                    a.ui.choose("ייבוא מודל ההכתבה", new String[]{"חיפוש הקובץ בטלפון", "בחירת קובץ", "איפה משיגים את הקובץ"}, -1,
+                    a.ui.choose("ייבוא מודל ההכתבה", new String[]{"הורדה אוטומטית מהאינטרנט", "חיפוש הקובץ בטלפון", "בחירת קובץ",
+                                    "איפה משיגים את הקובץ"}, -1,
                             new Ui.OnChoose() {
                                 @Override public void onChoose(int i) {
-                                    if (i == 0) searchAndStart(a);
-                                    else if (i == 1) a.startActivity(new Intent(a, ModelImportActivity.class));
+                                    if (i == 0) downloadFromSettings(a);
+                                    else if (i == 1) searchAndStart(a);
+                                    else if (i == 2) a.startActivity(new Intent(a, ModelImportActivity.class));
                                     else a.ui.message("מודל ההכתבה", where() + "\n\nדף הגרסאות: " + Updater.PAGE);
                                 }
                             });
                 }
             }
         });
+    }
+
+    /** מההגדרות: הורדה ברקע; התוצאה (הותקן או נכשל) מגיעה כהודעה בשיחה. */
+    private static void downloadFromSettings(SettingsActivity a) {
+        if (!Updater.online(a)) {
+            a.ui.message("מודל ההכתבה", "אין עכשיו חיבור לאינטרנט.\n\n" + where());
+            return;
+        }
+        startDownload(a);
+        a.render();
+        a.ui.message("מודל ההכתבה", "מוריד את מודל ההכתבה (כ-57MB) ואז מייבא אותו. אפשר להמשיך להשתמש בעוזר,"
+                + " ובסוף תופיע הודעה בשיחה.");
     }
 
     /** מההגדרות: חיפוש ברקע, ואז ייבוא או הסבר. */
