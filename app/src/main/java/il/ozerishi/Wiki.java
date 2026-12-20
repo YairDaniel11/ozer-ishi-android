@@ -31,12 +31,25 @@ final class Wiki {
     }
 
     private final List<ZimFile> books = new ArrayList<>();
+    /** מתי הייתה הסריקה המלאה האחרונה (0 = עוד לא). */
+    private static volatile long scannedAt;
     private final List<String> names = new ArrayList<>();
     private boolean scanned;
 
     synchronized int count(Context c) {
         scan(c);
         return books.size();
+    }
+
+    /**
+     * כשאין קבצים: סריקה מלאה מחדש (אם לא נסרק בדקה האחרונה) - אולי הקבצים הועתקו אחרי הפתיחה,
+     * או שהרשימה השמורה מהתקנה קודמת. null = עדיין אין.
+     */
+    int countFresh(Context c) {
+        int n = count(c);
+        if (n > 0 || System.currentTimeMillis() - scannedAt < 60 * 1000L) return n;
+        rescan(c);
+        return count(c);
     }
 
     synchronized List<String> names(Context c) {
@@ -57,7 +70,9 @@ final class Wiki {
         List<File> files = Files.findZims(c);
         Collections.sort(files);
         Files.saveZimCache(c, files);
-        Files.log("סריקת ZIM: " + files.size() + " קבצים ב-" + (System.currentTimeMillis() - t0) + "ms");
+        Files.log("סריקת ZIM: " + files.size() + " קבצים ב-" + (System.currentTimeMillis() - t0) + "ms"
+                + (files.isEmpty() ? " · נסרקו: " + Files.lastZimRoots : ""));
+        scannedAt = System.currentTimeMillis();
         return files;
     }
 

@@ -64,13 +64,14 @@ final class Calc {
             if (b == null || e == null || e > 64) return null;
             return new Result(format(b) + "^" + format(e), Math.pow(b, e), null);
         }
-        String s = " " + text + " ";
+        // "5,547" = 5547 (פסיק של אלפים); פסיק אחר - הפסקה בדיבור ("חמשת אלפים, חמש מאות...") - יומן 17.12.2026
+        String s = " " + text.replaceAll("(?<=\\d),(?=\\d{3}(?!\\d))", "").replace(',', ' ') + " ";
         // סימנים -> מילים מופרדות
         s = s.replace("×", " * ").replace("÷", " / ").replace("+", " + ").replace("*", " * ")
                 .replace("/", " / ").replace("(", " ( ").replace(")", " ) ").replace("%", " אחוז ");
         // מינוס בין מספרים (לא "מ-240")
         s = s.replaceAll("(\\d)\\s*-\\s*(\\d)", "$1 - $2");
-        s = s.replaceAll(" מ-", " מ");
+        s = s.replaceAll(" מ-", " מ").replaceAll(" ([לב])-(?=\\d)", " $1"); // "לחלק ל-12"
         String[] w = s.trim().split("\\s+");
         List<String> tok = new ArrayList<>();
         StringBuilder shown = new StringBuilder();
@@ -87,6 +88,8 @@ final class Calc {
                 shown.append(' ').append(op.equals(PCT) ? "% מ-" : op).append(' ');
                 anyOp = true;
                 i += used;
+                // "לחלק על 12", "לחלק עליה 12" (כך נשמע)
+                if (op.equals("/") && i + 1 < w.length && w[i].matches("^(על|עליה|עלי|עליו)$")) i++;
                 // "לחלק ל3", "לחלק לשלוש"
                 if (op.equals("/") && i < w.length && w[i].length() > 1 && (w[i].charAt(0) == 'ל' || w[i].charAt(0) == 'ב')
                         && (Character.isDigit(w[i].charAt(1)) || HebNum.parse(new String[]{w[i].substring(1)}, 0) != null)) {
@@ -111,7 +114,9 @@ final class Calc {
                 i++;
                 continue;
             }
-            HebNum.Num n = HebNum.parse(w, i);
+            // "אלף", "ארבעת אלפים מאתיים", "חמשת אלפים חמש מאות ארבעים ושבע" - לפני המספרים הקטנים
+            HebNum.Num n = HebNum.big(w, i);
+            if (n == null) n = HebNum.parse(w, i);
             if (n != null) {
                 tok.add(String.valueOf(n.value));
                 shown.append(n.value);

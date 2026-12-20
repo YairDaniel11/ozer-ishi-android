@@ -57,14 +57,31 @@ final class Files {
     }
 
     /** כל קבצי ה-ZIM (גם מפוצלים, .zimaa) בזיכרון ובכרטיס, עד 6 רמות עומק, בתיקייה הפרטית, ב-Android/data (עד אנדרואיד 10) ובמאגר המדיה. */
+    /** מה נסרק בפעם האחרונה (שורשים ומספר הפריטים בכל אחד) - ליומן, כשלא נמצא כלום. */
+    static volatile String lastZimRoots = "";
+
     static List<File> findZims(Context c) {
         List<File> out = new ArrayList<>();
         if (testDir != null) return out; // efrul-port: corpus - בבדיקות לא סורקים את האחסון
         java.util.Set<String> seen = new java.util.HashSet<>();
         List<File> roots = storageRoots(c);
+        // יומן 20.12.2026: אחרי התקנה מחדש הסריקה מצאה 0 קבצים, אף שהיו בתיקייה בזיכרון. גם השמות הישנים של הזיכרון
+        java.util.Set<String> canon = new java.util.HashSet<>();
+        for (File r : roots) canon.add(canonical(r));
+        for (String p : new String[]{"/sdcard", "/mnt/sdcard", "/storage/emulated/legacy", "/storage/sdcard0"}) {
+            File f = new File(p);
+            if (f.isDirectory() && f.canRead() && canon.add(canonical(f))) roots.add(f);
+        }
         File priv = c.getExternalFilesDir(null);
         if (priv != null) roots.add(priv);
-        for (File r : roots) walk(r, 0, out, seen);
+        StringBuilder diag = new StringBuilder();
+        for (File r : roots) {
+            String[] top = r.list();
+            diag.append(diag.length() > 0 ? ", " : "").append(r.getAbsolutePath()).append(" [")
+                    .append(top == null ? "אין גישה" : top.length + " פריטים").append(']');
+            walk(r, 0, out, seen);
+        }
+        lastZimRoots = diag.toString();
         // Kiwix ואפליקציות דומות שומרות ב-Android/media/<חבילה> (את Android כולה לא סורקים - איטי)
         for (File r : roots) {
             File media = new File(r, "Android/media");
@@ -85,6 +102,14 @@ final class Files {
             if (seen.add(f.getName() + ":" + f.length())) out.add(f);
         }
         return out;
+    }
+
+    private static String canonical(File f) {
+        try {
+            return f.getCanonicalPath();
+        } catch (IOException e) {
+            return f.getAbsolutePath();
+        }
     }
 
     /** קובצי ZIM שרשומים במאגר הקבצים של המערכת (MediaStore), אם יש. */

@@ -180,7 +180,7 @@ final class AppsChat {
                         send ? loc.getLatitude() : Double.NaN, send ? loc.getLongitude() : Double.NaN,
                         send && loc.hasAccuracy() ? Math.round(loc.getAccuracy()) : 0,
                         send ? (System.currentTimeMillis() - loc.getTime()) / 1000 : -1,
-                        PAGE, offset, voice, System.currentTimeMillis() + AppSearch.SEARCH_MS, reqId));
+                        PAGE, offset, voice, System.currentTimeMillis() + (AppSearch.cold(a.pkg) ? AppSearch.COLD_MS : AppSearch.SEARCH_MS), reqId));
             }
         } catch (Throwable e) {
             return fail("לא הצלחתי להכין את החיפוש: " + Files.why(e));

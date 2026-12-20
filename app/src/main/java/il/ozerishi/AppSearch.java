@@ -52,6 +52,27 @@ final class AppSearch {
     static final int API = 1;
     /** כמה מחכים לחיפוש (כולל עליית התהליך של האפליקציה במכשיר חלש). */
     static final long SEARCH_MS = 2500;
+    /**
+     * הפעלה קרה: האפליקציה עוד לא רצה, ובטלפון איטי עליית התהליך לוקחת יותר מ-2.5 שניות
+     * (יומן 20.12.2026: הבקשה הראשונה אחרי פתיחה - "לא ענתה בזמן", השנייה הצליחה).
+     */
+    static final long COLD_MS = 8000;
+    /** מתי כל אפליקציה ענתה לאחרונה (חבילה -> זמן). */
+    private static final Map<String, Long> answeredAt = new java.util.HashMap<>();
+
+    /** האפליקציה לא ענתה בדקות האחרונות - כנראה התהליך שלה לא רץ. */
+    static boolean cold(String pkg) {
+        synchronized (answeredAt) {
+            Long t = answeredAt.get(pkg);
+            return t == null || System.currentTimeMillis() - t > 5 * 60 * 1000L;
+        }
+    }
+
+    private static void answered(String pkg) {
+        synchronized (answeredAt) {
+            answeredAt.put(pkg, System.currentTimeMillis());
+        }
+    }
     static final long INFO_MS = 3000;
     static final long ITEM_MS = 2000;
     static final long VOCAB_MS = 3000;
@@ -664,6 +685,7 @@ final class AppSearch {
                 return r;
             }
             Bundle b = cl.call(method, null, extras);
+            answered(a.pkg);
             if (b == null) {
                 r.error = "internal";
                 return r;
@@ -713,9 +735,11 @@ final class AppSearch {
 
     /** חיפוש בכמה אפליקציות במקביל, עם אותו זמן קצוב. התשובות - מסודרות (rank). */
     static List<Answer> search(Context c, List<App> targets, Map<String, JSONObject> args, int limit) {
-        long deadline = System.currentTimeMillis() + SEARCH_MS;
+        long wait = SEARCH_MS;
+        for (App a : targets) if (cold(a.pkg)) wait = COLD_MS;
+        long deadline = System.currentTimeMillis() + wait;
         List<Future<Answer>> fs = new ArrayList<>();
-        for (App a : targets) fs.add(submit(c, a, "search", bundle(args.get(a.pkg)), SEARCH_MS, true));
+        for (App a : targets) fs.add(submit(c, a, "search", bundle(args.get(a.pkg)), wait, true));
         List<Answer> out = new ArrayList<>();
         for (int i = 0; i < targets.size(); i++) {
             App a = targets.get(i);
@@ -734,8 +758,9 @@ final class AppSearch {
         b.putString("id", id);
         if (q != null) b.putString("q", q);
         b.putString("request_id", Long.toString(System.nanoTime(), 36));
-        b.putLong("deadline_ms", System.currentTimeMillis() + ITEM_MS);
-        Answer r = await(submit(c, a, "item", b, ITEM_MS, true), a, ITEM_MS);
+        long wait = cold(a.pkg) ? COLD_MS : ITEM_MS;
+        b.putLong("deadline_ms", System.currentTimeMillis() + wait);
+        Answer r = await(submit(c, a, "item", b, wait, true), a, wait);
         if (r.ok && r.raw != null) {
             readAnswer(r, r.raw, 1);
             Hit h = hit(r.raw);

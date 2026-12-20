@@ -319,8 +319,9 @@ final class Assistant extends AssistantLinks {
         }
         if (t.matches("^(עזרה|מה אפשר( לעשות)?|איך משתמשים)$")) return help();
         // היכרות: "מי אתה", "מה היכולות שלך", "איך אתה יכול לעזור לי"
-        if (t.matches("^((תודה|תודות)( רבה| לך| רבה לך| ענקית)?|יישר כח|יישר כוח|ישר כח|ישר כוח|כל הכבוד|מצוין|יופי)$")) {
-            Reply r = new Reply(t.startsWith("כל הכבוד") || t.equals("מצוין") || t.equals("יופי") ? "שמח לעזור." : "בשמחה.");
+        // גם פעמיים ברצף: "תודה רבה. תודה רבה." (יומן 20.12.2026)
+        if (t.matches("^(?:(?:(?:תודה|תודות)(?: רבה| לך| רבה לך| ענקית)?|יישר כח|יישר כוח|ישר כח|ישר כוח|כל הכבוד|מצוין|יופי)[ ,.!]*){1,3}$")) {
+            Reply r = new Reply(t.startsWith("כל הכבוד") || t.startsWith("מצוין") || t.startsWith("יופי") ? "שמח לעזור." : "בשמחה.");
             r.speech = r.text;
             return r;
         }
@@ -349,6 +350,13 @@ final class Assistant extends AssistantLinks {
         // "מתי פרשת וישב", "מתי היה יום שישי של פרשת וישב"
         Reply pd = parashaDate(t);
         if (pd != null) return pd;
+        // תשובה ל"לאן לנווט?" - לפני שאר הבקשות ("תל אביב" לבד לא ינגן שיר)
+        if (lastReply != null && lastReply.text != null && lastReply.text.startsWith(Navigate.ASK)
+                && System.currentTimeMillis() - offeredAt < 2 * 60 * 1000L && Navigate.parse(t) == null && Maps.parse(t) == null) {
+            Reply f = navFollowUp(t);
+            lastReply = null; // תשובה אחת לשאלה
+            if (f != null) return f;
+        }
         Reply ext = extra(t, raw);
         if (ext != null) return ext;
         // תשובה ל"באיזו עיר?" (18.12.2026: "לא יודע שעות בחו\"ל" - "לונדון" לבד לא הובן)
@@ -401,7 +409,13 @@ final class Assistant extends AssistantLinks {
         if (t.matches("^(תתקשר|התקשר|חייג) אליו$") && lastPerson != null && !lastPerson.numbers.isEmpty()) {
             return askCall(lastPerson.name, lastPerson.numbers.get(0));
         }
-        if ((m = Pattern.compile("^(תתקשר|התקשר|חייג|תחייג|צלצל|תצלצל|תתקשרי|התקשרי)( אליו(?= )| אליה(?= )| אל(?= )| ל-| ל|)\\s*(.+)$").matcher(t)).find()) {
+        // "תתקשרה" לבד (יומן 20.12.2026: חיפש איש קשר בשם "ה") - שואלים למי
+        if (t.matches("^(תתקשר|התקשר|חייג|תחייג|תתקשרי|התקשרי|תתקשרה|התקשרה|תתקשרו)( בבקשה| לי)?$")) {
+            Reply r = new Reply("למי להתקשר? למשל: \"תתקשר לאמא\".");
+            r.title = "שיחה";
+            return r;
+        }
+        if ((m = Pattern.compile("^(תתקשר|התקשר|חייג|תחייג|צלצל|תצלצל|תתקשרי|התקשרי)( אליו(?= )| אליה(?= )| אל(?= )| ל-| ל| (?=\\S))(.+)$").matcher(t)).find()) {
             return call(spelled(stripL(m.group(3))));
         }
         if ((m = Pattern.compile("^(מה )?(ה)?(מספר|טלפון|מספר הטלפון|הטלפון|המספר)( של| ל)\\s*(.+)$").matcher(t)).find()) {
@@ -556,10 +570,13 @@ final class Assistant extends AssistantLinks {
             return searchNotes(m.group(3));
         }
         // שעון מעורר וטיימר
-        if ((m = Pattern.compile("^(תעיר אותי|תעירי אותי|הער אותי|תעיר|השכמה|(תכוון |כוון |תקבע |קבע |תפעיל |הפעל )?שעון מעורר)\\s*(ל|ב-|ל-)?\\s*(.*)$").matcher(t)).find()) {
+        // "תעשה לי שעון מעורר", וגם "שמעון מאורל" כפי שנשמע (יומן 20.12.2026)
+        if ((m = Pattern.compile("^(תעיר אותי|תעירי אותי|הער אותי|תעיר|השכמה|(תכוון |כוון |תקבע |קבע |תפעיל |הפעל |תעשה |תעשה לי |תכין |תכין לי |תשים |שים )?"
+                + "(?:שעון מעורר|שמעון מאורל|שמעון מעורר|שעון מאורר|שעון מאורל|שעון מעוררת|שעון מעיר))\\s*(ל|ב-|ל-)?\\s*(.*)$").matcher(t)).find()) {
             return alarm(m.group(4));
         }
-        if ((m = Pattern.compile("^(תפעיל |הפעל |תקבע |קבע |תכוון |כוון )?(טיימר)\\s*(של|למשך|ל-|ל)?\\s*(.*)$").matcher(t)).find()) {
+        // "תעשה (לי) (את) טיימר ל-36 דקות" (יומן 17.12.2026)
+        if ((m = Pattern.compile("^(תפעיל |הפעל |תקבע |קבע |תכוון |כוון |(?:תעשה|תעשי|תכין|תשים|שים)(?: לי)?(?: את)? )?(טיימר)\\s*(של|למשך|ל-|ל)?\\s*(.*)$").matcher(t)).find()) {
             return timer(m.group(4));
         }
         // SMS
@@ -630,6 +647,14 @@ final class Assistant extends AssistantLinks {
         if (t.matches("^[\\d(\\-].*")) {
             Reply c = calc(t);
             if (c != null) return c;
+        }
+        // "אלף כפול שתיים", "ארבעת אלפים מאתיים לחלק לשתיים" - תרגיל שמתחיל במספר במילים (יומן 17.12.2026)
+        if (t.matches(".*(?<![א-ת])(כפול|כפל|חלקי|לחלק|מחולק|ועוד|פלוס|פחות|מינוס|אחוז)(?![א-ת]).*")) {
+            String[] fw = t.trim().split("\\s+");
+            if (HebNum.big(fw, 0) != null || HebNum.parse(fw, 0) != null) {
+                Reply c = calc(t);
+                if (c != null) return c;
+            }
         }
         return null;
     }

@@ -159,7 +159,8 @@ final class HebNum {
         }
     }
 
-    private static final Pattern CLOCK = Pattern.compile("(\\d{1,2})[:.](\\d{2})");
+    /** "9:47", "9.47", ו"9-47" כפי שההכתבה כותבת (יומן 20.12.2026). */
+    private static final Pattern CLOCK = Pattern.compile("(\\d{1,2})[:.\\-](\\d{2})(?!\\d)");
 
     /** מזהה "בעוד ..." או "(מחר) בשעה ..." . now = הזמן הנוכחי. null אם לא נמצא זמן. */
     static When parseWhen(String text, Calendar now) {
@@ -213,6 +214,7 @@ final class HebNum {
                     hour = Integer.parseInt(m2.group(1));
                     minute = Integer.parseInt(m2.group(2));
                     end = j + 2;
+                    if (end < w.length && (w[end].equals("דקות") || w[end].equals("דקה"))) end++; // "שעה 9.47 דקות"
                 } else {
                     Num n = parse(w, j + 1);
                     if (n == null) continue;

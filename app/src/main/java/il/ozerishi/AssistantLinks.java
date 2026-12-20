@@ -85,6 +85,8 @@ abstract class AssistantLinks extends AssistantCommands {
 
     Reply clockCommands(String t) {
         Matcher m;
+        // "לא, תמחק את השעון של שעה תשע" (יומן 20.12.2026) - תיקון מיד אחרי שעון שנקבע
+        t = t.replaceFirst("^(לא|רגע|בעצם|סליחה|אופס),? (?=(בטל|תבטל|בטלי|כבה|תכבה|כבי|מחק|תמחק|מחקי|מרחק) )", "");
         if (t.matches("^(מה|אילו|איזה|תקריא|הקרא|תראה|הצג)( לי)?( את)? (ה)?שעונים( ה?מעוררים)?( שלי| שיש לי| יש לי)?$")
                 || t.matches("^(רשימת (ה)?שעונים|(ה)?שעונים (ה)?מעוררים( שלי)?)$")) {
             return alarmList();
@@ -201,7 +203,7 @@ abstract class AssistantLinks extends AssistantCommands {
     /** השעונים שמתאימים לתיאור: שעה ("של שש", "של שש וחצי") או תווית. */
     List<JSONObject> matchAlarms(List<JSONObject> l, String q) {
         List<JSONObject> out = new ArrayList<>();
-        String s = q.trim().replaceFirst("^(של|ל|ב|שב)\\s+", "").trim();
+        String s = q.trim().replaceFirst("^(של|ל|ב|שב)\\s+", "").replaceFirst("^(ב|ל)?(ה)?שעה\\s+", "").trim();
         HebNum.When w = HebNum.parseWhen("ב " + s, Calendar.getInstance(), true);
         if (w != null && w.rest.trim().length() == 0) {
             int h = w.at.get(Calendar.HOUR_OF_DAY), mi = w.at.get(Calendar.MINUTE);
@@ -1156,7 +1158,7 @@ abstract class AssistantLinks extends AssistantCommands {
         String kind = ask.map ? "מפה" : "ניווט";
         lastNavPkg = "";
         if (ask.there) {
-            Reply r = new Reply("לאן לנווט? אפשר לומר למשל \"נווט לחיפה\".");
+            Reply r = new Reply(Navigate.ASK + " אפשר לומר למשל \"נווט לחיפה\".");
             r.title = "ניווט";
             return r;
         }
@@ -1224,6 +1226,24 @@ abstract class AssistantLinks extends AssistantCommands {
         return r;
     }
 
+    /**
+     * התשובה ל"לאן לנווט?" (20.12.2026: "נווט" ואז "... רחוב ... חמש בני ברק" לא הובן): כתובת עם רחוב,
+     * או שם מקום קצר. null = זו לא תשובה למקום (בקשה אחרת).
+     */
+    Reply navFollowUp(String t) {
+        String s = t.trim().replaceAll("[?!.]+$", "").replace(',', ' ').replaceAll("\\s+", " ").trim();
+        if (s.length() < 2 || s.matches("^(לא|כן|ביטול|בטל|עזוב|תעזוב|תודה|תודה רבה|כלום|אין|שום מקום)( .*)?$")) return null;
+        Matcher st = Navigate.STREET.matcher(s);
+        String dest;
+        if (st.find()) {
+            dest = s.substring(st.start()).replaceFirst("^(?:ב|ל)(?=רחוב|רח'|שדרות|שד'|סמטת|סמטה|כיכר)", "");
+        } else {
+            if (s.split(" ").length > 4 || s.matches("^(מה|מתי|כמה|איך|למה|מי|האם|איפה|היכן|ת\\S{2,}|הפעל|כבה|הדלק|פתח|שלח|התקשר|חייג|נגן|עצור|עזרה)( .*)?$")) return null;
+            dest = s.replaceFirst("^(?:ל|אל |עד )(?=\\S{2})", "");
+        }
+        return navigate("נווט ל" + dest);
+    }
+
     static final Pattern ROUTE = Pattern.compile("^(איך|באיזה קו|באיזה אוטובוס|איזה אוטובוס|איזה קו)( אני)? "
             + "(מגיעים|מגיע|אגיע|נגיע|להגיע|נוסעים|נוסע|אסע|ניסע|לנסוע|ליסוע|לוקחים|לקחת)"
             + "( באוטובוס| בתחבורה ציבורית| בתחבורה)? (מ(\\S.*?) )?(ל|אל |עד )(\\S.+)$");
@@ -1243,7 +1263,7 @@ abstract class AssistantLinks extends AssistantCommands {
             else pkg = Maps.firstInstalled(ctx);
         }
         if (q.place.length() == 0) {
-            Reply r = new Reply(q.navigate ? "לאן לנווט? אמור למשל: נווט לרחוב הרצל 5 בני ברק." : "מה לחפש במפה?");
+            Reply r = new Reply(q.navigate ? Navigate.ASK + " אמור למשל: נווט לרחוב הרצל 5 בני ברק." : "מה לחפש במפה?");
             if (pkg != null) r.act(Action.Kind.INTENT, "פתח את " + Maps.labelOf(pkg),
                     uri(ctx.getPackageManager().getLaunchIntentForPackage(pkg)));
             return r;

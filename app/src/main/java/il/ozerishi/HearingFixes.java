@@ -201,9 +201,18 @@ final class HearingFixes {
             m = CMD_B.matcher(t);
             if (!m.find()) return null;
         }
-        Fix f = new Fix(m.group(1), m.group(2));
+        // "תבין שזה רותי" -> "רותי" (בלי "שזה" של המשפט)
+        Fix f = new Fix(m.group(1), m.group(2).replaceFirst("^ש(?:זה|זו|זאת|הוא|היא) ", ""));
         if (f.heard.length() == 0 || f.meant.length() == 0) return null;
         return f;
+    }
+
+    /**
+     * "כשאתה שומע טמבל, תבין שזה אתה" (יומן 17.12.2026) - זו לא מילה שנשמעה לא נכון: התיקון היה מחליף את המילה
+     * בכל משפט ב"שזה אתה". כינוי גוף לבד בצד של הכוונה - לא שומרים.
+     */
+    static boolean notAFix(Fix f) {
+        return key(f.meant).matches("^(ש)?(זה |זו )?(אתה|את|אני|אנחנו|הוא|היא|זה|זו|אותך|אותי)$");
     }
 
     // ---------- הצעה אוטומטית ----------

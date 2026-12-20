@@ -68,7 +68,7 @@ public class NavKnowledgeTest {
     @Test public void assistantAnswers() {
         CorpusEvalTest.Phone p = new CorpusEvalTest.Phone();
         // בלי קובצי ZIM: ההודעה שמסבירה איך להוסיף (ולא "לא הבנתי")
-        assertTrue(p.a.handle("מה בירת צרפת").text.startsWith("לא נמצאו קבצי אנציקלופדיה"));
+        assertTrue(p.a.handle("מה בירת צרפת").text.startsWith("לא מצאתי בטלפון קובצי אנציקלופדיה"));
         // בלי אפליקציית ניווט (בבדיקה אין אף אחת): אומרים את זה
         AssistantBase.Reply r = p.a.handle("נווט לחיפה");
         assertEquals("ניווט", r.title);

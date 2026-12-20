@@ -91,6 +91,12 @@ abstract class AssistantCommands extends AssistantTools {
             }
             return null;
         }
+        if (HearingFixes.notAFix(f)) {
+            Reply r = new Reply("לא שמרתי את זה כתיקון שמיעה: הוא היה מחליף את המילה \"" + f.heard + "\" בכל משפט."
+                    + " תיקון שמיעה הוא מילה שאני שומע לא נכון, למשל: \"כשאתה שומע מרחק התכוונתי למחק\".");
+            r.title = "תיקון שמיעה";
+            return r;
+        }
         String err = HearingFixes.add(ctx, f.heard, f.meant);
         Reply r;
         if (err != null) {

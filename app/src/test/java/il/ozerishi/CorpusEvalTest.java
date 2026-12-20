@@ -333,7 +333,7 @@ public class CorpusEvalTest {
         if (s.contains("הוסר") && t.startsWith("רשימת קניות") || s.startsWith("רשימת הקניות רוקנה")) return "shop_remove";
         if (t.startsWith("רשימת קניות") || s.startsWith("רשימת הקניות ריקה")) return "shop_show";
         // אנציקלופדיה
-        if (s.startsWith("לא נמצאו קבצי אנציקלופדיה") || s.startsWith("לא מצאתי ערך") || s.startsWith("כדי למצוא את קבצי ה-ZIM")
+        if (s.startsWith("לא נמצאו קבצי אנציקלופדיה") || s.startsWith("לא מצאתי בטלפון קובצי אנציקלופדיה") || s.startsWith("לא מצאתי ערך") || s.startsWith("כדי למצוא את קבצי ה-ZIM")
                 || s.startsWith("אין ערך פתוח") || has(r, AssistantBase.Action.Kind.MORE)) return "wiki";
         // זמן ולוח עברי
         if (s.matches("^השעה ב[^:]+: .*")) return "world_time"; // efrul-port: skills

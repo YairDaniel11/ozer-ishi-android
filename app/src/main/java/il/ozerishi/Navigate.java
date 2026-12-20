@@ -157,9 +157,71 @@ final class Navigate {
             + "|(?:איפה|היכן|איפוא) (?:יש |נמצא |נמצאת )?(.+?) (?:ה)?(?:קרוב|קרובה|קרובים|באזור|בסביבה|פתוח|פתוחה)(?: אליי| אלי| לכאן)?"
             + "|(?:תמצא|מצא|חפש|תחפש)( לי)? (.+?) (?:קרוב|קרובה|באזור|בסביבה|בקרבת מקום)(?: אליי| אלי)?)$");
 
+    /** תחילת השאלה "לאן לנווט?": התשובה שאחריה (כתובת או מקום) היא היעד. */
+    static final String ASK = "לאן לנווט?";
+
+    /** שגיאות שמיעה של "נווט" בתחילת המשפט (לוגים 20.12.2026): נחשבות רק כשאחריהן כתובת עם רחוב. */
+    private static final Pattern MISHEARD = Pattern.compile(
+            "^(?:נובק|נביא|נביץ|נביט|נוויט|נוויץ|נווד|נווק|נבוט|נבוק|נבט|תנביט|תת יווט|ת יווט|תת ניווט|תניווט)(?=[ ,])");
+    /** מילה של כתובת: רחוב, שדרות... (גם "ברחוב", "לרחוב"). */
+    static final Pattern STREET = Pattern.compile("(?<![א-ת])(?:ב|ל)?(?:רחוב|רח'|שדרות|שד'|סמטת|סמטה|כיכר)(?![א-ת])");
+    private static final Pattern VERB_TO_STREET = Pattern.compile(
+            "^(נווט|תנווט|ניווט|לנווט)(?:,)?(?: (?:את|זה|אל|אותי|לי|אצל|לבין|בין),?)* (?:ב|ל)?(?=(?:רחוב|רח'|שדרות|שד'|סמטת|סמטה|כיכר)(?![א-ת]))");
+    /** "בני ברק" כפי שנשמע: "ניו ברק", "בני ברכת", "לבין יוסי ברק"... */
+    private static final Pattern BNEI_BRAK = Pattern.compile(
+            "(?:^| )(?:ל|ב)?(?:בין|בני|ניו|יוסי|יהודה|ביני|בנה|בינה)(?: (?:יוסי|יהודה))? (?:ברק|ברכת|ברקת|ברך)$");
+
+    /**
+     * "נובק ברחוב הרצל חמש" -> "נווט לרחוב הרצל חמש", "נווט, זה רחוב 600" -> "נווט לרחוב 600".
+     * בלי כתובת עם רחוב - המשפט חוזר כמו שהוא (ש"נביא" לבד לא יהפוך לניווט).
+     */
+    static String normalize(String t) {
+        String s = t.trim().replaceAll("[?!.]+$", "").trim();
+        Matcher m = MISHEARD.matcher(s);
+        if (m.find()) {
+            if (!STREET.matcher(s.substring(m.end())).find()) return s;
+            s = "נווט" + s.substring(m.end());
+        }
+        m = VERB_TO_STREET.matcher(s);
+        if (m.find()) s = m.group(1) + " ל" + s.substring(m.end());
+        return s;
+    }
+
+    /**
+     * ניקוי כתובת לפני שליחה לאפליקציה: פסיקים ומילות מילוי ("זה", "רחוב את"), "מספר 25" -> "25",
+     * מספר במילים אחרי שם הרחוב ("הרצל חמש" -> "הרצל 5"), ו"בני ברק" כפי שנשמע. רק כשיש בה רחוב.
+     */
+    static String cleanAddress(String d) {
+        String s = d.replace(',', ' ').replaceAll("[?!.]+$", "").replaceAll("\\s+", " ").trim();
+        s = s.replaceFirst("^(?:(?:זה|את|אל) )+", "");
+        Matcher st = STREET.matcher(s);
+        if (!st.find()) return s;
+        s = s.replaceAll("(?<![א-ת])(רחוב|שדרות|סמטת|כיכר) (?:את|זה) ", "$1 ");
+        s = s.replaceAll(" (?:זה|את) (?=\\S)", " ");
+        s = s.replaceAll(" מספר (?=\\d)", " ");
+        s = BNEI_BRAK.matcher(s).replaceFirst(" בני ברק").trim();
+        String[] w = s.split(" ");
+        StringBuilder b = new StringBuilder();
+        boolean afterStreet = false;
+        for (int i = 0; i < w.length; i++) {
+            String x = w[i];
+            HebNum.Num n = afterStreet && i > 1 && !x.matches("\\d+") && !x.matches("^(שני|שתי|שלושת|ארבעת|חמשת|ששת|שבעת|שמונת|תשעת|עשרת|מאה)$")
+                    ? HebNum.parse(w, i) : null;
+            boolean prevNum = i > 0 && w[i - 1].matches("\\d+");
+            if (n != null && !prevNum && n.value < 1000) {
+                b.append(b.length() > 0 ? " " : "").append(n.value);
+                i += n.words - 1;
+                continue;
+            }
+            if (x.matches("^(?:ב|ל)?(?:רחוב|רח'|שדרות|שד'|סמטת|סמטה|כיכר)$")) afterStreet = true;
+            b.append(b.length() > 0 ? " " : "").append(x);
+        }
+        return b.toString();
+    }
+
     static Ask parse(String t) {
         Ask a = new Ask();
-        String s = t.trim();
+        String s = normalize(t);
         Matcher m = MAP.matcher(s);
         if (m.find()) {
             String w = null;
@@ -207,7 +269,7 @@ final class Navigate {
             a.home = true;
             return a;
         }
-        a.dest = dest;
+        a.dest = cleanAddress(dest);
         return a;
     }
 }

@@ -90,8 +90,8 @@ final class Maps {
     }
 
     static String clean(String p) {
-        return p.trim().replaceFirst("^(אל |עד |את )", "").replaceFirst("^(ה)?(כתובת|מקום|מיקום של) ", "")
-                .replaceAll("\\s+", " ").trim();
+        return Navigate.cleanAddress(p.trim().replaceFirst("^(אל |עד |את )", "").replaceFirst("^(ה)?(כתובת|מקום|מיקום של) ", "")
+                .replaceAll("\\s+", " ").trim());
     }
 
     static String pkgFor(String word) {

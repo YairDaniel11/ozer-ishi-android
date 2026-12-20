@@ -93,6 +93,9 @@ abstract class AssistantPeople extends AssistantBase {
 
     Reply timer(String rest) {
         String s = rest.trim();
+        // "טיימר אחד, זה במשך 60 דקות", "טיימר חדש 35 דקות" (יומן 17.12.2026): מילות מילוי לפני הזמן
+        String bare = s.replaceFirst("^(?:(?:אחד|חדש|נוסף|זה|במשך|למשך|של|על|בבקשה|לי)[,.]?\\s+)+", "").trim();
+        if (bare.length() > 0 && !bare.equals(s)) s = bare;
         String[] w = s.split("\\s+");
         if (w.length > 0 && w[0].length() > 1 && w[0].startsWith("ל") && !w[0].equals("למשך")) w[0] = w[0].substring(1);
         if (w.length > 0 && w[0].equals("למשך")) w = java.util.Arrays.copyOfRange(w, 1, w.length);
@@ -291,6 +294,15 @@ abstract class AssistantPeople extends AssistantBase {
     Reply number(String name) {
         Reply[] err = {null};
         List<Contacts.Person> list = people(name, err);
+        // "תתקשר אלי תא קולי" = "לתא קולי" (ההכתבה שומעת "אלי"), כשאין איש קשר עם השם המלא
+        if (err[0] != null && name.matches("^(אלי|עלי|עליי|אל) \\S.*")) {
+            Reply[] err2 = {null};
+            List<Contacts.Person> l2 = people(name.replaceFirst("^\\S+ ", ""), err2);
+            if (err2[0] == null) {
+                list = l2;
+                err[0] = null;
+            }
+        }
         if (err[0] != null) return err[0];
         if (list.size() > 1 && list.get(0).score == list.get(1).score) return choose(list, "למי התכוונת?", "מספר של ");
         Contacts.Person p = list.get(0);
@@ -307,9 +319,11 @@ abstract class AssistantPeople extends AssistantBase {
 
     /** "... ואז תקיש 1 ואז 3", "... שלוחה 5", "... הקש כוכבית 2". */
     static final Pattern TONES = Pattern.compile(
-            "^(.+?)\\s+((ואז |ואחר כך |אחר כך |ו)?(תקיש|תקי|הקש|תקישי|הקישי|תלחץ|לחץ|תלחצי|לחצי|שלוחה|הקשה|הקשות|מקשים)(\\s.*)?)$");
+            "^(.+?)\\s+((ואז |ואחר כך |אחר כך |ו)?(תקיש|תקי|הקש|תקישי|הקישי|תלחץ|לחץ|תלחצי|לחצי|שלוחה|הקשה|הקשות|מקשים"
+            // "אחרי שעונים, כוכבית 2 5 80" - בלי "תקיש" (יומן 20.12.2026: נכנס לשם איש הקשר)
+            + "|אחרי ש?עונ(?:ים|ה|ו|ת)|כשעונ(?:ים|ה|ו|ת)|כשיענו|אחרי שיענו)(\\s.*)?)$");
     private static final String TONE_SEP = "^(ואז|אז|ואחר|אחר|כך|תקיש|תקי|ותקיש|הקש|והקש|תקישי|הקישי|לחץ|ולחץ|תלחץ|ותלחץ|לחצי|תלחצי|"
-            + "שלוחה|ושלוחה|הקשה|הקשות|מקשים|על|את|לי|ו|ו-)$";
+            + "שלוחה|ושלוחה|הקשה|הקשות|מקשים|על|את|לי|ו|ו-|אחרי|שעונים|שעונה|שעונו|שעונת|עונים|כשעונים|כשעונה|כשעונו|כשיענו|שיענו)$";
 
     /**
      * המקשים שיש להקיש אחרי שהשיחה נענית, כמחרוזת חיוג: ספרות, * ו-#, ו-"," = המתנה של כ-2 שניות.
@@ -320,6 +334,8 @@ abstract class AssistantPeople extends AssistantBase {
         List<String> run = new ArrayList<>();
         // טעויות שמיעה של "סולמית" (יומן 11.12.2026), ו"2-1" = שתי ספרות
         s = s.replaceAll("סולם אית|סולנית|סולמיט|סולמת", "סולמית").replaceAll("(\\d)-(\\d)", "$1 $2");
+        // "2.5, 80" - נקודה ופסיקים של ההכתבה בין ספרות (יומן 20.12.2026)
+        s = s.replaceAll("(\\d)[.,](?=\\s*\\d)", "$1 ").replaceAll("[,.;]", " ");
         for (String w : s.replaceAll("([*#])", " $1 ").trim().split("\\s+")) {
             if (w.length() == 0) continue;
             String sym = w.matches("^(ו|ה)?(כוכבית|כוכב|\\*)$") ? "*" : w.matches("^(ו|ה)?(סולמית|סולמיות|#)$") ? "#" : null;
@@ -419,7 +435,7 @@ abstract class AssistantPeople extends AssistantBase {
     }
 
     Reply lookup(String q, boolean explicit) {
-        if (wiki.count(ctx) == 0) {
+        if ((explicit ? wiki.countFresh(ctx) : wiki.count(ctx)) == 0) {
             if (!explicit) return null;
             if (Files.needAllFiles()) {
                 Reply r = new Reply("כדי למצוא את קבצי ה-ZIM צריך לאשר לעוזר \"גישה לכל הקבצים\" (באנדרואיד 11 ומעלה "
@@ -433,7 +449,8 @@ abstract class AssistantPeople extends AssistantBase {
                 return needPerm("כדי למצוא את קבצי ה-ZIM צריך הרשאה לקבצים.", "מה זה " + q,
                         android.Manifest.permission.READ_EXTERNAL_STORAGE);
             }
-            Reply r = new Reply("לא נמצאו קבצי אנציקלופדיה (ZIM) במכשיר. אפשר להעתיק קובץ .zim לתיקייה Ozer בזיכרון הטלפון.");
+            Reply r = new Reply("לא מצאתי בטלפון קובצי אנציקלופדיה (ZIM). חיפשתי בכל הזיכרון ובכרטיס, בכל תיקייה (גם \"ויקי\")."
+                    + " אם הקבצים בטלפון, אפשר לחפש שוב בהגדרות > אנציקלופדיה > \"קבצי ZIM\".");
             r.error = true;
             return r;
         }
