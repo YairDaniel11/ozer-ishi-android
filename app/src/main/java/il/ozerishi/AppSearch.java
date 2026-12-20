@@ -68,6 +68,50 @@ final class AppSearch {
         }
     }
 
+    /**
+     * "השכמה" של האפליקציות הפעילות שלא ענו לאחרונה: פתיחת ה-Provider מעלה את התהליך שלהן, בזמן שהמשתמש עוד מדבר.
+     * 20.12.2026: כש"נקודות עניין" לא פתוחה ברקע, הבקשה הראשונה נכשלה ב"לא ענתה בזמן". ברקע, בלי לחכות.
+     */
+    static void warm(final Context c) {
+        final List<App> l = new ArrayList<>();
+        for (App a : cached(c)) if (a.on() && a.authority != null && cold(a.pkg) && !warming(a.pkg)) l.add(a);
+        for (final App a : l) {
+            POOL.submit(new Runnable() {
+                @Override public void run() {
+                    long t0 = System.currentTimeMillis();
+                    ContentProviderClient cl = null;
+                    try {
+                        cl = c.getContentResolver().acquireUnstableContentProviderClient(a.authority);
+                        if (cl != null) answered(a.pkg);
+                    } catch (Throwable ignored) {
+                    } finally {
+                        if (cl != null) {
+                            try {
+                                cl.release();
+                            } catch (Throwable ignored) {
+                            }
+                        }
+                        synchronized (answeredAt) {
+                            warmingSince.remove(a.pkg);
+                        }
+                    }
+                    Files.log("אפליקציות חיצוניות: הוער " + a.pkg + " ב-" + (System.currentTimeMillis() - t0) + "ms");
+                }
+            });
+        }
+    }
+
+    private static final Map<String, Long> warmingSince = new java.util.HashMap<>();
+
+    private static boolean warming(String pkg) {
+        synchronized (answeredAt) {
+            Long t = warmingSince.get(pkg);
+            if (t != null && System.currentTimeMillis() - t < 30000) return true;
+            warmingSince.put(pkg, System.currentTimeMillis());
+            return false;
+        }
+    }
+
     private static void answered(String pkg) {
         synchronized (answeredAt) {
             answeredAt.put(pkg, System.currentTimeMillis());
@@ -744,6 +788,16 @@ final class AppSearch {
         for (int i = 0; i < targets.size(); i++) {
             App a = targets.get(i);
             Answer r = await(fs.get(i), a, deadline - System.currentTimeMillis());
+            // הפעלה קרה: אם התהליך עלה בינתיים (ענה ל"השכמה") - עוד ניסיון אחד
+            if ("timeout".equals(r.error) && !cold(a.pkg)) {
+                Files.log("אפליקציות חיצוניות: " + a.pkg + " עלתה - מנסה שוב");
+                try {
+                    JSONObject o = args.get(a.pkg);
+                    if (o != null && o.has("deadline_ms")) o.put("deadline_ms", System.currentTimeMillis() + SEARCH_MS * 2);
+                } catch (Throwable ignored) {
+                }
+                r = await(submit(c, a, "search", bundle(args.get(a.pkg)), SEARCH_MS * 2, false), a, SEARCH_MS * 2);
+            }
             if (r.ok && r.raw != null) readAnswer(r, r.raw, limit);
             Files.log("אפליקציות חיצוניות: חיפוש ב-" + a.pkg + ": " + (r.ok ? (r.handled ? r.results.size() + " תוצאות" : "לא שלה") : r.error)
                     + ", " + r.ms + "ms");

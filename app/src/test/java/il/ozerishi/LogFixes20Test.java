@@ -116,4 +116,23 @@ public class LogFixes20Test {
         CorpusEvalTest.Phone p = new CorpusEvalTest.Phone();
         assertTrue(p.a.handle("כשאתה שומע טמבל, תבין שזה אתה").text.startsWith("לא שמרתי"));
     }
+
+    /** 20.12.2026 בלילה: OsmAnd לא מוצא "רחוב 600 מספר 25" - הרחוב לבד, ואז מספר הבית. */
+    @Test public void houseNumberSplit() {
+        assertArrayEquals(new String[]{"רחוב 600 בני ברק", "25"}, Navigate.splitHouse(dest("נווט לרחוב 600 מספר 25 בבני ברק")));
+        assertArrayEquals(new String[]{"רחוב הרצל בני ברק", "5"}, Navigate.splitHouse("רחוב הרצל 5 בני ברק"));
+        assertArrayEquals(new String[]{"רחוב שלמה המלך חולון", "12א"}, Navigate.splitHouse("רחוב שלמה המלך 12א חולון"));
+        assertArrayEquals(new String[]{"רחוב 600 בני ברק", null}, Navigate.splitHouse("רחוב 600 בני ברק"));
+        assertArrayEquals(new String[]{"חיפה", null}, Navigate.splitHouse("חיפה"));
+    }
+
+    /** טעינת המודל: ספירה לאחור ולא שניות שעולות. */
+    @Test public void loadCountdown() {
+        assertEquals("טוען את מודל ההכתבה... 0% · עוד 10 שניות", Core.loadText(10000, 0));
+        assertEquals("טוען את מודל ההכתבה... 50% · עוד 5 שניות", Core.loadText(10000, 5000));
+        assertEquals("טוען את מודל ההכתבה... 99% · עוד שנייה", Core.loadText(10000, 9900));
+        // ארוך מהצפוי: הערכה כפולה, עדיין ספירה לאחור
+        assertEquals("טוען את מודל ההכתבה... 60% · עוד 8 שניות", Core.loadText(10000, 12000));
+        assertEquals("טוען את מודל ההכתבה... עוד רגע", Core.loadText(10000, 45000));
+    }
 }

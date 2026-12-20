@@ -128,11 +128,18 @@ public class SettingsActivity extends Activity {
 
         // השימושיים ביותר - בראש, כדי שלא יהיה צריך לדפדף עד הסוף
         addSection("שיחה ואנשי קשר");
-        row("ניקוי השיחה", "מוחק את הבקשות והתשובות שעל המסך, וגם את פירוטן ביומן", new Runnable() {
+        // 20.12.2026: הניקוי מחק תמיד גם את הפירוט ביומן - עכשיו המשתמש בוחר
+        row("ניקוי השיחה", "מוחק את הבקשות והתשובות שעל המסך. את הפירוט ביומן - לבחירתך", new Runnable() {
             @Override public void run() {
-                Core.get(SettingsActivity.this).clearHistory();
-                Diag.clear(SettingsActivity.this); // efrul-port: diag
-                ui.message("ניקוי השיחה", "השיחה נוקתה. היא תיעלם כשתחזור למסך הראשי.");
+                ui.choose("ניקוי השיחה", new String[]{"רק השיחה (הפירוט ביומן נשאר)", "השיחה וגם הפירוט ביומן"}, -1,
+                        new Ui.OnChoose() {
+                            @Override public void onChoose(int i) {
+                                Core.get(SettingsActivity.this).clearHistory();
+                                if (i == 1) Diag.clear(SettingsActivity.this); // efrul-port: diag
+                                ui.message("ניקוי השיחה", (i == 1 ? "השיחה והפירוט ביומן נוקו." : "השיחה נוקתה, והפירוט ביומן נשאר.")
+                                        + " השיחה תיעלם כשתחזור למסך הראשי.");
+                            }
+                        });
             }
         });
         // 18.12.2026: "איך אני מגיע להיסטוריה? לא מצאתי" - עד עכשיו רק בקול/בהקלדה "היסטוריה"

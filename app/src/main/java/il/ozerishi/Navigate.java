@@ -219,6 +219,32 @@ final class Navigate {
         return b.toString();
     }
 
+    /**
+     * מספר הבית בכתובת עם "רחוב": "רחוב 600 25 בני ברק" -> {"רחוב 600 בני ברק", "25"}, "רחוב הרצל 5" -> {"רחוב הרצל", "5"}.
+     * מספר מיד אחרי "רחוב" הוא שם הרחוב ("רחוב 600"). בלי מספר בית - {dest, null}.
+     * 20.12.2026: OsmAnd לא מוצא "רחוב 600 מספר 25 בני ברק" - צריך לחפש את הרחוב ואז לבחור את הבית.
+     */
+    static String[] splitHouse(String dest) {
+        if (dest == null) return new String[]{null, null};
+        String[] w = dest.trim().split("\\s+");
+        int k = -1;
+        for (int i = 0; i < w.length; i++) {
+            if (w[i].matches("^(?:ב|ל)?(?:רחוב|רח'|שדרות|שד'|סמטת|סמטה|כיכר)$")) {
+                k = i;
+                break;
+            }
+        }
+        if (k < 0) return new String[]{dest, null};
+        for (int j = k + 2; j < w.length; j++) {
+            if (w[j].matches("^\\d{1,4}[א-ת]?$")) {
+                StringBuilder b = new StringBuilder();
+                for (int i = 0; i < w.length; i++) if (i != j) b.append(b.length() > 0 ? " " : "").append(w[i]);
+                return new String[]{b.toString(), w[j]};
+            }
+        }
+        return new String[]{dest, null};
+    }
+
     static Ask parse(String t) {
         Ask a = new Ask();
         String s = normalize(t);

@@ -575,16 +575,25 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
             if (loadStart == 0) return;
             long expected = Math.max(5000, Prefs.asrLoadMs(app));
             long el = android.os.SystemClock.uptimeMillis() - loadStart;
-            if (el < expected) {
-                status = "טוען את מודל ההכתבה... " + Math.min(99, el * 100 / expected) + "%";
-            } else {
-                // עבר הזמן הצפוי: לא להיתקע על 99% שנראה כמו תקיעה - להראות שהטעינה ממשיכה
-                status = "טוען את מודל ההכתבה... עוד רגע (" + (el / 1000) + " שניות)";
-            }
+            status = loadText(expected, el);
             if (view != null) view.onStatus(status);
             main.postDelayed(this, 700);
         }
     };
+
+    /**
+     * שורת המצב בטעינת המודל: אחוזים וכמה שניות נשארו (ספירה לאחור). 20.12.2026: אחרי 99% הוצגו שניות
+     * שעולות (5, 6, 7...) - לא מה שהמשתמש רוצה לדעת. כשהטעינה ארוכה מהצפוי (למשל פעם ראשונה אחרי עדכון) -
+     * הערכה שנייה, פי שניים מהקודמת, ואחריה "עוד רגע" בלי מספרים. Java טהור - נבדק ב-JVM.
+     */
+    static String loadText(long expected, long el) {
+        long end = expected;
+        while (el >= end && end < expected * 4) end *= 2;
+        if (el >= end) return "טוען את מודל ההכתבה... עוד רגע";
+        long left = (end - el + 999) / 1000;
+        int pct = (int) Math.min(99, el * 100 / end);
+        return "טוען את מודל ההכתבה... " + pct + "% · עוד " + (left == 1 ? "שנייה" : left + " שניות");
+    }
 
     void setStatus(final String s) { // efrul-port: lite - גם ההתקדמות של ייבוא המודל (ModelImport)
         main.post(new Runnable() {
@@ -723,7 +732,10 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
                 // המודל סיים להיטען באמצע הקשבה: המסך נשאר "מקשיב" (רק מתעדכן שהמודל מוכן)
                 final boolean inListen = s == Recognizer.State.READY && recognizer.inListenSession();
                 if (!inListen) state = s;
-                if (s == Recognizer.State.LISTENING) partial = "";
+                if (s == Recognizer.State.LISTENING) {
+                    partial = "";
+                    AppSearch.warm(app); // אפליקציות החיפוש מתעוררות בזמן הדיבור (הפעלה קרה)
+                }
                 if (s == Recognizer.State.LOADING) {
                     loadStart = android.os.SystemClock.uptimeMillis();
                     main.removeCallbacks(loadTick);

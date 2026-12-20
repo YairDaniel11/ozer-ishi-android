@@ -1220,7 +1220,9 @@ abstract class AssistantLinks extends AssistantCommands {
         } else {
             r = new Reply("מנווט ל" + (ask.home ? "בית: " : "") + ask.dest + (ask.walk ? " ברגל" : "") + " (ב" + label + ")");
             r.title = "ניווט";
-            r.act(Action.Kind.INTENT, null, uri(Navigate.route(pkg, ask.dest, ask.walk, ask.home)));
+            String[] sh = pkg.startsWith("net.osmand") ? Navigate.splitHouse(ask.dest) : new String[]{ask.dest, null};
+            if (sh[1] != null) r.text += "\nב-" + label + " בוחרים את הרחוב, ואז את מספר הבית: " + sh[1] + ".";
+            r.act(Action.Kind.INTENT, null, uri(Navigate.route(pkg, sh[0], ask.walk, ask.home)));
         }
         if (saved) r.text += "\nמעכשיו אנווט ב" + label + ". אפשר לשנות בהגדרות.";
         return r;
@@ -1275,10 +1277,15 @@ abstract class AssistantLinks extends AssistantCommands {
                     + "הן עובדות גם בלי אינטרנט, אחרי שמורידים בהן את מפת ישראל.");
         }
         String what = q.navigate ? "מנווט ל" + q.place : "מחפש במפה: " + q.place;
+        String[] sh = pkg.startsWith("net.osmand") ? Navigate.splitHouse(q.place) : new String[]{q.place, null};
         if (q.navigate && !pkg.startsWith("net.osmand") && !"com.waze".equals(pkg) && !"com.google.android.apps.maps".equals(pkg)) {
             what += ". לתחילת הניווט לוחצים שם על \"מסלול\".";
         }
-        return new Reply(what + " (" + Maps.labelOf(pkg) + ")").act(Action.Kind.INTENT, null, uri(Maps.intent(pkg, q.place, q.navigate)));
+        if (sh[1] != null) what += " (" + Maps.labelOf(pkg) + ")\nבוחרים את הרחוב, ואז את מספר הבית: " + sh[1] + ".";
+        else what += " (" + Maps.labelOf(pkg) + ")";
+        // OsmAnd עם מספר בית: חיפוש הרחוב (geo) ולא ניווט ישיר - הניווט הישיר לא מוצא את הכתובת המלאה
+        android.content.Intent in = sh[1] != null ? Maps.intent(pkg, sh[0], false) : Maps.intent(pkg, q.place, q.navigate);
+        return new Reply(what).act(Action.Kind.INTENT, null, uri(in));
     }
 
     /** כותרת השאלה "באיזו תחנה?": מספר לבד אחריה ("2575") הוא מספר התחנה. */
