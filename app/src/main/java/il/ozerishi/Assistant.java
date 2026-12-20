@@ -229,6 +229,38 @@ final class Assistant extends AssistantLinks {
         return r;
     }
 
+    /** תפילה או קטע בסידור "אמרי פי" (SiddurLink). null - לא בקשה כזו, או שהסידור לא מותקן והבקשה לא מפורשת. */
+    Reply siddur(String t, String raw) {
+        SiddurLink.Req q = SiddurLink.parse(t);
+        if (q == null) return null;
+        if (!SiddurLink.installed(ctx)) {
+            if (!q.needApp) return null;
+            // "פתח ברכת המזון" כשיש אפליקציה בשם הזה - פתיחת האפליקציה (הכלל הרגיל)
+            if (!q.siddur && appNamed(q.spoken)) return null;
+            Reply r = new Reply("כדי לפתוח תפילות וקטעים מהסידור צריך להתקין את האפליקציה \"" + SiddurLink.APP + "\".");
+            r.title = "סידור";
+            return r;
+        }
+        if (!q.open) return null;
+        String said = raw == null ? t : raw.trim();
+        Reply r = new Reply("פותח את " + q.label() + " ב" + SiddurLink.APP + ".");
+        r.act(Action.Kind.INTENT, null, uri(SiddurLink.intent(q, said)));
+        Files.log("סידור: " + q.id());
+        return r;
+    }
+
+    /** יש אפליקציה ששמה הוא בדיוק name (או מתחיל בו). */
+    private boolean appNamed(String name) {
+        try {
+            Phone.App a = Phone.findApp(ctx, name);
+            if (a == null) return false;
+            String lab = Contacts.norm(a.label).toLowerCase(java.util.Locale.ROOT), q = Contacts.norm(name);
+            return q.length() >= 3 && (lab.startsWith(q) || q.startsWith(lab));
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
     Reply handleInner(String raw, String t) {
         if (t.length() == 0) return new Reply("לא שמעתי כלום. נסה שוב.");
         if (listItems != null) {
@@ -305,6 +337,10 @@ final class Assistant extends AssistantLinks {
         // efrul-port: whatsapp - לפני הניסוחים והפתקים ("תכתוב בווטסאפ לרחל..." נרשם כפתק, "...לדני בוואטסאפ ש..." נשלח כ-SMS)
         Reply wa = whatsapp(t);
         if (wa != null) return wa;
+        // סידור "אמרי פי": "פתח לי את תפילת ערבית", "תפילת מנחה", "עלינו לשבח" - לפני Phrasing ("תפילת מנחה" -> "מתי מנחה"),
+        // לפני המניינים והזמנים ולפני פתיחת אפליקציה לפי שם
+        Reply sid = siddur(t, raw);
+        if (sid != null) return sid;
         // efrul-port: phrasing - ניסוח נפוץ ("טלפן לאמא", "איזו שעה") -> אותה בקשה בניסוח שהכללים מכירים (נמדד: לפני הכללים עדיף על ניסיון חוזר בסוף)
         Reply phrased = Phrasing.retry(this, t);
         if (phrased != null) return phrased;

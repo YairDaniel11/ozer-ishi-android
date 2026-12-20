@@ -74,6 +74,8 @@
         <package android:name="com.arlosoft.macrodroid" />
         <!-- "מתי האוטובוס בתחנה..." - האפליקציה "מובידוס" (אם מותקנת) -->
         <package android:name="ari.moovidos.com" />
+        <!-- "פתח לי את תפילת ערבית", "עלינו לשבח" - הסידור "אמרי פי" (אם מותקן) -->
+        <package android:name="com.siduri.app" />
         <!-- "נווט לחיפה": אפליקציות הניווט (בחירה בהגדרות), וכל אפליקציה שפותחת מיקום geo: -->
         <package android:name="com.waze" />
         <package android:name="net.osmand" />
