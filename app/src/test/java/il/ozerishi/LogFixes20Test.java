@@ -194,4 +194,23 @@ public class LogFixes20Test {
         // בלי מספרים - לא סכום
         assertFalse(p.a.handle("סכום").text.startsWith("•"));
     }
+
+    /** 21.12.2026: רשימת הוצאות ארוכה מפתק - כותרת בלי מספר, שורות ריקות, ופסיק בשם ("חשמל, מים 600"). */
+    static final String LONG_LIST = "הוצאות\nשלוימי 550\nמוישי 580\nצהרון 130\nללי 1200\n\nמשכנתא 2100\nועד בית 244\nחשמל, מים 600\nעיתון 50\nטלפון 30\nביטוח חיים 40\nדירה 50\nביטוח לאומי 80\n \nמעשרות 930\nהשקעה 900";
+
+    @Test public void longPastedList() {
+        List<Calc.Item> it = Calc.items(LONG_LIST);
+        assertEquals(14, it.size());
+        assertEquals("שלוימי", it.get(0).label);
+        assertEquals("חשמל, מים", it.get(6).label);
+        for (String q : new String[]{"חשב לי את הסכום הכולל הבא:\n" + LONG_LIST, "תסכם לי:\n" + LONG_LIST, LONG_LIST}) {
+            AssistantBase.Reply r = new CorpusEvalTest.Phone().a.handle(q);
+            assertTrue(r.text, r.text.endsWith("סך הכל: 7,484"));
+        }
+        // אותה רשימה בשורה אחת (הדבקה לשדה של שורה אחת)
+        AssistantBase.Reply r = new CorpusEvalTest.Phone().a.handle(LONG_LIST.replace('\n', ' '));
+        assertTrue(r.text, r.text.endsWith("סך הכל: 7,484"));
+        assertFalse(Calc.isAmountPairs("קו 5 לתחנה 2186"));
+        assertFalse(Calc.isAmountList("שורה אחת 5"));
+    }
 }

@@ -569,6 +569,11 @@ final class Assistant extends AssistantLinks {
             Reply rest = handleInner(th.group(1), th.group(1));
             if (rest != null && !rest.text.startsWith("לא הבנתי")) return rest;
         }
+        // רשימת סכומים בשורה אחת ("שלוימי 550 מוישי 580 צהרון 130") - כשאין לה פירוש אחר
+        if (Calc.isAmountPairs(raw)) {
+            Reply sr = sumList(raw);
+            if (sr != null) return sr;
+        }
         // שם של איש קשר לבד ("אבא", "סבתא נייד") - הצעה להתקשר
         Reply who = bareContact(t);
         if (who != null) return who;
@@ -586,6 +591,11 @@ final class Assistant extends AssistantLinks {
         Matcher sm = Calc.SUM.matcher(raw.trim());
         if (sm.find()) {
             Reply sr = sumList(sm.group(1) != null ? sm.group(1) : sm.group(2));
+            if (sr != null) return sr;
+        }
+        // רשימת סכומים שהודבקה בלי בקשה (שורות "שם 550") - הסכום שלה
+        if (raw.indexOf('\n') > 0 && Calc.isAmountList(raw)) {
+            Reply sr = sumList(raw);
             if (sr != null) return sr;
         }
         Reply model = ModelImport.command(this, t); // efrul-port: lite - "ייבא את מודל ההכתבה"

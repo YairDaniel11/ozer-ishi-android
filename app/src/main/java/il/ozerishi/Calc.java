@@ -239,9 +239,12 @@ final class Calc {
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("(-?\\d+(?:\\.\\d+)?)").matcher(b);
         int last = 0;
         while (m.find()) {
-            String label = b.substring(last, m.start()).replaceAll("[+=:,;\\n\\r\\t]", " ")
+            String seg = b.substring(last, m.start());
+            // ברשימה של שורות: התווית היא מה שבשורה של המספר (כותרת כמו "הוצאות" בשורה משלה - לא חלק ממנה)
+            int nl = seg.lastIndexOf('\n');
+            String label = (nl >= 0 ? seg.substring(nl + 1) : seg).replaceAll("[+=:;\\r\\t]", " ")
                     .replaceFirst("^\\s*(ש\"ח|שקל|שקלים|שח|ש'ח|דולר|דולרים|אירו|ו-?)(?![א-ת])", "")
-                    .replaceAll("\\s+", " ").trim();
+                    .replaceAll("\\s+", " ").trim().replaceAll("^[,.]+|[,.]+$", "").trim();
             label = label.replaceFirst("^ו(?=\\S)", "").trim();
             // "פחות שכירות 3000", "- 20": מורידים מהסכום; "ועוד", "פלוס", "+" - רק מחברים
             boolean minus = label.matches("^(פחות|מינוס|-)(\\s.*|$)");
@@ -251,6 +254,28 @@ final class Calc {
             last = m.end();
         }
         return out;
+    }
+
+    /**
+     * טקסט שהודבק בלי בקשה, שהוא רשימת סכומים: לפחות 3 שורות שכל אחת מהן נגמרת במספר (אפשר עם ש"ח),
+     * ושאר השורות כותרות בלי מספרים או ריקות. 21.12.2026: רשימת הוצאות מפתק.
+     */
+    static boolean isAmountList(String raw) {
+        String[] lines = raw.split("\\r?\\n");
+        int amounts = 0;
+        for (String l : lines) {
+            String x = l.trim();
+            if (x.length() == 0) continue;
+            if (x.matches(".*\\S\\s+-?[\\d,]*\\d(\\.\\d+)?\\s*(ש\"ח|שקל|שקלים|₪)?")) amounts++;
+            else if (x.matches(".*\\d.*")) return false;
+        }
+        return amounts >= 3;
+    }
+
+    /** "שלוימי 550 מוישי 580 צהרון 130" בשורה אחת: לפחות 3 זוגות של מילים ומספר, ולא יותר מזה. */
+    static boolean isAmountPairs(String t) {
+        String x = t.trim().replaceAll("(?<=\\d),(?=\\d{3}(?!\\d))", "");
+        return x.matches("^(?:[^\\d\\n]*[א-ת][^\\d\\n]*\\s+\\d+(?:\\.\\d+)?\\s*(?:ש\"ח|שקל|שקלים|₪)?[,.]?\\s*){3,}$");
     }
 
     /** 1234.5 -> "1,234.5" */
