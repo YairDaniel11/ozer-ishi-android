@@ -582,6 +582,12 @@ final class Assistant extends AssistantLinks {
         // גיבוי/שחזור הגדרות - לפני ה"שומר" (אחרת "תשמור את ההגדרות" נרשם כפתק)
         Reply backup = settingsBackup(t);
         if (backup != null) return backup;
+        // סכום של רשימה: "חשב לי את הסכום הכולל הבא: אבא 150 אמא 142" (גם שורות מפתק) - לפני התחבורה ("קו 150")
+        Matcher sm = Calc.SUM.matcher(raw.trim());
+        if (sm.find()) {
+            Reply sr = sumList(sm.group(1) != null ? sm.group(1) : sm.group(2));
+            if (sr != null) return sr;
+        }
         Reply model = ModelImport.command(this, t); // efrul-port: lite - "ייבא את מודל ההכתבה"
         if (model != null) return model;
         // "פתח את קבצי הספרים הדחוסים" - לפני חיפוש הקבצים ("פתח את ... קבצי") (21.12.2026)

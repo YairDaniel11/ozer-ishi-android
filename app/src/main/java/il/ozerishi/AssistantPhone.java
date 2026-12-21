@@ -1643,6 +1643,33 @@ abstract class AssistantPhone extends AssistantPeople {
 
     // ---------- מחשבון ----------
 
+    /** "חשב לי את הסכום הכולל: אבא 150 אמא 142" - כל פריט בשורה, וסך הכל. null = אין מספרים. */
+    Reply sumList(String body) {
+        List<Calc.Item> items = Calc.items(body);
+        if (items.isEmpty()) return null;
+        boolean labels = false;
+        for (Calc.Item i : items) if (i.label.length() > 0) labels = true;
+        // "150 + 142 - 20" בלי שמות: תרגיל רגיל
+        if (!labels && body.matches("(?s).*(\\d\\s*[-*/×÷]\\s*\\d|כפול|חלקי|לחלק|פחות|מינוס).*")) {
+            Reply c = calc(body.replace('\n', ' '));
+            if (c != null) return c;
+        }
+        double total = 0;
+        StringBuilder sb = new StringBuilder();
+        for (Calc.Item i : items) {
+            total += i.value;
+            sb.append("• ").append(i.label.length() > 0 ? i.label + ": " : "").append(Calc.grouped(i.value)).append('\n');
+        }
+        String sum = Calc.grouped(total);
+        sb.append("סך הכל: ").append(sum);
+        Reply r = new Reply(sb.toString());
+        r.title = "סכום כולל (" + items.size() + (items.size() == 1 ? " פריט)" : " פריטים)");
+        r.speech = "סך הכל " + Calc.format(total).replace("-", "מינוס ");
+        r.hero(sum, "סך הכל");
+        r.act(Action.Kind.COPY, "העתק", Calc.format(total));
+        return r;
+    }
+
     Reply calc(String expr) {
         Calc.Result c = Calc.eval(expr);
         if (c == null) return null;

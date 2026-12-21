@@ -264,6 +264,30 @@ public class MainActivity extends Activity implements Core.Screen {
         // ✱ לסמלים, # להחלפת שפה), ולכן לא מגיעים ל-dispatchKeyEvent.
         input = new EditText(this) {
             @Override public boolean onKeyPreIme(int keyCode, KeyEvent e) {
+                // הדבקה: לחיצה ארוכה על המקש הימני (חזור) כשהשדה ריק ויש טקסט בלוח. לחיצה קצרה - כרגיל (21.12.2026)
+                if (keyCode == KeyEvent.KEYCODE_BACK && (backHeld || backPasted || (length() == 0 && hasFocus() && clipText() != null))) {
+                    if (e.getAction() == KeyEvent.ACTION_DOWN) {
+                        if (e.getRepeatCount() == 0) {
+                            backHeld = true;
+                        } else if (e.getRepeatCount() == 1 && backHeld) {
+                            backHeld = false;
+                            backPasted = true;
+                            pasteClip();
+                        }
+                        return true;
+                    }
+                    if (backPasted) {
+                        backPasted = false;
+                        return true;
+                    }
+                    if (backHeld) {
+                        // לחיצה קצרה: מה שחזור עושה תמיד - שולחים את הלחיצה עכשיו, והשחרור ממשיך כרגיל
+                        backHeld = false;
+                        MainActivity.this.dispatchKeyEvent(new KeyEvent(e.getDownTime(), e.getEventTime(),
+                                KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK, 0));
+                    }
+                    return super.onKeyPreIme(keyCode, e);
+                }
                 if ((keyCode == KeyEvent.KEYCODE_STAR || keyCode == KeyEvent.KEYCODE_POUND) && length() == 0) {
                     if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
                         if (keyCode == KeyEvent.KEYCODE_POUND && editOffer != null) {
@@ -283,6 +307,14 @@ public class MainActivity extends Activity implements Core.Screen {
             }
         };
         input.setHint(idleHint());
+        // מגע: לחיצה ארוכה על השדה מדביקה מיד כשיש טקסט בלוח (בלי תפריט קטן שקשה ללחוץ עליו)
+        input.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override public boolean onLongClick(View v) {
+                if (input.length() > 0 || clipText() == null) return false;
+                pasteClip();
+                return true;
+            }
+        });
         input.setTextColor(ui.onSurface);
         input.setHintTextColor(ui.onSurfaceVariant);
         input.setTextSize(TypedValue.COMPLEX_UNIT_SP, (compact ? 14 : 16) * ui.scale);
@@ -791,6 +823,28 @@ public class MainActivity extends Activity implements Core.Screen {
     /** הרמז בשדה ההקלדה; בשורה נמוכה - קצר, כדי שייכנס בשורה אחת. */
     private String idleHint() {
         return Prefs.compactBar(this) ? "הקלד או דבר..." : "הקלד שאלה או לחץ על המיקרופון";
+    }
+
+    private boolean backHeld, backPasted;
+
+    /** הטקסט שבלוח (לא ריק), או null. */
+    private String clipText() {
+        String s = readClip();
+        return s != null && s.trim().length() > 0 ? s : null;
+    }
+
+    /** הדבקת הטקסט שבלוח במקום הסמן בשדה ההקלדה. */
+    private void pasteClip() {
+        String s = clipText();
+        if (s == null) {
+            flash("אין טקסט להדבקה");
+            return;
+        }
+        int a = Math.max(0, Math.min(input.getSelectionStart(), input.getSelectionEnd()));
+        int b = Math.max(0, Math.max(input.getSelectionStart(), input.getSelectionEnd()));
+        input.getText().replace(a, b, s);
+        input.requestFocus();
+        flash("הודבק");
     }
 
     private String readClip() {
@@ -1838,6 +1892,12 @@ public class MainActivity extends Activity implements Core.Screen {
             }
             case KeyEvent.KEYCODE_DPAD_CENTER:
             case KeyEvent.KEYCODE_ENTER:
+                // לחיצה ארוכה על OK בשדה הטקסט: הדבקה (21.12.2026)
+                if (e.getRepeatCount() == 1 && input.hasFocus() && clipText() != null) {
+                    pasteClip();
+                    swallowUp = code;
+                    return true;
+                }
                 // במכשיר מקשים: לחיצה ארוכה על OK (לא בשדה הטקסט) מעתיקה את התשובה האחרונה - כמו לחיצה ארוכה על כרטיס במגע
                 if (e.getRepeatCount() == 1 && !input.hasFocus() && core.assistant.lastReply != null) {
                     perform(new Assistant.Action(Assistant.Action.Kind.COPY, "העתק", Assistant.copyText(core.assistant.lastReply)));

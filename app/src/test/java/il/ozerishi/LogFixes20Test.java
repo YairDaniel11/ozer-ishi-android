@@ -3,6 +3,7 @@ package il.ozerishi;
 import org.junit.*;
 
 import java.util.Calendar;
+import java.util.List;
 
 import static org.junit.Assert.*;
 
@@ -168,5 +169,29 @@ public class LogFixes20Test {
         assertEquals(AssistantBase.HISTORY, r.actions.get(0).arg);
         r = AssistantBase.clearChat("נקה את השיחה");
         assertNull(r.actions.get(0).arg);
+    }
+
+    /** 21.12.2026: "חשב לי את הסכום הכולל" - ענה "לא הבנתי" עם "מתי קו 150". שמות - לדוגמה. */
+    @Test public void totalSum() {
+        List<Calc.Item> it = Calc.items("אבא 150 אמא 142");
+        assertEquals(2, it.size());
+        assertEquals("אבא", it.get(0).label);
+        assertEquals(142, it.get(1).value, 1e-9);
+        it = Calc.items("שמעון 550\nראובן 580\n\nלוי 1,200 ש\"ח");
+        assertEquals(3, it.size());
+        assertEquals("לוי", it.get(2).label);
+        assertEquals(1200, it.get(2).value, 1e-9);
+        assertEquals("1,234.5", Calc.grouped(1234.5));
+        CorpusEvalTest.Phone p = new CorpusEvalTest.Phone();
+        AssistantBase.Reply r = p.a.handle("חשב לי את הסכום הכולל הבא: אבא 150 אמא 142");
+        assertTrue(r.text, r.text.endsWith("סך הכל: 292"));
+        r = p.a.handle("חשב לי את הסכום הכולל הבא: 150 + 142");
+        assertTrue(r.text, r.text.contains("292"));
+        r = p.a.handle("תסכם לי:\nשמעון 550\nראובן 580\n\nלוי 1200");
+        assertTrue(r.text, r.text.endsWith("סך הכל: 2,330"));
+        r = p.a.handle("מה הסכום של 100 פחות 30");
+        assertTrue(r.text, r.text.contains("70"));
+        // בלי מספרים - לא סכום
+        assertFalse(p.a.handle("סכום").text.startsWith("•"));
     }
 }

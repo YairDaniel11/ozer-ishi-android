@@ -210,6 +210,62 @@ final class Calc {
         }
     }
 
+    // ---------- סכום של רשימה ("חשב לי את הסכום הכולל: אבא 150 אמא 142") - 21.12.2026 ----------
+
+    /** בקשה לסכום, והרשימה שאחריה (קבוצה 1). */
+    static final java.util.regex.Pattern SUM = java.util.regex.Pattern.compile(
+            "^(?:(?:תחשב|חשב|תחשבי|חשבי|תגיד|אמור|תגידי|מה|כמה)(?: לי)?(?: את)? )?(?:ה)?(?:סכום|סך הכל|סה\"כ|סיכום|סך)(?: (?:ה)?(?:כולל|כללי|כולו))?"
+                    + "(?: (?:של|הבא|הבאה|הבאים|מ|מתוך|ל))*\\s*:?\\s*([\\s\\S]+)$"
+                    + "|^(?:תסכם|סכם|תסכמי|סכמי|תחבר|חבר|תחברי)(?: לי)?(?: את)?(?: (?:ה)?(?:מספרים|סכומים|רשימה))?(?: הבאים| הבאה| הבא)?\\s*:?\\s*([\\s\\S]+)$");
+
+    /** פריט ברשימה: התווית (יכולה להיות ריקה) והסכום. */
+    static final class Item {
+        final String label;
+        final double value;
+
+        Item(String l, double v) {
+            label = l;
+            value = v;
+        }
+    }
+
+    /**
+     * הפריטים ברשימה: כל מספר (בספרות, גם 1,200 ו-12.5) עם המילים שלפניו כתווית - "אבא 150 אמא 142",
+     * שורות מפתק ("שלומי 550\nמוישי 580"), "150 + 142". מילת מטבע אחרי מספר לא נחשבת תווית. ריק = אין מספרים.
+     */
+    static List<Item> items(String body) {
+        List<Item> out = new ArrayList<>();
+        String b = body.replaceAll("(?<=\\d),(?=\\d{3}(?!\\d))", "").replace("₪", " ש\"ח ");
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(-?\\d+(?:\\.\\d+)?)").matcher(b);
+        int last = 0;
+        while (m.find()) {
+            String label = b.substring(last, m.start()).replaceAll("[+=:,;\\n\\r\\t]", " ")
+                    .replaceFirst("^\\s*(ש\"ח|שקל|שקלים|שח|ש'ח|דולר|דולרים|אירו|ו-?)(?![א-ת])", "")
+                    .replaceAll("\\s+", " ").trim();
+            label = label.replaceFirst("^ו(?=\\S)", "").trim();
+            // "פחות שכירות 3000", "- 20": מורידים מהסכום; "ועוד", "פלוס", "+" - רק מחברים
+            boolean minus = label.matches("^(פחות|מינוס|-)(\\s.*|$)");
+            label = label.replaceFirst("^(פחות|מינוס|ועוד|פלוס|-)(\\s+|$)", "").trim();
+            double v = Double.parseDouble(m.group(1));
+            out.add(new Item(label, minus ? -v : v));
+            last = m.end();
+        }
+        return out;
+    }
+
+    /** 1234.5 -> "1,234.5" */
+    static String grouped(double v) {
+        String f = format(Math.abs(v));
+        int dot = f.indexOf('.');
+        String whole = dot < 0 ? f : f.substring(0, dot), frac = dot < 0 ? "" : f.substring(dot);
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < whole.length(); i++) {
+            if (i > 0 && (whole.length() - i) % 3 == 0) b.append(',');
+            b.append(whole.charAt(i));
+        }
+        return (v < 0 ? "-" : "") + b + frac;
+    }
+
     /** 56 / 2.5 / 33.3333 */
     static String format(double v) {
         if (Math.abs(v - Math.rint(v)) < 1e-9 && Math.abs(v) < 1e15) return String.valueOf((long) Math.rint(v));
