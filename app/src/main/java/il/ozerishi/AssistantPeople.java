@@ -275,6 +275,46 @@ abstract class AssistantPeople extends AssistantBase {
         return n != null ? n : name;
     }
 
+    /**
+     * "תתקשר אלי X" - ההכתבה שומעת "אלי"/"אל" במקום "ל". מחפשים גם בלי המילה הזו, ולוקחים את ההתאמה הטובה יותר
+     * (יומן 21.12.2026: "אלי" + שם ושם משפחה התאים בערך לאיש קשר אחר לגמרי, כשההתאמה המדויקת הייתה בלי "אלי").
+     */
+    List<Contacts.Person> peopleTo(String name, Reply[] err) {
+        List<Contacts.Person> list = people(name, err);
+        if (name.matches("^(אלי|עלי|עליי|אל) \\S.*")) {
+            Reply[] err2 = {null};
+            List<Contacts.Person> l2 = people(name.replaceFirst("^\\S+ ", ""), err2);
+            int s1 = err[0] == null && !list.isEmpty() ? list.get(0).score : 0;
+            int s2 = err2[0] == null && !l2.isEmpty() ? l2.get(0).score : 0;
+            if (s2 > s1) {
+                err[0] = null;
+                return l2;
+            }
+        }
+        return list;
+    }
+
+    /**
+     * שם של איש קשר לבד ("אבא", "סבתא נייד") - הצעה להתקשר, עם אישור. null = אין התאמה ברורה.
+     * יומן 21.12.2026: שמות לבד נענו ב"לא הבנתי".
+     */
+    Reply bareContact(String t) {
+        String s = t.trim().replaceFirst(" (נייד|בנייד|סלולרי|בבית|בעבודה)$", "").trim();
+        if (s.length() < 2 || s.matches(".*\\d.*") || s.split(" ").length > 3) return null;
+        Reply[] err = {null};
+        List<Contacts.Person> l;
+        try {
+            l = people(s, err);
+        } catch (Throwable e) {
+            return null;
+        }
+        if (err[0] != null || l.isEmpty() || l.get(0).score < 67 || l.get(0).numbers.isEmpty()) return null;
+        if (l.size() > 1 && l.get(1).score == l.get(0).score) return choose(l, "למי להתקשר?", "תתקשר ל");
+        Contacts.Person p = l.get(0);
+        lastPerson = p;
+        return askCall(p.name, p.numbers.get(0));
+    }
+
     List<Contacts.Person> people(String name, Reply[] err) {
         name = nick(name);
         try {
@@ -293,16 +333,7 @@ abstract class AssistantPeople extends AssistantBase {
 
     Reply number(String name) {
         Reply[] err = {null};
-        List<Contacts.Person> list = people(name, err);
-        // "תתקשר אלי תא קולי" = "לתא קולי" (ההכתבה שומעת "אלי"), כשאין איש קשר עם השם המלא
-        if (err[0] != null && name.matches("^(אלי|עלי|עליי|אל) \\S.*")) {
-            Reply[] err2 = {null};
-            List<Contacts.Person> l2 = people(name.replaceFirst("^\\S+ ", ""), err2);
-            if (err2[0] == null) {
-                list = l2;
-                err[0] = null;
-            }
-        }
+        List<Contacts.Person> list = peopleTo(name, err);
         if (err[0] != null) return err[0];
         if (list.size() > 1 && list.get(0).score == list.get(1).score) return choose(list, "למי התכוונת?", "מספר של ");
         Contacts.Person p = list.get(0);
@@ -394,7 +425,7 @@ abstract class AssistantPeople extends AssistantBase {
             return askCall("מספר " + Contacts.speakable(raw), raw);
         }
         Reply[] err = {null};
-        List<Contacts.Person> list = people(name, err);
+        List<Contacts.Person> list = peopleTo(name, err);
         if (err[0] != null) return err[0];
         if (list.size() > 1 && list.get(0).score == list.get(1).score) return choose(list, "למי להתקשר?", "תתקשר ל");
         Contacts.Person p = list.get(0);

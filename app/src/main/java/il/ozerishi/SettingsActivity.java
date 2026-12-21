@@ -485,7 +485,7 @@ public class SettingsActivity extends Activity {
         scanZims(wiki, false);
 
         addSection("ספרי אוצריא וזית");
-        LinearLayout dbRow = row("מאגר הספרים (seforim.db)", "מחפש...", new Runnable() {
+        LinearLayout dbRow = row("מאגר הספרים (seforim.db או חלקים)", "מחפש...", new Runnable() {
             @Override public void run() { chooseSeforimDb(); }
         });
         seforimDbValue = (TextView) dbRow.getChildAt(1);
@@ -766,12 +766,15 @@ public class SettingsActivity extends Activity {
             @Override public void run() {
                 final java.io.File f = Seforim.locate(SettingsActivity.this);
                 final List<java.io.File> ix = Seforim.indexes(SettingsActivity.this);
+                Seforim.rescan();
                 final List<java.io.File> pk = Seforim.packFiles(SettingsActivity.this);
+                final List<java.io.File> zs = Seforim.zstFiles(SettingsActivity.this);
                 runOnUiThread(new Runnable() {
                     @Override public void run() {
                         dbv.setText(f != null ? f.getAbsolutePath() + " (" + mb(f.length()) + ")"
                                 : Files.needAllFiles() ? "אין לעוזר גישה לקבצים. לחיצה = מתן \"גישה לכל הקבצים\""
-                                : "לא נמצא בזיכרון או בכרטיס" + (pk.isEmpty() ? "" : " (יש " + pk.size() + " חבילות ספרים)")
+                                : "לא נמצא בזיכרון או בכרטיס" + (pk.isEmpty() ? "" : " (יש " + pk.size() + " חלקים / חבילות ספרים)")
+                                + (zs.isEmpty() ? "" : ". יש " + zs.size() + " קבצים דחוסים - בעוזר: \"" + Seforim.UNPACK + "\"")
                                 + ". לחיצה = חיפוש מחדש או הקלדת מיקום");
                         StringBuilder b = new StringBuilder();
                         for (java.io.File x : pk) b.append(b.length() > 0 ? ", " : "").append(x.getName());

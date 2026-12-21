@@ -565,6 +565,7 @@ abstract class AssistantTools extends AssistantPhone {
 
     /** "קרא ברכות ב א", "פתח באוצריא תהלים כג", "חפש בספרים שמע ישראל", "איפה כתוב ..." */
     Reply seforim(String t, String raw) {
+        if (t.matches("^(פתח|תפתח|חלץ|תחלץ|פרוס|תפרוס)( את)? (ה)?(קבצי|קובצי) (ה)?ספרים (ה)?דחוסים$")) return unpackSeforim();
         Matcher m = SEARCH.matcher(t);
         if (m.find()) return seforimSearch(m.group(6));
         if ((m = WHERE_WRITTEN.matcher(t)).find() && (m.group(2) != null || m.group(1).contains("מקור"))) {
@@ -587,7 +588,8 @@ abstract class AssistantTools extends AssistantPhone {
             if (err[0] != null) {
                 if (!marked && !err[0].startsWith("לא מצאתי \"")) return null;
                 Reply r = fail(err[0]);
-                if (err[0].contains("להוריד")) r.act(Action.Kind.INTENT, "הורדת ספרים", uri(SettingsActivity.seforimIntent(ctx)));
+                if (err[0].contains("דחוסים")) r.act(Action.Kind.ASK, "פתיחת הקבצים", Seforim.UNPACK);
+                else if (err[0].contains("להוריד")) r.act(Action.Kind.INTENT, "הורדת ספרים", uri(SettingsActivity.seforimIntent(ctx)));
                 return r;
             }
             return marked ? fail("לא מצאתי ספר בשם \"" + rest + "\" במאגר הספרים.") : null;
@@ -598,6 +600,33 @@ abstract class AssistantTools extends AssistantPhone {
         r.speech = aloud && p.text.length() > 0 ? head + ". " + cut(p.text, 3000) : head;
         String verb = aloud ? "קרא" : "פתח";
         if (p.next >= 0) r.act(Action.Kind.ASK, "המשך", verb + " בספרים " + p.book + " שורה " + (p.next + 1));
+        return r;
+    }
+
+    /** פתיחת קובצי הספרים הדחוסים (.db.zst) ברקע; התוצאה מגיעה כהודעה בשיחה. */
+    Reply unpackSeforim() {
+        final android.content.Context app = ctx.getApplicationContext();
+        if (Seforim.zstFiles(app).isEmpty()) return new Reply("אין בטלפון קובצי ספרים דחוסים לפתוח.");
+        final Core core = Core.get(app);
+        new Thread(new Runnable() {
+            @Override public void run() {
+                core.setStatus("פותח את קובצי הספרים...");
+                final String res = Seforim.unpackAll(app, new Updater.Progress() {
+                    @Override public void onProgress(int pct) { core.setStatus("פותח את קובצי הספרים... " + pct + "%"); }
+                });
+                core.setStatus("");
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() {
+                    @Override public void run() {
+                        Reply r = new Reply(res);
+                        r.title = "קובצי הספרים";
+                        r.speech = res.startsWith("נפתחו") ? "קובצי הספרים נפתחו." : "פתיחת קובצי הספרים נכשלה. הפרטים על המסך.";
+                        core.deliver(r);
+                    }
+                });
+            }
+        }, "seforim-unzstd").start();
+        Reply r = new Reply("פותח את קובצי הספרים הדחוסים. זה לוקח כמה דקות; ההתקדמות בשורת המצב, ואודיע כשיסתיים.");
+        r.title = "קובצי הספרים";
         return r;
     }
 
@@ -615,7 +644,8 @@ abstract class AssistantTools extends AssistantPhone {
         if (hits.isEmpty()) {
             if (err[0] != null) {
                 Reply r = fail(err[0]);
-                if (err[0].contains("אינדקס") || err[0].contains("להוריד")) {
+                if (err[0].contains("דחוסים")) r.act(Action.Kind.ASK, "פתיחת הקבצים", Seforim.UNPACK);
+                else if (err[0].contains("אינדקס") || err[0].contains("להוריד")) {
                     r.act(Action.Kind.INTENT, err[0].contains("חבילה") ? "הורדת ספרים" : "הורדת אינדקס", uri(SettingsActivity.seforimIntent(ctx)));
                 }
                 return r;

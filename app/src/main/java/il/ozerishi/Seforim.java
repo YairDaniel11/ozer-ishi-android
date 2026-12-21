@@ -31,9 +31,6 @@ final class Seforim {
     /** רשימת קובצי האינדקס להורדה (נוצרת ע"י build_index.py ומועלית לשחרור ב-GitHub). */
     static final String INDEX_MANIFEST = "https://github.com/YairDaniel11/ozer-seforim-index/releases/latest/download/index.json";
 
-    private static final String[] NAMES = {"seforim.db"};
-    private static final String[] DIRS = {"", "books", "Otzaria", "otzaria", "אוצריא", "Otzaria/books", "Zayit", "zayit",
-            "Ozer", "Download", "Download/Otzaria", "seforim", "Seforim", "SeforimLibrary"};
 
     /** קובץ ספרים פתוח: המאגר המלא או חבילה. */
     private static final class Src {
@@ -75,59 +72,100 @@ final class Seforim {
         return f;
     }
 
-    /** כל המאגרים שנמצאו במקומות הרגילים ובחיפוש בעומק 3. */
+    /** כל המאגרים המלאים שנמצאו (seforim.db, או קובץ בשם אחר עם אותו מבנה), הגדול ביותר ראשון. */
     static List<File> findAll(Context c) {
-        List<File> out = new ArrayList<>();
-        Set<String> seen = new HashSet<>();
-        for (File root : Files.storageRoots(c)) {
-            for (String d : DIRS) {
-                for (String n : NAMES) add(new File(d.length() == 0 ? root : new File(root, d), n), out, seen);
-            }
-            scan(root, 0, out, seen);
-        }
-        return out;
+        return new ArrayList<>(files(c).full);
     }
 
     private static File find(Context c) {
         List<File> all = findAll(c);
-        File best = null;
-        for (File f : all) if (best == null || f.length() > best.length()) best = f;
-        return best;
+        return all.isEmpty() ? null : all.get(0);
     }
 
-    private static void add(File f, List<File> out, Set<String> seen) {
-        if (!f.isFile() || f.length() < 1024 * 1024) return;
+    private static SeforimFiles.Found scanned;
+    private static long scannedAt;
+    /** סוג כל קובץ שנפתח לבדיקה (נתיב|גודל|זמן -> סוג), כדי לא לפתוח שוב. */
+    private static final Map<String, Integer> kinds = new HashMap<>();
+
+    /** כל קובצי הספרים בטלפון (נשמר לשתי דקות; download ו-unpack מאפסים). */
+    static synchronized SeforimFiles.Found files(Context c) {
+        if (scanned != null && System.currentTimeMillis() - scannedAt < 2 * 60 * 1000L) return scanned;
+        long t0 = System.currentTimeMillis();
+        // efrul-port: corpus - בבדיקות JVM רק התיקייה הזמנית
+        List<File> roots = Files.testDir != null ? new ArrayList<File>() : new ArrayList<>(Files.storageRoots(c));
         try {
-            if (seen.add(f.getCanonicalPath())) out.add(f);
-        } catch (Exception e) {
-            if (seen.add(f.getAbsolutePath())) out.add(f);
+            roots.add(Files.dataDir(c));
+        } catch (Throwable ignored) {
         }
+        String saved = Prefs.seforimDb(c);
+        if (saved.length() > 0) roots.add(new File(saved).getParentFile());
+        scanned = SeforimFiles.classify(SeforimFiles.walk(roots, 4), new SeforimFiles.Kinder() {
+            @Override public int kind(File f) { return kindOf(f); }
+        });
+        scannedAt = System.currentTimeMillis();
+        Files.log("קובצי ספרים: " + scanned.full.size() + " מאגרים, " + scanned.packs.size() + " חבילות, "
+                + scanned.indexes.size() + " אינדקסים, " + scanned.zst.size() + " דחוסים, " + (scannedAt - t0) + "ms");
+        return scanned;
     }
 
-    private static void scan(File dir, int depth, List<File> out, Set<String> seen) {
-        if (depth > 3) return;
-        File[] list = dir.listFiles();
-        if (list == null) return;
-        for (File f : list) {
-            String n = f.getName();
-            if (n.startsWith(".")) continue;
-            if (f.isDirectory()) {
-                if (depth == 0 && n.equals("Android")) continue;
-                scan(f, depth + 1, out, seen);
-            } else if (n.equalsIgnoreCase("seforim.db")) {
-                add(f, out, seen);
+    static synchronized void rescan() {
+        scanned = null;
+    }
+
+    /** מה בתוך קובץ .db ששמו לא אומר: מאגר מלא, חבילה, אינדקס, או לא ספרים. */
+    private static int kindOf(File f) {
+        String key = f.getAbsolutePath() + "|" + f.length() + "|" + f.lastModified();
+        Integer k = kinds.get(key);
+        if (k != null) return k;
+        int kind = SeforimFiles.NONE;
+        SQLiteDatabase d = null;
+        try {
+            if (isSqlite(f)) {
+                d = SQLiteDatabase.openDatabase(f.getAbsolutePath(), null,
+                        SQLiteDatabase.OPEN_READONLY | SQLiteDatabase.NO_LOCALIZED_COLLATORS);
+                Set<String> t = tables(d);
+                if (t.contains("block") && t.contains("word") && t.contains("book")) kind = SeforimFiles.PACK;
+                else if (t.contains("book") && t.contains("line") && t.contains("tocEntry")) kind = SeforimFiles.FULL;
+                else if (t.contains("fts")) kind = SeforimFiles.INDEX;
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (d != null) {
+                try {
+                    d.close();
+                } catch (Throwable ignored) {
+                }
             }
         }
+        kinds.put(key, kind);
+        return kind;
     }
 
     /** חבילות הספרים שירדו (ליד המאגר, בתיקיית Ozer ובהורדות). */
     static List<File> packFiles(Context c) {
-        return downloaded(c, "seforim-pack");
+        SeforimFiles.Found f = files(c);
+        List<File> out = new ArrayList<>(f.packs);
+        // עוד מאגרים באותו מבנה (למשל חלק של המאגר בשם אחר) - נפתחים כחבילות, אחרי המאגר הראשי
+        String main = Prefs.seforimDb(c);
+        for (int i = 1; i < f.full.size(); i++) {
+            File x = f.full.get(i);
+            if (!x.getAbsolutePath().equals(main) && !x.getName().equalsIgnoreCase("seforim.db")) out.add(x);
+        }
+        if (main.length() > 0 && f.full.size() > 0 && !f.full.get(0).getAbsolutePath().equals(main)) {
+            File x = f.full.get(0);
+            if (!x.getName().equalsIgnoreCase("seforim.db")) out.add(x);
+        }
+        return out;
+    }
+
+    /** קבצים דחוסים (.db.zst) שעוד לא נפתחו. */
+    static List<File> zstFiles(Context c) {
+        return new ArrayList<>(files(c).zst);
     }
 
     /** יש מאגר או חבילת ספרים (בדיקה מהירה, בלי לפתוח). */
     static boolean available(Context c) {
-        return Prefs.seforimDb(c).length() > 0 || !packFiles(c).isEmpty();
+        return Prefs.seforimDb(c).length() > 0 || !packFiles(c).isEmpty() || !zstFiles(c).isEmpty();
     }
 
     /** פותח את המאגר ואת החבילות (פעם אחת, ומחדש כשנוסף קובץ). null = הצליח, אחרת הודעת שגיאה בעברית. */
@@ -135,6 +173,8 @@ final class Seforim {
         File f = locate(c);
         List<File> packs = packFiles(c);
         if (f == null && packs.isEmpty()) {
+            List<File> z = zstFiles(c);
+            if (!z.isEmpty()) return zstMessage(z);
             return "לא מצאתי ספרים בטלפון: לא את מאגר הספרים (seforim.db) של אוצריא או זית, ולא חבילות ספרים."
                     + " אפשר להוריד חבילה (למשל תנ\"ך) בהגדרות של העוזר."
                     + (Files.needAllFiles() ? " באנדרואיד הזה צריך לאשר לעוזר \"גישה לכל הקבצים\"." : "");
@@ -652,28 +692,67 @@ final class Seforim {
 
     /** קובצי האינדקס ליד המאגר, בתיקיית Ozer ובהורדות. */
     static List<File> indexes(Context c) {
-        return downloaded(c, "seforim-index");
+        return new ArrayList<>(files(c).indexes);
     }
 
-    private static List<File> downloaded(Context c, String prefix) {
-        List<File> out = new ArrayList<>();
-        Set<String> seen = new HashSet<>();
-        List<File> dirs = new ArrayList<>();
-        String saved = Prefs.seforimDb(c);
-        if (saved.length() > 0) dirs.add(new File(saved).getParentFile());
-        dirs.add(Files.dataDir(c));
-        for (File root : Files.storageRoots(c)) dirs.add(new File(root, "Download"));
-        for (File dir : dirs) {
-            File[] list = dir == null ? null : dir.listFiles();
-            if (list == null) continue;
-            for (File f : list) {
-                String n = f.getName().toLowerCase(java.util.Locale.ROOT);
-                if (n.startsWith(prefix) && n.endsWith(".db") && f.isFile() && seen.add(f.getAbsolutePath())) out.add(f);
+    /** ההודעה כשיש רק קבצים דחוסים. הטקסט "דחוס" מסמן לעוזר להוסיף כפתור לפתיחה. */
+    static String zstMessage(List<File> z) {
+        long total = 0;
+        StringBuilder b = new StringBuilder();
+        for (File x : z) {
+            total += x.length();
+            if (b.length() < 120) b.append(b.length() > 0 ? ", " : "").append(x.getName());
+        }
+        return "מצאתי בטלפון קובצי ספרים דחוסים (" + b + ", " + (total >> 20) + "MB). צריך לפתוח אותם פעם אחת,"
+                + " וזה לוקח כמה דקות. אפשר ללחוץ על \"פתיחת הקבצים\" או לומר \"" + UNPACK + "\".";
+    }
+
+    /** הבקשה שפותחת את הקבצים הדחוסים. */
+    static final String UNPACK = "פתח את קבצי הספרים הדחוסים";
+
+    /**
+     * פותח את הקבצים הדחוסים ליד המקור (או בתיקיית העוזר אם אין הרשאת כתיבה). ארוך - בתהליכון רקע.
+     * הקבצים הדחוסים עצמם נשארים (הם של המשתמש). מחזיר סיכום בעברית.
+     */
+    static String unpackAll(Context c, Updater.Progress p) {
+        List<File> z = zstFiles(c);
+        if (z.isEmpty()) return "אין קבצים דחוסים לפתוח.";
+        int ok = 0;
+        StringBuilder fails = new StringBuilder();
+        for (int i = 0; i < z.size(); i++) {
+            File src = z.get(i);
+            File dir = src.getParentFile() != null && src.getParentFile().canWrite() ? src.getParentFile() : Files.dataDir(c);
+            File dest = new File(dir, SeforimFiles.unzstName(src.getName()));
+            File part = new File(dir, dest.getName() + ".part");
+            if (dir.getUsableSpace() < src.length() * 3) {
+                fails.append("\n• ").append(src.getName()).append(": אין מספיק מקום פנוי (צריך כ-")
+                        .append((src.length() * 3) >> 20).append("MB)");
+                continue;
+            }
+            p.onProgress(i * 100 / z.size());
+            try {
+                InputStream in = new java.io.BufferedInputStream(new java.io.FileInputStream(src), 65536);
+                OutputStream out = new FileOutputStream(part);
+                try {
+                    unzstd(in, out);
+                } finally {
+                    out.close();
+                    in.close();
+                }
+                if (!isSqlite(part)) throw new java.io.IOException("הקובץ שנפתח אינו מאגר ספרים");
+                if (!part.renameTo(dest)) throw new java.io.IOException("לא הצלחתי לשמור את " + dest.getName());
+                ok++;
+                Files.log("נפתח קובץ ספרים: " + dest.getAbsolutePath() + " (" + (dest.length() >> 20) + "MB)");
+            } catch (Throwable t) {
+                part.delete();
+                fails.append("\n• ").append(src.getName()).append(": ").append(Files.why(t));
             }
         }
-        java.util.Collections.sort(out);
-        return out;
+        rescan();
+        return (ok > 0 ? "נפתחו " + ok + (ok == 1 ? " קובץ ספרים." : " קובצי ספרים.") + " אפשר לבקש ספר או לחפש בספרים." : "")
+                + (fails.length() > 0 ? (ok > 0 ? "\n" : "") + "לא נפתחו:" + fails : "");
     }
+
 
     /** חיפוש בתוכן: בקובצי האינדקס ובחבילות הספרים. err[0] = שגיאה / אין אינדקס. */
     static synchronized List<Hit> search(Context c, String query, int max, String[] err) {
@@ -896,6 +975,7 @@ final class Seforim {
         }
         if (dest.exists() && !dest.delete()) throw new java.io.IOException("לא הצלחתי להחליף את " + dest.getName());
         if (!part.renameTo(dest)) throw new java.io.IOException("לא הצלחתי לשמור את " + dest.getName());
+        rescan();
         return dest;
     }
 

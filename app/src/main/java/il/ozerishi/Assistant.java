@@ -563,6 +563,15 @@ final class Assistant extends AssistantLinks {
         // לא זוהתה בקשה: אולי זה שם של ערך
         Reply r = lookup(t, false);
         if (r != null) return r;
+        // "תודה רבה. אבא" - תודה ואחריה בקשה (יומן 21.12.2026)
+        Matcher th = Pattern.compile("^(?:תודה רבה|תודה לך|תודה)[ ,.!]+(\\S.*)$").matcher(t);
+        if (th.find()) {
+            Reply rest = handleInner(th.group(1), th.group(1));
+            if (rest != null && !rest.text.startsWith("לא הבנתי")) return rest;
+        }
+        // שם של איש קשר לבד ("אבא", "סבתא נייד") - הצעה להתקשר
+        Reply who = bareContact(t);
+        if (who != null) return who;
         return TypoRescue.offers(t, NluHook.notUnderstood(this, t, notUnderstood(t, commandNames()))); // efrul-port: nlu, typo
     }
 
@@ -575,6 +584,8 @@ final class Assistant extends AssistantLinks {
         if (backup != null) return backup;
         Reply model = ModelImport.command(this, t); // efrul-port: lite - "ייבא את מודל ההכתבה"
         if (model != null) return model;
+        // "פתח את קבצי הספרים הדחוסים" - לפני חיפוש הקבצים ("פתח את ... קבצי") (21.12.2026)
+        if (t.matches("^(פתח|תפתח|חלץ|תחלץ|פרוס|תפרוס)( את)? (ה)?(קבצי|קובצי) (ה)?ספרים (ה)?דחוסים$")) return unpackSeforim();
         Reply minyan = minyan(t);
         if (minyan != null) return minyan;
         // תחבורה ציבורית דרך מובידוס: "מתי האוטובוס בתחנה 2186", "קו 71", "איך מגיעים מ... ל..."

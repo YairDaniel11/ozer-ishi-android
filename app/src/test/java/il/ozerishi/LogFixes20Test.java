@@ -135,4 +135,28 @@ public class LogFixes20Test {
         assertEquals("טוען את מודל ההכתבה... 60% · עוד 8 שניות", Core.loadText(10000, 12000));
         assertEquals("טוען את מודל ההכתבה... עוד רגע", Core.loadText(10000, 45000));
     }
+
+    /** 21.12.2026: שם איש קשר לבד, ו"תודה רבה. אבא". השמות - מרשימת הבדיקה. */
+    @Test public void bareContactName() {
+        CorpusEvalTest.Phone p = new CorpusEvalTest.Phone();
+        AssistantBase.Reply r = p.a.handle("אבא");
+        assertTrue(r.title, r.title.startsWith("להתקשר לאבא"));
+        r = new CorpusEvalTest.Phone().a.handle("סבתא נייד");
+        assertTrue(r.title, r.title.startsWith("להתקשר לסבתא"));
+        r = new CorpusEvalTest.Phone().a.handle("תודה רבה. אבא");
+        assertTrue(r.title, r.title.startsWith("להתקשר לאבא"));
+        // לא שם של איש קשר - כרגיל
+        assertTrue(new CorpusEvalTest.Phone().a.handle("שולחן כתיבה").text.startsWith("לא הבנתי"));
+    }
+
+    @Test public void callToMePrefersExactName() {
+        CorpusEvalTest.Phone p = new CorpusEvalTest.Phone();
+        AssistantBase.Reply r = p.a.handle("תתקשר אלי משה כהן");
+        assertTrue(r.title, r.title.contains("משה כהן"));
+    }
+
+    @Test public void unpackCommandIsUnderstood() {
+        CorpusEvalTest.Phone p = new CorpusEvalTest.Phone();
+        assertTrue(p.a.handle(Seforim.UNPACK).text.contains("דחוסים"));
+    }
 }
