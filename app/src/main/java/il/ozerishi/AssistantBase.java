@@ -608,6 +608,9 @@ abstract class AssistantBase {
 
     // ---------- ניקוי השיחה ----------
 
+    /** ארגומנט של CLEAR_CHAT: למחוק גם את יומן הבקשות ("היסטוריה"). */
+    static final String HISTORY = "history";
+
     static Reply clearChat(String t) {
         if (!t.matches("^(נקה|תנקה|נקי|תנקי|מחק|תמחק|מחקי|תמחקי|אפס|תאפס)( .*)?$")) {
             if (t.matches("^(שיחה חדשה|התחל שיחה חדשה|תתחיל שיחה חדשה|נתחיל מחדש)$")) {
@@ -618,7 +621,11 @@ abstract class AssistantBase {
         if (t.matches(".*(הבקשה|השאלה|ההודעה|התשובה|הפקודה) האחרונה.*")) {
             return new Reply("הבקשה האחרונה נמחקה.").act(Action.Kind.CLEAR_LAST, null, null);
         }
-        if (t.matches(".*(שיחה|שיחות|היסטוריה|היסטוריית|המסך|הצ'אט|הצאט).*")) {
+        // "מחק היסטוריה" - גם יומן הבקשות, לא רק המסך (21.12.2026: "היסטוריה" בשיחה הבאה הביא הכול)
+        if (t.matches(".*(היסטוריה|היסטוריית|ההיסטוריה|ההיסטוריית).*")) {
+            return new Reply("השיחה וההיסטוריה נמחקו.").act(Action.Kind.CLEAR_CHAT, null, HISTORY);
+        }
+        if (t.matches(".*(שיחה|שיחות|המסך|הצ'אט|הצאט).*")) {
             return new Reply("השיחה נוקתה.").act(Action.Kind.CLEAR_CHAT, null, null);
         }
         return null;

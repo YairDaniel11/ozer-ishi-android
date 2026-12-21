@@ -928,9 +928,11 @@ public class MainActivity extends Activity implements Core.Screen {
                 break;
             case CLEAR_CHAT:
                 core.speaker.stop();
-                core.clearScreen();
+                boolean all = Assistant.HISTORY.equals(a.arg);
+                if (all) core.clearHistory();
+                else core.clearScreen();
                 rebuildFeed();
-                flash("השיחה נוקתה");
+                flash(all ? "השיחה וההיסטוריה נמחקו" : "השיחה נוקתה");
                 break;
             case CLEAR_LAST:
                 // פעמיים: הבקשה "מחק את הבקשה האחרונה" עצמה, ואז הבקשה שלפניה

@@ -99,6 +99,8 @@ final class Seforim {
         }
         String saved = Prefs.seforimDb(c);
         if (saved.length() > 0) roots.add(new File(saved).getParentFile());
+        String dir = Prefs.seforimDir(c);
+        if (dir.length() > 0) roots.add(0, new File(dir));
         scanned = SeforimFiles.classify(SeforimFiles.walk(roots, 4), new SeforimFiles.Kinder() {
             @Override public int kind(File f) { return kindOf(f); }
         });

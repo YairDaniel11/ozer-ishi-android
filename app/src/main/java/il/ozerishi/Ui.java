@@ -558,6 +558,14 @@ final class Ui {
 
     /** רשימה ארוכה (למשל כל האפליקציות) עם שדה סינון מעליה. מוצגות עד 150 שורות מתאימות. */
     Dialog pick(String title, final String[] items, final OnChoose cb) {
+        return pick(title, items, cb, false);
+    }
+
+    /**
+     * searchOnly: חלון חיפוש - מתחת לשדה לא מופיע כלום עד שמקלידים ויש התאמות
+     * (21.12.2026: בחיפוש בהגדרות הופיעה כל רשימת ההגדרות לפני שהוקלד משהו).
+     */
+    Dialog pick(String title, final String[] items, final OnChoose cb, final boolean searchOnly) {
         LinearLayout inner = column();
         final android.widget.EditText filter = new android.widget.EditText(ctx);
         filter.setSingleLine(true);
@@ -577,6 +585,7 @@ final class Ui {
             @Override public void run() {
                 list.removeAllViews();
                 String q = filter.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
+                if (searchOnly && q.length() == 0) return;
                 int shown = 0;
                 for (int i = 0; i < items.length && shown < 150; i++) {
                     if (q.length() > 0 && !items[i].toLowerCase(java.util.Locale.ROOT).contains(q)) continue;
@@ -612,7 +621,7 @@ final class Ui {
         fill.run();
         show(d);
         // במקשים: המיקוד מתחיל ברשימה (חץ למעלה = הסינון); במגע - אפשר להקליד מיד
-        View first = list.getChildCount() > 0 && list.getChildAt(0).isFocusable() ? list.getChildAt(0) : filter;
+        View first = !searchOnly && list.getChildCount() > 0 && list.getChildAt(0).isFocusable() ? list.getChildAt(0) : filter;
         first.requestFocus();
         return d;
     }

@@ -610,7 +610,7 @@ public class SettingsActivity extends Activity {
         }
         ui.pick("חיפוש בהגדרות", labels.toArray(new String[0]), new Ui.OnChoose() {
             @Override public void onChoose(int index) { jumpTo(rows.get(index)); }
-        });
+        }, true);
     }
 
     /** מילים נוספות שמוצאות שורה בחיפוש (18.12.2026: חיפוש "לוג" לא מצא את שליחת היומן). */
@@ -810,25 +810,88 @@ public class SettingsActivity extends Activity {
                         if (isFinishing()) return;
                         final String[] items = new String[all.size() + 1];
                         for (int i = 0; i < all.size(); i++) items[i] = all.get(i).getAbsolutePath() + " (" + mb(all.get(i).length()) + ")";
-                        items[all.size()] = "הקלדת מיקום";
+                        items[all.size()] = "בחירה מהתיקיות בטלפון";
                         ui.choose("מאגר הספרים", items, -1, new Ui.OnChoose() {
                             @Override public void onChoose(int i) {
                                 if (i < all.size()) {
                                     setSeforimDb(all.get(i).getAbsolutePath());
                                     return;
                                 }
-                                ui.input("המיקום המלא של seforim.db", Prefs.seforimDb(SettingsActivity.this), new Ui.OnText() {
-                                    @Override public void onText(String s) {
-                                        if (s != null && new java.io.File(s.trim()).isFile()) setSeforimDb(s.trim());
-                                        else ui.message("מאגר הספרים", "לא מצאתי קובץ במיקום הזה.");
-                                    }
-                                });
+                                // 21.12.2026: בלי הקלדת נתיב - בחירה בדפדוף בין התיקיות
+                                browseSeforim(null);
                             }
                         });
                     }
                 });
             }
         }, "seforim-find").start();
+    }
+
+    /**
+     * דפדוף בתיקיות הטלפון ובחירת קובץ הספרים (.db), או תיקייה שבה העוזר יחפש את החלקים.
+     * dir = null: הזיכרון והכרטיס. נתיב אמיתי (לא Uri) - SQLite צריך קובץ, והמאגר גדול מכדי להעתיק.
+     */
+    private void browseSeforim(final java.io.File dir) {
+        final List<java.io.File> entries = new ArrayList<>();
+        final List<String> labels = new ArrayList<>();
+        if (dir == null) {
+            for (java.io.File r : Files.storageRoots(this)) {
+                entries.add(r);
+                labels.add("▸ " + r.getAbsolutePath());
+            }
+        } else {
+            boolean top = false;
+            for (java.io.File r : Files.storageRoots(this)) if (r.equals(dir)) top = true;
+            entries.add(top ? null : dir.getParentFile());
+            labels.add("↑ תיקייה למעלה");
+            entries.add(dir);
+            labels.add("✓ לחפש את הספרים בתיקייה הזו");
+            java.io.File[] list = dir.listFiles();
+            List<java.io.File> dirs = new ArrayList<>(), files = new ArrayList<>();
+            if (list != null) {
+                for (java.io.File f : list) {
+                    if (f.getName().startsWith(".")) continue;
+                    if (f.isDirectory()) dirs.add(f);
+                    else if (f.getName().toLowerCase(java.util.Locale.ROOT).matches(".*\\.db(\\.zst)?$")) files.add(f);
+                }
+            }
+            java.util.Collections.sort(dirs);
+            java.util.Collections.sort(files);
+            for (java.io.File f : dirs) {
+                entries.add(f);
+                labels.add("▸ " + f.getName());
+            }
+            for (java.io.File f : files) {
+                entries.add(f);
+                labels.add(f.getName() + " (" + mb(f.length()) + ")");
+            }
+        }
+        ui.choose(dir == null ? "בחירת מיקום הספרים" : dir.getAbsolutePath(), labels.toArray(new String[0]), -1, new Ui.OnChoose() {
+            @Override public void onChoose(int i) {
+                java.io.File f = entries.get(i);
+                if (dir != null && i == 1) {
+                    // התיקייה: חיפוש בה (גם בעומק) נוסף לחיפוש הרגיל
+                    Prefs.setSeforimDir(SettingsActivity.this, dir.getAbsolutePath());
+                    Seforim.rescan();
+                    seforimStatus();
+                    ui.message("מאגר הספרים", "העוזר יחפש את קובצי הספרים גם בתיקייה " + dir.getAbsolutePath() + ".");
+                } else if (f == null || f.isDirectory()) {
+                    browseSeforim(f);
+                } else if (f.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".zst")) {
+                    Prefs.setSeforimDir(SettingsActivity.this, f.getParent());
+                    Seforim.rescan();
+                    seforimStatus();
+                    ui.message("מאגר הספרים", "זה קובץ דחוס. כדי לפתוח אותו, אמור או הקלד בעוזר: \"" + Seforim.UNPACK + "\".");
+                } else if (SeforimFiles.byName(f.getName()) == SeforimFiles.PACK || SeforimFiles.byName(f.getName()) == SeforimFiles.INDEX) {
+                    Prefs.setSeforimDir(SettingsActivity.this, f.getParent());
+                    Seforim.rescan();
+                    seforimStatus();
+                    ui.message("מאגר הספרים", "החלקים בתיקייה " + f.getParent() + " ייפתחו בבקשה הבאה לספרים.");
+                } else {
+                    setSeforimDb(f.getAbsolutePath());
+                }
+            }
+        });
     }
 
     private void setSeforimDb(String path) {

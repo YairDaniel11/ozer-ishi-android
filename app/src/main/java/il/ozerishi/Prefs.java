@@ -251,6 +251,9 @@ final class Prefs {
     /** מיקום מאגר הספרים של אוצריא/זית (seforim.db) שנמצא או נבחר - מיוחד למכשיר הזה. */
     static String seforimDb(Context c) { return sp(c).getString("seforim_db", ""); }
     static void setSeforimDb(Context c, String v) { sp(c).edit().putString("seforim_db", v == null ? "" : v).apply(); }
+    /** תיקייה שהמשתמש בחר לקובצי הספרים (חלקים) - נוספת לחיפוש. מיוחדת למכשיר הזה (Backup.EXCLUDED). */
+    static String seforimDir(Context c) { return sp(c).getString("seforim_dir", ""); }
+    static void setSeforimDir(Context c, String v) { sp(c).edit().putString("seforim_dir", v == null ? "" : v).apply(); }
 
     /** מילת הפעלה (WakeWord, אנדרואיד 8+): הקשבה ברקע. ברירת מחדל: כבוי. */
     static boolean wakeWord(Context c) { return sp(c).getBoolean("wake_word", false); }

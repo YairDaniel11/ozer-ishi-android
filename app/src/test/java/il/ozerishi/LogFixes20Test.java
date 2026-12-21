@@ -159,4 +159,14 @@ public class LogFixes20Test {
         CorpusEvalTest.Phone p = new CorpusEvalTest.Phone();
         assertTrue(p.a.handle(Seforim.UNPACK).text.contains("דחוסים"));
     }
+
+    /** 21.12.2026: "מחק היסטוריה" מחק רק את המסך. */
+    @Test public void clearHistoryForReal() {
+        AssistantBase.Reply r = AssistantBase.clearChat("מחק היסטוריה");
+        assertEquals(AssistantBase.HISTORY, r.actions.get(0).arg);
+        r = AssistantBase.clearChat("תמחק את ההיסטוריה");
+        assertEquals(AssistantBase.HISTORY, r.actions.get(0).arg);
+        r = AssistantBase.clearChat("נקה את השיחה");
+        assertNull(r.actions.get(0).arg);
+    }
 }

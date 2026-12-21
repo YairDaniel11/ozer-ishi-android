@@ -111,12 +111,12 @@ final class Backup {
      * tts_help_count - כמה פעמים הוצג ההסבר על קול עברי להקראה;
      * root_key - שם מקש של המכשיר הזה (getevent), ו-root לא בהכרח קיים במכשיר שמשחזרים אליו;
      * migrate_offered_<חבילה> - הצעת העברת נתונים שכבר הוצגה (קידומת: מסתיים ב-_);
-     * seforim_db - נתיב מאגר הספרים (אוצריא/זית) במכשיר הזה.
+     * seforim_db, seforim_dir - נתיב מאגר הספרים (אוצריא/זית) ותיקיית החלקים במכשיר הזה.
      */
     static final String[] EXCLUDED = {
             "crash_at", "crash_shown", "night_saved", "shabbat_saved", "alarm_saved", "shabbat_until",
             "shabbat_reminded", "recent_calls", "asked_perm", "asr_load_ms", "asr_flags", "update_check",
-            "update_later_tag", "update_later_at", "tts_help_count", "root_key", "migrate_offered_", "seforim_db",
+            "update_later_tag", "update_later_at", "tts_help_count", "root_key", "migrate_offered_", "seforim_db", "seforim_dir",
             "rules_due", // efrul-port: rules - שעונים ממתינים של כללים במכשיר הזה
             ModelImport.PREF_OFFERED, // efrul-port: lite - מה כבר הוצע לייבוא במכשיר הזה
     };

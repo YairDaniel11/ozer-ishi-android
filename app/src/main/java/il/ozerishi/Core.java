@@ -358,9 +358,22 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         }
     }
 
+    /**
+     * מסך זמני (הכתבה לאפליקציה אחרת, חלון ההכתבה, מקלדת העוזר) התנתק באמצע הקלטה או פענוח: הטקסט שעוד יגיע שייך לו,
+     * ולא לשיחה של העוזר. 21.12.2026: הכתבה ב-T9 (מקש 0) נכתבה גם בשיחה של העוזר ברקע וטופלה כבקשה -
+     * כשהאפליקציה השנייה ביטלה, השירות התנתק לפני שהפענוח הסתיים, והטקסט הגיע למסך הראשי.
+     */
+    private boolean orphanFinal;
+    /** התחילה הקלטה, והטקסט שלה עוד לא הגיע (מתאפס בטקסט, בשגיאה, וכשהזיהוי חוזר למנוחה). */
+    private boolean awaitingFinal;
+
     void detach(Screen v) {
         if (under == v) under = null;
         if (view != v) return;
+        if (!(v instanceof MainActivity) && awaitingFinal) {
+            orphanFinal = true;
+            if (recognizer.isRecording()) recognizer.stop();
+        }
         view = under;
         under = null;
         if (view != null) {
@@ -732,7 +745,12 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
                 // המודל סיים להיטען באמצע הקשבה: המסך נשאר "מקשיב" (רק מתעדכן שהמודל מוכן)
                 final boolean inListen = s == Recognizer.State.READY && recognizer.inListenSession();
                 if (!inListen) state = s;
+                if (s == Recognizer.State.IDLE) {
+                    awaitingFinal = false;
+                    orphanFinal = false;
+                }
                 if (s == Recognizer.State.LISTENING) {
+                    awaitingFinal = true;
                     partial = "";
                     AppSearch.warm(app); // אפליקציות החיפוש מתעוררות בזמן הדיבור (הפעלה קרה)
                 }
@@ -789,6 +807,12 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         main.post(new Runnable() {
             @Override public void run() {
                 partial = "";
+                awaitingFinal = false;
+                if (orphanFinal) {
+                    orphanFinal = false;
+                    Files.log("הכתבה שבוטלה (של אפליקציה אחרת) - לא נשלחת לעוזר");
+                    return;
+                }
                 if (view != null) view.onFinal(text);
             }
         });
@@ -798,6 +822,8 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         Files.log(message);
         main.post(new Runnable() {
             @Override public void run() {
+                orphanFinal = false;
+                awaitingFinal = false;
                 if (!recognizer.isLoaded()) {
                     main.removeCallbacks(loadTick);
                     loadStart = 0;
