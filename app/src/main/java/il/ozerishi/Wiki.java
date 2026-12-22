@@ -76,7 +76,7 @@ final class Wiki {
         return files;
     }
 
-    private synchronized void swap(List<File> files) {
+    private void closeAll() {
         for (ZimFile z : books) {
             try {
                 z.close();
@@ -85,6 +85,10 @@ final class Wiki {
         }
         books.clear();
         names.clear();
+    }
+
+    private synchronized void swap(List<File> files) {
+        closeAll();
         scanned = true;
         open(files);
     }
@@ -97,6 +101,7 @@ final class Wiki {
     private void scan(Context c) {
         if (scanned) return;
         scanned = true;
+        closeAll(); // ניסיון חוזר אחרי שקובץ לא נפתח
         boolean[] stale = {false};
         List<File> files = Files.cachedZims(c, stale);
         if (files == null) {
@@ -127,6 +132,7 @@ final class Wiki {
                 Files.log("ZIM: " + f.getAbsolutePath());
             } catch (Throwable t) {
                 Files.log("לא ניתן לפתוח " + f.getName() + ": " + t);
+                if (t instanceof OutOfMemoryError) scanned = false; // רגע של עומס: לנסות שוב בבקשה הבאה, ולא לוותר על הקובץ
             }
         }
     }

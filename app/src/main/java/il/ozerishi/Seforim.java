@@ -841,43 +841,38 @@ final class Seforim {
         return i < b.length ? b[i] : "";
     }
 
-    /** רשימת השורות (ord) שבהן המילה מופיעה. null = אין מילה כזאת. */
-    private static int[] postings(Src s, String w) {
-        int[] head = chunk(s, w);
-        if (head == null || head.length == 0) return null;
-        int parts = head[0];
-        int[] out = PackCodec.undelta(head, 1);
-        for (int p = 1; p < parts; p++) {
-            int[] c = chunk(s, w + "\u0001" + p);
-            if (c == null) break;
-            out = PackCodec.concat(out, PackCodec.undelta(c, 0));
-        }
-        return out;
+    /** מוסיף ל-into את השורות (ord) שבהן המילה מופיעה. false = אין מילה כזאת. */
+    private static boolean postings(Src s, String w, java.util.BitSet into) {
+        int parts = chunk(s, w, true, into);
+        for (int p = 1; p < parts; p++) if (chunk(s, w + "\u0001" + p, false, into) < 0) break;
+        return parts > 0;
     }
 
-    private static int[] chunk(Src s, String key) {
+    /** קטע אחד של רשימת המילה. מחזיר את מספר הקטעים (head), או -1 כשאין. */
+    private static int chunk(Src s, String key, boolean head, java.util.BitSet into) {
         long h = PackCodec.fnv(key);
         for (int probe = 0; probe < 64; probe++) {
             Cursor cur = s.db.rawQuery("SELECT t, data FROM word WHERE h = ?", new String[]{String.valueOf(h)});
             try {
-                if (!cur.moveToFirst()) return null;
+                if (!cur.moveToFirst()) return -1;
                 if (key.equals(cur.getString(0))) {
                     byte[] d = cur.getBlob(1);
-                    if (d == null || d.length == 0) return new int[0];
+                    if (d == null || d.length == 0) return head ? -1 : 0;
                     if (d[0] == 1) {
                         byte[] z = new byte[d.length - 1];
                         System.arraycopy(d, 1, z, 0, z.length);
+                        d = null;
                         byte[] raw = Native.zstdDecompress(0, z);
-                        return raw == null ? null : PackCodec.varints(raw, 0);
+                        return raw == null ? -1 : PackCodec.decode(raw, 0, head, into);
                     }
-                    return PackCodec.varints(d, 1);
+                    return PackCodec.decode(d, 1, head, into);
                 }
             } finally {
                 cur.close();
             }
             h = (h + 1) & 0x7FFFFFFFFFFFFFFFL;
         }
-        return null;
+        return -1;
     }
 
     /** חיפוש בחבילה בפורמט 2: כל המילים בשורה, ובביטוי - גם ברצף (נבדק מול הטקסט). */
@@ -886,28 +881,26 @@ final class Seforim {
         String n = SeforimRef.norm(query);
         if (n.length() == 0) return;
         String[] words = n.split(" ");
-        int[] cand = null;
-        // מתחילים מהמילה הנדירה
-        List<int[]> lists = new ArrayList<>();
+        // ביט לכל שורה בחבילה: גם ביטוי ארוך של מילים נפוצות לוקח מעט זיכרון
+        java.util.BitSet cand = null;
         for (String w : words) {
-            int[] p = null;
-            if (pass != FORMS) p = postings(s, w);
-            else {
-                for (String f : SeforimRef.forms(w)) p = PackCodec.union(p, postings(s, f));
+            java.util.BitSet set = new java.util.BitSet();
+            boolean any = false;
+            if (pass != FORMS) any = postings(s, w, set);
+            else for (String f : SeforimRef.forms(w)) any |= postings(s, f, set);
+            if (!any) return;
+            if (cand == null) cand = set;
+            else cand.and(set);
+            if (cand.isEmpty()) return;
+            if (System.currentTimeMillis() > deadline) {
+                cutShort = true;
+                return;
             }
-            if (p == null) return;
-            lists.add(p);
         }
-        java.util.Collections.sort(lists, new java.util.Comparator<int[]>() {
-            @Override public int compare(int[] a, int[] b) {
-                return a.length - b.length;
-            }
-        });
-        for (int[] p : lists) cand = cand == null ? p : PackCodec.intersect(cand, p);
         if (cand == null) return;
         boolean check = phrase && words.length > 1;
         int checked = 0;
-        for (int ord : cand) {
+        for (int ord = cand.nextSetBit(0); ord >= 0; ord = cand.nextSetBit(ord + 1)) {
             if (out.size() >= max) break;
             int i = PackCodec.owner(s.firsts, ord);
             if (i < 0 || only != null && !only.contains(s.firstBook[i]) || bookSrc.get(s.firstBook[i]) != s) continue;

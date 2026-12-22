@@ -21,76 +21,30 @@ final class PackCodec {
         return h & 0x7FFFFFFFFFFFFFFFL;
     }
 
-    /** מספרי varint מ-data[off..]. */
-    static int[] varints(byte[] data, int off) {
-        int[] out = new int[Math.max(4, data.length - off)];
-        int n = 0, v = 0, sh = 0;
+    /**
+     * מוסיף ל-into את השורות שבקטע אחד של רשימת מילה: varint של הפרשים (הראשון: ערך + 1), ובקטע הראשון (head) - לפניהם מספר הקטעים.
+     * ישר לביטים, בלי מערכי ביניים: ביטוי של מילים נפוצות מילא את 48MB של ה-Qin (מכשיר מדומה, 23.12.2026).
+     * מחזיר את מספר הקטעים (head), אחרת 0.
+     */
+    static int decode(byte[] data, int off, boolean head, java.util.BitSet into) {
+        int parts = 0, prev = -1, v = 0, sh = 0;
+        boolean first = head;
         for (int i = off; i < data.length; i++) {
             int b = data[i] & 0xFF;
             v |= (b & 0x7F) << sh;
             sh += 7;
-            if (b < 0x80) {
-                out[n++] = v;
-                v = 0;
-                sh = 0;
+            if (b >= 0x80) continue;
+            if (first) {
+                parts = v;
+                first = false;
+            } else {
+                prev += v;
+                if (prev >= 0) into.set(prev);
             }
+            v = 0;
+            sh = 0;
         }
-        int[] r = new int[n];
-        System.arraycopy(out, 0, r, 0, n);
-        return r;
-    }
-
-    /** הפרשים (הראשון: ערך + 1) -> ערכים, מ-from עד סוף המערך. */
-    static int[] undelta(int[] d, int from) {
-        int[] r = new int[Math.max(0, d.length - from)];
-        int prev = -1;
-        for (int i = from; i < d.length; i++) {
-            prev += d[i];
-            r[i - from] = prev;
-        }
-        return r;
-    }
-
-    static int[] concat(int[] a, int[] b) {
-        int[] r = new int[a.length + b.length];
-        System.arraycopy(a, 0, r, 0, a.length);
-        System.arraycopy(b, 0, r, a.length, b.length);
-        return r;
-    }
-
-    /** חיתוך שתי רשימות ממוינות. */
-    static int[] intersect(int[] a, int[] b) {
-        int[] r = new int[Math.min(a.length, b.length)];
-        int i = 0, j = 0, n = 0;
-        while (i < a.length && j < b.length) {
-            if (a[i] < b[j]) i++;
-            else if (a[i] > b[j]) j++;
-            else {
-                r[n++] = a[i];
-                i++;
-                j++;
-            }
-        }
-        int[] out = new int[n];
-        System.arraycopy(r, 0, out, 0, n);
-        return out;
-    }
-
-    /** איחוד שתי רשימות ממוינות (null = ריקה). */
-    static int[] union(int[] a, int[] b) {
-        if (a == null) return b;
-        if (b == null) return a;
-        int[] r = new int[a.length + b.length];
-        int i = 0, j = 0, n = 0;
-        while (i < a.length || j < b.length) {
-            int v = j >= b.length || i < a.length && a[i] <= b[j] ? a[i] : b[j];
-            if (i < a.length && a[i] == v) i++;
-            if (j < b.length && b[j] == v) j++;
-            r[n++] = v;
-        }
-        int[] out = new int[n];
-        System.arraycopy(r, 0, out, 0, n);
-        return out;
+        return parts;
     }
 
     /** הביטוי (מילים מנורמלות) מופיע ברצף בשורה המנורמלת. */
