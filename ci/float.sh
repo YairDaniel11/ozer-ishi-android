@@ -30,14 +30,15 @@ set -- $(fr FloatIcon); echo "icon $*"
 if [ $# = 4 ]; then echo "== גרירה"; adb shell input swipe $((($1+$3)/2)) $((($2+$4)/2)) $((W*3/4)) $((H/3)) 700; shot dragged
 adb shell run-as $A cat shared_prefs/ozer.xml | tr -d '\r' | grep -o 'float_icon.*'
 echo "== לחיצה"; set -- $(fr FloatIcon); echo "icon $*"; adb shell input tap $((($1+$3)/2)) $((($2+$4)/2)); sleep 3; top "after icon tap"; shot after_tap; fr FloatIcon || echo "hidden inside the app"; fi
-if [ $W = 240 ]; then adb shell am start -W -n $A/.SettingsActivity >/dev/null; sleep 3; tap "כשמגיעה תזכורת" 14; shot show_choice; tap "=חלונית קטנה עם פעמון"; sleep 2; shot sample; adb shell input keyevent 4; fi
-echo "== תזכורת"; ask 'תזכיר לי בעוד דקה לקחת מטרייה'; if [ $API -ge 31 ]; then adb shell am start -a android.intent.action.MAIN -c android.intent.category.APP_CONTACTS >/dev/null; else adb shell am start -a android.settings.SETTINGS >/dev/null; fi; sleep 2; wait_popup; shot popup 1; top popup
+if [ $W = 240 ]; then adb shell am force-stop $A; adb shell am start -W -n $A/.SettingsActivity >/dev/null; sleep 3; tap "כשמגיעה תזכורת" 25; shot show_choice; tap "=חלונית קטנה עם פעמון"; sleep 2; shot sample; adb shell input keyevent 4; fi
+if [ $W = 240 ]; then echo "== תזכורת"; ask 'תזכיר לי בעוד דקה לקחת מטרייה'; if [ $API -ge 31 ]; then adb shell am start -a android.intent.action.MAIN -c android.intent.category.APP_CONTACTS >/dev/null; else adb shell am start -a android.settings.SETTINGS >/dev/null; fi; sleep 2; wait_popup; shot popup 1; top popup
 adb shell input tap $((W/2)) $((H*4/5)); sleep 2; shot tap_below; top "after tap below"
 if [ $W = 240 ]; then adb shell input keyevent 22; sleep 1; shot keys_later 0; adb shell input keyevent 23; else btn 1; fi; sleep 1; shot snoozed 0; fr ReminderPopup || echo closed-ok; adb shell dumpsys alarm | grep -A2 -i "$A" | grep -iE "when|origWhen" | head -4
 echo "== שתיים יחד, מקשים"; ask 'תזכיר לי בעוד דקה לשלם חשבון' 'תזכיר לי בעוד דקה להוציא את הכביסה מהמכונה ולתלות אותה על החבל בחצר לפני הגשם'; home; wait_popup; shot two 3
 if [ $W = 240 ]; then adb shell input keyevent 22; shot key_right; adb shell input keyevent 21; shot key_left; adb shell input keyevent 23; else btn 0; fi; sleep 2; fr ReminderPopup || echo closed-ok; top closed; shot closed
 adb shell dumpsys notification | grep -c "NotificationRecord.*$A.*id=[2-9]"
 if [ $API -ge 29 ]; then echo "== בלי אישור"; adb shell appops set $A SYSTEM_ALERT_WINDOW deny; ask 'תזכיר לי בעוד דקה לבדוק'; home; sleep 47; shot noperm 1; shot noperm2 2; shot noperm3 2; top noperm; adb shell appops set $A SYSTEM_ALERT_WINDOW allow; fi
+fi
 echo "== הדלקה מחדש"; adb shell am start -W -n $A/.MainActivity >/dev/null; sleep 3; timeout 20 adb reboot; sleep 20; timeout 150 adb wait-for-device; boot; sleep 12; adb shell input keyevent 82; adb shell wm dismiss-keyguard 2>/dev/null; home; shot after_boot 2
 echo "@@LOG"; adb shell cat /sdcard/Ozer/log.txt /sdcard/Android/data/$A/files/log.txt 2>/dev/null | tail -60
 echo "@@LOGCAT"; adb logcat -d | grep -iE "FATAL|AndroidRuntime.*il.ozerishi|WindowManager.*$A|BadToken|Background activity" | head -40; echo "@@END"
