@@ -13,7 +13,7 @@ python3 ci/seed.py $(adb shell date +%H:%M | tr -d '\r') > s.xml; adb push s.xml
 adb shell "am start -W -n $A/.MainActivity" > /dev/null; sleep 5
 adb shell dumpsys alarm | grep -A3 "$A" | head -30
 adb shell input keyevent 3; sleep 1; adb shell am kill $A; sleep 1; adb shell ps | grep $A || echo "process dead"
-echo "== בשם"; printf '%s\\n' 'לילה' 'הפעל מאקרו לולאה' 'המאקרו שלי' > /tmp/a.txt; adb push /tmp/a.txt /sdcard/Ozer/autotest.txt; adb shell "am start -W -n $A/.MainActivity" >/dev/null; sleep 22; adb shell rm /sdcard/Ozer/autotest.txt; shot chat
+echo "== בשם"; printf '%s\n' 'לילה' 'הפעל מאקרו לולאה' 'המאקרו שלי' > /tmp/a.txt; adb push /tmp/a.txt /sdcard/Ozer/autotest.txt; adb shell "am start -W -n $A/.MainActivity" >/dev/null; sleep 22; adb shell rm /sdcard/Ozer/autotest.txt; shot chat
 adb shell input keyevent 3; sleep 1; adb shell am kill $A
 for i in $(seq 50); do adb shell cat /sdcard/Ozer/log.txt | grep -q "מאקרו 2 פעל" && break; sleep 4; done; sleep 6; adb shell dumpsys audio | grep -i "ringer mode" | head -3
 adb shell cat $P/$F | grep -o 'macros_[a-z]*">[^<]*'; sleep 2; date; echo "== הפעלה מחדש"; timeout 20 adb reboot; sleep 15; timeout 120 adb wait-for-device
