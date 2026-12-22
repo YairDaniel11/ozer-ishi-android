@@ -1,7 +1,47 @@
-name: build
-on: { workflow_dispatch: {} }
-permissions: { contents: read }
+name: Build APK
+# ענף בדיקה זמני: בלי Release ובלי העלאת קבצים.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  NDK_VERSION: 25.2.9519653
+  ASR_REV: ee769a2a13b887f91572eec349458bfb0fe79e7a
 jobs:
+  float:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 19, abi: x86, trip: i686-linux-android19, w: 240, h: 320, d: 120 }
+          - { api: 34, abi: x86_64, trip: x86_64-linux-android21, w: 1280, h: 720, d: 160 }
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    env: { IMG: "system-images;android-${{ matrix.api }};default;${{ matrix.abi }}", API: "${{ matrix.api }}", W: "${{ matrix.w }}", H: "${{ matrix.h }}", D: "${{ matrix.d }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: SDK
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;${NDK_VERSION}" "emulator" "platform-tools" "$IMG" > /dev/null
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n qin -k "$IMG" --force
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.11.1' }
+      - name: Books, ORT stub, build
+        run: |
+          git clone -q --depth 1 --filter=blob:none --sparse --branch v1.16.0 https://github.com/intel/onnxruntime.git ort-src
+          git -C ort-src sparse-checkout set include/onnxruntime/core/session
+          D=app/src/main/cpp/ort; mkdir -p $D/lib/${{ matrix.abi }} $D/include; cp ort-src/include/onnxruntime/core/session/*.h $D/include/
+          echo 'const void* OrtGetApiBase(void){return 0;}' > /tmp/s.c
+          "$ANDROID_HOME/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin/${{ matrix.trip }}-clang" -shared -Wl,-soname,libonnxruntime.so -o $D/lib/${{ matrix.abi }}/libonnxruntime.so /tmp/s.c
+          sed -i "s/abiFilters .*/abiFilters '${{ matrix.abi }}'/; s/versionCode [0-9]*/versionCode ${{ github.run_number }}/; s/versionName \"[^\"]*\"/versionName \"v1.5\"/" app/build.gradle
+          gradle assembleDebug -Plite --no-daemon -q
+      - name: Emulator
+        run: bash ci/books.sh
   zim:
     runs-on: ubuntu-latest
     timeout-minutes: 15
