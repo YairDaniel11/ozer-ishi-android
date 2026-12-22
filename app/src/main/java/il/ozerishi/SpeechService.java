@@ -30,6 +30,8 @@ public class SpeechService extends RecognitionService implements Core.Screen {
     /** הבקשה הנוכחית; null = אין. */
     private Callback cb;
     private boolean attached, began, discard;
+    /** ההקשבה הופעלה בבקשה הנוכחית. */
+    private boolean launched;
 
     private final Runnable detachLater = new Runnable() {
         @Override public void run() { end(); }
@@ -81,6 +83,7 @@ public class SpeechService extends RecognitionService implements Core.Screen {
         // ההפסקה הארוכה: באמצע משפט עוצרים לחשוב, וזה לא אמור לחתוך (כמו בחלון ההכתבה)
         rec.setPause(Prefs.PAUSES[Prefs.PAUSES.length - 1]);
         rec.start(Prefs.beep(this));
+        launched = true;
         try {
             c.readyForSpeech(new Bundle());
         } catch (RemoteException ignored) {
@@ -88,8 +91,10 @@ public class SpeechService extends RecognitionService implements Core.Screen {
     }
 
     @Override protected void onStopListening(Callback listener) {
+        if (cb == null || discard) return;
         // הטקסט הסופי יגיע ב-onFinal
         if (core.recognizer.isRecording()) core.recognizer.stop();
+        else if (!core.recognizer.isBusy()) fail(SpeechRecognizer.ERROR_NO_MATCH); // המודל עוד לא מוכן - לא להתחיל להקשיב אחרי שביקשו לעצור
     }
 
     @Override protected void onCancel(Callback listener) {
@@ -116,6 +121,7 @@ public class SpeechService extends RecognitionService implements Core.Screen {
         h.removeCallbacks(detachLater);
         cb = null;
         discard = false;
+        launched = false;
         if (attached) {
             attached = false;
             core.detach(this);
@@ -149,6 +155,12 @@ public class SpeechService extends RecognitionService implements Core.Screen {
     @Override public void onStatus(String s) { }
 
     @Override public void onRecognizerState(Recognizer.State s) {
+        // ההקשבה נסגרה בלי תוצאה ובלי שגיאה (נעצרה לפני שהמיקרופון נפתח): בלי זה כל הכתבה אחריה מקבלת "תפוס"
+        if (s == Recognizer.State.IDLE && launched && !core.recognizer.isRecording() && !core.recognizer.isBusy()) {
+            if (discard) end();
+            else fail(SpeechRecognizer.ERROR_NO_MATCH);
+            return;
+        }
         Callback c = cb;
         if (c == null || discard) return;
         try {
