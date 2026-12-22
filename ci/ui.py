@@ -9,8 +9,8 @@ def dump():
 want = sys.argv[1]; down = int(sys.argv[2]) if len(sys.argv) > 2 else 0
 w, h = map(int, re.findall(r'(\d+)x(\d+)', sh('wm', 'size'))[-1])
 for i in range(down + 1):
-    for m in re.finditer(r'<node [^>]*>', dump()):
-        n = m.group(0); t = html.unescape(re.search(r' text="([^"]*)"', n).group(1)); d = html.unescape((re.search(r'content-desc="([^"]*)"', n) or [0, ''])[1])
+    for m in re.finditer(r'<node .*?(?:/>|">)', dump()):
+        n = m.group(0); t = html.unescape((re.search(r' text="([^"]*)"', n) or [0, ''])[1]); d = html.unescape((re.search(r'content-desc="([^"]*)"', n) or [0, ''])[1])
         if want in t or want in d:
             a, b, c, e = map(int, re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', n).groups())
             print('tap', want, (a + c) // 2, (b + e) // 2); sh('input', 'tap', str((a + c) // 2), str((b + e) // 2)); sys.exit(0)
