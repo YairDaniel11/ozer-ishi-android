@@ -187,6 +187,27 @@ abstract class AssistantCommands extends AssistantTools {
 
     // ---------- זיהוי והפעלה ----------
 
+    /** הפעלת מאקרו שנבנה בהגדרות לפי השם, והרשימה שלהם. null = לא קשור למאקרו. */
+    Reply macros(String t) {
+        List<Macros.Macro> all = MacroRunner.load(ctx);
+        if (Macros.LIST.matcher(t).matches()) {
+            StringBuilder sb = new StringBuilder();
+            for (Macros.Macro m : all) sb.append("• ").append(m.name).append(" - ").append(m.when()).append(m.on ? "" : " (כבוי)").append('\n');
+            Reply r = new Reply(all.isEmpty() ? "עוד אין מאקרו. מאקרו הוא כמה פעולות ברצף, שפועלות לבד או כשאומרים את השם שלו." : sb.toString().trim());
+            r.title = all.isEmpty() ? "המאקרו שלי" : "המאקרו שלי (" + all.size() + ")";
+            r.speech = all.isEmpty() ? r.text : all.size() == 1 ? "יש מאקרו אחד: " + all.get(0).name : "יש " + all.size() + " מאקרו.";
+            return r.act(Action.Kind.INTENT, all.isEmpty() ? "מאקרו חדש" : "עריכה והוספה",
+                    uri(new Intent(ctx, SettingsActivity.class).putExtra(SettingsActivity.EXTRA_OPEN, SettingsActivity.OPEN_MACROS)));
+        }
+        if (all.isEmpty()) return null;
+        Macros.Macro m = Macros.named(all, t);
+        if (m == null) return null;
+        if (!MacroRunner.start(ctx, m, "")) return fail("המאקרו \"" + m.name + "\" הופעל כמה פעמים בדקה האחרונה, ולכן עצרתי אותו.");
+        Reply r = new Reply("מפעיל: " + m.name);
+        r.speech = "";
+        return r;
+    }
+
     /** ניהול הפקודות בקול, או פקודה שנאמרה בשמה (או "הפעל מאקרו X"). null = לא קשור לפקודות. */
     Reply commands(String t) {
         Matcher m;

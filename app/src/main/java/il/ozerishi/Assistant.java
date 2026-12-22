@@ -342,6 +342,9 @@ final class Assistant extends AssistantLinks {
         // "תדליק פנס ואז תגביר": כמה בקשות במשפט אחד, לפי הסדר
         Reply steps = multiStep(raw, t);
         if (steps != null) return steps;
+        // מאקרו: השם שלו לבד, "הפעל מאקרו לילה טוב", "המאקרו שלי"
+        Reply mac = macros(t);
+        if (mac != null) return mac;
         // "פקודות שלי": שם שהמשתמש בחר גובר על הכללים הרגילים; גם ניהול הפקודות בקול
         Reply mine = commands(t);
         if (mine != null) return mine;

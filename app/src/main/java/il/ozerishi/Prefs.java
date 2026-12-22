@@ -323,6 +323,16 @@ final class Prefs {
     static void setRules(Context c, String v) { sp(c).edit().putString("rules", v).apply(); }
     static String rulesDue(Context c) { return sp(c).getString("rules_due", ""); }
     static void setRulesDue(Context c, String v) { sp(c).edit().putString("rules_due", v).apply(); }
+
+    // מאקרו (Macros.encode), ומה שמחכה עכשיו במכשיר הזה: שעונים, המתנות והרשת האחרונה (לא בגיבוי)
+    static String macros(Context c) { return sp(c).getString("macros", ""); }
+    static void setMacros(Context c, String v) { sp(c).edit().putString("macros", v).apply(); }
+    static String macrosDue(Context c) { return sp(c).getString("macros_due", ""); }
+    static void setMacrosDue(Context c, String v) { sp(c).edit().putString("macros_due", v).apply(); }
+    static String macrosWait(Context c) { return sp(c).getString("macros_wait", ""); }
+    static void setMacrosWait(Context c, String v) { sp(c).edit().putString("macros_wait", v).apply(); }
+    static String macroWifi(Context c) { return sp(c).getString("macro_wifi", ""); }
+    static void setMacroWifi(Context c, String v) { sp(c).edit().putString("macro_wifi", v).apply(); }
     static void setCommands(Context c, String v) { sp(c).edit().putString("commands", v).apply(); }
 
     // efrul-port: learned - "התכוונת ל..." שנלמד (Learned): שורה לכל ניסוח, "בקשה\tבחירה"

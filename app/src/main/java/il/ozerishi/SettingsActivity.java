@@ -24,6 +24,7 @@ public class SettingsActivity extends Activity {
     /** פתיחה ישר לחלון מסוים (רק מתוך האפליקציה - המסך לא חשוף לאפליקציות אחרות). */
     static final String EXTRA_OPEN = "il.ozerishi.OPEN";
     static final String OPEN_COMMANDS = "commands";
+    static final String OPEN_MACROS = "macros";
     static final String OPEN_HEARING = "hearing";
     static final String OPEN_SEFORIM = "seforim";
     private static final int REQ_SHORTCUT = 21;
@@ -32,6 +33,7 @@ public class SettingsActivity extends Activity {
 
     Ui ui;
     private final SettingsHearing hearing = new SettingsHearing(this);
+    private final SettingsMacros macros = new SettingsMacros(this);
     private final SettingsApps apps = new SettingsApps(this);
     private LinearLayout list;
     private View firstRow;
@@ -44,6 +46,10 @@ public class SettingsActivity extends Activity {
         if (b == null && OPEN_COMMANDS.equals(getIntent().getStringExtra(EXTRA_OPEN))) {
             list.post(new Runnable() {
                 @Override public void run() { if (!isFinishing()) manageCommands(); }
+            });
+        } else if (b == null && OPEN_MACROS.equals(getIntent().getStringExtra(EXTRA_OPEN))) {
+            list.post(new Runnable() {
+                @Override public void run() { if (!isFinishing()) macros.manage(); }
             });
         } else if (b == null && OPEN_SEFORIM.equals(getIntent().getStringExtra(EXTRA_OPEN))) {
             list.post(new Runnable() {
@@ -350,18 +356,21 @@ public class SettingsActivity extends Activity {
 
         addSection("פקודות שלי");
         commandsRow();
+
+        addSection("מאקרו");
+        macros.row();
         row("חיבור למאקרו דרואיד", MacroDroid.installed(this)
                 ? "איך מגדירים מאקרו שהעוזר מפעיל (ושעונה לו)"
-                : "מאקרו דרואיד לא מותקן. הוראות - לחיצה", new Runnable() {
+                : "לא מותקן. הורדה והוראות", new Runnable() {
             @Override public void run() { macroHelp(null, null); }
         });
 
         addSection("זמני היום");
         choiceRow("עיר", Zmanim.cityNames(), Prefs.city(this), new Ui.OnChoose() {
-            @Override public void onChoose(int i) { Prefs.setCity(SettingsActivity.this, i); Shabbat.apply(SettingsActivity.this); render(); }
+            @Override public void onChoose(int i) { Prefs.setCity(SettingsActivity.this, i); Shabbat.apply(SettingsActivity.this); MacroRunner.apply(SettingsActivity.this); render(); }
         });
         choiceRow("הדלקת נרות לפני השקיעה", Zmanim.CANDLE_NAMES, Prefs.candles(this), new Ui.OnChoose() {
-            @Override public void onChoose(int i) { Prefs.setCandles(SettingsActivity.this, i); Shabbat.apply(SettingsActivity.this); render(); }
+            @Override public void onChoose(int i) { Prefs.setCandles(SettingsActivity.this, i); Shabbat.apply(SettingsActivity.this); MacroRunner.apply(SettingsActivity.this); render(); }
         });
         choiceRow("יום זיכרון/הולדת ב\"אדר\" בשנה מעוברת", Prefs.ADAR_NAMES, Prefs.adarRule(this), new Ui.OnChoose() {
             @Override public void onChoose(int i) { Prefs.setAdarRule(SettingsActivity.this, i); Reminders.recomputeYearly(SettingsActivity.this); render(); }
@@ -1783,7 +1792,8 @@ public class SettingsActivity extends Activity {
     /** הוראות להגדרת מאקרו במאקרו דרואיד, עם כפתורי העתקה. after - אחרי סגירת החלון (או null). */
     private void macroHelp(String macro, final Runnable after) {
         LinearLayout inner = ui.column();
-        helpText(inner, (MacroDroid.installed(this) ? "" : "מאקרו דרואיד (MacroDroid) לא מותקן כרגע. אחרי ההתקנה:\n\n")
+        if (!MacroDroid.installed(this)) macroDroidDownload(inner);
+        helpText(inner, (MacroDroid.installed(this) ? "" : "אחרי ההתקנה:\n\n")
                 + "1. במאקרו דרואיד יוצרים מאקרו חדש עם הטריגר \"Intent Received\" (התקבל Intent), וממלאים:");
         copyRow(inner, "Action (פעולה)", MacroDroid.ACTION);
         copyRow(inner, "Extra (פרמטר) - שם", MacroDroid.EXTRA_NAME);
@@ -1807,6 +1817,29 @@ public class SettingsActivity extends Activity {
                 @Override public void onDismiss(android.content.DialogInterface di) { after.run(); }
             });
         }
+    }
+
+    /** מאיפה להתקין את מאקרו דרואיד. בגרסאות החדשות הוא דורש אנדרואיד 6, ולכן לטלפון ישן - הגרסה האחרונה שמתאימה לו. */
+    private void macroDroidDownload(LinearLayout inner) {
+        boolean old = Build.VERSION.SDK_INT < 23;
+        helpText(inner, old ? "מאקרו דרואיד (MacroDroid) לא מותקן. לאנדרואיד של הטלפון הזה מתאימה גרסה ישנה, "
+                + MacroDroid.OLD_VERSION + ", באתר APKMirror. באתר לוחצים על Download APK." : "מאקרו דרואיד (MacroDroid) לא מותקן.");
+        final String url = old ? MacroDroid.OLD_URL : MacroDroid.STORE_URL;
+        TextView open = ui.filled("פתיחת דף ההורדה");
+        open.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                } catch (Throwable t) {
+                    ui.message("מאקרו דרואיד", "אין בטלפון דפדפן שיפתח את הדף. אפשר להעתיק את הכתובת ולפתוח במחשב.");
+                }
+            }
+        });
+        LinearLayout r = ui.column();
+        r.setPadding(ui.dp(16), 0, ui.dp(16), ui.dp(8));
+        r.addView(open, Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        inner.addView(r);
+        copyRow(inner, "או להעתיק את הכתובת", url);
     }
 
     private void helpText(LinearLayout parent, String s) {

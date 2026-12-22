@@ -99,6 +99,7 @@ final class RuleRunner {
         try {
             sync(c);
             if (Build.VERSION.SDK_INT >= 26) listen(c);
+            MacroRunner.apply(c);
         } catch (Throwable e) {
             Files.log("כללים: " + e);
         }
@@ -106,7 +107,8 @@ final class RuleRunner {
 
     /** ה-receiver שבמניפסט דולק רק כשיש כללים. אחרי שמירה/מחיקה של כלל. */
     static void sync(Context c) {
-        boolean any = !Rules.load(new AndroidHost(c)).isEmpty();
+        // גם מאקרו של טעינה או שיחה נשען על ה-receiver הזה
+        boolean any = !Rules.load(new AndroidHost(c)).isEmpty() || MacroRunner.has(c, Macros.CHARGE_ON, Macros.CHARGE_OFF, Macros.CALL);
         PackageManager pm = c.getPackageManager();
         ComponentName cn = new ComponentName(c, Receiver.class);
         int want = any ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED : PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
@@ -179,6 +181,7 @@ final class RuleRunner {
         Context app = c.getApplicationContext();
         List<Rules.Rule> now = Rules.event(new AndroidHost(app), kind, data);
         for (Rules.Rule r : now) fire(app, r, data);
+        MacroRunner.event(app, kind, data);
     }
 
     /** מניעת כפל: אותו כלל עם אותו אירוע (התראה שמתעדכנת, שני שידורים של אותה שיחה). */

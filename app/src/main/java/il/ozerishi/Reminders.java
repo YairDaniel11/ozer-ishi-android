@@ -173,6 +173,7 @@ final class Reminders {
             }
             schedule(c, i);
         }
+        MacroRunner.apply(c); // גם מאקרו לפי זמני היום תלוי בעיר ובשעה
     }
 
     /** תזכורת חוזרת: עוברת למועד הבא (אותו מזהה). */

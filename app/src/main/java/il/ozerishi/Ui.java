@@ -702,22 +702,37 @@ final class Ui {
 
     /** חלון עם תוכן חופשי (שורות שנבנו בקוד) וכפתור סגירה, עם גלילה. */
     Dialog sheet(String title, LinearLayout inner) {
+        return sheet(title, inner, null, null);
+    }
+
+    /** bottom - כפתורים משלו במקום "סגירה" (או null); focus - השורה שמקבלת מיקוד, או null לראשונה. */
+    Dialog sheet(String title, LinearLayout inner, View bottom, View focus) {
         final ScrollView sv = new ScrollView(ctx);
         sv.addView(inner);
         final Dialog d = base(title, sv);
-        TextView ok = filled("סגירה");
-        ok.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { d.dismiss(); }
-        });
-        FrameLayout wrap = new FrameLayout(ctx);
-        wrap.setPadding(dp(16), dp(4), dp(16), dp(4));
-        wrap.addView(ok, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END));
-        inner.addView(wrap);
+        View last = bottom;
+        if (bottom == null) {
+            TextView ok = filled("סגירה");
+            ok.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { d.dismiss(); }
+            });
+            FrameLayout wrap = new FrameLayout(ctx);
+            wrap.setPadding(dp(16), dp(4), dp(16), dp(4));
+            wrap.addView(ok, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END));
+            inner.addView(wrap);
+            last = ok;
+        } else {
+            inner.addView(bottom);
+        }
         show(d);
+        if (focus != null) {
+            focus.requestFocus();
+            return d;
+        }
         // מיקוד ראשון למעלה (ולא בכפתור הסגירה שבסוף), כדי שהחלון לא ייפתח גלול לסוף
         View first = firstFocusable(inner);
-        (first != null ? first : ok).requestFocus();
-        topFirst(sv, first != null ? first : ok);
+        (first != null ? first : last).requestFocus();
+        topFirst(sv, first != null ? first : last);
         return d;
     }
 

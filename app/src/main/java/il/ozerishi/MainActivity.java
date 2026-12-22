@@ -1070,6 +1070,7 @@ public class MainActivity extends Activity implements Core.Screen {
                 int idx = Integer.parseInt(a.arg);
                 Prefs.setCity(this, idx);
                 Shabbat.apply(this); // זמני מצב שבת לפי העיר החדשה
+                MacroRunner.apply(this);
                 core.deliver(new Assistant.Reply("מעכשיו זמני היום לפי " + Zmanim.city(idx).name + "."));
                 break;
             default:
@@ -1452,20 +1453,26 @@ public class MainActivity extends Activity implements Core.Screen {
 
     /** arg = "זמן במילישניות|תווית". דרך אפליקציית השעון; אם אין - תזכורת במקום. */
     private void setAlarm(String arg) {
+        Intent i = alarmIntent(arg);
+        String label = i.getStringExtra(android.provider.AlarmClock.EXTRA_MESSAGE);
+        if (!startSafe(i)) fallbackReminder(Long.parseLong(arg.split("\\|", 3)[0]), label != null ? label : "שעון מעורר");
+    }
+
+    /** arg = "זמן|תווית|ימים". */
+    static Intent alarmIntent(String arg) {
         String[] parts = arg.split("\\|", 3);
-        long at = Long.parseLong(parts[0]);
         String label = parts.length > 1 ? parts[1] : "";
         ArrayList<Integer> days = new ArrayList<>();
         if (parts.length > 2) for (String d : parts[2].split(",")) if (d.matches("[1-7]")) days.add(Integer.parseInt(d));
         java.util.Calendar c = java.util.Calendar.getInstance();
-        c.setTimeInMillis(at);
+        c.setTimeInMillis(Long.parseLong(parts[0]));
         Intent i = new Intent(android.provider.AlarmClock.ACTION_SET_ALARM)
                 .putExtra(android.provider.AlarmClock.EXTRA_HOUR, c.get(java.util.Calendar.HOUR_OF_DAY))
                 .putExtra(android.provider.AlarmClock.EXTRA_MINUTES, c.get(java.util.Calendar.MINUTE))
                 .putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, true);
         if (label.length() > 0) i.putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, label);
         if (!days.isEmpty()) i.putIntegerArrayListExtra(android.provider.AlarmClock.EXTRA_DAYS, days);
-        if (!startSafe(i)) fallbackReminder(at, label.length() > 0 ? label : "שעון מעורר");
+        return i;
     }
 
     /** arg = "שניות|תווית". */

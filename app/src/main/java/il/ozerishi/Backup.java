@@ -82,6 +82,7 @@ final class Backup {
             // פקודות שלי
             s("commands"),
             s("rules"), // efrul-port: rules
+            s("macros"),
             s("learned"), // efrul-port: learned
             // זמני היום
             i("city", Zmanim.CITIES.length), i("candles", Zmanim.CANDLE_NAMES.length),
@@ -117,6 +118,7 @@ final class Backup {
             "crash_at", "crash_shown", "night_saved", "shabbat_saved", "alarm_saved", "shabbat_until",
             "shabbat_reminded", "recent_calls", "asked_perm", "asr_load_ms", "asr_flags", "update_check",
             "update_later_tag", "update_later_at", "tts_help_count", "root_key", "migrate_offered_", "seforim_db", "seforim_dir",
+            "macros_due", "macros_wait", "macro_wifi", // מאקרו: מה שמחכה עכשיו במכשיר הזה
             "rules_due", // efrul-port: rules - שעונים ממתינים של כללים במכשיר הזה
             ModelImport.PREF_OFFERED, // efrul-port: lite - מה כבר הוצע לייבוא במכשיר הזה
     };
@@ -130,7 +132,7 @@ final class Backup {
             {"תיקוני שמיעה", "hearingFixes"},
             {"שיחות, מוזיקה וניווט", "open_mode", "musicApp", "navApp", "homeAddress", "calls", "auto_call"},
             {"כינויים ואיש קשר לחירום", "nicknames", "emergency"},
-            {"פקודות שלי, כללים ומה שנלמד", "commands", "rules", "learned"},
+            {"פקודות שלי, מאקרו, כללים ומה שנלמד", "commands", "macros", "rules", "learned"},
             {"זמנים ולוח", "city", "candles", "adar_rule", "day30_rule"},
             {"מציאת הטלפון", "find_calls", "find_sms", "find_code", "find_loc"},
             {"מצב לילה ומצב שבת", "night", "night_from_m", "night_to_m", "shabbat", "shabbat_before", "shabbat_mode", "shabbat_remind"},
