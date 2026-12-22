@@ -209,6 +209,15 @@ public class SettingsActivity extends Activity {
                 if (i != 0 && !Keys.running() && Prefs.rootKey(SettingsActivity.this).length() == 0) shortcutHelp();
             }
         });
+        choiceRow("אייקון צף בקצה המסך שפותח את העוזר (במסך מגע)", Prefs.FLOAT_ICON_NAMES, Prefs.floatIcon(this), new Ui.OnChoose() {
+            @Override public void onChoose(int i) {
+                Prefs.setFloatIcon(SettingsActivity.this, i);
+                Background.apply(SettingsActivity.this);
+                render();
+                if (i != 0) needOverlay("כדי להציג את האייקון מעל אפליקציות אחרות");
+            }
+        });
+        overlayRow(FloatIcon.on(this), "האייקון הצף עוד לא מוצג");
         toggleRow("כשהסמן בשדה כתיבה באפליקציה אחרת - הקיצור מכתיב לתוך השדה", Prefs.fieldDictation(this), new Toggle() {
             @Override public void set(boolean v) { Prefs.setFieldDictation(SettingsActivity.this, v); }
         });
@@ -378,6 +387,16 @@ public class SettingsActivity extends Activity {
         choiceRow("יום ל' בחודש שהשנה יש בו 29 יום", Prefs.DAY30_NAMES, Prefs.day30Rule(this), new Ui.OnChoose() {
             @Override public void onChoose(int i) { Prefs.setDay30Rule(SettingsActivity.this, i); Reminders.recomputeYearly(SettingsActivity.this); render(); }
         });
+        choiceRow("כשמגיעה תזכורת", Prefs.REMINDER_SHOW_NAMES, Prefs.reminderShow(this), new Ui.OnChoose() {
+            @Override public void onChoose(int i) {
+                Prefs.setReminderShow(SettingsActivity.this, i);
+                render();
+                if (i == 0) return;
+                if (Build.VERSION.SDK_INT >= 29 && needOverlay("כדי להציג את החלונית מעל אפליקציות אחרות")) return;
+                startActivity(ReminderPopup.intent(SettingsActivity.this, 0, "כך תיראה תזכורת").putExtra(ReminderPopup.EXTRA_SAMPLE, true));
+            }
+        });
+        overlayRow(Build.VERSION.SDK_INT >= 29 && Prefs.reminderShow(this) == 1, "החלונית של התזכורות עוד לא מוצגת");
 
         addSection("מציאת הטלפון");
         toggleRow("צלצול חזק כשאותו מספר מתקשר 3 פעמים תוך 5 דקות (גם במצב שקט)", Prefs.findCalls(this), new Toggle() {
@@ -697,12 +716,48 @@ public class SettingsActivity extends Activity {
     /** חזרה ממסך "גישה לכל הקבצים" - סורקים שוב. */
     private boolean askedAllFiles;
 
+    // ---------- אישור "הצגה מעל אפליקציות אחרות" (אייקון צף, חלונית תזכורת) ----------
+
+    private boolean askedOverlay;
+
+    /** שורת תזכורת כל עוד האישור חסר. */
+    private void overlayRow(boolean wanted, String what) {
+        if (!wanted || FloatIcon.allowed(this)) return;
+        row(what, "חסר אישור \"הצגה מעל אפליקציות אחרות\". לחיצה לאישור", new Runnable() {
+            @Override public void run() { openOverlay(); }
+        });
+    }
+
+    /** true = האישור חסר, והוצגה בקשה. */
+    private boolean needOverlay(String why) {
+        if (FloatIcon.allowed(this)) return false;
+        ui.confirm("צריך אישור אחד", why + ", צריך לאשר לעוזר \"הצגה מעל אפליקציות אחרות\" במסך שייפתח.", "למסך האישור", "אחר כך", new Runnable() {
+            @Override public void run() { openOverlay(); }
+        }, null);
+        return true;
+    }
+
+    private void openOverlay() {
+        askedOverlay = true;
+        try {
+            startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
+        } catch (Throwable t) {
+            // יש מכשירי מולטימדיה בלי המסך הזה
+            ui.message("הצגה מעל אפליקציות", "המסך הזה לא נמצא במכשיר. אפשר לחפש אותו בהגדרות המכשיר, תחת אפליקציות > עוזר אישי.");
+        }
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
         if (askedAllFiles) {
             askedAllFiles = false;
             scanZims(Core.get(this).assistant.wiki(), true);
+        }
+        if (askedOverlay) {
+            askedOverlay = false;
+            Background.apply(this);
+            render();
         }
         if (askedAssist) {
             askedAssist = false;

@@ -429,6 +429,14 @@ final class Reminders {
             Files.initLog(c);
             Files.log("תזכורת: " + text);
             notify(c, id, text);
+            if (Prefs.reminderShow(c) == 1 && ReminderPopup.canShow(c)) {
+                try {
+                    c.startActivity(ReminderPopup.intent(c, id, text));
+                    return;
+                } catch (Throwable t) {
+                    Files.log("חלונית תזכורת: " + t);
+                }
+            }
             Intent open = new Intent(c, MainActivity.class);
             open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             open.putExtra(EXTRA_TEXT, text);

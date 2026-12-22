@@ -2020,6 +2020,7 @@ public class MainActivity extends Activity implements Core.Screen {
         String text = intent.getStringExtra(Reminders.EXTRA_TEXT);
         if (text == null) return;
         intent.removeExtra(Reminders.EXTRA_TEXT);
+        ReminderPopup.dismiss();
         Assistant.Reply r = new Assistant.Reply(text);
         r.title = "תזכורת";
         r.speech = "תזכורת: " + text;

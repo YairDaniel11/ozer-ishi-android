@@ -20,11 +20,19 @@ public class Background extends Service {
     private static final String CHANNEL = "background";
     private static final int ID = 1;
 
+    /** גם האייקון הצף (FloatIcon) צריך תהליך חי - אבל בלי לטעון בשבילו את המודל. */
+    private static boolean needed(Context c) {
+        return Prefs.background(c) || FloatIcon.on(c) && FloatIcon.allowed(c);
+    }
+
+    private boolean booted;
+
     /** מפעיל או עוצר את השירות לפי ההגדרה. */
     static void apply(Context c) {
         Intent i = new Intent(c, Background.class);
         try {
-            if (!Prefs.background(c)) {
+            FloatIcon.apply(c);
+            if (!needed(c)) {
                 c.stopService(i);
             } else if (Build.VERSION.SDK_INT >= 26) {
                 c.startForegroundService(i);
@@ -46,14 +54,29 @@ public class Background extends Service {
             stopSelf();
             return;
         }
-        Core.get(this).boot(); // טעינת המודל מראש
+        load();
+    }
+
+    /** טעינת המודל מראש. */
+    private void load() {
+        if (booted || !Prefs.background(this)) return;
+        booted = true;
+        Core.get(this).boot();
+    }
+
+    /** סיבוב המסך: האייקון חוזר לקצה. */
+    @Override public void onConfigurationChanged(android.content.res.Configuration n) {
+        super.onConfigurationChanged(n);
+        FloatIcon.apply(this);
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
-        if (!Prefs.background(this)) {
+        if (!needed(this)) {
             stopSelf();
             return START_NOT_STICKY;
         }
+        load();
+        FloatIcon.apply(this);
         return START_STICKY;
     }
 

@@ -190,6 +190,16 @@
             android:taskAffinity="il.ozerishi.dictate"
             android:theme="@android:style/Theme.Holo.Light.Dialog.NoActionBar"
             android:label="הכתבה" />
+        <!-- תזכורת בחלונית קטנה עם פעמון, מעל האפליקציה הפתוחה -->
+        <activity
+            android:name=".ReminderPopup"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:taskAffinity="il.ozerishi.reminder"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode"
+            android:theme="@android:style/Theme.Holo.Light.Dialog.NoActionBar"
+            android:label="תזכורת" />
         <!-- הכתבה בשביל אפליקציות אחרות ("לחצן מיקרופון"): בלי noHistory, כדי שאפשר יהיה להחזיר תוצאה -->
         <activity
             android:name=".VoiceInputActivity"

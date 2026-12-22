@@ -31,6 +31,21 @@ final class Prefs {
     static boolean floatMic(Context c) { return sp(c).getBoolean("float_mic", false); }
     static void setFloatMic(Context c, boolean v) { sp(c).edit().putBoolean("float_mic", v).apply(); }
 
+    /** אייקון צף שפותח את העוזר: FloatIcon.OFF / OPEN / LISTEN, והמקום שלו במסך הזה. */
+    static final String[] FLOAT_ICON_NAMES = {"כבוי", "פותח את העוזר", "פותח ומתחיל להקשיב"};
+    static int floatIcon(Context c) { return sp(c).getInt("float_icon", 0); }
+    static void setFloatIcon(Context c, int v) { sp(c).edit().putInt("float_icon", v).apply(); }
+    static String floatIconPos(Context c) { return sp(c).getString("float_icon_pos", ""); }
+    static void setFloatIconPos(Context c, String v) { sp(c).edit().putString("float_icon_pos", v).apply(); }
+
+    /** תזכורת שהגיע זמנה: 0 = העוזר נפתח ומקריא, 1 = חלונית קטנה עם פעמון. ברירת מחדל: חלונית במסך מגע, ובמכשיר מקשים כמו תמיד. */
+    static final String[] REMINDER_SHOW_NAMES = {"העוזר נפתח", "חלונית קטנה עם פעמון"};
+    static int reminderShow(Context c) {
+        int touch = c.getResources().getConfiguration().touchscreen;
+        return sp(c).getInt("reminder_show", touch == android.content.res.Configuration.TOUCHSCREEN_FINGER ? 1 : 0);
+    }
+    static void setReminderShow(Context c, int v) { sp(c).edit().putInt("reminder_show", v).apply(); }
+
     static boolean fieldDictation(Context c) { return sp(c).getBoolean("fieldDictation", true); }
     static void setFieldDictation(Context c, boolean v) { sp(c).edit().putBoolean("fieldDictation", v).apply(); }
 
