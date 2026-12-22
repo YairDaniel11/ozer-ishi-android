@@ -11,7 +11,7 @@ env:
 jobs:
   kitkat:
     runs-on: ubuntu-22.04
-    timeout-minutes: 45
+    timeout-minutes: 14
     env: { IMG: "system-images;android-19;default;x86" }
     steps:
       - uses: actions/checkout@v4
