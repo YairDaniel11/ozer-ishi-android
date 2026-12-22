@@ -34,6 +34,53 @@ final class SeforimFiles {
         final List<File> indexes = new ArrayList<>();
         /** קבצים דחוסים שאין לידם את הקובץ הפתוח. */
         final List<File> zst = new ArrayList<>();
+
+        /** לשמירה בין הפעלות: שורה לכל קובץ - סוג, גודל, נתיב. */
+        String format() {
+            StringBuilder b = new StringBuilder();
+            add(b, 'F', full);
+            add(b, 'P', packs);
+            add(b, 'I', indexes);
+            add(b, 'Z', zst);
+            return b.toString();
+        }
+
+        private static void add(StringBuilder b, char kind, List<File> l) {
+            for (File f : l) b.append(kind).append('\t').append(f.length()).append('\t').append(f.getAbsolutePath()).append('\n');
+        }
+
+        /** גודל כל קובץ כשנסרק (רק ברשימה שנקראה מהשמירה). */
+        private final java.util.Map<File, Long> sizes = new java.util.HashMap<>();
+
+        static Found parse(String s) {
+            Found out = new Found();
+            for (String line : s.split("\n")) {
+                String[] p = line.split("\t", 3);
+                if (p.length < 3 || p[0].length() != 1 || !p[1].matches("\\d{1,18}")) continue;
+                File f = new File(p[2]);
+                List<File> l = p[0].equals("F") ? out.full : p[0].equals("P") ? out.packs : p[0].equals("I") ? out.indexes : out.zst;
+                l.add(f);
+                out.sizes.put(f, Long.parseLong(p[1]));
+            }
+            return out;
+        }
+
+        boolean isEmpty() {
+            return full.isEmpty() && packs.isEmpty() && indexes.isEmpty() && zst.isEmpty();
+        }
+
+        /** כל הקבצים עוד במקומם ובאותו גודל. */
+        boolean stillThere() {
+            List<File> all = new ArrayList<>(full);
+            all.addAll(packs);
+            all.addAll(indexes);
+            all.addAll(zst);
+            for (File f : all) {
+                Long n = sizes.get(f);
+                if (!f.isFile() || n != null && n != f.length()) return false;
+            }
+            return true;
+        }
     }
 
     /** הסוג לפי השם בלבד, או UNKNOWN כשצריך להסתכל בתוך הקובץ. */
@@ -68,6 +115,11 @@ final class SeforimFiles {
             }
             int kind = byName(name);
             if (kind == UNKNOWN) kind = k.kind(f);
+            else if (kind == FULL) {
+                // 22.12.2026: חבילה ("תנ״ך - מפרשים") ששמה שונה ל-seforim.db נחשבה למאגר המלא ולא נפתחה
+                int in = k.kind(f);
+                if (in == PACK || in == INDEX) kind = in;
+            }
             if (kind == NONE || !seen.add(f.getAbsolutePath())) continue;
             if (kind == FULL) out.full.add(f);
             else if (kind == PACK) out.packs.add(f);

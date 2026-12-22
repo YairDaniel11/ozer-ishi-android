@@ -147,6 +147,7 @@ final class Reminders {
 
     private static void schedule(Context c, Item it) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
         PendingIntent pi = pending(c, it);
         long at = Math.max(it.at, System.currentTimeMillis() + 1000);
         // מאנדרואיד 12 התראה מדויקת דורשת הרשאה מיוחדת; שם מסתפקים בתזמון רגיל
@@ -155,7 +156,8 @@ final class Reminders {
     }
 
     private static void cancel(Context c, Item it) {
-        ((AlarmManager) c.getSystemService(Context.ALARM_SERVICE)).cancel(pending(c, it));
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        if (am != null) am.cancel(pending(c, it));
     }
 
     /** אחרי הפעלה מחדש של המכשיר - תזמון מחדש של כל התזכורות (חוזרת שהוחמצה - למועד הבא שלה). */

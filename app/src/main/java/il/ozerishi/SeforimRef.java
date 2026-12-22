@@ -204,6 +204,8 @@ final class SeforimRef {
                 for (String w : want) if (e.labels.contains(w)) kind = true;
                 if (kind) score += 500;
             }
+            // "רש"י על שמות יג": פרק יג, ולא פסוק יג של פרק א (22.12.2026)
+            score -= e.level * 10L;
             score -= i / 100000; // תיקו: הראשונה בספר
             if (score > bestScore) {
                 bestScore = score;
@@ -239,11 +241,18 @@ final class SeforimRef {
         final long id;
         final String title;
         final String norm;
+        /** הנושא: קטגוריות מהכללית לפרטית (המאגר המלא), או חלקי השם של החבילה ("תנ״ך", "ספרי יסוד"). */
+        final String[] path;
 
         Book(long id, String title, String norm) {
+            this(id, title, norm, new String[0]);
+        }
+
+        Book(long id, String title, String norm, String[] path) {
             this.id = id;
             this.title = title;
             this.norm = norm;
+            this.path = path;
         }
     }
 
@@ -307,24 +316,130 @@ final class SeforimRef {
         return phrase && n.indexOf(' ') > 0 ? "\"" + n + "\"" : n;
     }
 
+    private static final String[] PREFIX = {"ו", "ה", "ב", "ל", "מ", "ש", "כ", "וה", "שה", "כש"};
+
+    /** צורות של מילה לחיפוש גמיש: "אחרונים" גם "האחרונים", "ואחרונים"; "בתפילה" גם "תפילה". הראשונה - המילה עצמה. */
+    static List<String> forms(String w) {
+        java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
+        out.add(w);
+        if (w.length() >= 3) for (String p : PREFIX) out.add(p + w);
+        if (w.length() >= 4 && "והבלמשכ".indexOf(w.charAt(0)) >= 0) {
+            String bare = w.substring(1);
+            out.add(bare);
+            for (String p : PREFIX) out.add(p + bare);
+        }
+        return new ArrayList<>(out);
+    }
+
+    /** כמו ftsQuery, עם הצורות של כל מילה. ב-FTS4 "OR" קודם ל"וגם": a OR b c OR d = (a או b) וגם (c או d). */
+    static String ftsForms(String q) {
+        String n = norm(q);
+        if (n.length() == 0) return null;
+        StringBuilder b = new StringBuilder();
+        for (String w : n.split(" ")) {
+            boolean first = true;
+            for (String f : forms(w)) {
+                b.append(first ? (b.length() > 0 ? " " : "") : " OR ").append(f);
+                first = false;
+            }
+        }
+        return b.toString();
+    }
+
+    /** קטע קצר מזה (פסוק בפירוש) נקרא עם ההמשך, עד סוף הפרק. */
+    private static final int SHORT = 15;
+
+    /** עד איפה לקרוא מהשורה: סוף הסעיף שבו היא, ובסעיף קצר - סוף הפרק שמעליו. -1 = סוף הספר. */
+    static int readEnd(List<Entry> toc, int line) {
+        int at = -1;
+        for (int i = 0; i < toc.size(); i++) {
+            if (toc.get(i).line > line) break;
+            at = i;
+        }
+        int guard = 0;
+        while (at >= 0 && guard++ < 20) {
+            int end = sectionEnd(toc, at);
+            if (end < 0 || end - toc.get(at).line >= SHORT || toc.get(at).parent < 0 || toc.get(at).level <= 1) return end;
+            at = toc.get(at).parent;
+        }
+        return -1;
+    }
+
+    /** הנתיב לכותרת שבה נמצאת השורה: "פרק יג · פסוק ב" (בלי שם הספר). "" = לפני הכותרת הראשונה. */
+    static String whereAt(List<Entry> toc, int line) {
+        int at = -1;
+        for (int i = 0; i < toc.size(); i++) {
+            if (toc.get(i).line > line) break;
+            at = i;
+        }
+        return pathOf(toc, at);
+    }
+
+    /** הנתיב של כותרת, בלי השורש (שם הספר). */
+    static String pathOf(List<Entry> toc, int i) {
+        StringBuilder b = new StringBuilder();
+        int guard = 0;
+        while (i >= 0 && i < toc.size() && guard++ < 20) {
+            Entry e = toc.get(i);
+            if (e.parent < 0 && e.level == 0) break;
+            String t = clean(e.text);
+            b.insert(0, b.length() > 0 ? t + " · " : t);
+            i = e.parent;
+        }
+        return b.toString();
+    }
+
+    /** הילדים הישירים של כותרת (-1 = הרמה העליונה; שורש יחיד עם שם הספר - הילדים שלו). */
+    static List<Integer> children(List<Entry> toc, int parent) {
+        List<Integer> out = new ArrayList<>();
+        for (int i = 0; i < toc.size(); i++) if (toc.get(i).parent == parent) out.add(i);
+        if (parent < 0 && out.size() == 1) {
+            List<Integer> in = children(toc, out.get(0));
+            if (!in.isEmpty()) return in;
+        }
+        return out;
+    }
+
+    /**
+     * המקום בטקסט שמתחיל ממנו מה שחיפשו: הרצף הארוך ביותר של מילות החיפוש (22.12.2026: "מים אחרונים" הראה
+     * את הקטע סביב "השמים"), ובלעדיו מילה שמכילה את הראשונה. -1 = אין.
+     */
+    private static int spot(String t, String[] q) {
+        if (q.length == 0 || q[0].length() == 0) return -1;
+        String[] words = t.split(" ");
+        String[] nw = new String[words.length];
+        int[] start = new int[words.length];
+        int pos = 0;
+        for (int i = 0; i < words.length; i++) {
+            nw[i] = norm(words[i]);
+            start[i] = pos;
+            pos += words[i].length() + 1;
+        }
+        int best = 0, at = -1;
+        for (int i = 0; i < nw.length; i++) {
+            for (int j = 0; j < q.length; j++) {
+                int k = 0;
+                while (i + k < nw.length && j + k < q.length && same(nw[i + k], q[j + k])) k++;
+                if (k > best) {
+                    best = k;
+                    at = start[i];
+                }
+            }
+        }
+        if (at < 0) for (int i = 0; i < nw.length && at < 0; i++) if (nw[i].contains(q[0])) at = start[i];
+        return at;
+    }
+
+    /** אותה מילה, גם עם אות שימוש לפניה. */
+    private static boolean same(String word, String q) {
+        return word.equals(q) || word.length() == q.length() + 1 && word.endsWith(q) && "והבלמשכ".indexOf(word.charAt(0)) >= 0;
+    }
+
     /** קטע קצר סביב המילה הראשונה של החיפוש (לרשימת התוצאות). */
     static String snippet(String text, String q, int max) {
         String t = clean(text);
-        String first = norm(q).split(" ")[0];
-        int at = -1;
-        if (first.length() > 0) {
-            // מחפשים במקביל בטקסט מנורמל של כל מילה
-            String[] words = t.split(" ");
-            int pos = 0;
-            for (String w : words) {
-                if (norm(w).contains(first)) {
-                    at = pos;
-                    break;
-                }
-                pos += w.length() + 1;
-            }
-        }
         if (t.length() <= max) return t;
+        int at = spot(t, norm(q).split(" "));
         int from = at < 0 ? 0 : Math.max(0, at - max / 3);
         int to = Math.min(t.length(), from + max);
         return (from > 0 ? "…" : "") + t.substring(from, to).trim() + (to < t.length() ? "…" : "");

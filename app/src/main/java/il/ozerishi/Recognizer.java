@@ -62,6 +62,11 @@ final class Recognizer {
      * גיבוי לזיהוי לפי עוצמה, שלא תמיד מזהה שקט כשיש רעש רקע קבוע (מאוורר, רחוב).
      */
     private static final int MODEL_END_FRAMES = 200;
+    /**
+     * בחיוג (longPause) מחכים כפול. עד 22.12.2026 הסיום לפי המודל לא פעל בחיוג בכלל: "תתקשר לאמא" ליד רעש רקע
+     * המשיך להקשיב 31 שניות, עד לחיצה.
+     */
+    private static final int MODEL_END_DIAL_FRAMES = 400;
     /** אחרי הצפצוף: זורקים את 0.1 השניה הראשונה של ההקלטה (הד הצפצוף). */
     private static final int BEEP_ECHO = SR / 10;
 
@@ -73,7 +78,7 @@ final class Recognizer {
         volatile int trailing;
         /** הטקסט החלקי הוא בקשה שלמה ומוכרת (QUICK). */
         volatile boolean quick;
-        /** המודל לא שומע מילים חדשות כבר MODEL_END_FRAMES. */
+        /** המודל לא שומע מילים חדשות כבר MODEL_END_FRAMES (בחיוג: MODEL_END_DIAL_FRAMES). */
         volatile boolean modelEnd;
         /** הרצף הארוך ביותר של קטעים (0.1 שניה) חזקים ברציפות: דיבור נמשך, הקלדה היא נקישות קצרות. */
         volatile int maxRun;
@@ -511,6 +516,7 @@ final class Recognizer {
                 final boolean manual = end <= 0;
                 final int max = manual ? MAX_BUFFERS_MANUAL : MAX_BUFFERS;
                 double noise = -1, peak = 0, level = 0;
+                NoiseFloor floor = new NoiseFloor();
                 try {
                     // מוזיקה שמתנגנת נעצרת לפני הצפצוף, וחוזרת כשהמיקרופון נסגר
                     takeFocus();
@@ -571,6 +577,7 @@ final class Recognizer {
                         // רעש רקע: יורד מיד לקטע השקט ביותר, ועולה לאט רק בקטעים שקטים.
                         // (אם מתחילים לדבר מיד, הקטע הראשון הוא דיבור - לא לקבע אותו כרעש)
                         if (noise < 0) noise = Math.min(rms, 300);
+                        noise = floor.add(rms, peak, noise);
                         // אחרי שהדיבור התחיל - סף נמוך יותר, כדי שמילים שקטות לא ייחשבו להפסקה
                         double thr = speech ? Math.max(150, noise * 1.8) : Math.max(200, noise * 2.5);
                         if (rms < noise) noise = rms;
@@ -593,7 +600,7 @@ final class Recognizer {
                                 endBeep = beep;
                                 break;
                             }
-                            if (s.modelEnd && !longPause) {
+                            if (s.modelEnd) {
                                 s.trailing = -1;
                                 endBeep = beep;
                                 Files.log("סוף דיבור לפי המודל (רעש רקע שלא נחשב לשקט)");
@@ -717,9 +724,9 @@ final class Recognizer {
                         if (s != null && phantom(part, s.maxRun)) part = "";
                         listener.onPartial(part);
                     }
-                    if (s != null && t.length > 0 && !s.modelEnd && endSilence > 0 && !longPause) {
+                    if (s != null && t.length > 0 && !s.modelEnd && endSilence > 0) {
                         long[] st = Native.asrStats(handle);
-                        if (st.length > 7 && st[6] >= 0 && st[7] - st[6] >= MODEL_END_FRAMES) s.modelEnd = true;
+                        if (st.length > 7 && st[6] >= 0 && st[7] - st[6] >= (longPause ? MODEL_END_DIAL_FRAMES : MODEL_END_FRAMES)) s.modelEnd = true;
                     }
                 }
                 if (fin) break;

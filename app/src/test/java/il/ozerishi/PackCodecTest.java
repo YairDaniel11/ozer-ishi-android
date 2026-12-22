@@ -1,5 +1,6 @@
 package il.ozerishi;
 
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -39,5 +40,11 @@ public class PackCodecTest {
         assertEquals(0, PackCodec.owner(f, 9));
         assertEquals(1, PackCodec.owner(f, 10));
         assertEquals(2, PackCodec.owner(f, 1000));
+    }
+
+    @Test public void union() {
+        assertArrayEquals(new int[]{1, 2, 3, 5, 9}, PackCodec.union(new int[]{1, 3, 9}, new int[]{2, 3, 5}));
+        assertArrayEquals(new int[]{4}, PackCodec.union(null, new int[]{4}));
+        assertNull(PackCodec.union(null, null));
     }
 }

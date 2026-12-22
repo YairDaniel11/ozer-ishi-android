@@ -76,6 +76,23 @@ final class PackCodec {
         return out;
     }
 
+    /** איחוד שתי רשימות ממוינות (null = ריקה). */
+    static int[] union(int[] a, int[] b) {
+        if (a == null) return b;
+        if (b == null) return a;
+        int[] r = new int[a.length + b.length];
+        int i = 0, j = 0, n = 0;
+        while (i < a.length || j < b.length) {
+            int v = j >= b.length || i < a.length && a[i] <= b[j] ? a[i] : b[j];
+            if (i < a.length && a[i] == v) i++;
+            if (j < b.length && b[j] == v) j++;
+            r[n++] = v;
+        }
+        int[] out = new int[n];
+        System.arraycopy(r, 0, out, 0, n);
+        return out;
+    }
+
     /** הביטוי (מילים מנורמלות) מופיע ברצף בשורה המנורמלת. */
     static boolean hasPhrase(String normLine, String normPhrase) {
         return (" " + normLine + " ").contains(" " + normPhrase + " ");

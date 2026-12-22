@@ -1,7 +1,9 @@
 package il.ozerishi;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -105,5 +107,54 @@ public class SeforimRefTest {
         assertNull(SeforimRef.ftsQuery("!!", true));
         String s = SeforimRef.snippet("אאא בבב גגג דדד שמע ישראל ה' אלהינו ה' אחד וכו", "ישראל", 20);
         assertEquals(true, s.contains("ישראל"));
+    }
+
+    private static List<SeforimRef.Entry> rashi() {
+        List<SeforimRef.Entry> l = new ArrayList<>();
+        l.add(new SeforimRef.Entry(0, -1, 0, "רש\"י על שמות", 0));
+        int line = 2;
+        for (String ch : new String[]{"א", "ב", "יג"}) {
+            int c = l.size();
+            l.add(new SeforimRef.Entry(c, 0, 1, "פרק " + ch, line++));
+            for (String v : new String[]{"ב", "יג", "יח"}) {
+                l.add(new SeforimRef.Entry(l.size(), c, 2, "פסוק " + v, line));
+                line += 3;
+            }
+        }
+        return l;
+    }
+
+    /** "רש"י על שמות יג": פרק יג, ולא פסוק יג של פרק א. */
+    @Test public void chapterBeforeVerse() {
+        List<SeforimRef.Entry> l = rashi();
+        assertEquals("פרק יג", SeforimRef.pathOf(l, SeforimRef.match(l, "יג")));
+        assertEquals("פרק יג · פסוק ב", SeforimRef.pathOf(l, SeforimRef.match(l, "יג ב")));
+        assertEquals("פרק א · פסוק יג", SeforimRef.pathOf(l, SeforimRef.match(l, "פסוק יג")));
+    }
+
+    @Test public void browsing() {
+        List<SeforimRef.Entry> l = rashi();
+        assertEquals(3, SeforimRef.children(l, -1).size()); // מדלגים על השורש (שם הספר)
+        assertEquals(3, SeforimRef.children(l, 1).size());
+        assertEquals("פרק א · פסוק יג", SeforimRef.whereAt(l, 7));
+        assertEquals("", SeforimRef.whereAt(l, 1));
+        assertEquals(l.get(5).line, SeforimRef.readEnd(l, 7)); // פסוק קצר - עד סוף הפרק
+        assertEquals(-1, SeforimRef.readEnd(l, l.get(l.size() - 1).line));
+    }
+
+    @Test public void snippetAroundTheWords() {
+        String t = "ורצו בבשר מן השמים ובגדר דג אך זה לא דזה מזוהם גדול יותר מדגים ועוד דברים רבים שנאמרו כאן וצריך מים אחרונים לדברי הכל";
+        String s = SeforimRef.snippet(t, "מים אחרונים", 50);
+        assertTrue(s, s.contains("מים אחרונים"));
+        assertTrue(SeforimRef.snippet(t.replace("מים אחרונים", "ומים האחרונים"), "מים אחרונים", 50).contains("ומים האחרונים"));
+    }
+
+    @Test public void looseForms() {
+        assertEquals("אחרונים", SeforimRef.forms("אחרונים").get(0));
+        assertTrue(SeforimRef.forms("אחרונים").contains("האחרונים"));
+        assertTrue(SeforimRef.forms("בתפילה").contains("תפילה"));
+        assertFalse(SeforimRef.forms("לך").contains("ך"));
+        assertTrue(SeforimRef.ftsForms("מים אחרונים").contains("מים OR ומים"));
+        assertTrue(SeforimRef.ftsForms("מים אחרונים").contains(" אחרונים OR "));
     }
 }

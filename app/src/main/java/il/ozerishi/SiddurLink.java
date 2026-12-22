@@ -234,6 +234,17 @@ final class SiddurLink {
         }
         if (KNOWN.contains(name)) return name;
         if (name.startsWith("ה") && KNOWN.contains(name.substring(1))) return name.substring(1);
+        // שם של שתי מילים ומעלה שנשמע עם אות אחת שונה: "עלינו משבח" (יומן 22.12.2026)
+        if (name.length() >= 9 && name.indexOf(' ') > 0) {
+            String hit = null;
+            int words = name.split(" ").length;
+            for (String k : KNOWN) {
+                if (k.length() < 9 || k.charAt(0) != name.charAt(0) || k.split(" ").length != words || Suggest.distance(k, name) != 1) continue;
+                if (hit != null) return null;
+                hit = k;
+            }
+            return hit;
+        }
         return null;
     }
 

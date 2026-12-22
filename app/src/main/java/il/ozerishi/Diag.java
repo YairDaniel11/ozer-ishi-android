@@ -235,7 +235,10 @@ final class Diag {
     private static List<String> actions(List<Assistant.Action> l) {
         List<String> out = new ArrayList<>();
         if (l == null) return out;
-        for (Assistant.Action a : l) {
+        // עותק: המסך מוסיף "ערוך בהקלדה" לאותה רשימה בזמן הכתיבה (ConcurrentModificationException, יומן 21.12.2026)
+        for (Object o : l.toArray()) {
+            Assistant.Action a = (Assistant.Action) o;
+            if (a == null) continue;
             out.add(a.kind + " " + (a.label == null ? "(בוצע)" : a.label) + (a.arg == null ? "" : " → " + DiagText.clip(a.arg, 200)));
         }
         return out;
@@ -326,7 +329,7 @@ final class Diag {
     }
 
     private static void device(Context c, Writer w) throws Exception {
-        w.write("גרסה: " + SettingsActivity.versionName(c) + "\n");
+        w.write(SettingsActivity.versionName(c) + "\n");
         w.write("מכשיר: " + Build.MANUFACTURER + " " + Build.MODEL + " (" + Build.DEVICE + ")\n");
         w.write("אנדרואיד: " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")\n");
         w.write("שפה: " + Locale.getDefault() + "\n");

@@ -382,6 +382,9 @@ abstract class AssistantBase {
         return confirm();
     }
 
+    /** שם מדויק של אפליקציה מותקנת. */
+    abstract boolean appExact(String name);
+
     /** אישור הפעולה הממתינה (גם מכפתור או ממקש החיוג). */
     Reply confirm() {
         try {

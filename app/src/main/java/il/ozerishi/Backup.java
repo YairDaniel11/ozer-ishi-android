@@ -121,6 +121,37 @@ final class Backup {
             ModelImport.PREF_OFFERED, // efrul-port: lite - מה כבר הוצע לייבוא במכשיר הזה
     };
 
+    /** שמות הקבוצות של ההגדרות, לתשובה "אילו הגדרות שוחזרו". */
+    private static final String[][] GROUPS = {
+            {"מראה", "palette", "mode", "size", "hide_keys", "compact_bar", "keep_screen", "new_look"},
+            {"פעולה ברקע וקיצור מקש", "background", "shortcut_key", "fieldDictation", "float_mic"},
+            {"תשובות וקול", "output", "rate"},
+            {"הכתבה", "fastLoad", "beep", "near_only", "bt_mic", "wake_word", "wake_phrase", "pause_music", "pause", "hotwords", "autosend", "listen_open"},
+            {"תיקוני שמיעה", "hearingFixes"},
+            {"שיחות, מוזיקה וניווט", "open_mode", "musicApp", "navApp", "homeAddress", "calls", "auto_call"},
+            {"כינויים ואיש קשר לחירום", "nicknames", "emergency"},
+            {"פקודות שלי, כללים ומה שנלמד", "commands", "rules", "learned"},
+            {"זמנים ולוח", "city", "candles", "adar_rule", "day30_rule"},
+            {"מציאת הטלפון", "find_calls", "find_sms", "find_code", "find_loc"},
+            {"מצב לילה ומצב שבת", "night", "night_from_m", "night_to_m", "shabbat", "shabbat_before", "shabbat_mode", "shabbat_remind"},
+            {"עדכונים", "auto_update"},
+    };
+
+    /** "• מראה: 5\n• הכתבה: 8..." - כמה הגדרות מכל קבוצה. */
+    static String groups(java.util.Collection<String> keys) {
+        StringBuilder b = new StringBuilder();
+        int left = keys.size();
+        for (String[] g : GROUPS) {
+            int n = 0;
+            for (int i = 1; i < g.length; i++) if (keys.contains(g[i])) n++;
+            if (n == 0) continue;
+            left -= n;
+            b.append(b.length() > 0 ? "\n" : "").append("• ").append(g[0]).append(": ").append(n);
+        }
+        if (left > 0) b.append(b.length() > 0 ? "\n" : "").append("• אחר: ").append(left);
+        return b.toString();
+    }
+
     static boolean excluded(String key) {
         for (String e : EXCLUDED) if (e.equals(key) || (e.endsWith("_") && key.startsWith(e))) return true;
         return false;

@@ -249,6 +249,23 @@ final class Assistant extends AssistantLinks {
         return r;
     }
 
+    /** שם מדויק של אפליקציה מותקנת. */
+    @Override
+    boolean appExact(String name) {
+        try {
+            Phone.App a = Phone.findApp(ctx, name);
+            return a != null && Contacts.norm(a.label).equalsIgnoreCase(Contacts.norm(name));
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    /** שם של אפליקציה לבד, בלי "פתח": "הכרזת מתקשר", "הגדרות מסך הבית" (יומן 21-22.12.2026). null = אין כזו. */
+    private Reply bareApp(String t) {
+        String n = t.trim().replaceAll("[.!?]+$", "");
+        return n.length() >= 4 && n.split(" ").length <= 5 && appExact(n) ? openApp(n) : null;
+    }
+
     /** יש אפליקציה ששמה הוא בדיוק name (או מתחיל בו). */
     private boolean appNamed(String name) {
         try {
@@ -362,7 +379,7 @@ final class Assistant extends AssistantLinks {
             return r;
         }
         if (t.matches("^(מי אתה|מה אתה|ספר( לי)? על עצמך|תציג את עצמך|הצג את עצמך|מה שמך|איך קוראים לך"
-                + "|מה (ה)?יכולות שלך|מה היכולות|אילו יכולות יש לך|מה אתה יודע( לעשות)?|מה אתה יכול( לעשות)?"
+                + "|מה (ה)?יכולות שלך|מה היכולות|(אילו|אלו|אלה|איזה|איזו|מה|היינו) (ה)?יכולות (יש לך|שלך|קיימות)|מה אתה יודע( לעשות)?|מה אתה יכול( לעשות)?"
                 + "|(איך|במה) (אתה )?(יכול|תוכל) לעזור( לי)?|במה תוכל לעזור( לי)?|תעזור לי|מה השימושים שלך)$")) {
             return intro();
         }
@@ -474,6 +491,9 @@ final class Assistant extends AssistantLinks {
             }
             return r;
         }
+        // "תמחק את שתי התזכורות האחרונות" (יומן 21.12.2026: הציע "מתי קו 2")
+        Reply several = deleteReminders(t);
+        if (several != null) return several;
         // "מרחק" - כך המזהה שומע לפעמים "מחק"
         if ((m = Pattern.compile("^(מחק|מרחק|בטל|תמחק|תבטל|הסר|תסיר|מחקי|בטלי)( את)? (ה)?תזכורת( מספר)?\\s+(.+)$").matcher(t)).find()) {
             return deleteReminder(m.group(5));
@@ -526,6 +546,11 @@ final class Assistant extends AssistantLinks {
         // שאלת ידע ("מה בירת צרפת", "מי המציא את הטלפון") - תשובה מתוך הערך בקובצי ה-ZIM
         Knowledge.Q know = Knowledge.parse(t);
         if (know != null) return fact(know);
+        // "שמות יג" - ספר והפניה בלי פועל; שם של אפליקציה בלי "פתח" (22.12.2026)
+        Reply place = barePlace(t);
+        if (place != null) return place;
+        Reply bareApp = bareApp(t);
+        if (bareApp != null) return bareApp;
         // שם של פקודה עם שגיאת הכתבה קטנה - כשאף כלל לא הבין, לפני ניחוש ערך מהמשפט כולו
         Reply near = fuzzyCommand(t);
         if (near != null) return near;
@@ -554,6 +579,12 @@ final class Assistant extends AssistantLinks {
         // efrul-port: learned - בקשה שבפעם הקודמת לא הובנה והמשתמש בחר לה הצעה: הבחירה רצה ישר
         Reply learned = Learned.run(this, t);
         if (learned != null) return learned;
+        // "מים אחרונים חובה": משפט שמופיע ברצף בספרים - חיפוש בהם (איש קשר בשם הזה קודם)
+        Reply quote = quote(t);
+        if (quote != null) {
+            Reply person = bareContact(t);
+            return person != null ? person : quote;
+        }
         // efrul-port: nlu - המסווג הקטן: כוונה בטוחה -> אותה בקשה בניסוח שהכללים מכירים
         Reply nlu = NluHook.fallback(this, t);
         if (nlu != null) return nlu;
@@ -577,7 +608,7 @@ final class Assistant extends AssistantLinks {
         // שם של איש קשר לבד ("אבא", "סבתא נייד") - הצעה להתקשר
         Reply who = bareContact(t);
         if (who != null) return who;
-        return TypoRescue.offers(t, NluHook.notUnderstood(this, t, notUnderstood(t, commandNames()))); // efrul-port: nlu, typo
+        return offerBooks(t, TypoRescue.offers(t, NluHook.notUnderstood(this, t, notUnderstood(t, commandNames())))); // efrul-port: nlu, typo
     }
 
     Reply extra(String t, String raw) {
@@ -602,6 +633,11 @@ final class Assistant extends AssistantLinks {
         if (model != null) return model;
         // "פתח את קבצי הספרים הדחוסים" - לפני חיפוש הקבצים ("פתח את ... קבצי") (21.12.2026)
         if (t.matches("^(פתח|תפתח|חלץ|תחלץ|פרוס|תפרוס)( את)? (ה)?(קבצי|קובצי) (ה)?ספרים (ה)?דחוסים$")) return unpackSeforim();
+        // "רשימת הספרים", "איך לחפש בספרים", "חפש בספרים ..." - לפני הקניות ("רשימ") והקבצים ("חפש")
+        if (!t.matches("^(פתח|תפתח|תפתחי)( את)? .*") || !appExact(t.replaceFirst("^(פתח|תפתח|תפתחי)( את)? ", ""))) {
+            Reply books = booksAsk(t);
+            if (books != null) return books;
+        }
         Reply minyan = minyan(t);
         if (minyan != null) return minyan;
         // תחבורה ציבורית דרך מובידוס: "מתי האוטובוס בתחנה 2186", "קו 71", "איך מגיעים מ... ל..."

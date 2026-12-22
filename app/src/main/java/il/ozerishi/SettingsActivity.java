@@ -485,6 +485,11 @@ public class SettingsActivity extends Activity {
         scanZims(wiki, false);
 
         addSection("ספרי אוצריא וזית");
+        // 22.12.2026: "איך אני אמור לחפש, ואיך אני יכול לדעת מה יש"
+        LinearLayout booksRow = row("רשימת הספרים וחיפוש", "לפי נושא, ספר ופרק. בעוזר: \"רשימת הספרים\", \"חפש בספרים מים אחרונים\"", new Runnable() {
+            @Override public void run() { startActivity(BooksActivity.list(SettingsActivity.this, "")); }
+        });
+        seforimBooksValue = (TextView) booksRow.getChildAt(1);
         LinearLayout dbRow = row("מאגר הספרים (seforim.db או חלקים)", "מחפש...", new Runnable() {
             @Override public void run() { chooseSeforimDb(); }
         });
@@ -748,7 +753,7 @@ public class SettingsActivity extends Activity {
 
     // ---------- ספרי אוצריא וזית ----------
 
-    private TextView seforimDbValue, seforimIndexValue;
+    private TextView seforimDbValue, seforimIndexValue, seforimBooksValue;
     private LinearLayout seforimIndexRow;
 
     /** פתיחת ההגדרות בהורדת אינדקס החיפוש (מתשובה של העוזר). */
@@ -766,7 +771,6 @@ public class SettingsActivity extends Activity {
             @Override public void run() {
                 final java.io.File f = Seforim.locate(SettingsActivity.this);
                 final List<java.io.File> ix = Seforim.indexes(SettingsActivity.this);
-                Seforim.rescan();
                 final List<java.io.File> pk = Seforim.packFiles(SettingsActivity.this);
                 final List<java.io.File> zs = Seforim.zstFiles(SettingsActivity.this);
                 runOnUiThread(new Runnable() {
@@ -775,7 +779,7 @@ public class SettingsActivity extends Activity {
                                 : Files.needAllFiles() ? "אין לעוזר גישה לקבצים. לחיצה = מתן \"גישה לכל הקבצים\""
                                 : "לא נמצא בזיכרון או בכרטיס" + (pk.isEmpty() ? "" : " (יש " + pk.size() + " חלקים / חבילות ספרים)")
                                 + (zs.isEmpty() ? "" : ". יש " + zs.size() + " קבצים דחוסים - בעוזר: \"" + Seforim.UNPACK + "\"")
-                                + ". לחיצה = חיפוש מחדש או הקלדת מיקום");
+                                + ". לחיצה = חיפוש מחדש או בחירת תיקייה");
                         StringBuilder b = new StringBuilder();
                         for (java.io.File x : pk) b.append(b.length() > 0 ? ", " : "").append(x.getName());
                         for (java.io.File x : ix) b.append(b.length() > 0 ? ", " : "").append(x.getName());
@@ -786,6 +790,17 @@ public class SettingsActivity extends Activity {
                 });
             }
         }, "seforim-scan").start();
+        final TextView bv = seforimBooksValue;
+        if (bv == null) return;
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final String s = Seforim.describe(SettingsActivity.this);
+                if (s == null) return;
+                runOnUiThread(new Runnable() {
+                    @Override public void run() { bv.setText(s + "\nבעוזר: \"רשימת הספרים\", \"חפש בספרים מים אחרונים\""); }
+                });
+            }
+        }, "seforim-describe").start();
     }
 
     private static String mb(long bytes) {
@@ -804,6 +819,7 @@ public class SettingsActivity extends Activity {
         seforimDbValue.setText("מחפש...");
         new Thread(new Runnable() {
             @Override public void run() {
+                Seforim.rescan();
                 final List<java.io.File> all = Seforim.findAll(SettingsActivity.this);
                 runOnUiThread(new Runnable() {
                     @Override public void run() {
@@ -2107,11 +2123,18 @@ public class SettingsActivity extends Activity {
         return versionName(this);
     }
 
+    /** "v1.5", 38 -> "v1.5 (38)". */
+    static String versionText(String name, int code) {
+        return (name != null && name.startsWith("v") ? name : "v" + name) + (code > 1 ? " (" + code + ")" : "");
+    }
+
     static String versionName(android.content.Context c) {
         try {
             android.content.pm.PackageInfo pi = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
             String v = pi.versionName;
-            return "גרסה " + (v != null && v.startsWith("v") ? v : "v" + v);
+            // versionCode = מספר הבנייה בגיטהאב, שהוא גם מספר הטיוטה (draft-improvements-38): "v1.5 (38)".
+            // versionName עצמו נשאר "v1.5" - העדכון והגיבוי משווים לפיו.
+            return "גרסה " + versionText(v, pi.versionCode);
         } catch (Exception e) {
             return "";
         }

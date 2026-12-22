@@ -79,4 +79,47 @@ public class SeforimFilesTest {
             CorpusEvalTest.deleteAll(root);
         }
     }
+
+    /** 22.12.2026: חבילה ששמה שונה ל-seforim.db (כדי שהעוזר ימצא אותה) נחשבה למאגר המלא, ולא נפתחה. */
+    @Test public void packRenamedToFull() throws IOException {
+        File root = File.createTempFile("sforim", "");
+        root.delete();
+        root.mkdirs();
+        try {
+            make(root, "a/seforim.db", 300);
+            final int[] kind = {SeforimFiles.PACK};
+            SeforimFiles.Kinder k = new SeforimFiles.Kinder() {
+                @Override public int kind(File x) { return kind[0]; }
+            };
+            SeforimFiles.Found f = SeforimFiles.classify(SeforimFiles.walk(Arrays.asList(root), 4), k);
+            assertEquals(0, f.full.size());
+            assertEquals(1, f.packs.size());
+            kind[0] = SeforimFiles.NONE; // לא נפתח לבדיקה - לפי השם
+            assertEquals(1, SeforimFiles.classify(SeforimFiles.walk(Arrays.asList(root), 4), k).full.size());
+        } finally {
+            CorpusEvalTest.deleteAll(root);
+        }
+    }
+
+    /** הרשימה נשמרת בין הפעלות, ותקפה רק כל עוד הקבצים במקומם ובאותו גודל. */
+    @Test public void savedList() throws IOException {
+        File root = File.createTempFile("sforim", "");
+        root.delete();
+        root.mkdirs();
+        try {
+            SeforimFiles.Found f = new SeforimFiles.Found();
+            f.packs.add(make(root, "ספרים + אינדקס - אוצריא/seforim-pack-1.db", 100));
+            f.zst.add(make(root, "x/seforim-pack-5.db.zst", 90));
+            SeforimFiles.Found g = SeforimFiles.Found.parse(f.format());
+            assertEquals(f.packs, g.packs);
+            assertEquals(f.zst, g.zst);
+            assertTrue(g.full.isEmpty());
+            assertTrue(g.stillThere());
+            make(root, "ספרים + אינדקס - אוצריא/seforim-pack-1.db", 120);
+            assertFalse(g.stillThere());
+            assertTrue(SeforimFiles.Found.parse("").isEmpty());
+        } finally {
+            CorpusEvalTest.deleteAll(root);
+        }
+    }
 }

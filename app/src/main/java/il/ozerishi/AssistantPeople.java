@@ -301,6 +301,8 @@ abstract class AssistantPeople extends AssistantBase {
     Reply bareContact(String t) {
         String s = t.trim().replaceFirst(" (נייד|בנייד|סלולרי|בבית|בעבודה)$", "").trim();
         if (s.length() < 2 || s.matches(".*\\d.*") || s.split(" ").length > 3) return null;
+        // "איך קורא לו" הציע להתקשר ל"לוריא" (יומן 21.12.2026) - שאלה אינה שם
+        if (s.matches("^(איך|מה|מי|מתי|איפה|כמה|למה|האם|איזה|איזו|אילו|אלו) .*")) return null;
         Reply[] err = {null};
         List<Contacts.Person> l;
         try {
@@ -598,9 +600,17 @@ abstract class AssistantPeople extends AssistantBase {
         }
         // מסירים רק מילת קישור עומדת בפני עצמה ("על הפגישה", "ש אני") - לא את ה-ל' של "לכבות"
         String what = w.rest.trim().replaceFirst("^(ל|ש|על|את)\\s+", "").trim();
-        if (what.length() == 0) what = "תזכורת";
+        boolean blank = what.length() == 0;
+        if (blank) what = "תזכורת";
         try {
+            // "תזכיר לי ב-12 וחצי" (נקטע) ומיד אחריו "תזכיר לי ב-12 וחצי להוריד..." - השנייה במקום הריקה (יומן 21.12.2026)
+            if (!blank && blankReminder != null && blankReminder.at == w.at.getTimeInMillis()
+                    && System.currentTimeMillis() - blankAt < 3 * 60 * 1000L) {
+                Reminders.remove(ctx, blankReminder.id);
+            }
             Reminders.Item it = Reminders.add(ctx, w.at.getTimeInMillis(), what);
+            blankReminder = blank ? it : null;
+            blankAt = System.currentTimeMillis();
             Reply r = new Reply(it.text);
             r.title = "אזכיר " + it.when(now);
             r.speech = "בסדר, אזכיר לך " + it.when(now) + ": " + it.text;
@@ -627,6 +637,55 @@ abstract class AssistantPeople extends AssistantBase {
         r.title = all.size() == 1 ? "תזכורת אחת" : all.size() + " תזכורות";
         r.speech = r.title + ". " + sp;
         return r;
+    }
+
+    /** תזכורת שנקבעה בלי תוכן, ומתי. */
+    private Reminders.Item blankReminder;
+    private long blankAt;
+
+    private static final Pattern DELETE_SEVERAL = Pattern.compile("^(?:מחק|מרחק|בטל|תמחק|תבטל|הסר|תסיר|מחקי|בטלי|למחוק)(?: את)? "
+            + "(?:(\\S+) )?(?:ה)?תזכורות(?: (האחרונות|הראשונות|הקרובות))?$");
+
+    /** "תמחק את שתי התזכורות האחרונות": האחרונות שנקבעו, אחרי אישור. null = לא הבקשה הזו. */
+    Reply deleteReminders(String t) {
+        Matcher m = DELETE_SEVERAL.matcher(t.trim().replaceAll("[.!]+$", ""));
+        if (!m.find() || m.group(1) == null && m.group(2) == null || "כל".equals(m.group(1))) return null;
+        final List<Reminders.Item> all = Reminders.all(ctx);
+        if (all.isEmpty()) return new Reply("אין תזכורות פתוחות.");
+        Calendar now = Calendar.getInstance();
+        int n = 0;
+        if (m.group(1) != null) {
+            String w = m.group(1);
+            HebNum.Num v = w.matches("\\d{1,2}") ? null : HebNum.parse(new String[]{w}, 0);
+            n = w.matches("\\d{1,2}") ? Integer.parseInt(w) : w.equals("שתי") || w.equals("שני") ? 2 : w.equals("שלושת") ? 3
+                    : w.equals("ארבעת") ? 4 : v != null ? v.value : 0;
+            if (n <= 0) return null;
+        }
+        if (n == 0) { // בלי מספר - בוחרים
+            Reply r = new Reply("איזו תזכורת למחוק?");
+            for (int i = 0; i < all.size(); i++) {
+                r.choices.add(new Action(Action.Kind.ASK, all.get(i).text + " - " + all.get(i).when(now), "מחק תזכורת " + (i + 1)));
+            }
+            return r;
+        }
+        List<Reminders.Item> pick = new ArrayList<>(all);
+        if (m.group(2) == null || m.group(2).equals("האחרונות")) { // האחרונות שנקבעו - לפי המספר הרץ
+            java.util.Collections.sort(pick, new java.util.Comparator<Reminders.Item>() {
+                @Override public int compare(Reminders.Item a, Reminders.Item b) { return a.id < b.id ? 1 : a.id > b.id ? -1 : 0; }
+            });
+        }
+        final List<Reminders.Item> del = new ArrayList<>(pick.subList(0, Math.min(n, pick.size())));
+        StringBuilder b = new StringBuilder(del.size() == 1 ? "למחוק את התזכורת הזו?" : "למחוק את " + del.size() + " התזכורות האלה?");
+        for (Reminders.Item i : del) b.append("\n• ").append(i.text).append(" - ").append(i.when(now));
+        pendingLater = new Later() {
+            @Override public Reply run() {
+                for (Reminders.Item i : del) Reminders.remove(ctx, i.id);
+                return new Reply(del.size() == 1 ? "התזכורת נמחקה." : del.size() + " תזכורות נמחקו.");
+            }
+        };
+        Reply r = new Reply(b.toString());
+        r.title = "מחיקת תזכורות";
+        return r.act(Action.Kind.CONFIRM, "כן, למחוק", null).act(Action.Kind.CANCEL, "לא", null);
     }
 
     /** "מחק תזכורת 2" / "בטל את התזכורת לכבות את הגז". */

@@ -314,7 +314,7 @@ public class CorpusEvalTest {
         if (s.startsWith("אין שעון מעורר") || t.startsWith("שעונים")) return "alarms_show";
         if (has(r, AssistantBase.Action.Kind.TIMER) || t.startsWith("טיימר") || s.startsWith("לכמה זמן")) return "timer";
         if (s.contains("סטופר") || t.contains("סטופר")) return "stopwatch";
-        if (t.startsWith("אזכיר") || s.startsWith("מתי להזכיר")) return "reminder_add";
+        if (t.startsWith("אזכיר") || t.equals("תזכורת חוזרת") || s.startsWith("מתי להזכיר")) return "reminder_add";
         if (t.startsWith("התזכורת נמחקה") || s.startsWith("איזו תזכורת למחוק") || s.startsWith("למחוק את כל התזכורות")
                 || s.startsWith("לא מצאתי תזכורת")) return "reminder_delete";
         if (t.matches("^(תזכורת אחת|\\d+ תזכורות).*") || s.startsWith("אין תזכורות")) return "reminders_list";
