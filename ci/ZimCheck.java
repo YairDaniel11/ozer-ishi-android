@@ -31,6 +31,12 @@ public class ZimCheck {
                     for (ZimFile.Entry e : l) b.append(ZimFile.displayTitle(e)).append(" | ");
                     System.out.println("@@Z   ? " + q + ": " + b);
                 }
+                for (String q : new String[]{"שבת", "חולין", "תנ\"ך/איוב/יב", "אבני נזר/אבן העזר/רעב", "שיטה מקובצת/בבא מציעא/קה/ב", "קטגוריה:ברכות ג."}) {
+                    ZimFile.Entry e = z.find(z.contentNs, q.replace(' ', '_')); if (e == null) continue;
+                    String h = new String(z.content(z.resolve(e)), ZimFile.UTF8); List<String> l = Wiki.paragraphs(h);
+                    System.out.println("@@Z   = " + q + " (" + l.size() + ") " + (l.isEmpty() ? "" : l.get(0).substring(0, Math.min(150, l.get(0).length()))));
+                    int i = Math.max(0, h.indexOf("mw-parser-output")); if (p.contains("otzar-") || p.contains("sugya")) System.out.println("@@Z   html " + h.substring(i, Math.min(h.length(), i + 1500)).replace('\n', ' '));
+                }
                 if (p.contains("sugya") || p.contains("milon")) {
                     ZimFile.Entry e = z.randomArticle(); String h = new String(z.content(z.resolve(e)), ZimFile.UTF8);
                     int i = Math.max(0, h.indexOf("<body")); System.out.println("@@Z   html " + h.substring(i, Math.min(h.length(), i + 900)).replace('\n', ' '));
