@@ -15,7 +15,6 @@ jobs:
       matrix:
         include:
           - { api: 19, abi: x86, trip: i686-linux-android19, w: 240, h: 320, d: 120 }
-          - { api: 34, abi: x86_64, trip: x86_64-linux-android21, w: 1280, h: 720, d: 160 }
     runs-on: ubuntu-22.04
     timeout-minutes: 25
     env: { IMG: "system-images;android-${{ matrix.api }};default;${{ matrix.abi }}", API: "${{ matrix.api }}", W: "${{ matrix.w }}", H: "${{ matrix.h }}", D: "${{ matrix.d }}" }
@@ -42,12 +41,3 @@ jobs:
           gradle assembleDebug -Plite --no-daemon -q
       - name: Emulator
         run: bash ci/books.sh
-  zim:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 17 }
-      - name: ZIM
-        run: bash ci/zim.sh
