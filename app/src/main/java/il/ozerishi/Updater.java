@@ -65,6 +65,15 @@ final class Updater {
 
     // ---------- גרסאות ----------
 
+    /** הגרסה כפי שמציגים אותה, עם מספר הבנייה: "v1.5 (43)". */
+    static String shown(Context c) {
+        try {
+            return SettingsActivity.versionText(current(c), c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode);
+        } catch (Exception e) {
+            return current(c);
+        }
+    }
+
     static String current(Context c) {
         try {
             String v = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName;
@@ -107,7 +116,64 @@ final class Updater {
 
     // ---------- רשת ----------
 
-    /** אנדרואיד 4.4 תומך ב-TLS 1.2 אבל לא מפעיל אותו כברירת מחדל - ו-GitHub דורש אותו. */
+    /** כמה מחכים לתשובה ראשונה מהאתר. "מחובר" עדיין לא אומר שיש אינטרנט, ובלי זה בירור הכתובת לבדו חיכה חצי דקה ויותר. */
+    static final int REACH_MS = 6000;
+    private static volatile String reachedHost = "";
+    private static volatile long reachedAt;
+
+    /**
+     * בדיקה מהירה שהאתר עונה: בירור הכתובת וחיבור, יחד עד ms. זורק UnknownHostException כשאין תשובה
+     * (Files.why: "אין חיבור לאינטרנט, או שהאתר חסום ברשת"). הצלחה בתוקף לדקה.
+     */
+    static void reach(final String host, final int port, int ms) throws IOException {
+        if (host.equals(reachedHost) && System.currentTimeMillis() - reachedAt < 60000) return;
+        final java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+        final boolean[] ok = {false};
+        final int each = ms;
+        // InetAddress לא מקבל הגבלת זמן, ולכן בתהליכון נפרד: אם הוא תקוע - ממשיכים בלעדיו
+        Thread t = new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    for (InetAddress a : InetAddress.getAllByName(host)) {
+                        Socket s = new Socket();
+                        try {
+                            s.connect(new java.net.InetSocketAddress(a, port), each);
+                            ok[0] = true;
+                            break;
+                        } catch (IOException ignored) {
+                        } finally {
+                            try { s.close(); } catch (IOException ignored) { }
+                        }
+                    }
+                } catch (Throwable ignored) {
+                }
+                done.countDown();
+            }
+        }, "net-reach");
+        t.setDaemon(true);
+        t.start();
+        try {
+            done.await(ms, java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            throw new java.io.InterruptedIOException("בוטל");
+        }
+        if (!ok[0]) throw new java.net.UnknownHostException(host);
+        reachedHost = host;
+        reachedAt = System.currentTimeMillis();
+    }
+
+    /** יש שרת מתווך (proxy) בהגדרות הרשת: חיבור ישיר לא אומר כלום. */
+    private static boolean viaProxy(URL u) {
+        try {
+            for (java.net.Proxy p : java.net.ProxySelector.getDefault().select(u.toURI())) {
+                if (p.type() != java.net.Proxy.Type.DIRECT) return true;
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    /** ההצפנה של הטלפון עצמו: אנדרואיד 4.4 תומך ב-TLS 1.2 אבל לא מפעיל אותו כברירת מחדל. ראו גם ModernTls. */
     private static final class Tls12 extends SSLSocketFactory {
         private final SSLSocketFactory base;
 
@@ -143,23 +209,58 @@ final class Updater {
         return open(url, accept, 0);
     }
 
+    /**
+     * חיבור אחד, אחרי שהתשובה הגיעה. עד אנדרואיד 5 - קודם ההצפנה המעודכנת (ModernTls), ואם היא נכשלת
+     * גם ההצפנה של הטלפון עצמו (Tls12): יש רשתות שרק איתה עובדות.
+     */
+    private static HttpURLConnection connect(URL u, String accept, long from) throws IOException {
+        SSLSocketFactory modern = "https".equals(u.getProtocol()) ? ModernTls.get() : null;
+        if (modern == null) return connect(u, accept, from, null);
+        try {
+            return connect(u, accept, from, modern);
+        } catch (javax.net.ssl.SSLException e) {
+            try {
+                return connect(u, accept, from, null);
+            } catch (IOException e2) {
+                android.util.Log.w("ozerishi", "Tls12", e2);
+                throw e;
+            }
+        } catch (RuntimeException e) {
+            android.util.Log.w("ozerishi", "ModernTls", e);
+            return connect(u, accept, from, null);
+        }
+    }
+
+    private static HttpURLConnection connect(URL u, String accept, long from, SSLSocketFactory with) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) u.openConnection();
+        if (c instanceof HttpsURLConnection && Build.VERSION.SDK_INT < 21) {
+            try {
+                if (with == null && tls == null) tls = new Tls12();
+                ((HttpsURLConnection) c).setSSLSocketFactory(with != null ? with : tls);
+            } catch (Exception ignored) {
+            }
+        }
+        c.setInstanceFollowRedirects(false);
+        c.setConnectTimeout(10000);
+        c.setReadTimeout(30000);
+        c.setRequestProperty("User-Agent", "ozer-ishi-android");
+        if (accept != null) c.setRequestProperty("Accept", accept);
+        if (from > 0) c.setRequestProperty("Range", "bytes=" + from + "-");
+        try {
+            c.getResponseCode();
+        } catch (IOException e) {
+            c.disconnect();
+            throw e;
+        }
+        return c;
+    }
+
     /** from > 0: המשך הורדה מהבית הזה (Range); התשובה 206, או 200 כשהשרת שולח את הכול מההתחלה. */
     static HttpURLConnection open(String url, String accept, long from) throws IOException {
         for (int hop = 0; hop < 8; hop++) {
-            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-            if (c instanceof HttpsURLConnection && Build.VERSION.SDK_INT < 21) {
-                try {
-                    if (tls == null) tls = new Tls12();
-                    ((HttpsURLConnection) c).setSSLSocketFactory(tls);
-                } catch (Exception ignored) {
-                }
-            }
-            c.setInstanceFollowRedirects(false);
-            c.setConnectTimeout(20000);
-            c.setReadTimeout(30000);
-            c.setRequestProperty("User-Agent", "ozer-ishi-android");
-            if (accept != null) c.setRequestProperty("Accept", accept);
-            if (from > 0) c.setRequestProperty("Range", "bytes=" + from + "-");
+            URL u = new URL(url);
+            if (!viaProxy(u)) reach(u.getHost(), u.getPort() > 0 ? u.getPort() : u.getDefaultPort(), REACH_MS);
+            HttpURLConnection c = connect(u, accept, from);
             int code = c.getResponseCode();
             if (code >= 300 && code < 400) {
                 String loc = c.getHeaderField("Location");
@@ -421,7 +522,7 @@ final class Updater {
     /** הצעה להתקין קובץ שנמצא במכשיר. */
     static void offerLocal(final Activity a, final Ui ui, final Local l) {
         String where = l.file.getParentFile() == null ? "" : l.file.getParentFile().getName();
-        String body = "נמצא במכשיר קובץ עדכון של עוזר אישי, בלי צורך באינטרנט.\nהגרסה המותקנת: " + current(a)
+        String body = "נמצא במכשיר קובץ עדכון של עוזר אישי, בלי צורך באינטרנט.\nהגרסה המותקנת: " + shown(a)
                 + "\nהגרסה בקובץ: " + l.version + "\nהקובץ: " + l.file.getName() + (where.length() > 0 ? " (בתיקייה " + where + ")" : "");
         ui.confirm("יש קובץ עדכון", body, "התקן", "אחר כך", new Runnable() {
             @Override public void run() { installLocal(a, ui, l); }
@@ -538,7 +639,7 @@ final class Updater {
                                 offerLocal(a, ui, l);
                                 return;
                             }
-                            ui.message("עדכון גרסה", "אין חיבור לרשת. הגרסה המותקנת: " + current(a) + ".\n\n"
+                            ui.message("עדכון גרסה", "אין חיבור לרשת. הגרסה המותקנת: " + shown(a) + ".\n\n"
                                     + "אפשר לעדכן גם בלי אינטרנט: לשלוח לטלפון את קובץ ה-APK בבלוטות' או להעתיק אותו מהמחשב לתיקיית ההורדות (Download). "
                                     + "העוזר ימצא אותו ויציע להתקין.");
                         }
@@ -547,7 +648,10 @@ final class Updater {
             }, "update-local-find").start();
             return;
         }
-        final Ui.Progress d = ui.progress("עדכון גרסה", "בודק אם יש גרסה חדשה...", null);
+        final AtomicBoolean stop = new AtomicBoolean();
+        final Ui.Progress d = ui.progress("עדכון גרסה", "בודק אם יש גרסה חדשה...", new Runnable() {
+            @Override public void run() { stop.set(true); }
+        });
         new Thread(new Runnable() {
             @Override public void run() {
                 Info found = null;
@@ -562,14 +666,15 @@ final class Updater {
                 final String e = err;
                 Main.H.post(new Runnable() {
                     @Override public void run() {
+                        if (stop.get()) return; // המשתמש ביטל
                         try { d.dialog.dismiss(); } catch (Throwable ignored) { } // המסך נסגר בינתיים
                         if (a.isFinishing()) return;
                         if (i == null) {
-                            ui.message("עדכון גרסה", "הבדיקה נכשלה.\n" + e);
+                            ui.message("עדכון גרסה", e + "\nהגרסה המותקנת: " + shown(a) + ".");
                         } else if (newer(i.tag, current(a))) {
                             offer(a, ui, i);
                         } else {
-                            ui.message("עדכון גרסה", "יש לך את הגרסה האחרונה (" + current(a) + ").");
+                            ui.message("עדכון גרסה", "יש לך את הגרסה האחרונה: " + shown(a) + ".");
                         }
                     }
                 });
@@ -580,7 +685,7 @@ final class Updater {
     static void offer(final Activity a, final Ui ui, final Info i) {
         String notes = i.notes == null ? "" : i.notes.trim();
         if (notes.length() > 600) notes = notes.substring(0, 600) + "...";
-        String body = "הגרסה המותקנת: " + current(a) + "\nהגרסה החדשה: " + i.tag
+        String body = "הגרסה המותקנת: " + shown(a) + "\nהגרסה החדשה: " + i.tag
                 + (i.size > 0 ? "\nגודל ההורדה: " + (i.size / (1024 * 1024)) + "MB" : "")
                 + (notes.length() > 0 ? "\n\n" + notes : "");
         ui.confirm("יש גרסה חדשה", body, "עדכן כעת", "אחר כך", new Runnable() {

@@ -299,14 +299,22 @@ abstract class AssistantPeople extends AssistantBase {
      * יומן 21.12.2026: שמות לבד נענו ב"לא הבנתי".
      */
     Reply bareContact(String t) {
-        String s = t.trim().replaceFirst(" (נייד|בנייד|סלולרי|בבית|בעבודה)$", "").trim();
+        t = t.trim();
+        int type = Contacts.typeOf(t);
+        String s = Contacts.withoutType(t);
         if (s.length() < 2 || s.matches(".*\\d.*") || s.split(" ").length > 3) return null;
         // "איך קורא לו" הציע להתקשר ל"לוריא" (יומן 21.12.2026) - שאלה אינה שם
         if (s.matches("^(איך|מה|מי|מתי|איפה|כמה|למה|האם|איזה|איזו|אילו|אלו) .*")) return null;
         Reply[] err = {null};
         List<Contacts.Person> l;
         try {
-            l = people(s, err);
+            l = people(t, err); // איש קשר ששמור כ"סבתא נייד"
+            if (type != 0 && (err[0] != null || l.isEmpty() || !l.get(0).sure)) {
+                err[0] = null;
+                l = people(s, err);
+            } else {
+                type = 0;
+            }
         } catch (Throwable e) {
             return null;
         }
@@ -314,7 +322,21 @@ abstract class AssistantPeople extends AssistantBase {
         if (l.size() > 1 && l.get(1).score == l.get(0).score) return choose(l, "למי להתקשר?", "תתקשר ל");
         Contacts.Person p = l.get(0);
         lastPerson = p;
-        return askCall(p.name, p.numbers.get(0));
+        return askType(p, type);
+    }
+
+    /** שאלת אישור לחיוג, למספר מהסוג שביקשו (0 = הראשון). אין כזה - המספר שיש, ואומרים את זה. */
+    private Reply askType(Contacts.Person p, int type) {
+        String n = type == 0 ? null : Contacts.numberOf(p, type);
+        String kind = type == Contacts.MOBILE ? " בנייד" : type == Contacts.HOME ? " בבית" : " בעבודה";
+        if (n != null) return askCall(p.name + kind, n);
+        Reply r = askCall(p.name, p.numbers.get(0));
+        if (type != 0) {
+            String add = type == Contacts.MOBILE ? "אין מספר נייד" : type == Contacts.HOME ? "אין מספר של הבית" : "אין מספר של העבודה";
+            r.text = r.text + "\n(" + add + ", זה המספר ששמור)";
+            r.speech = add + ". " + r.speech;
+        }
+        return r;
     }
 
     List<Contacts.Person> people(String name, Reply[] err) {
@@ -428,20 +450,37 @@ abstract class AssistantPeople extends AssistantBase {
         }
         Reply[] err = {null};
         List<Contacts.Person> list = peopleTo(name, err);
+        // "תתקשר לסבתא נייד": קודם איש קשר בשם הזה, ובלעדיו המספר הנייד של סבתא
+        int type = Contacts.typeOf(name);
+        if (type != 0 && (err[0] != null || list.isEmpty() || !list.get(0).sure)) {
+            Reply[] e2 = {null};
+            List<Contacts.Person> l2 = peopleTo(Contacts.withoutType(name), e2);
+            if (e2[0] == null) {
+                err[0] = null;
+                list = l2;
+            } else {
+                type = 0;
+            }
+        } else {
+            type = 0;
+        }
         if (err[0] != null) return err[0];
-        if (list.size() > 1 && list.get(0).score == list.get(1).score) return choose(list, "למי להתקשר?", "תתקשר ל");
+        if (list.size() > 1 && list.get(0).score == list.get(1).score) {
+            return choose(list, "למי להתקשר?", "תתקשר ל", type == Contacts.MOBILE ? " בנייד" : type == Contacts.HOME ? " בבית" : type == Contacts.WORK ? " בעבודה" : "");
+        }
         Contacts.Person p = list.get(0);
         lastPerson = p;
         lastCaller = null;
         lastSms = null;
-        if (Prefs.autoCall(ctx)) {
-            // לפי ההגדרות: התאמה אחת ברורה -> חיוג מיד, בלי שאלת אישור
-            Reply r = new Reply(p.numbers.get(0));
+        String num = type == 0 ? p.numbers.get(0) : Contacts.numberOf(p, type);
+        // לפי ההגדרות: התאמה אחת ברורה -> חיוג מיד, בלי שאלת אישור. שם שרק דומה, או בלי מספר מהסוג שביקשו - שואלים
+        if (Prefs.autoCall(ctx) && p.sure && num != null) {
+            Reply r = new Reply(num);
             r.title = "מתקשר ל" + p.name;
-            r.act(Action.Kind.CALL, null, p.numbers.get(0));
+            r.act(Action.Kind.CALL, null, num);
             return r;
         }
-        return askCall(p.name, p.numbers.get(0));
+        return askType(p, type);
     }
 
     Reply askCall(String name, String number) {
@@ -456,11 +495,15 @@ abstract class AssistantPeople extends AssistantBase {
     }
 
     Reply choose(List<Contacts.Person> list, String question, String prefix) {
+        return choose(list, question, prefix, "");
+    }
+
+    private Reply choose(List<Contacts.Person> list, String question, String prefix, String suffix) {
         Reply r = new Reply(question);
         StringBuilder sp = new StringBuilder(question).append(" ");
         for (int i = 0; i < list.size(); i++) {
             String n = list.get(i).name;
-            r.choices.add(new Action(Action.Kind.ASK, n, prefix + n));
+            r.choices.add(new Action(Action.Kind.ASK, n, prefix + n + suffix));
             sp.append(i == 0 ? "" : i == list.size() - 1 ? " או " : ", ").append(n);
         }
         r.speech = sp.toString();

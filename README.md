@@ -147,3 +147,4 @@
 - מודל ההכתבה [ivrit-ai/zipformer2-66m-streaming-he](https://huggingface.co/ivrit-ai/zipformer2-66m-streaming-he) - CC-BY-4.0.
 - ONNX Runtime - MIT.
 - zstd-jni (BSD), aircompressor (Apache 2.0), XZ for Java (רשות הציבור).
+- Conscrypt (Google, Apache 2.0) - חיבור מאובטח באנדרואיד 4.4.

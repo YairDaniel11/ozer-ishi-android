@@ -50,6 +50,22 @@ public class Keys extends AccessibilityService {
 
     static boolean running() { return instance != null; }
 
+    static final String SERVICE = "il.ozerishi/il.ozerishi.Keys";
+
+    /** רשימת שירותי הנגישות הפעילים (מופרדת ב-:) עם השירות שלנו - בלי לכבות שירותים של אפליקציות אחרות. */
+    static String withService(String now) {
+        StringBuilder sb = new StringBuilder();
+        if (now != null) {
+            for (String s : now.split(":")) {
+                s = s.trim();
+                // רק שמות רכיבים תקינים: השורה נכנסת לפקודת root
+                if (!s.matches("[A-Za-z0-9_.$]+/[A-Za-z0-9_.$]+") || s.equals(SERVICE) || s.equals("il.ozerishi/.Keys")) continue;
+                sb.append(s).append(':');
+            }
+        }
+        return sb.append(SERVICE).toString();
+    }
+
     // ----- הכתבה לתוך שדה של אפליקציה אחרת -----
 
     /** שדה הכתיבה שהיה בפוקוס כשנלחץ הקיצור. */

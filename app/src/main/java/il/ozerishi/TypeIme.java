@@ -268,7 +268,7 @@ public class TypeIme extends InputMethodService implements Core.Screen {
             return;
         }
         core.speaker.stop();
-        rec.setPause(Prefs.PAUSES[Prefs.PAUSES.length - 1]);
+        rec.setPause(Prefs.LONG_PAUSE);
         rec.start(Prefs.beep(this));
         listening = true;
     }

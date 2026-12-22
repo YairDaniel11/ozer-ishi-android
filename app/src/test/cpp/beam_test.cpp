@@ -36,9 +36,9 @@ int main() {
         float d1 = g.Step(0, 3, &s);
         CHECK(Near(d1, 1.5));
         float d2 = g.Step(s, 4, &s2);
-        CHECK(Near(d2, 1.5 + 3.0));     // הטוקן + נעילת הביטוי (2 טוקנים)
+        CHECK(Near(d2, 1.5));           // סוף הביטוי: הבונוס לא נספר פעמיים (22.12.2026)
         float d3 = g.Step(s2, 5, &s3);
-        CHECK(Near(d3, -3.0));          // יציאה מסוף הביטוי: נשאר בונוס של 3
+        CHECK(Near(d3, 0.0));           // יציאה מסוף הביטוי: הבונוס של 3 נשאר
         CHECK(s3 == 0);
         CHECK(Near(d1 + d2 + d3, 3.0));
         // התאמה חלקית שנקטעה - סך הכול 0
@@ -63,7 +63,7 @@ int main() {
         sum += g.Step(s, 2, &s);
         sum += g.Step(s, 3, &s);   // שני הביטויים נגמרים כאן
         sum += g.Final(s);
-        CHECK(Near(sum, 3.0 + 2.0));
+        CHECK(Near(sum, 3.0));     // הארוך מכיל את הקצר - בונוס אחד
         int t = 0;
         double sum2 = 0;
         sum2 += g.Step(t, 1, &t);
@@ -71,7 +71,7 @@ int main() {
         sum2 += g.Step(t, 2, &t);
         sum2 += g.Step(t, 3, &t);
         sum2 += g.Final(t);
-        CHECK(Near(sum2, 5.0));
+        CHECK(Near(sum2, 3.0));
     }
     // 3. בלי הטיה המפענח בוחר 1,2; עם ביטוי [3,4] שקצת פחות סביר אקוסטית - בוחר 3,4
     {
@@ -115,6 +115,47 @@ int main() {
         // אחרי צעד: אין שתי השערות עם אותו רצף
         for (size_t i = 0; i < hyps.size(); ++i)
             for (size_t j = i + 1; j < hyps.size(); ++j) CHECK(hyps[i].ys != hyps[j].ys);
+    }
+    // 5. ביטוי נחשב שלם רק בסוף מילה: 3 = "דן", ו-6 ממשיך את אותה מילה ("דניאל")
+    {
+        ContextGraph g;
+        g.starts = {0, 1, 1, 1, 0, 0, 0};
+        g.Build({{3}}, 2.0f);
+        int s = 0, t = 0, u = 0;
+        double a = g.Step(0, 3, &s);
+        CHECK(Near(a + g.Step(s, 1, &t), 2.0));   // מילה חדשה - נשאר
+        CHECK(Near(a + g.Step(s, 6, &u), 0.0));   // אותה מילה ממשיכה - מוחזר
+        CHECK(Near(a + g.Final(s), 2.0));         // סוף הדיבור - נשאר
+    }
+    // 6. ביטוי שלם שההמשך שלו נקטע ("לוי", ואז התחלה של "לוי יצחק"): הבונוס של השלם נשאר
+    {
+        ContextGraph g;
+        g.starts = {0, 1, 1, 1, 1, 0, 0};
+        g.Build({{3}, {3, 4, 5}}, 1.0f);
+        int s = 0;
+        double sum = g.Step(0, 3, &s);
+        sum += g.Step(s, 4, &s);
+        sum += g.Step(s, 1, &s);
+        CHECK(Near(sum, 1.0));
+        CHECK(s == 0);
+    }
+    // 7. הבונוס מוגבל לטוקנים הראשונים
+    {
+        ContextGraph g;
+        g.Build({{1, 2, 3, 4, 5, 1, 2}}, 1.0f);
+        int s = 0;
+        double sum = 0;
+        for (int t : {1, 2, 3, 4, 5, 1, 2}) sum += g.Step(s, t, &s);
+        CHECK(Near(sum + g.Final(s), ContextGraph::kBoosted));
+    }
+    // 8. סף אקוסטי: רעש שבו "3" כמעט בלתי אפשרי לא נכתב, גם בבונוס גדול ולאורך זמן
+    {
+        std::vector<std::vector<float>> frames(60, {5.0f, 0.f, 0.f, 0.f, 0.f, 0.f});
+        ContextGraph g;
+        g.Build({{3, 4}}, 6.0f);
+        CHECK(!Decode(g, frames, 4).empty());     // בלי סף - ביטוי מומצא
+        g.gate = -4.f;
+        CHECK(Decode(g, frames, 4).empty());
     }
     if (failures == 0) std::printf("beam_test: OK\n");
     return failures == 0 ? 0 : 1;

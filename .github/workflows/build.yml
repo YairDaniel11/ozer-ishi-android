@@ -14,10 +14,6 @@ on:
         type: choice
         options: [ MinSizeRel, Release ]
         default: MinSizeRel
-      ort_format:
-        description: "להמיר את מודל ההכתבה לפורמט ORT (נטען ממופה, בלי עותק בזיכרון)"
-        type: boolean
-        default: false
 
 permissions:
   contents: write
@@ -265,17 +261,18 @@ jobs:
           path: app/src/main/assets/asr
           key: ${{ steps.asr-cache.outputs.cache-primary-key }}
 
-      # ניסוי (הפעלה ידנית בלבד): המרה לפורמט ORT באותה גרסה של ORT שבאפליקציה (1.16).
-      # שמות הקבצים נשארים .onnx - הקוד המקורי מזהה את הפורמט לפי התוכן ("ORTM"), כך שלא צריך לשנות
-      # את ModelInstaller/noCompress. המודל ממופה ישירות רק כשהוא מיושר; אחרת ORT מעתיק אותו כרגיל.
-      - name: Convert ASR model to ORT format (experiment)
-        if: inputs.ort_format
+      # המודל נארז אחרי האופטימיזציה, בפורמט ORT: נטען מהר בלי מטמון של עוד 68MB בטלפון (22.12.2026).
+      # לפני כן ORT עשה את האופטימיזציה בטלפון (37 שניות), ושמר עותק שני של המודל כדי לטעון אותו ב-10.
+      # שמות הקבצים נשארים .onnx - הקוד המקורי ו-ModelInstaller מזהים את הפורמט לפי התוכן ("ORTM").
+      # Fixed + arm: האופטימיזציה מלאה, בלי מה שמתאים רק למעבד של המחשב שבונה.
+      - name: Convert ASR model to ORT format
         run: |
-          python3 -m pip install --quiet "onnxruntime==1.16.3"
+          python3 -m pip install --quiet "onnxruntime==1.16.3" "numpy<2" "onnx==1.15.0"
           rm -rf ort-conv && mkdir ort-conv
           cp app/src/main/assets/asr/*.onnx ort-conv/
           python3 -m onnxruntime.tools.convert_onnx_models_to_ort ort-conv \
             --optimization_style Fixed --target_platform arm
+          ls -la ort-conv
           for m in encoder decoder joiner; do
             [ -f "ort-conv/$m.int8.ort" ] || { echo "conversion failed: $m"; exit 1; }
             head -c 8 "ort-conv/$m.int8.ort" | tail -c 4 | grep -q ORTM || { echo "not ORT format: $m"; exit 1; }
@@ -352,7 +349,7 @@ jobs:
             echo "Model: ivrit-ai/zipformer2-66m-streaming-he (sherpa-onnx, int8), revision $ASR_REV"
             echo "https://huggingface.co/ivrit-ai/zipformer2-66m-streaming-he"
             echo "License: CC BY 4.0 - https://creativecommons.org/licenses/by/4.0/"
-            echo "The four model files are unchanged; they are only packed into this zip."
+            echo "The three model files were converted to the ONNX Runtime (ORT) format with the graph already optimized; the weights are unchanged."
             echo ""
             echo "מודל ההכתבה של עוזר אישי, לגרסה הקלה: להעתיק לטלפון (למשל לתיקיית ההורדות) ולהקליד בעוזר \"ייבא את מודל ההכתבה\"."
           } > "$T/LICENSE-model.txt"
@@ -377,6 +374,32 @@ jobs:
           unzip -l dist/ozer-ishi-asr-model.zip
           cat "$T/manifest.txt"
           ls -la dist
+
+      # המודל ב-APK חייב להתחיל בכתובת שמתחלקת ב-16: אז הוא נקרא ישירות מהקובץ. ביישור הרגיל (4) הוא מועתק
+      # קודם לזיכרון, והשיא בטעינה כמעט כפול - מסוכן במכשיר עם 700MB. לכן יישור מחדש וחתימה מחדש (אותו מפתח).
+      - name: Align the model in the APKs
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/3[5-9]* | sort -V | tail -1); echo "$BT"
+          for f in dist/ozer-ishi.apk dist/ozer-ishi_lite.apk; do
+            "$BT/zipalign" -f -P 16 16 "$f" "$f.tmp"
+            "$BT/apksigner" sign --ks app/debug.keystore --ks-pass pass:android --key-pass pass:android --alignment-preserved true \
+              --ks-key-alias androiddebugkey --out "$f" "$f.tmp"
+            rm -f "$f.tmp" "$f.idsig"
+            "$BT/zipalign" -c -P 16 16 "$f"
+            "$BT/apksigner" verify --min-sdk-version 19 "$f"
+          done
+          python3 - <<'PY'
+          import struct, zipfile
+          z = zipfile.ZipFile('dist/ozer-ishi.apk')
+          raw = open('dist/ozer-ishi.apk', 'rb')
+          for i in z.infolist():
+              if not i.filename.startswith('assets/asr/') or not i.filename.endswith('.onnx'): continue
+              raw.seek(i.header_offset + 26)
+              n, e = struct.unpack('<HH', raw.read(4))
+              off = i.header_offset + 30 + n + e
+              print(i.filename, off, off % 16, 'stored' if i.compress_type == 0 else 'compressed')
+              assert off % 16 == 0 and i.compress_type == 0
+          PY
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

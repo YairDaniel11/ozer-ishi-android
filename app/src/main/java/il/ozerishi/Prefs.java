@@ -69,6 +69,8 @@ final class Prefs {
     /** העדפת שמות ופקודות בזיהוי (Hotwords): כבוי (greedy), רגיל, חזק. */
     static final String[] HOTWORDS_NAMES = {"כבוי", "רגיל", "חזק"};
     static final float[] HOTWORDS_BOOST = {0f, 1.5f, 2.5f};
+    /** log-הסתברות: טוקן שהמודל שמע פחות מזה לא מקבל בונוס, כדי שלא ייכתבו שמות שלא נאמרו. */
+    static final float[] HOTWORDS_GATE = {0f, -3f, -4f};
     static final int HOTWORDS_BEAM = 4;
     static int hotwords(Context c) { return Math.max(0, Math.min(sp(c).getInt("hotwords", 1), HOTWORDS_NAMES.length - 1)); }
     static void setHotwords(Context c, int v) { sp(c).edit().putInt("hotwords", v).apply(); }
@@ -235,8 +237,13 @@ final class Prefs {
     static void setRecentCalls(Context c, String v) { sp(c).edit().putString("recent_calls", v).apply(); }
 
     /** כמה שקט מסיים הכתבה (עשיריות שניה); 0 = רק בלחיצה על המיקרופון / ✱. */
-    static final int[] PAUSES = {9, 15, 25};
-    static final String[] PAUSE_NAMES = {"קצרה (כשנייה)", "בינונית (שנייה וחצי)", "ארוכה (2.5 שניות)"};
+    /** בעשיריות שנייה. המספר השמור הוא המקום ברשימה - תוספות רק בסוף (גיבויים ישנים); הסדר להצגה ב-PAUSE_ORDER. */
+    static final int[] PAUSES = {9, 15, 25, 7, 5, 3};
+    static final String[] PAUSE_NAMES = {"קצרה (כשנייה)", "בינונית (שנייה וחצי)", "ארוכה (2.5 שניות)",
+            "קצרה מאוד (0.7 שנייה)", "חצי שנייה", "הכי קצרה (0.3 שנייה, עלולה לחתוך באמצע משפט)"};
+    static final int[] PAUSE_ORDER = {5, 4, 3, 0, 1, 2};
+    /** להכתבה חופשית (שדה, פתק): באמצע משפט עוצרים לחשוב. */
+    static final int LONG_PAUSE = 25;
     /**
      * סינון דיבור רחוק: קטעים חלשים בהרבה מהדיבור של המשתמש (אנשים ליד) מונמכים לפני הזיהוי,
      * ומסנן הרעשים של המכשיר (NoiseSuppressor) מופעל אם יש. ברירת מחדל: כבוי (לבדיקה).
@@ -248,7 +255,7 @@ final class Prefs {
     static boolean btMic(Context c) { return sp(c).getBoolean("bt_mic", true); }
     static void setBtMic(Context c, boolean v) { sp(c).edit().putBoolean("bt_mic", v).apply(); }
 
-    /** מיקום מאגר הספרים של אוצריא/זית (seforim.db) שנמצא או נבחר - מיוחד למכשיר הזה. */
+    /** מיקום מאגר הספרים של אוצריא (seforim.db) שנמצא או נבחר - מיוחד למכשיר הזה. */
     static String seforimDb(Context c) { return sp(c).getString("seforim_db", ""); }
     static void setSeforimDb(Context c, String v) { sp(c).edit().putString("seforim_db", v == null ? "" : v).apply(); }
     /** תיקייה שהמשתמש בחר לקובצי הספרים (חלקים) - נוספת לחיפוש. מיוחדת למכשיר הזה (Backup.EXCLUDED). */

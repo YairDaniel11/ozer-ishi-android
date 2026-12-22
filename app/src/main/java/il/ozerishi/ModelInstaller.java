@@ -44,7 +44,8 @@ final class ModelInstaller {
      */
     static String optCache(Context c) {
         File dir = new File(c.getFilesDir(), "asr-opt");
-        if (!Prefs.fastLoad(c)) {
+        // המודל שבאפליקציה כבר אחרי אופטימיזציה: נטען מהר בלי עותק שני (22.12.2026: "למה זה שוקל כפול")
+        if (!Prefs.fastLoad(c) || optimized(c)) {
             dropOptCache(c);
             return null;
         }
@@ -70,6 +71,33 @@ final class ModelInstaller {
             }
         }
         return dir.getAbsolutePath();
+    }
+
+    private static Boolean optimized;
+
+    /** המודל שנטען (מה-APK, או שיובא בגרסה הקלה) בפורמט ORT: "ORTM" בבתים 4-8 (כמו IsOrtFormat ב-asr_jni.cpp). */
+    static boolean optimized(Context c) {
+        Packed p = packed(c);
+        if (p == null) return ortFormat(new File(dir(c), FILES[0]), 0);
+        if (optimized == null) optimized = ortFormat(new File(p.apk), p.off[0]); // ה-APK לא משתנה בזמן ריצה
+        return optimized;
+    }
+
+    static boolean ortFormat(File f, long off) {
+        if (!f.isFile()) return false;
+        try {
+            java.io.RandomAccessFile r = new java.io.RandomAccessFile(f, "r");
+            try {
+                byte[] b = new byte[4];
+                r.seek(off + 4);
+                r.readFully(b);
+                return new String(b, "US-ASCII").equals("ORTM");
+            } finally {
+                r.close();
+            }
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     private static String readSmall(File f) throws java.io.IOException {

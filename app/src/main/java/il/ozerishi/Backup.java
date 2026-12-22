@@ -111,7 +111,7 @@ final class Backup {
      * tts_help_count - כמה פעמים הוצג ההסבר על קול עברי להקראה;
      * root_key - שם מקש של המכשיר הזה (getevent), ו-root לא בהכרח קיים במכשיר שמשחזרים אליו;
      * migrate_offered_<חבילה> - הצעת העברת נתונים שכבר הוצגה (קידומת: מסתיים ב-_);
-     * seforim_db, seforim_dir - נתיב מאגר הספרים (אוצריא/זית) ותיקיית החלקים במכשיר הזה.
+     * seforim_db, seforim_dir - נתיב מאגר הספרים (אוצריא) ותיקיית החלקים במכשיר הזה.
      */
     static final String[] EXCLUDED = {
             "crash_at", "crash_shown", "night_saved", "shabbat_saved", "alarm_saved", "shabbat_until",

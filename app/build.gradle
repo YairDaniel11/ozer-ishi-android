@@ -85,6 +85,10 @@ android {
     }
 
     packaging {
+        // Conscrypt נדרשת רק באנדרואיד 4.4 (32 ביט); בלי ההחרגה ה-APK גדל לחינם, והקובץ ל-arm64 לא מיושר ל-16KB
+        jniLibs {
+            excludes += ['lib/arm64-v8a/libconscrypt_jni.so', 'lib/x86_64/libconscrypt_jni.so']
+        }
         resources {
             excludes += ['META-INF/versions/**', 'META-INF/LICENSE*', 'META-INF/NOTICE*', 'META-INF/DEPENDENCIES']
         }
@@ -103,6 +107,8 @@ dependencies {
     implementation 'com.github.luben:zstd-jni:1.5.5-6@aar'
     implementation 'io.airlift:aircompressor:0.27'
     implementation 'org.tukaani:xz:1.9'
+    // חיבור מאובטח באנדרואיד 4.4: ההצפנה המובנית בו לא מתחברת ל-GitHub (ModernTls)
+    implementation 'org.conscrypt:conscrypt-android:2.5.2'
 
     testImplementation 'junit:junit:4.13.2'
     // org.json אמיתי בבדיקות (ב-android.jar של הבדיקות הוא רק שלד שמחזיר ערכי ברירת מחדל)

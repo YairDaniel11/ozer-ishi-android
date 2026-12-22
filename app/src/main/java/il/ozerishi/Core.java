@@ -449,12 +449,20 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         return new File(dir, audio.getName().replaceFirst("\\.[^.]+$", "") + ".txt");
     }
 
-    /** מוסיף לתור תמלול; התוצאה נכנסת לשיחה ונשמרת ב-transcriptFile. מחזיר את מקומו בתור (0 = מתחיל עכשיו). */
-    int transcribe(final File audio) {
+    /** קבצים שאפליקציה אחרת ביקשה לתמלל (המקליט): התוצאה חוזרת אליה, ולא נכנסת לשיחה (צילום 45, 22.12.2026). */
+    private final java.util.Set<File> forOthers = new java.util.HashSet<>();
+
+    /**
+     * מוסיף לתור תמלול; התוצאה נשמרת ב-transcriptFile. toChat = המשתמש ביקש בעוזר, והתוצאה נכנסת לשיחה;
+     * אחרת היא נשלחת רק לאפליקציה שביקשה (LinkProvider.announce). מחזיר את מקומו בתור (0 = מתחיל עכשיו).
+     */
+    int transcribe(final File audio, boolean toChat) {
         final int pos;
         synchronized (toTranscribe) {
             pos = toTranscribe.size();
             toTranscribe.add(audio);
+            if (toChat) forOthers.remove(audio);
+            else forOthers.add(audio);
         }
         Files.log("תמלול בתור: " + audio.getAbsolutePath());
         main.post(new Runnable() {
@@ -471,10 +479,16 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         }
         if (f == null) return;
         if (ModelImport.missing(app)) { // efrul-port: lite - בלי מודל אין תמלול (אחרת התור מחכה לנצח)
+            List<File> all;
+            boolean mine = false;
             synchronized (toTranscribe) {
+                all = new ArrayList<>(toTranscribe);
                 toTranscribe.clear();
+                for (File x : all) if (!forOthers.contains(x)) mine = true;
+                forOthers.clear();
             }
-            deliver(ModelImport.info(app, "כדי לתמלל הקלטות צריך את מודל ההכתבה."));
+            for (File x : all) LinkProvider.announce(app, x, transcriptFile(x), null, "בעוזר אישי אין מודל הכתבה (גרסה קלה).");
+            if (mine) deliver(ModelImport.info(app, "כדי לתמלל הקלטות צריך את מודל ההכתבה."));
             return;
         }
         transcribing = true;
@@ -537,11 +551,16 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
     }
 
     private void finishTranscribe(final Assistant.Reply r) {
-        deliver(r);
+        boolean toChat;
+        synchronized (toTranscribe) {
+            toChat = !forOthers.contains(toTranscribe.peek());
+        }
+        if (toChat) deliver(r);
         main.post(new Runnable() {
             @Override public void run() {
                 synchronized (toTranscribe) {
-                    toTranscribe.poll();
+                    File was = toTranscribe.poll();
+                    if (!toTranscribe.contains(was)) forOthers.remove(was);
                 }
                 transcribing = false;
                 setStatus("");

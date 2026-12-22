@@ -1022,7 +1022,7 @@ abstract class AssistantLinks extends AssistantCommands {
                 && !t.matches("^(תמלל|תתמלל|תמללי)( לי)?( את)? (ה)?(פגישה|הפגישה)( האחרונה)?$")) return null;
         File last = lastRecording();
         if (last == null) return fail("לא מצאתי הקלטה לתמלול. אפשר להקליט עם \"הקלט פגישה\" או \"תקליט\".");
-        int pos = Core.get(ctx).transcribe(last);
+        int pos = Core.get(ctx).transcribe(last, true);
         String name = last.getName().replaceFirst("\\.[^.]+$", "");
         Reply r = new Reply("מתמלל את \"" + name + "\"" + (pos > 0 ? " (אחרי " + pos + " בתור)" : "")
                 + ". זה לוקח בערך כאורך ההקלטה; התמלול יופיע כאן ויישמר בתיקייה Ozer/תמלולים.\n"

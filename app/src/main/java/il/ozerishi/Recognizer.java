@@ -100,6 +100,14 @@ final class Recognizer {
     /** סינון דיבור רחוק (Prefs.nearOnly) בהקשבה הנוכחית. */
     private volatile boolean nearOnly;
     private static final int DIAL_SILENCE = 30; // 3 שניות
+    /** בחיוג כשנבחרה הפסקה קצרה משנייה: גם כאן קצר יותר, אבל עדיין יש זמן בין ספרה לספרה. */
+    private static final int DIAL_SILENCE_SHORT = 15;
+
+    /** כמה שקט (עשיריות שנייה) מסיים את ההקשבה: end = ההגדרה, quick = בקשה שלמה ומוכרת, dial = חיוג. */
+    static int silenceNeeded(int end, boolean quick, boolean dial) {
+        if (dial) return Math.max(end, end < 9 ? DIAL_SILENCE_SHORT : DIAL_SILENCE);
+        return quick ? Math.min(end, QUICK_SILENCE) : end;
+    }
     private volatile boolean loaded;
     /** ניסוי המנוע שהיה פעיל בטעינה האחרונה (Prefs.asrFlags) - לרישום ביומן. */
     private int flags;
@@ -419,8 +427,8 @@ final class Recognizer {
         if (key.equals(hwApplied)) return;
         hwApplied = key;
         try {
-            if (pref > 0) Native.asrSetHotwords(handle, hwEnc[0], hwEnc[1], Prefs.HOTWORDS_BOOST[pref], Prefs.HOTWORDS_BEAM);
-            else Native.asrSetHotwords(handle, null, null, 0f, 1);
+            if (pref > 0) Native.asrSetHotwords(handle, hwEnc[0], hwEnc[1], tokens.starts(), Prefs.HOTWORDS_BOOST[pref], Prefs.HOTWORDS_GATE[pref], Prefs.HOTWORDS_BEAM);
+            else Native.asrSetHotwords(handle, null, null, null, 0f, 0f, 1);
         } catch (Throwable t) {
             Files.log("העדפת שמות ופקודות נכשלה: " + Files.why(t));
         }
@@ -594,7 +602,7 @@ final class Recognizer {
                             noise = noise * 0.95 + rms * 0.05;
                         }
                         if (!manual && speech) {
-                            int need = longPause ? Math.max(end, DIAL_SILENCE) : s.quick ? Math.min(end, QUICK_SILENCE) : end;
+                            int need = silenceNeeded(end, s.quick, longPause);
                             if (silent >= need) {
                                 s.trailing = silentSamples;
                                 endBeep = beep;
@@ -799,6 +807,19 @@ final class Recognizer {
             for (String p : list) t.pieces.add(p);
             t.index();
             return t;
+        }
+
+        /** הטוקנים שמתחילים מילה ('▁') או פיסוק: אחריהם ידוע שהמילה הקודמת נגמרה. */
+        int[] starts() {
+            List<Integer> l = new ArrayList<>();
+            for (int i = 1; i < pieces.size(); i++) {
+                String p = pieces.get(i);
+                if (p.length() > 0 && (p.charAt(0) == '▁' || !Character.isLetterOrDigit(p.charAt(0)) && p.charAt(0) != '<'
+                        && p.charAt(0) != '\'' && p.charAt(0) != '"')) l.add(i);
+            }
+            int[] out = new int[l.size()];
+            for (int i = 0; i < out.length; i++) out[i] = l.get(i);
+            return out;
         }
 
         private void index() {

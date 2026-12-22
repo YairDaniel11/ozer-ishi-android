@@ -24,7 +24,11 @@ final class Contacts {
     static final class Person {
         final String name;
         final List<String> numbers = new ArrayList<>();
+        /** סוג המספר בפנקס (Phone.TYPE_*), לפי הסדר של numbers. */
+        final List<Integer> types = new ArrayList<>();
         int score;
+        /** כל מילה בבקשה נמצאת בשם (לא רק דומה לה) - רק אז מותר לחייג בלי לשאול. */
+        boolean sure;
 
         Person(String n) {
             name = n;
@@ -43,23 +47,29 @@ final class Contacts {
         String[][] fake = testPeople; // efrul-port: corpus
         ContentResolver cr = c.getContentResolver();
         Cursor cur = fake != null ? null : cr.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-                new String[]{ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER},
+                new String[]{ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER,
+                        ContactsContract.CommonDataKinds.Phone.TYPE},
                 null, null, null);
         if (cur == null && fake == null) return out;
         try {
             for (int i = 0; fake != null ? i < fake.length : cur.moveToNext(); i++) {
                 String name = fake != null ? fake[i][0] : cur.getString(0), num = fake != null ? fake[i][1] : cur.getString(1);
                 if (name == null || num == null) continue;
-                int s = score(norm(name), q);
+                int[] weak = {0};
+                int s = score(norm(name), q, weak);
                 if (s <= 0) continue;
                 Person p = byName.get(name);
                 if (p == null) {
                     p = new Person(name);
                     p.score = s;
+                    p.sure = weak[0] == 0;
                     byName.put(name, p);
                 }
                 String clean = num.replaceAll("[^0-9+*#]", "");
-                if (!p.numbers.contains(clean)) p.numbers.add(clean);
+                if (!p.numbers.contains(clean)) {
+                    p.numbers.add(clean);
+                    p.types.add(fake != null ? (fake[i].length > 2 ? Integer.parseInt(fake[i][2]) : 0) : cur.getInt(2));
+                }
             }
         } finally {
             if (cur != null) cur.close();
@@ -82,8 +92,43 @@ final class Contacts {
         return HebText.fold(s).replaceAll("[^\\p{L}\\p{N} ]", " ").replaceAll("\\s+", " ").trim();
     }
 
-    /** 0 = לא מתאים; 100 = זהה. */
+    static final int MOBILE = 1, HOME = 2, WORK = 3;
+
+    /** " בנייד", " בבית", " בעבודה" בסוף בקשה -> MOBILE / HOME / WORK; 0 = לא נאמר סוג. */
+    static int typeOf(String s) {
+        if (s.matches(".* (ה|ב|ל|לה)?(נייד|סלולרי|סלולארי|פלאפון|פלפון)( שלו| שלה)?$")) return MOBILE;
+        if (s.matches(".* (בבית|לבית|הביתה|ביתי|בטלפון הביתי|בקו הביתי)$")) return HOME;
+        if (s.matches(".* (בעבודה|לעבודה|במשרד)$")) return WORK;
+        return 0;
+    }
+
+    /** הבקשה בלי סוג המספר. */
+    static String withoutType(String s) {
+        return s.replaceFirst(" (ה|ב|ל|לה)?(נייד|סלולרי|סלולארי|פלאפון|פלפון)( שלו| שלה)?$", "")
+                .replaceFirst(" (בבית|לבית|הביתה|ביתי|בטלפון הביתי|בקו הביתי|בעבודה|לעבודה|במשרד)$", "").trim();
+    }
+
+    /** המספר מהסוג שביקשו: לפי הסוג שבפנקס, ובלעדיו לפי הקידומת (05 = נייד, 02/03/04/08/09/07 = בית). null = אין. */
+    static String numberOf(Person p, int type) {
+        for (int i = 0; i < p.numbers.size(); i++) if (i < p.types.size() && p.types.get(i) == type && fits(p.numbers.get(i), type)) return p.numbers.get(i);
+        if (type == WORK) return null;
+        for (String n : p.numbers) if (fits(n, type)) return n;
+        return null;
+    }
+
+    /** רבים שומרים נייד תחת "בית" - הקידומת קובעת. */
+    private static boolean fits(String n, int type) {
+        String x = n.replaceFirst("^(\\+|00)?972", "0");
+        boolean mobile = x.startsWith("05");
+        return type == MOBILE ? mobile || !x.startsWith("0") : type == WORK || !mobile;
+    }
+
     static int score(String name, String q) {
+        return score(name, q, new int[1]);
+    }
+
+    /** 0 = לא מתאים; 100 = זהה. weak[0] = כמה מילים רק דומות (שגיאת אות או צליל קרוב). */
+    static int score(String name, String q, int[] weak) {
         if (name.equals(q)) return 100;
         String[] nw = name.split(" "), qw = q.split(" ");
         int exact = 0, fuzzy = 0;
@@ -99,6 +144,9 @@ final class Contacts {
             if (best == 0) return 0; // כל מילה בשאילתה חייבת להתאים
             if (best >= 2) exact += best; else fuzzy++;
         }
+        weak[0] = fuzzy;
+        // כמה מילים, ואף אחת לא באמת בשם: "אשר אילון" התאים ל"תחנה רחוב הרצוג/איש שלום" (צילום מסך, 22.12.2026)
+        if (exact == 0 && qw.length > 1 && nw.length != qw.length) return 0;
         int s = 40 + exact * 10 + fuzzy * 4 - Math.max(0, nw.length - qw.length) * 3;
         return Math.max(1, Math.min(99, s));
     }

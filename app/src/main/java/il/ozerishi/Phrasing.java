@@ -176,7 +176,7 @@ final class Phrasing {
 
     private static final String CALL_VERBS = "תתקשר|התקשר|חייג|תחייג|צלצל|תצלצל";
     private static final Pattern CALL = Pattern.compile("^(" + CALL_VERBS + ")((?: (?:עכשיו|מיד|דחוף|כבר))*) (.+)$");
-    private static final String TAIL = "( עכשיו| מיד| בטלפון| בנייד| לנייד| בנייד שלו| בנייד שלה| שלי| דחוף| בבקשה| רגע)+$";
+    private static final String TAIL = "( עכשיו| מיד| בטלפון| שלי| דחוף| בבקשה| רגע)+$"; // "בנייד" נשאר: Contacts.typeOf
     private static final Pattern NUMBER = Pattern.compile("^(מה )?(ה)?(מספר|טלפון|מספר הטלפון|הטלפון|המספר)( של| ל)\\s*(.+?)( שלי| עכשיו| בבקשה)+$");
     private static final Pattern CONNECT = Pattern.compile("^(?:תחבר|חבר) אותי (?:ל-?|עם |אל )(?=\\S)(.+)$");
     private static final Pattern WRITE_TO = Pattern.compile("^(?:תכתוב|כתוב) (?:ל-?)(?!י )(\\S+(?: \\S+)?) (ש.+)$");

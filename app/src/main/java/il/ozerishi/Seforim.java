@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * מאגר הספרים של אוצריא / זית (seforim.db) מהטלפון או מכרטיס הזיכרון: פתיחת ספר בהפניה ("ברכות ב א"),
+ * מאגר הספרים של אוצריא (seforim.db) מהטלפון או מכרטיס הזיכרון: פתיחת ספר בהפניה ("ברכות ב א"),
  * קריאת הקטע, וחיפוש בתוכן דרך קובץ אינדקס (seforim-index*.db, FTS4) שנבנה מראש
  * (tools/seforim-index/build_index.py) ומורד מ-GitHub או מועתק מהמחשב.
  * בלי המאגר המלא אפשר להוריד חבילות ספרים (seforim-pack*.db): חלק מהמאגר באותה סכמה + האינדקס שלו.
@@ -124,6 +124,9 @@ final class Seforim {
         return scan(c);
     }
 
+    /** מסך הספרים הפתוח: נקרא (מתהליכון רקע) כשסריקה ברקע מצאה קבצים אחרים. */
+    static volatile Runnable onChange;
+
     private static void refresh(final Context app) {
         if (scanning) return;
         scanning = true;
@@ -131,11 +134,15 @@ final class Seforim {
             @Override public void run() {
                 try {
                     SeforimFiles.Found f = look(app);
+                    boolean changed;
                     synchronized (Seforim.class) {
+                        changed = scanned == null || !scanned.format().equals(f.format());
                         scanned = f;
                         scannedAt = System.currentTimeMillis();
                         fromCache = false;
                     }
+                    Runnable r = onChange;
+                    if (changed && r != null) r.run();
                 } catch (Throwable e) {
                     Files.log("סריקת ספרים ברקע: " + e);
                 } finally {
@@ -274,7 +281,7 @@ final class Seforim {
         if (f == null && packs.isEmpty()) {
             List<File> z = zstFiles(c);
             if (!z.isEmpty()) return zstMessage(z);
-            return "לא מצאתי ספרים בטלפון: לא את מאגר הספרים (seforim.db) של אוצריא או זית, ולא חבילות ספרים."
+            return "לא מצאתי ספרים בטלפון: לא את מאגר הספרים (seforim.db) של אוצריא, ולא חבילות ספרים."
                     + " אפשר להוריד חבילה (למשל תנ\"ך) בהגדרות של העוזר."
                     + (Files.needAllFiles() ? " באנדרואיד הזה צריך לאשר לעוזר \"גישה לכל הקבצים\"." : "");
         }
@@ -309,7 +316,7 @@ final class Seforim {
             if (v2) pack = true;
             if (!v2 && (!tables.contains("book") || !tables.contains("line") || !tables.contains("tocEntry"))) {
                 d.close();
-                return "הקובץ " + f.getName() + " אינו מאגר ספרים של אוצריא או זית.";
+                return "הקובץ " + f.getName() + " אינו מאגר ספרים של אוצריא.";
             }
             Src s = new Src();
             s.db = d;

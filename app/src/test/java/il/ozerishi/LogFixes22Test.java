@@ -86,8 +86,8 @@ public class LogFixes22Test {
     }
 
     @Test public void draftNumberInVersion() {
-        assertEquals("v1.5 (38)", SettingsActivity.versionText("v1.5", 38));
-        assertEquals("v1.5-lite (38)", SettingsActivity.versionText("v1.5-lite", 38));
+        assertEquals("\u200Ev1.5 (38)\u200E", SettingsActivity.versionText("v1.5", 38));
+        assertEquals("\u200Ev1.5-lite (38)\u200E", SettingsActivity.versionText("v1.5-lite", 38));
         assertEquals("v1.5", SettingsActivity.versionText("1.5", 1));
         // העדכון משווה לפי versionName ("v1.5"), שלא השתנה
         assertTrue(Updater.newer("v1.6", "v1.5"));
@@ -96,5 +96,138 @@ public class LogFixes22Test {
 
     @Test public void questionIsNotAContact() {
         assertNull(p.a.bareContact("איך קורא לו"));
+    }
+
+    // ---------- רשימת התיקונים עם הצילומים, 22.12.2026 ----------
+
+    /** צילום 1: "תאריך את הטיימר בעוד עשר דקות". */
+    @Test public void extendTimer() {
+        ask("טיימר לחמש דקות");
+        AssistantBase.Reply r = ask("תאריך את הטיימר בעוד עשר דקות.");
+        assertFalse(r.notUnderstood);
+        assertTrue(r.title + " " + r.text, (r.title + " " + r.text).contains("10 דקות"));
+    }
+
+    /** צילום 11: הציע "מה התאריך". */
+    @Test public void rabbenuTam() {
+        for (String t : new String[]{"מתי זמן רבינו תם היום", "מתי רבינו תם", "רבנו תם", "מתי ר\"ת היום"}) {
+            assertTrue(t + ": " + ask(t).text, ask(t).text.contains("72 דקות"));
+        }
+        assertFalse(String.valueOf(ask("קרא רבינו תם על ברכות").text).contains("72 דקות"));
+    }
+
+    /** צילומים 19 ו-23: "סבתא נייד", ושם שלא באנשי הקשר חייג לתחנת אוטובוס. */
+    @Test public void contactNumbers() {
+        String[][] was = Contacts.testPeople;
+        try {
+            Contacts.testPeople = new String[][]{{"סבתא", "02-6543210", "2"}, {"סבתא", "050-7654321", "2"}, {"תחנה רחוב הרצוג/איש שלום", "*1234"},
+                    {"דוד נייד", "052-1112222"}, {"דוד", "03-1112222"}, {"אשר אילון", "053-1231234"}};
+            for (String t : new String[]{"סבתא נייד", "תתקשר לסבתא נייד", "תתקשר לסבתא בנייד", "סבתא בנייד"}) {
+                AssistantBase.Reply r = ask(t);
+                assertEquals(t + ": " + r.text, "0507654321", r.actions.get(0).arg);
+            }
+            assertEquals("026543210", ask("תתקשר לסבתא בבית").actions.get(0).arg);
+            assertEquals("0521112222", ask("תתקשר לדוד נייד").actions.get(0).arg);
+            // אין נייד - המספר שיש, ואומרים את זה
+            assertTrue(ask("תתקשר לאשר אילון בבית").text.contains("אין מספר של הבית"));
+            assertEquals(0, Contacts.score(Contacts.norm("תחנה רחוב הרצוג/איש שלום"), Contacts.norm("אשר אילון")));
+            assertEquals(0, Contacts.score(Contacts.norm("תחנה רחוב הרצוג/איש שלום"), Contacts.norm("משה אשר אילון")));
+            // שם שרק דומה: תמיד שאלה, לא חיוג מיד
+            assertFalse(Contacts.find(p.ctx, "אשר אילן", 4).isEmpty());
+        } finally {
+            Contacts.testPeople = was;
+        }
+    }
+
+    /** צילומים 24 ו-25. */
+    @Test public void sums() {
+        assertTrue(ask("חשב לי את הסכום הכולל הבא:\nאבא 150 אמא 142").text.contains("292"));
+        assertTrue(ask("חשב לי את הסכום הכולל הבא:\n150 + 142").text.contains("292"));
+    }
+
+    @Test public void versionAsked() {
+        for (String t : new String[]{"מה הגרסה", "איזו גרסה מותקנת", "איזה גרסה יש לי"}) assertEquals(t, "עוזר אישי", ask(t).title);
+    }
+
+    /** צילומים 30 ו-31: הפסקה קצרה משנייה. המספר השמור של הבחירות הישנות לא משתנה. */
+    @Test public void pauses() {
+        assertArrayEquals(new int[]{9, 15, 25}, Arrays.copyOf(Prefs.PAUSES, 3));
+        assertEquals(Prefs.PAUSES.length, Prefs.PAUSE_NAMES.length);
+        int last = 0;
+        for (int i : Prefs.PAUSE_ORDER) {
+            assertTrue(Prefs.PAUSES[i] > last);
+            last = Prefs.PAUSES[i];
+        }
+        assertEquals(3, Recognizer.silenceNeeded(3, false, false));
+        assertEquals(3, Recognizer.silenceNeeded(3, true, false));
+        assertEquals(7, Recognizer.silenceNeeded(15, true, false));
+        assertEquals(30, Recognizer.silenceNeeded(15, false, true));
+        assertEquals(15, Recognizer.silenceNeeded(5, true, true));
+    }
+
+    /** צילום 14: הפעלה עם root לא מכבה שירותי נגישות אחרים, ולא מעבירה לפקודה טקסט זר. */
+    @Test public void accessibilityList() {
+        assertEquals("il.ozerishi/il.ozerishi.Keys", Keys.withService(null));
+        assertEquals("il.ozerishi/il.ozerishi.Keys", Keys.withService("null"));
+        assertEquals("a.b/a.b.C:il.ozerishi/il.ozerishi.Keys", Keys.withService("a.b/a.b.C:il.ozerishi/il.ozerishi.Keys"));
+        assertEquals("a.b/.C:il.ozerishi/il.ozerishi.Keys", Keys.withService("a.b/.C:x'; reboot/y"));
+    }
+
+    /** צילומים 41 ו-42: ההסבר מחולק לנושאים קצרים, ולכל שאלה יש תשובה. */
+    @Test public void guideAndFaq() {
+        List<Guide.Topic> l = Guide.topics();
+        assertTrue(l.size() > 12);
+        assertEquals("איך מדברים עם העוזר", l.get(0).title);
+        for (Guide.Topic g : l) assertFalse(g.title, g.lines.isEmpty());
+        for (String[] q : Faq.ALL) assertTrue(q[0], q.length == 2 && q[1].length() > 20 && q[1].length() < 320);
+        for (String x : new String[]{"CC-BY-4.0", "MIT", "hebcal", "BSD-2", "zstd-jni", "aircompressor", "XZ for Java"}) {
+            assertTrue(x, SettingsActivity.CREDITS.contains(x));
+        }
+        java.util.regex.Matcher m = Ui.QUOTED.matcher("• \"מי היה הרמב\"ם\", \"מה זה\" - ועוד רמב\"ם אחד");
+        assertTrue(m.find());
+        assertEquals("\"מי היה הרמב\"ם\"", m.group(1));
+        assertTrue(m.find());
+        assertEquals("\"מה זה\"", m.group(1));
+        assertFalse(m.find());
+    }
+
+    /** צילום 37: רק אוצריא. */
+    @Test public void onlyOtzaria() {
+        for (Guide.Topic g : Guide.topics()) for (String x : g.lines) assertFalse(x, x.contains("אוצריא/זית"));
+        assertFalse(ask("עזרה").text.contains("זית"));
+    }
+
+    /** צילום 38: שורה קצרה במקום נתיב מלא. */
+    @Test public void booksRow() {
+        assertEquals("לא נמצא. לחיצה לחיפוש", SettingsActivity.seforimFilesText(null, new java.util.ArrayList<java.io.File>(), 0));
+        assertEquals("a.db · 0 MB", SettingsActivity.seforimFilesText(new java.io.File("/x/y/a.db"), new java.util.ArrayList<java.io.File>(), 0));
+    }
+
+    /** צילום 43: אתר שלא עונה - שגיאה מהר, ולא אחרי חצי דקה. */
+    @Test public void noNetworkIsQuick() throws Exception {
+        long t0 = System.currentTimeMillis();
+        try {
+            Updater.reach("ozer-test.invalid", 443, 1500);
+            fail();
+        } catch (java.net.UnknownHostException e) {
+            assertTrue(System.currentTimeMillis() - t0 < 3000);
+        }
+        java.net.ServerSocket s = new java.net.ServerSocket(0);
+        try {
+            Updater.reach("127.0.0.1", s.getLocalPort(), 1500);
+        } finally {
+            s.close();
+        }
+    }
+
+    /** אנדרואיד 4.4 לא מכיר את תעודות השורש החדשות: הן מגיעות עם האפליקציה, וכולן צריכות להיקרא. */
+    @Test public void extraRootsAreReadable() throws Exception {
+        java.util.List<java.security.cert.X509Certificate> all = ModernTls.roots();
+        assertEquals(11, all.size());
+        for (java.security.cert.X509Certificate c : all) {
+            c.checkValidity();
+            assertTrue(c.getBasicConstraints() >= 0);
+            c.verify(c.getPublicKey());
+        }
     }
 }

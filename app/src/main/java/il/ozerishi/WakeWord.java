@@ -173,7 +173,7 @@ public class WakeWord extends Service {
             List<String> ph = new ArrayList<>();
             ph.add(Prefs.wakePhrase(this));
             int[][] enc = Hotwords.encode(ph, tokens, new int[1]);
-            if (enc[1].length > 0) Native.asrSetHotwords(handle, enc[0], enc[1], Prefs.HOTWORDS_BOOST[2], Prefs.HOTWORDS_BEAM);
+            if (enc[1].length > 0) Native.asrSetHotwords(handle, enc[0], enc[1], tokens.starts(), 2.5f, -6f, Prefs.HOTWORDS_BEAM);
             Files.log("מילת הפעלה: מקשיב ל\"" + Prefs.wakePhrase(this) + "\"");
             return true;
         } catch (Throwable t) {

@@ -151,7 +151,6 @@ public class SettingsActivity extends Activity {
                 finish();
             }
         });
-        nicknamesRow();
         String em = Prefs.emergency(this);
         row("איש קשר לחירום", em.length() > 0 ? em + " (\"חירום\" מכין לו SMS עם המיקום)" : "לא הוגדר - לחיצה להגדרה", new Runnable() {
             @Override public void run() {
@@ -283,20 +282,29 @@ public class SettingsActivity extends Activity {
 
         addSection("הכתבה");
         ModelImport.settingsRow(this); // efrul-port: lite - רק בגרסה הקלה
-        toggleRow("טעינה מהירה של מודל ההכתבה (תופס עוד כ-70MB)", Prefs.fastLoad(this), new Toggle() {
-            @Override public void set(boolean v) {
-                Prefs.setFastLoad(SettingsActivity.this, v);
-                if (!v) ModelInstaller.dropOptCache(SettingsActivity.this);
-            }
-        });
+        // רק למודל בפורמט הישן (גרסה קלה עם קובץ מודל ישן). במודל שבאפליקציה הטעינה מהירה בלי מקום נוסף
+        if (!ModelInstaller.optimized(this)) {
+            toggleRow("טעינה מהירה של מודל ההכתבה (תופס עוד כ-70MB)", Prefs.fastLoad(this), new Toggle() {
+                @Override public void set(boolean v) {
+                    Prefs.setFastLoad(SettingsActivity.this, v);
+                    if (!v) ModelInstaller.dropOptCache(SettingsActivity.this);
+                }
+            });
+        }
         toggleRow("צפצוף בתחילת ההקשבה ובסופה", Prefs.beep(this), new Toggle() {
             @Override public void set(boolean v) { Prefs.setBeep(SettingsActivity.this, v); }
         });
         toggleRow("לעצור מוזיקה בזמן שהעוזר מקשיב", Prefs.pauseMusic(this), new Toggle() {
             @Override public void set(boolean v) { Prefs.setPauseMusic(SettingsActivity.this, v); }
         });
-        choiceRow("הפסקה שמסיימת את ההקשבה", Prefs.PAUSE_NAMES, Prefs.pause(this), new Ui.OnChoose() {
-            @Override public void onChoose(int i) { Prefs.setPause(SettingsActivity.this, i); render(); }
+        String[] pauses = new String[Prefs.PAUSE_ORDER.length];
+        int pauseAt = 0;
+        for (int i = 0; i < pauses.length; i++) {
+            pauses[i] = Prefs.PAUSE_NAMES[Prefs.PAUSE_ORDER[i]];
+            if (Prefs.PAUSE_ORDER[i] == Prefs.pause(this)) pauseAt = i;
+        }
+        choiceRow("הפסקה שמסיימת את ההקשבה", pauses, pauseAt, new Ui.OnChoose() {
+            @Override public void onChoose(int i) { Prefs.setPause(SettingsActivity.this, Prefs.PAUSE_ORDER[i]); render(); }
         });
         toggleRow("סינון דיבור של אנשים אחרים בסביבה (רק מי שקרוב למיקרופון)", Prefs.nearOnly(this), new Toggle() {
             @Override public void set(boolean v) { Prefs.setNearOnly(SettingsActivity.this, v); }
@@ -311,6 +319,7 @@ public class SettingsActivity extends Activity {
             @Override public void set(boolean v) { Prefs.setListenOnOpen(SettingsActivity.this, v); }
         });
         hearing.hearingRow();
+        nicknamesRow(); // ליד תיקוני השמיעה: שניהם "כשאני אומר X - הכוונה ל-Y" (22.12.2026)
         row("ייצוא תיקוני השמיעה", "שומר קובץ " + HearingFixes.FILE + " בתיקיית העוזר ומשתף אותו (פורום, GitHub)", new Runnable() {
             @Override public void run() { hearing.exportHearing(); }
         });
@@ -484,17 +493,18 @@ public class SettingsActivity extends Activity {
         zimValue = (TextView) zimRow.getChildAt(1);
         scanZims(wiki, false);
 
-        addSection("ספרי אוצריא וזית");
+        addSection("ספרי אוצריא");
         // 22.12.2026: "איך אני אמור לחפש, ואיך אני יכול לדעת מה יש"
-        LinearLayout booksRow = row("רשימת הספרים וחיפוש", "לפי נושא, ספר ופרק. בעוזר: \"רשימת הספרים\", \"חפש בספרים מים אחרונים\"", new Runnable() {
+        // צילום 38: שורה אחת קצרה מתחת לכל כותרת; הנתיבים והפירוט - בחלון שנפתח
+        LinearLayout booksRow = row("רשימת הספרים וחיפוש", "לפי נושא, ספר ופרק", new Runnable() {
             @Override public void run() { startActivity(BooksActivity.list(SettingsActivity.this, "")); }
         });
         seforimBooksValue = (TextView) booksRow.getChildAt(1);
-        LinearLayout dbRow = row("מאגר הספרים (seforim.db או חלקים)", "מחפש...", new Runnable() {
+        LinearLayout dbRow = row("קובץ הספרים", "מחפש...", new Runnable() {
             @Override public void run() { chooseSeforimDb(); }
         });
         seforimDbValue = (TextView) dbRow.getChildAt(1);
-        seforimIndexRow = row("הורדת ספרים ואינדקס לחיפוש", "...", new Runnable() {
+        seforimIndexRow = row("הורדת ספרים", "...", new Runnable() {
             @Override public void run() { chooseIndex(); }
         });
         seforimIndexValue = (TextView) seforimIndexRow.getChildAt(1);
@@ -521,19 +531,22 @@ public class SettingsActivity extends Activity {
         });
 
         addSection("עזרה");
-        row("מקשים", "✱ דיבור · # הגדרות · חיוג = אישור · כל מקש עוצר הקראה", new Runnable() {
+        row("מקשים", "✱ דיבור · # הגדרות · חיוג = אישור", new Runnable() {
             @Override public void run() { ui.message("מקשים", keysHelp()); }
         });
         row("שליחת יומן תקלות", "שולח את היומן ואת פירוט הבקשות דרך תפריט השיתוף", new Runnable() {
             @Override public void run() { shareLog(); }
         });
         row("אודות", versionName(), new Runnable() {
-            @Override public void run() { ui.message("עוזר אישי", about(), true); }
+            @Override public void run() { aboutWindow(); }
         });
-        row(Guide.TITLE, "מה העוזר יודע לעשות - הסבר פשוט עם דוגמאות", new Runnable() {
-            @Override public void run() { ui.message(Guide.TITLE, Guide.TEXT, true); }
+        row(Guide.TITLE, "מה אפשר לבקש, לפי נושאים", new Runnable() {
+            @Override public void run() { guideWindow(); }
         });
-        row("עדכון גרסה", "בדיקה אם יש גרסה חדשה והתקנה (דורש רשת)", new Runnable() {
+        row(Faq.TITLE, "שאלות נפוצות ותשובות", new Runnable() {
+            @Override public void run() { faqWindow(); }
+        });
+        row("עדכון גרסה", "בדיקה אם יש גרסה חדשה", new Runnable() {
             @Override public void run() { Updater.manualCheck(SettingsActivity.this, ui); }
         });
         toggleRow("לבדוק עדכונים אוטומטית כשיש רשת", Prefs.autoUpdate(this), new Toggle() {
@@ -751,7 +764,7 @@ public class SettingsActivity extends Activity {
         return -1;
     }
 
-    // ---------- ספרי אוצריא וזית ----------
+    // ---------- ספרי אוצריא ----------
 
     private TextView seforimDbValue, seforimIndexValue, seforimBooksValue;
     private LinearLayout seforimIndexRow;
@@ -775,17 +788,10 @@ public class SettingsActivity extends Activity {
                 final List<java.io.File> zs = Seforim.zstFiles(SettingsActivity.this);
                 runOnUiThread(new Runnable() {
                     @Override public void run() {
-                        dbv.setText(f != null ? f.getAbsolutePath() + " (" + mb(f.length()) + ")"
-                                : Files.needAllFiles() ? "אין לעוזר גישה לקבצים. לחיצה = מתן \"גישה לכל הקבצים\""
-                                : "לא נמצא בזיכרון או בכרטיס" + (pk.isEmpty() ? "" : " (יש " + pk.size() + " חלקים / חבילות ספרים)")
-                                + (zs.isEmpty() ? "" : ". יש " + zs.size() + " קבצים דחוסים - בעוזר: \"" + Seforim.UNPACK + "\"")
-                                + ". לחיצה = חיפוש מחדש או בחירת תיקייה");
-                        StringBuilder b = new StringBuilder();
-                        for (java.io.File x : pk) b.append(b.length() > 0 ? ", " : "").append(x.getName());
-                        for (java.io.File x : ix) b.append(b.length() > 0 ? ", " : "").append(x.getName());
-                        ixv.setText(b.length() == 0 ? (f != null ? "אין אינדקס. לחיצה = הורדה (צריך אינטרנט), או העתקה מהמחשב לתיקיית המאגר"
-                                : "אין. לחיצה = הורדת חבילות ספרים (למשל תנ\"ך), בלי צורך במאגר המלא")
-                                : b + "  (לחיצה = הורדה נוספת)");
+                        dbv.setText(Files.needAllFiles() && f == null && pk.isEmpty() ? "צריך לאשר לעוזר גישה לקבצים"
+                                : seforimFilesText(f, pk, zs.size()));
+                        ixv.setText(f != null ? (ix.isEmpty() ? "אינדקס לחיפוש מהיר (לא ירד עדיין)" : "אינדקס לחיפוש מהיר: ירד")
+                                : pk.isEmpty() ? "תנ\"ך, משנה, תלמוד ועוד" : "להוסיף עוד ספרים");
                     }
                 });
             }
@@ -797,10 +803,25 @@ public class SettingsActivity extends Activity {
                 final String s = Seforim.describe(SettingsActivity.this);
                 if (s == null) return;
                 runOnUiThread(new Runnable() {
-                    @Override public void run() { bv.setText(s + "\nבעוזר: \"רשימת הספרים\", \"חפש בספרים מים אחרונים\""); }
+                    @Override public void run() { bv.setText(s); }
                 });
             }
         }, "seforim-describe").start();
+    }
+
+    /** "seforim.db · 194 MB", "3 קבצים · 210 MB"; הנתיב המלא - ברשימה שנפתחת בלחיצה. */
+    static String seforimFilesText(java.io.File full, List<java.io.File> packs, int zst) {
+        String s;
+        if (full != null) s = full.getName() + " · " + mb(full.length());
+        else if (packs.size() == 1) s = packs.get(0).getName() + " · " + mb(packs.get(0).length());
+        else if (packs.size() > 1) {
+            long sum = 0;
+            for (java.io.File x : packs) sum += x.length();
+            s = packs.size() + " קבצים · " + mb(sum);
+        } else {
+            s = "לא נמצא. לחיצה לחיפוש";
+        }
+        return zst == 0 ? s : s + "\n" + (zst == 1 ? "קובץ דחוס אחד" : zst + " קבצים דחוסים") + ": אמור \"" + Seforim.UNPACK + "\"";
     }
 
     private static String mb(long bytes) {
@@ -2123,9 +2144,11 @@ public class SettingsActivity extends Activity {
         return versionName(this);
     }
 
-    /** "v1.5", 38 -> "v1.5 (38)". */
+    /** "v1.5", 38 -> "v1.5 (38)", עם סימני כיוון. */
     static String versionText(String name, int code) {
-        return (name != null && name.startsWith("v") ? name : "v" + name) + (code > 1 ? " (" + code + ")" : "");
+        String v = name != null && name.startsWith("v") ? name : "v" + name;
+        // סימני כיוון (LRM) משני הצדדים: בלעדיהם הסוגריים קופצים לצד השני בתוך משפט בעברית
+        return code > 1 ? "\u200E" + v + " (" + code + ")\u200E" : v;
     }
 
     static String versionName(android.content.Context c) {
@@ -2152,19 +2175,122 @@ public class SettingsActivity extends Activity {
     }
 
     /**
-     * קיצור מכל מקום דורש שירות נגישות. בחלק מהמכשירים (למשל Qin) אין מסך נגישות בהגדרות -
-     * אז אפשר להפעיל דרך מחשב, ובינתיים יש את הסמל בשורת ההתראות.
+     * קיצור מכל מקום דורש שירות נגישות. בחלק מהמכשירים (למשל Qin) אין מסך נגישות בהגדרות.
+     * כל הדרכים להפעלה - כפתור לכל אחת, והתוצאה נאמרת אחרי הלחיצה (22.12.2026; קודם היו כאן פקודות adb כטקסט).
      */
     private void shortcutHelp() {
         final Intent acc = new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS);
-        boolean hasScreen = acc.resolveActivity(getPackageManager()) != null;
-        final String cmds = "adb shell settings put secure enabled_accessibility_services il.ozerishi/il.ozerishi.Keys\n"
+        LinearLayout inner = ui.column();
+        TextView t = ui.text(Keys.running() ? "הקיצור פעיל. אפשר גם לבחור דרך אחרת:"
+                : "כדי שלחיצה ארוכה תעבוד מכל מקום בטלפון, צריך להפעיל אותה פעם אחת. בחר דרך:", 15, ui.onSurfaceVariant, false);
+        t.setPadding(ui.dp(16), 0, ui.dp(16), ui.dp(4));
+        inner.addView(t);
+        boolean su = Link.hasSu();
+        final android.app.Dialog[] d = {null};
+        if (su) {
+            way(inner, "הפעלה עם root", "מפעיל את שירות הנגישות של העוזר. בפעם הראשונה הטלפון שואל אם לאשר root.", new Runnable() {
+                @Override public void run() { d[0].dismiss(); rootService(); }
+            });
+            String key = Prefs.rootKey(this);
+            way(inner, "root בלי נגישות", "לומדים מקש: לוחצים עליו פעמיים תוך 10 שניות. עדיף מקש ספרה; חצים, אישור, חזור ומקשי שיחה לא נלמדים."
+                    + (key.length() > 0 ? " המקש עכשיו: " + RootKeys.label(key) + "." : ""), new Runnable() {
+                @Override public void run() { learnRootKey(); }
+            });
+        }
+        if (acc.resolveActivity(getPackageManager()) != null) {
+            way(inner, "הגדרות הנגישות", "ברשימה שתיפתח בוחרים \"עוזר אישי\" ומפעילים.", new Runnable() {
+                @Override public void run() {
+                    try {
+                        startActivity(acc);
+                    } catch (Throwable e) {
+                        ui.message("קיצור מקש", "לא ניתן לפתוח את הגדרות הנגישות במכשיר הזה.");
+                    }
+                }
+            });
+        }
+        way(inner, "מחשב (ADB)", "שתי פקודות שמריצים במחשב כשהטלפון מחובר בכבל.", new Runnable() {
+            @Override public void run() { adbHelp(); }
+        });
+        if (!Prefs.background(this)) {
+            way(inner, "סמל בשורת ההתראות", "בלי root ובלי מחשב: לחיצה על הסמל פותחת הקשבה.", new Runnable() {
+                @Override public void run() {
+                    d[0].dismiss();
+                    Prefs.setBackground(SettingsActivity.this, true);
+                    Background.apply(SettingsActivity.this);
+                    render();
+                    ui.message("סמל בשורת ההתראות", "הסמל הופעל. לחיצה עליו בשורת ההתראות פותחת הקשבה מכל מקום.");
+                }
+            });
+        }
+        TextView tail = ui.text((su ? "" : "לא נמצא root בטלפון הזה. ") + "בתוך העוזר עצמו לא צריך את זה: ✱ תמיד מתחיל להקשיב.",
+                14, ui.onSurfaceVariant, false);
+        tail.setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(4));
+        inner.addView(tail);
+        d[0] = ui.sheet("קיצור מקש", inner);
+    }
+
+    /** כפתור לרוחב החלון, ומתחתיו מה הוא עושה. */
+    private void way(LinearLayout inner, String label, String what, final Runnable go) {
+        TextView b = ui.tonal(label);
+        b.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { go.run(); }
+        });
+        LinearLayout one = ui.pair(b);
+        one.setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(2));
+        inner.addView(one);
+        TextView s = ui.text(what, 13, ui.onSurfaceVariant, false);
+        s.setPadding(ui.dp(20), 0, ui.dp(20), ui.dp(4));
+        inner.addView(s);
+    }
+
+    /** הפעלת שירות הנגישות עם root (רק בלחיצה של המשתמש), ובדיקה שהוא באמת עלה. */
+    private void rootService() {
+        if (Keys.running()) {
+            ui.message("קיצור מקש", "הקיצור כבר פעיל.");
+            return;
+        }
+        final Ui.Progress p = ui.progress("הפעלה עם root", "אם הטלפון שואל - לאשר root לעוזר אישי...", null);
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String now = "";
+                try {
+                    now = android.provider.Settings.Secure.getString(getContentResolver(), "enabled_accessibility_services");
+                } catch (Throwable ignored) {
+                }
+                final String out = Link.su("settings put secure enabled_accessibility_services '" + Keys.withService(now) + "' && settings put secure accessibility_enabled 1 2>&1");
+                for (int i = 0; i < 20 && !Keys.running(); i++) android.os.SystemClock.sleep(250);
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (isFinishing()) return;
+                        p.dialog.dismiss();
+                        String res;
+                        if (Keys.running()) {
+                            if (Prefs.shortcutKey(SettingsActivity.this) == 0) Prefs.setShortcutKey(SettingsActivity.this, 1);
+                            res = "הופעל. מעכשיו לחיצה ארוכה על " + Prefs.KEY_NAMES[Prefs.shortcutKey(SettingsActivity.this)] + " מכל מקום פותחת הקשבה.";
+                        } else if (out.contains("קוד יציאה 0")) {
+                            res = "הפקודה עברה, אבל השירות עוד לא עלה. כדאי להפעיל את הטלפון מחדש ולבדוק שוב.";
+                        } else {
+                            res = "לא הצליח. כנראה root לא אושר לעוזר. אפשר לאשר באפליקציית ה-root של הטלפון ולנסות שוב, או לבחור דרך אחרת.";
+                        }
+                        render();
+                        ui.message("קיצור מקש", res);
+                    }
+                });
+            }
+        }, "root-keys").start();
+    }
+
+    /** הפקודות למחשב: העתקה, או שמירה ושליחה. */
+    private void adbHelp() {
+        String now = "";
+        try {
+            now = android.provider.Settings.Secure.getString(getContentResolver(), "enabled_accessibility_services");
+        } catch (Throwable ignored) {
+        }
+        final String cmds = "adb shell settings put secure enabled_accessibility_services " + Keys.withService(now) + "\n"
                 + "adb shell settings put secure accessibility_enabled 1";
         LinearLayout inner = ui.column();
-        TextView t = ui.text("כדי שהלחיצה הארוכה תעבוד מכל מקום בטלפון, צריך להפעיל את \"עוזר אישי\" בהגדרות הנגישות של הטלפון.\n\n"
-                + "בתוך העוזר עצמו זה לא נחוץ: שם ✱ תמיד מתחיל להקשיב.\n\n"
-                + "אם אין במכשיר מסך נגישות (יש מכשירים כאלה, למשל Qin), אפשר להפעיל את השירות דרך מחשב עם adb. "
-                + "את הפקודות אפשר להעתיק, או לשמור ולשלוח למחשב:", 15, ui.onSurfaceVariant, false);
+        TextView t = ui.text("מחברים את הטלפון למחשב עם adb, ומריצים:", 15, ui.onSurfaceVariant, false);
         t.setPadding(ui.dp(16), 0, ui.dp(16), ui.dp(8));
         inner.addView(t);
         TextView code = ui.text(cmds, 13, ui.onSurface, false);
@@ -2190,42 +2316,7 @@ public class SettingsActivity extends Activity {
             @Override public void onClick(View v) { sendAdbCommands(cmds); }
         });
         inner.addView(ui.pair(copy, send));
-        if (hasScreen) {
-            TextView open = ui.tonal("פתח את הגדרות הנגישות");
-            open.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    try {
-                        startActivity(acc);
-                    } catch (Throwable e) {
-                        ui.message("קיצור מקש", "לא ניתן לפתוח את הגדרות הנגישות במכשיר הזה.");
-                    }
-                }
-            });
-            LinearLayout one = ui.pair(open);
-            one.setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(4));
-            inner.addView(one);
-        }
-        if (Link.hasSu()) {
-            TextView rt = ui.text("במכשיר עם root אפשר גם בלי נגישות: העוזר קורא את המקשים ישירות מהמערכת, וגם מכתיב לתוך שדות כתיבה. "
-                    + "אחרי הלחיצה כאן - לחץ פעמיים על המקש הרצוי (תוך 10 שניות; בפעם הראשונה צריך לאשר root). "
-                    + "חצים, אישור, חזור ומקשי שיחה לא נלמדים: לחיצה ארוכה עליהם היא שימוש רגיל. מתאים מקש ספרה שלא משתמשים בו בלחיצה ארוכה."
-                    + (Prefs.rootKey(this).length() > 0 ? "\n\nהמקש שנלמד עכשיו: " + RootKeys.label(Prefs.rootKey(this)) + "." : ""),
-                    15, ui.onSurfaceVariant, false);
-            rt.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(4));
-            inner.addView(rt);
-            TextView learn = ui.filled("עם root, בלי נגישות");
-            learn.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { learnRootKey(); }
-            });
-            LinearLayout one = ui.pair(learn);
-            one.setPadding(ui.dp(16), ui.dp(4), ui.dp(16), ui.dp(4));
-            inner.addView(one);
-        }
-        TextView tail = ui.text("בלי זה אפשר להשתמש בסמל שבשורת ההתראות (\"פעולה ברקע\" למעלה) - לחיצה עליו פותחת הקשבה.",
-                15, ui.onSurfaceVariant, false);
-        tail.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(8));
-        inner.addView(tail);
-        ui.sheet("קיצור מקש", inner);
+        ui.sheet("הפעלה מהמחשב", inner);
     }
 
     /** לימוד מקש לקיצור עם root: מחכה ללחיצה אחת, שומר את שם המקש ומפעיל את RootKeys. */
@@ -2273,24 +2364,88 @@ public class SettingsActivity extends Activity {
         if (f != null) android.widget.Toast.makeText(this, "נשמר גם בקובץ " + f.getAbsolutePath(), android.widget.Toast.LENGTH_LONG).show();
     }
 
-    /** אודות: מספר הגרסה מודגש ובגדול בראש. */
-    private CharSequence about() {
+    /** אודות: הגרסה, מה העוזר עושה, והקרדיטים בכפתור (22.12.2026). */
+    private void aboutWindow() {
+        LinearLayout inner = ui.column();
         String ver = versionName();
-        android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(ver);
-        sb.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, ver.length(), 0);
-        sb.setSpan(new android.text.style.RelativeSizeSpan(1.3f), 0, ver.length(), 0);
-        sb.setSpan(new android.text.style.ForegroundColorSpan(ui.primary), 0, ver.length(), 0);
-        return sb.append(aboutBody());
+        TextView v = ui.text(ver, 20, ui.primary, true);
+        v.setPadding(ui.dp(16), 0, ui.dp(16), ui.dp(8));
+        inner.addView(v);
+        TextView t = ui.text(ABOUT, 15, ui.onSurfaceVariant, false);
+        t.setPadding(ui.dp(16), 0, ui.dp(16), ui.dp(8));
+        inner.addView(t);
+        for (String[] a : ABILITIES) ability(inner, a[0], a[1]);
+        TextView credits = ui.tonal("קרדיטים ורישיונות");
+        credits.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View x) { ui.message("קרדיטים ורישיונות", CREDITS, true); }
+        });
+        LinearLayout one = ui.pair(credits);
+        one.setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(4));
+        inner.addView(one);
+        ui.sheet("עוזר אישי", inner);
     }
 
-    private String aboutBody() {
-        return "\n\nעוזר קולי בעברית שעובד בלי אינטרנט: הכתבה, אנשי קשר, אנציקלופדיה, תזכורות, פתקים ולוח שנה.\n\n"
-                + "קרדיטים:\n"
-                + "• מודל ההכתבה: ivrit.ai - zipformer2-66m-streaming-he, ברישיון CC-BY-4.0.\n"
-                + "• ONNX Runtime (Microsoft) - רישיון MIT.\n"
-                + "• סדר הרמב\"ם היומי ושמות ההלכות: hebcal (@hebcal/learning) - רישיון BSD-2.\n"
-                + "• פענוח ZIM: zstd-jni (BSD), aircompressor (Apache 2.0), XZ for Java (רשות הציבור).\n"
-                + "• ההקראה נעשית במנוע ההקראה המותקן במכשיר.";
+    /** כותרת קצרה מודגשת, ומתחתיה שורה רגילה. */
+    private void ability(LinearLayout inner, String head, String what) {
+        TextView h = ui.text(head, 16, ui.onSurface, true);
+        h.setPadding(ui.dp(16), ui.dp(4), ui.dp(16), 0);
+        inner.addView(h);
+        TextView w = ui.text(what, 14, ui.onSurfaceVariant, false);
+        w.setPadding(ui.dp(16), 0, ui.dp(16), ui.dp(6));
+        inner.addView(w);
+    }
+
+    private static final String ABOUT = "עוזר קולי בעברית. ההבנה, ההכתבה והחישובים נעשים בתוך הטלפון, בלי אינטרנט.";
+
+    static final String[][] ABILITIES = {
+            {"זמנים ולוח", "שעה, תאריך עברי, זמני היום, שבתות וחגים, לימוד יומי ומצב שבת"},
+            {"שיחות והודעות", "חיוג לפי שם או סוג מספר, הודעות, וואטסאפ, הקראה של מה שהגיע"},
+            {"תזכורות ושעון", "תזכורות גם לפי זמני היום, שעון מעורר, טיימר וימי זיכרון"},
+            {"פתקים והכתבה", "פתקים, רשימת קניות, הכתבה ארוכה, והכתבה לאפליקציות אחרות"},
+            {"ספרים וידע", "רשימת ספרי אוצריא, חיפוש בתוכן וקריאה. ערכים מאנציקלופדיה שבטלפון"},
+            {"דרך ותחבורה", "ניווט, זמני אוטובוס ומניינים קרובים, דרך האפליקציות המותקנות"},
+            {"הטלפון", "פתיחת אפליקציות, מוזיקה, צילום והקלטה, קבצים, פנס, עוצמה ורשתות"},
+            {"חשבון", "חישובים, סכום של רשימה, המרת יחידות וגימטריה"},
+            {"התאמה אישית", "פקודות שלי, כללים, כינויים, תיקוני שמיעה, גיבוי ושחזור"}};
+
+    static final String CREDITS = "• מודל ההכתבה: ivrit.ai - zipformer2-66m-streaming-he, ברישיון CC-BY-4.0.\n\n"
+            + "• ONNX Runtime (Microsoft) - רישיון MIT.\n\n"
+            + "• סדר הרמב\"ם היומי ושמות ההלכות: hebcal (@hebcal/learning) - רישיון BSD-2.\n\n"
+            + "• פענוח ZIM: zstd-jni (BSD), aircompressor (Apache 2.0), XZ for Java (רשות הציבור).\n\n"
+            + "• חיבור מאובטח באנדרואיד ישן: Conscrypt (Google) - רישיון Apache 2.0.\n\n"
+            + "• ההקראה נעשית במנוע ההקראה המותקן במכשיר.";
+
+    /** ההסבר: רשימת נושאים, וכל נושא בחלון קצר משלו - במקום טקסט אחד ארוך (צילום 42). */
+    private void guideWindow() {
+        final List<Guide.Topic> all = Guide.topics();
+        LinearLayout inner = ui.column();
+        for (final Guide.Topic g : all) {
+            inner.addView(ui.wide(g.title, new Runnable() {
+                @Override public void run() { guideTopic(g); }
+            }));
+        }
+        ui.sheet(Guide.TITLE, inner);
+    }
+
+    private void guideTopic(Guide.Topic g) {
+        LinearLayout inner = ui.column();
+        for (String line : g.lines) {
+            TextView t = ui.text(ui.quoted(line), 16, ui.onSurfaceVariant, false);
+            t.setPadding(ui.dp(16), ui.dp(4), ui.dp(16), ui.dp(10));
+            inner.addView(t);
+        }
+        ui.sheet(g.title, inner);
+    }
+
+    /** שאלות נפוצות: כל שאלה כפתור, והתשובה בחלון. */
+    private void faqWindow() {
+        LinearLayout inner = ui.column();
+        for (final String[] q : Faq.ALL) {
+            inner.addView(ui.wide(q[0], new Runnable() {
+                @Override public void run() { ui.message(q[0], ui.quoted(q[1])); }
+            }));
+        }
+        ui.sheet(Faq.TITLE, inner);
     }
 
     private static String join(List<String> l) {

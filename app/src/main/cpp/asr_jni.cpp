@@ -757,8 +757,8 @@ Java_il_ozerishi_Native_asrStats(JNIEnv* env, jclass, jlong h) {
  * beam <= 1 או אין ביטויים -> greedy כמו קודם. נכנס לתוקף מההקלטה הבאה (asrReset); לקרוא בין הקלטות.
  */
 JNIEXPORT jboolean JNICALL
-Java_il_ozerishi_Native_asrSetHotwords(JNIEnv* env, jclass, jlong h, jintArray jflat, jintArray jlens, jfloat boost,
-                                       jint beam) {
+Java_il_ozerishi_Native_asrSetHotwords(JNIEnv* env, jclass, jlong h, jintArray jflat, jintArray jlens, jintArray jstarts,
+                                       jfloat boost, jfloat gate, jint beam) {
     g_asrError.clear();
     Asr* a = FromHandle(h);
     if (!a) { g_asrError = "no asr"; return JNI_FALSE; }
@@ -780,6 +780,15 @@ Java_il_ozerishi_Native_asrSetHotwords(JNIEnv* env, jclass, jlong h, jintArray j
             if (static_cast<jint>(p.size()) == len) list.push_back(p);
         }
     }
+    a->ctx.starts.clear();
+    if (jstarts != nullptr) {
+        const jsize n = env->GetArrayLength(jstarts);
+        std::vector<jint> st(static_cast<size_t>(n));
+        if (n > 0) env->GetIntArrayRegion(jstarts, 0, n, st.data());
+        a->ctx.starts.assign(static_cast<size_t>(a->vocab), 0);
+        for (jint t : st) if (t > 0 && t < a->vocab) a->ctx.starts[static_cast<size_t>(t)] = 1;
+    }
+    a->ctx.gate = gate;
     a->ctx.Build(list, boost > 0 ? boost : 0.f);
     a->beam = beam > 1 ? std::min(beam, 16) : 1;
     LOGI("hotwords: %d phrases, %zu nodes, beam %d, boost %.2f", a->ctx.phrases, a->ctx.nodes.size(), a->beam, boost);

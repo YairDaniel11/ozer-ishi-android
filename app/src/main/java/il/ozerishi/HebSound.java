@@ -54,10 +54,13 @@ final class HebSound {
         return ka.length() > 0 && ka.equals(key(b));
     }
 
-    /** נשמעות כמעט אותו דבר: מפתחות צליל במרחק אות אחת (ולפחות 2 אותיות במפתח הקצר). */
+    /** נשמעות כמעט אותו דבר: מפתחות צליל במרחק אות אחת (ולפחות 2 אותיות במפתח הקצר; ב-2 אותיות הקצוות זהים). */
     static boolean near(String a, String b) {
         String ka = key(a), kb = key(b);
-        if (Math.min(ka.length(), kb.length()) < 2) return false;
+        int min = Math.min(ka.length(), kb.length());
+        if (min < 2) return false;
+        // מפתח של 2 אותיות: אות אחת היא חצי מהשם, ולכן רק תוספת באמצע ("משה"/"מוישה") ולא "אילן"/"חזון"
+        if (min == 2 && (ka.charAt(0) != kb.charAt(0) || ka.charAt(ka.length() - 1) != kb.charAt(kb.length() - 1))) return false;
         return Commands.within1(ka, kb);
     }
 }

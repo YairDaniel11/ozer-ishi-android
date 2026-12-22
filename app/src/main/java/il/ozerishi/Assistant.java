@@ -629,6 +629,13 @@ final class Assistant extends AssistantLinks {
             Reply sr = sumList(raw);
             if (sr != null) return sr;
         }
+        // "מה הגרסה", "איזו גרסה מותקנת": המספר שבסוגריים הוא מספר הטיוטה
+        if (t.matches("^(מה|איזו|איזה|באיזו|באיזה|מהי)( מספר)? (ה)?גרס[הא]( (של|שלך|שלי|של העוזר|של עוזר אישי|מותקנת|המותקנת|יש לי|יש לך|אתה|זו|זאת|הנוכחית))*$|^(מספר )?(ה)?גרס[הא]( שלך| של העוזר)?$")) {
+            String v = SettingsActivity.versionName(ctx);
+            Reply r = new Reply(v.length() > 0 ? v : "לא הצלחתי לברר את מספר הגרסה.");
+            r.title = "עוזר אישי";
+            return r;
+        }
         Reply model = ModelImport.command(this, t); // efrul-port: lite - "ייבא את מודל ההכתבה"
         if (model != null) return model;
         // "פתח את קבצי הספרים הדחוסים" - לפני חיפוש הקבצים ("פתח את ... קבצי") (21.12.2026)
@@ -661,7 +668,7 @@ final class Assistant extends AssistantLinks {
         if (list != null) return list;
         Reply dev = phoneTools(t, raw);
         if (dev != null) return dev;
-        // ספרי אוצריא/זית: "קרא ברכות ב א", "חפש בספרים ..."
+        // ספרי אוצריא: "קרא ברכות ב א", "חפש בספרים ..."
         Reply sf = seforim(t, raw);
         if (sf != null) return sf;
         // פתקים: חיפוש

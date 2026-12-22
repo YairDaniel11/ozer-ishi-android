@@ -2,7 +2,12 @@
 // למודל transducer, כמו ב-icefall/sherpa-onnx. בלי תלות ב-ORT, כדי שאפשר לבדוק ב-g++ (app/src/test/cpp).
 //
 // הניקוד: כל טוקן שממשיך התאמה לביטוי מקבל boost. כשההתאמה נקטעת לפני סוף הביטוי - הבונוס החלקי
-// מוחזר (ניקוד שלילי), וכשביטוי שלם נגמר - הבונוס "ננעל" (output_score). כך רק ביטויים שלמים מרוויחים.
+// מוחזר (ניקוד שלילי), וכשביטוי שלם נגמר - הבונוס נשאר, פעם אחת. כך רק ביטויים שלמים מרוויחים.
+//
+// 22.12.2026: "חזק" כתב שמות שלא נאמרו (רעש רקע יצא "תודה רבי עקיבא לוי"). שלוש סיבות, ושלושה תיקונים:
+//  1. בסוף ביטוי הבונוס נספר לרגע פעמיים, וההשערות הנכונות נזרקו מה-beam. עכשיו פעם אחת.
+//  2. ביטוי נחשב שלם גם באמצע מילה ("דן" בתוך "דניאל"). עכשיו רק כשאחריו מתחילה מילה (starts) או שהדיבור נגמר.
+//  3. הבונוס ניתן גם לטוקן שהמודל כמעט לא שמע. עכשיו רק מעל סף הסתברות (gate), ורק לטוקנים הראשונים של הביטוי.
 #pragma once
 
 #include <algorithm>
@@ -18,11 +23,16 @@ struct ContextGraph {
         int output = -1;          // הצומת הקרוב בשרשרת ה-fail שהוא סוף ביטוי (-1 = אין)
         bool end = false;
         float nodeScore = 0;      // סכום הבונוסים מהשורש עד כאן
-        float outputScore = 0;    // הבונוס שננעל כשמגיעים לכאן (ביטוי שלם, כולל ביטויים שהם סיפא)
+        float lockScore = 0;      // הבונוס של ביטוי שלם שכבר נגמר בדרך לכאן - לא מוחזר גם אם ההמשך נקטע
     };
 
     std::vector<Node> nodes;
     int phrases = 0;
+    std::vector<char> starts;     // לכל טוקן: האם הוא מתחיל מילה (או סימן פיסוק). ריק = כל טוקן
+    float gate = -1e30f;          // log-הסתברות מינימלית של טוקן כדי לקבל בונוס
+    static constexpr int kBoosted = 4;   // כמה טוקנים בתחילת ביטוי מקבלים בונוס: שם ארוך לא צובר בלי סוף
+
+    bool Starts(int t) const { return starts.empty() || (t >= 0 && t < static_cast<int>(starts.size()) && starts[t]); }
 
     ContextGraph() { nodes.emplace_back(); }
 
@@ -34,12 +44,13 @@ struct ContextGraph {
         phrases = 0;
         for (const auto& p : list) {
             if (p.empty()) continue;
-            int cur = 0;
+            int cur = 0, depth = 0;
             for (int t : p) {
+                const float add = depth++ < kBoosted ? boost : 0.f;
                 auto it = nodes[cur].next.find(t);
                 if (it == nodes[cur].next.end()) {
                     Node n;
-                    n.nodeScore = nodes[cur].nodeScore + boost;
+                    n.nodeScore = nodes[cur].nodeScore + add;
                     nodes.push_back(n);
                     const int id = static_cast<int>(nodes.size()) - 1;
                     nodes[cur].next[t] = id;
@@ -51,7 +62,6 @@ struct ContextGraph {
             if (!nodes[cur].end) phrases++;
             nodes[cur].end = true;
         }
-        for (Node& n : nodes) n.outputScore = n.end ? n.nodeScore : 0;
         // BFS: fail ו-output, לפי סדר העומק
         std::vector<int> queue;
         for (const auto& kv : nodes[0].next) {
@@ -62,6 +72,7 @@ struct ContextGraph {
             const int u = queue[qi];
             for (const auto& kv : nodes[u].next) {
                 const int t = kv.first, v = kv.second;
+                nodes[v].lockScore = nodes[u].end && Starts(t) ? nodes[u].nodeScore : nodes[u].lockScore;
                 int f = nodes[u].fail;
                 while (f != 0 && nodes[f].next.find(t) == nodes[f].next.end()) f = nodes[f].fail;
                 auto it = nodes[f].next.find(t);
@@ -72,31 +83,40 @@ struct ContextGraph {
             int o = nodes[u].fail;
             while (o != 0 && !nodes[o].end) o = nodes[o].fail;
             nodes[u].output = o != 0 ? o : -1;
-            if (nodes[u].output >= 0) nodes[u].outputScore += nodes[nodes[u].output].outputScore;
         }
     }
 
-    // מעבר בטוקן אחד: מחזיר את שינוי הניקוד ומעדכן את המצב
-    float Step(int s, int t, int* next) const {
-        float score;
-        int n;
-        auto it = nodes[s].next.find(t);
-        if (it != nodes[s].next.end()) {
-            n = it->second;
-            score = nodes[n].nodeScore - nodes[s].nodeScore;
-        } else {
+    // הבונוס שנשאר כשיוצאים מהמצב s; wordEnd = המילה האחרונה נגמרה (מילה חדשה, או סוף הדיבור)
+    float Keep(int s, bool wordEnd) const {
+        const Node& n = nodes[s];
+        if (!wordEnd) return n.lockScore;
+        if (n.end) return n.nodeScore;
+        return n.output >= 0 ? std::max(n.lockScore, nodes[n.output].nodeScore) : n.lockScore;
+    }
+
+    // מעבר בטוקן אחד: מחזיר את שינוי הניקוד ומעדכן את המצב. match = false: בלי להתחיל או להמשיך ביטוי
+    float Step(int s, int t, int* next, bool match = true) const {
+        if (match) {
+            auto it = nodes[s].next.find(t);
+            if (it != nodes[s].next.end()) {
+                *next = it->second;
+                return nodes[it->second].nodeScore - nodes[s].nodeScore;
+            }
+        }
+        const float back = Keep(s, Starts(t)) - nodes[s].nodeScore;
+        int n = 0;
+        if (match) {
             n = nodes[s].fail;
             while (n != 0 && nodes[n].next.find(t) == nodes[n].next.end()) n = nodes[n].fail;
             auto jt = nodes[n].next.find(t);
-            if (jt != nodes[n].next.end()) n = jt->second;
-            score = nodes[n].nodeScore - nodes[s].nodeScore;
+            n = jt != nodes[n].next.end() ? jt->second : 0;
         }
         *next = n;
-        return score + nodes[n].outputScore;
+        return back + nodes[n].nodeScore;
     }
 
-    // סוף הדיבור: התאמה חלקית שלא הושלמה - הבונוס שלה מוחזר
-    float Final(int s) const { return -nodes[s].nodeScore; }
+    // סוף הדיבור: ביטוי שלם נשאר, והתאמה חלקית מוחזרת
+    float Final(int s) const { return Keep(s, true) - nodes[s].nodeScore; }
 
     // טוקנים שעשויים לקבל בונוס חיובי מהמצב s: ילדים של s ושל כל השרשרת עד השורש
     template <typename F>
@@ -161,12 +181,12 @@ inline void BeamStep(const ContextGraph& g, std::vector<Hyp>& hyps, const std::v
                              [p](int a, int b) { return p[a] > p[b]; });
         }
         std::vector<int> toks(idx.begin(), idx.begin() + top);
-        if (!g.Empty()) g.ForBoosted(y.state, [&](int t) { if (t > 0 && t < V) toks.push_back(t); });
+        if (!g.Empty()) g.ForBoosted(y.state, [&](int t) { if (t > 0 && t < V && p[t] > g.gate) toks.push_back(t); });
         for (int t : toks) {
             if (seen[t]) continue;
             seen[t] = 1;
             int ns = y.state;
-            const float d = g.Empty() ? 0.f : g.Step(y.state, t, &ns);
+            const float d = g.Empty() ? 0.f : g.Step(y.state, t, &ns, p[t] > g.gate);
             const uint64_t key = y.key * 1000003ULL ^ static_cast<uint64_t>(t + 1);
             cands.push_back({static_cast<int>(h), t, y.logp + p[t], y.ctx + d, ns, key});
         }

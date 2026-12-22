@@ -122,6 +122,27 @@ public class BooksActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        // קבצים שנוספו או נמחקו מאז הפעם הקודמת מתגלים ברקע: רשימת הנושאים מתעדכנת לבד
+        Seforim.onChange = new Runnable() {
+            @Override public void run() {
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (!isFinishing() && page() instanceof Root && page().filter.trim().length() == 0) show(true);
+                    }
+                });
+            }
+        };
+    }
+
+    @Override
+    protected void onPause() {
+        Seforim.onChange = null;
+        super.onPause();
+    }
+
+    @Override
     protected void onDestroy() {
         io.shutdownNow();
         super.onDestroy();
@@ -698,6 +719,8 @@ public class BooksActivity extends Activity {
                 field.requestFocus();
                 return true;
             }
+        } else if (k == KeyEvent.KEYCODE_STAR) {
+            return true; // כבר בשדה: ✱ לא נכתבת בו (מכשיר מדומה, 22.12.2026)
         } else if (k == KeyEvent.KEYCODE_DPAD_DOWN && down && listView.getVisibility() == View.VISIBLE) {
             listView.requestFocus();
             listView.setSelection(0);

@@ -1649,7 +1649,7 @@ public class MainActivity extends Activity implements Core.Screen {
         core.speaker.stop();
         input.setText("");
         // בהכתבה - תמיד ההפסקה הארוכה: עוצרים לחשוב באמצע משפט, וזה לא אמור לחתוך
-        rec.setPause(core.assistant.inDict() ? Prefs.PAUSES[Prefs.PAUSES.length - 1] : Prefs.PAUSES[Prefs.pause(this)]);
+        rec.setPause(core.assistant.inDict() ? Prefs.LONG_PAUSE : Prefs.PAUSES[Prefs.pause(this)]);
         rec.start(Prefs.beep(this));
     }
 

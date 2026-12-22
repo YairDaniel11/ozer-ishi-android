@@ -962,7 +962,11 @@ abstract class AssistantPhone extends AssistantPeople {
         if (hits.size() == 1 || hits.get(0).score > hits.get(1).score) return songReply(hits.get(0));
         Reply r = new Reply("מצאתי כמה שירים. איזה להשמיע?");
         r.title = "שירים: " + q;
-        for (Phone.Song s : hits) r.choices.add(new Action(Action.Kind.PLAY, s.label(), s.path));
+        // בחירה מהרשימה נפתחת בנגן שבהגדרות, כמו שיר יחיד (עד 22.12.2026 היא התנגנה תמיד בתוך העוזר - צילום 35)
+        for (Phone.Song s : hits) {
+            android.content.Intent app = inMusicApp(viewSong(s));
+            r.choices.add(app != null ? new Action(Action.Kind.INTENT, s.label(), uri(app)) : new Action(Action.Kind.PLAY, s.label(), s.path));
+        }
         StringBuilder sp = new StringBuilder("מצאתי כמה שירים: ");
         for (int i = 0; i < hits.size() && i < 4; i++) sp.append(i > 0 ? ", " : "").append(hits.get(i).title);
         r.speech = sp + ".";
@@ -1037,11 +1041,15 @@ abstract class AssistantPhone extends AssistantPeople {
         return music("תפעיל את השיר " + q, t);
     }
 
-    Reply songReply(Phone.Song s) {
-        android.content.Intent v = new android.content.Intent(android.content.Intent.ACTION_VIEW)
+    private static android.content.Intent viewSong(Phone.Song s) {
+        return new android.content.Intent(android.content.Intent.ACTION_VIEW)
                 .setDataAndType(android.content.ContentUris.withAppendedId(
                         android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, s.id), "audio/*")
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+    }
+
+    Reply songReply(Phone.Song s) {
+        android.content.Intent v = viewSong(s);
         Files.log("משמיע שיר: " + s.title);
         android.content.Intent app = inMusicApp(v);
         if (app != null) {
@@ -1351,6 +1359,8 @@ abstract class AssistantPhone extends AssistantPeople {
             }
         }
         if (idx < 0) return null;
+        // "קרא רבינו תם על ברכות" - הספר, לא הזמן
+        if (idx == Zmanim.TZEIT_RT && t.matches(".*רבי?נ?ו? ?תם על .*|^(קרא|תקרא|פתח|תפתח|חפש|תחפש) .*")) return null;
         // "מה זה שקיעה" - שאלה על המושג, לא על הזמן
         if (t.matches("^(מה זה|מה זאת|מי זה|מה פירוש|מה הפירוש).*")) return null;
         Zmanim.City c = city();

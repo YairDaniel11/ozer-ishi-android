@@ -81,7 +81,7 @@ public class SpeechService extends RecognitionService implements Core.Screen {
         }
         core.speaker.stop();
         // ההפסקה הארוכה: באמצע משפט עוצרים לחשוב, וזה לא אמור לחתוך (כמו בחלון ההכתבה)
-        rec.setPause(Prefs.PAUSES[Prefs.PAUSES.length - 1]);
+        rec.setPause(Prefs.LONG_PAUSE);
         rec.start(Prefs.beep(this));
         launched = true;
         try {

@@ -22,10 +22,11 @@ final class Native {
     static native void asrSetFlags(int flags);
 
     /**
-     * ביטויים שהזיהוי מעדיף (Hotwords): flat = כל הטוקנים ברצף, lens = אורך כל ביטוי, boost לכל טוקן,
+     * ביטויים שהזיהוי מעדיף (Hotwords): flat = כל הטוקנים ברצף, lens = אורך כל ביטוי, starts = הטוקנים שמתחילים מילה (Tokens.starts),
+     * boost לכל טוקן, gate = log-ההסתברות שמתחתיה אין בונוס,
      * beam = רוחב החיפוש. beam &lt;= 1 או בלי ביטויים = greedy כמו קודם. לקרוא בין הקלטות, לפני asrReset.
      */
-    static native boolean asrSetHotwords(long h, int[] flat, int[] lens, float boost, int beam);
+    static native boolean asrSetHotwords(long h, int[] flat, int[] lens, int[] starts, float boost, float gate, int beam);
     static native long asrLoadApk(String apk, long[] off, long[] len, int threads);
 
     static native boolean asrReset(long handle);
