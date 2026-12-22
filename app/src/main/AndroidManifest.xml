@@ -220,6 +220,13 @@
             android:windowSoftInputMode="adjustResize|stateHidden"
             android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation"
             android:label="הספרים בטלפון" />
+        <activity
+            android:name=".DownloadsActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize|stateHidden"
+            android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation"
+            android:label="הורדת ספרים" />
         <!-- exported: גלגל ההגדרות ליד "עוזר דיגיטלי" בהגדרות המערכת פותח את המסך הזה -->
         <activity
             android:name=".SettingsActivity"

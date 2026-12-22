@@ -119,7 +119,7 @@ final class ReminderPopup {
         ScrollView sv = new ScrollView(c) {
             // תזכורת ארוכה (או כמה יחד) נגללת ולא מכסה את המסך
             @Override protected void onMeasure(int w, int h) {
-                int max = getResources().getDisplayMetrics().heightPixels / 3;
+                int max = getResources().getDisplayMetrics().heightPixels * 2 / 5;
                 super.onMeasure(w, View.MeasureSpec.makeMeasureSpec(max, View.MeasureSpec.AT_MOST));
             }
         };

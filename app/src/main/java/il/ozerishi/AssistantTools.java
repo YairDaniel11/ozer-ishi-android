@@ -610,7 +610,7 @@ abstract class AssistantTools extends AssistantPhone {
                 if (!marked && !err[0].startsWith("לא מצאתי \"")) return null;
                 Reply r = fail(err[0]);
                 if (err[0].contains("דחוסים")) r.act(Action.Kind.ASK, "פתיחת הקבצים", Seforim.UNPACK);
-                else if (err[0].contains("להוריד")) r.act(Action.Kind.INTENT, "הורדת ספרים", uri(SettingsActivity.seforimIntent(ctx)));
+                else if (err[0].contains("להוריד")) r.act(Action.Kind.INTENT, "הורדת ספרים", uri(DownloadsActivity.intent(ctx, false)));
                 return r;
             }
             return marked ? fail("לא מצאתי ספר בשם \"" + rest + "\" במאגר הספרים.") : null;
@@ -642,7 +642,7 @@ abstract class AssistantTools extends AssistantPhone {
     private Reply noBooks(String err) {
         Reply r = fail(err);
         if (err.contains("דחוסים")) r.act(Action.Kind.ASK, "פתיחת הקבצים", Seforim.UNPACK);
-        else r.act(Action.Kind.INTENT, "הורדת ספרים", uri(SettingsActivity.seforimIntent(ctx)));
+        else r.act(Action.Kind.INTENT, "הורדת ספרים", uri(DownloadsActivity.intent(ctx, false)));
         return r;
     }
 
@@ -684,7 +684,7 @@ abstract class AssistantTools extends AssistantPhone {
                 + "• במסך הרשימה: מקלידים כמה מילים, ו\"לחפש בתוך הספרים\" היא השורה הראשונה");
         r.title = "חיפוש בספרים";
         r.speech = "אומרים חפש בספרים, ואחר כך את המילים. למשל: חפש בספרים מים אחרונים. לרשימה אומרים: רשימת הספרים.";
-        if (all.isEmpty()) r.act(Action.Kind.INTENT, "הורדת ספרים", uri(SettingsActivity.seforimIntent(ctx)));
+        if (all.isEmpty()) r.act(Action.Kind.INTENT, "הורדת ספרים", uri(DownloadsActivity.intent(ctx, false)));
         else r.act(Action.Kind.INTENT, "רשימת הספרים", uri(BooksActivity.list(ctx, "")));
         return r;
     }
@@ -705,7 +705,7 @@ abstract class AssistantTools extends AssistantPhone {
             if (r.choices.size() >= 25) break;
             r.choices.add(new Action(Action.Kind.ASK, b.title, "פתח בספרים " + b.title + (place ? " " + m[1] : "")));
         }
-        r.act(Action.Kind.INTENT, "הורדת ספרים", uri(SettingsActivity.seforimIntent(ctx)));
+        r.act(Action.Kind.INTENT, "הורדת ספרים", uri(DownloadsActivity.intent(ctx, false)));
         return r;
     }
 
@@ -787,7 +787,7 @@ abstract class AssistantTools extends AssistantPhone {
                 Reply r = fail(err[0]);
                 if (err[0].contains("דחוסים")) r.act(Action.Kind.ASK, "פתיחת הקבצים", Seforim.UNPACK);
                 else if (err[0].contains("אינדקס") || err[0].contains("להוריד")) {
-                    r.act(Action.Kind.INTENT, err[0].contains("חבילה") ? "הורדת ספרים" : "הורדת אינדקס", uri(SettingsActivity.seforimIntent(ctx)));
+                    r.act(Action.Kind.INTENT, err[0].contains("חבילה") ? "הורדת ספרים" : "הורדת אינדקס", uri(DownloadsActivity.intent(ctx, false)));
                 }
                 return r;
             }

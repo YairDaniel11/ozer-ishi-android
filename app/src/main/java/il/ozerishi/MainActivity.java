@@ -123,6 +123,7 @@ public class MainActivity extends Activity implements Core.Screen {
     @Override
     protected void onPause() {
         foreground = false;
+        poundHeld = false;
         // מסך שלא בחזית לא פותח הקשבה לבד (18.12.2026: ההקשבה נפתחה "בלי שבחרתי")
         listenAfterSpeech = false;
         listenWhenIdle = false;
@@ -200,6 +201,11 @@ public class MainActivity extends Activity implements Core.Screen {
             }
         });
         top.addView(stopSpeech);
+        ImageView library = ui.icon(R.drawable.ic_book, "הספרים", 0, ui.onSurfaceVariant, 44);
+        library.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { openBooks(); }
+        });
+        top.addView(library);
         ImageView more = ui.icon(R.drawable.ic_more, "הגדרות", 0, ui.onSurfaceVariant, 48);
         more.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { openSettings(); }
@@ -288,6 +294,7 @@ public class MainActivity extends Activity implements Core.Screen {
                     }
                     return super.onKeyPreIme(keyCode, e);
                 }
+                if (keyCode == KeyEvent.KEYCODE_POUND && (length() == 0 || poundHeld) && pound(e)) return true;
                 if ((keyCode == KeyEvent.KEYCODE_STAR || keyCode == KeyEvent.KEYCODE_POUND) && length() == 0) {
                     if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
                         if (keyCode == KeyEvent.KEYCODE_POUND && editOffer != null) {
@@ -550,6 +557,31 @@ public class MainActivity extends Activity implements Core.Screen {
     }
 
     // ---------- רצף השיחה ----------
+
+    /** "מחפש בתוכן הספרים...", אחרי הבקשה ועד התשובה (23.12.2026). line = כמה קבצים, כמה נמצאו, כמה זמן. */
+    private View searchNote;
+    private TextView searchText;
+
+    void searching(String line) {
+        if (isFinishing()) return;
+        if (searchNote == null) {
+            LinearLayout r = ui.row();
+            r.setBackgroundDrawable(ui.shape(ui.surfaceContainer, 20));
+            r.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(10));
+            r.addView(new android.widget.ProgressBar(this), ui.margins(Ui.lp(ui.dp(26), ui.dp(26)), 0, 0, 12, 0));
+            searchText = ui.text("", 15, ui.onSurfaceVariant, false);
+            r.addView(searchText, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            searchNote = r;
+            feed.addView(r, ui.margins(Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), 0, 10, 24, 2));
+            scrollToEnd();
+        }
+        searchText.setText("מחפש בתוכן הספרים..." + (line.length() > 0 ? "\n" + line : ""));
+    }
+
+    private void doneSearching() {
+        if (searchNote != null) feed.removeView(searchNote);
+        searchNote = null;
+    }
 
     private void addUser(String text) {
         LinearLayout wrap = ui.row();
@@ -859,6 +891,7 @@ public class MainActivity extends Activity implements Core.Screen {
     }
 
     @Override public void onReply(Assistant.Reply r) {
+        doneSearching();
         // "לא הבנתי": הבקשה חוזרת לתיקון - בהקלדה ישר לשדה, בקול דרך כפתור "ערוך בהקלדה"
         if (r.notUnderstood && !r.append && lastAsked != null && lastAsked.length() > 0) {
             if (voiceInput) {
@@ -1442,6 +1475,7 @@ public class MainActivity extends Activity implements Core.Screen {
     private void rebuildFeed() {
         shownClearGen = core.clearGen;
         while (feed.getChildCount() > 1) feed.removeViewAt(1);
+        searchNote = null;
         lastCard = null;
         for (Core.Entry e : core.history) {
             if (e.user != null) addUser(e.user);
@@ -1572,6 +1606,31 @@ public class MainActivity extends Activity implements Core.Screen {
     private String editOffer;
 
     /** # בשדה ריק: עריכת בקשה שלא הובנה אם יש כזו, אחרת ההגדרות. */
+    /** # לחוץ, ועוד לא ידוע אם זו לחיצה קצרה (הגדרות) או ארוכה (הספרים). */
+    private boolean poundHeld;
+
+    private void openBooks() {
+        startActivity(BooksActivity.list(this, ""));
+    }
+
+    /** # קצר = הגדרות, # ארוך = הספרים. false = לטפל כרגיל (עריכה אחרי "לא הבנתי", עצירת הקראה או שיר). */
+    private boolean pound(KeyEvent e) {
+        if (e.getAction() == KeyEvent.ACTION_DOWN) {
+            if (e.getRepeatCount() == 0) {
+                if (editOffer != null || core.speaker.isSpeaking() || songPlaying()) return false;
+                poundHeld = true;
+            } else if (poundHeld) {
+                poundHeld = false;
+                openBooks();
+            }
+            return true;
+        }
+        if (!poundHeld) return false;
+        poundHeld = false;
+        poundKey();
+        return true;
+    }
+
     private void poundKey() {
         if (editOffer != null) {
             String t = editOffer;
@@ -1840,6 +1899,7 @@ public class MainActivity extends Activity implements Core.Screen {
     public boolean dispatchKeyEvent(KeyEvent e) {
         int code = e.getKeyCode();
         boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
+        if (code == KeyEvent.KEYCODE_POUND && !(input.hasFocus() && input.length() > 0 && !poundHeld) && pound(e)) return true;
         if (!down && code == swallowUp) {
             swallowUp = -1;
             return true;

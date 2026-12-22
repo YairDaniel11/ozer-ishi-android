@@ -26,7 +26,6 @@ public class SettingsActivity extends Activity {
     static final String OPEN_COMMANDS = "commands";
     static final String OPEN_MACROS = "macros";
     static final String OPEN_HEARING = "hearing";
-    static final String OPEN_SEFORIM = "seforim";
     private static final int REQ_SHORTCUT = 21;
     static final int REQ_HEARING_FILE = 22;
     private static final int REQ_BACKUP_FILE = 23;
@@ -50,14 +49,6 @@ public class SettingsActivity extends Activity {
         } else if (b == null && OPEN_MACROS.equals(getIntent().getStringExtra(EXTRA_OPEN))) {
             list.post(new Runnable() {
                 @Override public void run() { if (!isFinishing()) macros.manage(); }
-            });
-        } else if (b == null && OPEN_SEFORIM.equals(getIntent().getStringExtra(EXTRA_OPEN))) {
-            list.post(new Runnable() {
-                @Override public void run() {
-                    if (isFinishing()) return;
-                    jumpTo(seforimIndexRow);
-                    chooseIndex();
-                }
             });
         } else if (b == null && OPEN_HEARING.equals(getIntent().getStringExtra(EXTRA_OPEN))) {
             list.post(new Runnable() {
@@ -519,12 +510,15 @@ public class SettingsActivity extends Activity {
         });
         zimValue = (TextView) zimRow.getChildAt(1);
         scanZims(wiki, false);
+        row("הורדת מאגרים", "ויקיסוגיה, ויקישיבה, מילון כלי קודש ועוד", new Runnable() {
+            @Override public void run() { openDownloads(true); }
+        });
 
         addSection("ספרי אוצריא");
         // 22.12.2026: "איך אני אמור לחפש, ואיך אני יכול לדעת מה יש"
         // צילום 38: שורה אחת קצרה מתחת לכל כותרת; הנתיבים והפירוט - בחלון שנפתח
         LinearLayout booksRow = row("רשימת הספרים וחיפוש", "לפי נושא, ספר ופרק", new Runnable() {
-            @Override public void run() { startActivity(BooksActivity.list(SettingsActivity.this, "")); }
+            @Override public void run() { startActivity(BooksActivity.list(SettingsActivity.this, "").putExtra(BooksActivity.SETTINGS, true)); }
         });
         seforimBooksValue = (TextView) booksRow.getChildAt(1);
         LinearLayout dbRow = row("קובץ הספרים", "מחפש...", new Runnable() {
@@ -532,7 +526,7 @@ public class SettingsActivity extends Activity {
         });
         seforimDbValue = (TextView) dbRow.getChildAt(1);
         seforimIndexRow = row("הורדת ספרים", "...", new Runnable() {
-            @Override public void run() { chooseIndex(); }
+            @Override public void run() { openDownloads(false); }
         });
         seforimIndexValue = (TextView) seforimIndexRow.getChildAt(1);
         seforimStatus();
@@ -714,6 +708,12 @@ public class SettingsActivity extends Activity {
     /** חיפוש קובצי ZIM ברקע (סריקת הזיכרון והכרטיס יכולה לקחת זמן) ועדכון השורה. */
     /** חזרה ממסך "גישה לכל הקבצים" - סורקים שוב. */
     private boolean askedAllFiles;
+    private boolean openedBooks;
+
+    private void openDownloads(boolean zim) {
+        openedBooks = true;
+        startActivity(DownloadsActivity.intent(this, zim));
+    }
 
     // ---------- אישור "הצגה מעל אפליקציות אחרות" (אייקון צף, חלונית תזכורת) ----------
 
@@ -752,6 +752,10 @@ public class SettingsActivity extends Activity {
         if (askedAllFiles) {
             askedAllFiles = false;
             scanZims(Core.get(this).assistant.wiki(), true);
+        } else if (openedBooks) { // חזרה ממסך ההורדות
+            openedBooks = false;
+            seforimStatus();
+            scanZims(Core.get(this).assistant.wiki(), false);
         }
         if (askedOverlay) {
             askedOverlay = false;
@@ -831,14 +835,6 @@ public class SettingsActivity extends Activity {
 
     private TextView seforimDbValue, seforimIndexValue, seforimBooksValue;
     private LinearLayout seforimIndexRow;
-
-    /** פתיחת ההגדרות בהורדת אינדקס החיפוש (מתשובה של העוזר). */
-    static Intent seforimIntent(android.content.Context c) {
-        Intent i = new Intent(c, SettingsActivity.class);
-        i.putExtra(EXTRA_OPEN, OPEN_SEFORIM);
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        return i;
-    }
 
     private void seforimStatus() {
         final TextView dbv = seforimDbValue, ixv = seforimIndexValue;
@@ -1000,80 +996,6 @@ public class SettingsActivity extends Activity {
             @Override public void run() { Seforim.close(); }
         }).start();
         seforimStatus();
-    }
-
-    /** רשימת קובצי האינדקס מ-GitHub, בחירה והורדה (ברקע). */
-    private void chooseIndex() {
-        seforimIndexValue.setText("בודק מה אפשר להוריד...");
-        new Thread(new Runnable() {
-            @Override public void run() {
-                List<Seforim.Pack> packs = null;
-                String err = null;
-                try {
-                    packs = Seforim.packs();
-                } catch (Throwable t) {
-                    err = Files.why(t);
-                }
-                final long edition = Seforim.editionOf(SettingsActivity.this);
-                final boolean full = Seforim.haveFull(SettingsActivity.this);
-                // עם המאגר המלא מספיק אינדקס; בלעדיו - חבילות ספרים (טקסט + אינדקס)
-                if (packs != null) {
-                    List<Seforim.Pack> keep = new ArrayList<>();
-                    for (Seforim.Pack p : packs) if (p.books != full) keep.add(p);
-                    packs = keep;
-                }
-                final List<Seforim.Pack> fp = packs;
-                final String fe = err;
-                runOnUiThread(new Runnable() {
-                    @Override public void run() {
-                        if (isFinishing()) return;
-                        seforimStatus();
-                        if (fp == null || fp.isEmpty()) {
-                            ui.message("הורדת ספרים", (fe != null ? "לא הצלחתי לקבל את רשימת הקבצים: " + fe : "אין עדיין קבצים להורדה.")
-                                    + "\n\nאפשר גם לבנות אינדקס במחשב (tools/seforim-index במאגר הקוד של העוזר) ולהעתיק אותו לתיקייה של seforim.db.");
-                            return;
-                        }
-                        final String[] items = new String[fp.size()];
-                        for (int i = 0; i < fp.size(); i++) {
-                            Seforim.Pack p = fp.get(i);
-                            boolean ok = edition < 0 || p.maxLineId < 0 || p.maxLineId == edition;
-                            items[i] = p.title + " (" + (p.dbSize > p.size ? "הורדה " + mb(p.size) + ", בטלפון " + mb(p.dbSize) : mb(p.size)) + ")" + (ok ? "" : " · למהדורה אחרת של המאגר");
-                        }
-                        ui.choose(full ? "איזה אינדקס להוריד?" : "אילו ספרים להוריד?", items, -1, new Ui.OnChoose() {
-                            @Override public void onChoose(int i) { downloadIndex(fp.get(i)); }
-                        });
-                    }
-                });
-            }
-        }, "seforim-packs").start();
-    }
-
-    private void downloadIndex(final Seforim.Pack p) {
-        seforimIndexValue.setText("מוריד את " + p.title + "... (אפשר לצאת מההגדרות, ההורדה ממשיכה)");
-        final android.content.Context app = getApplicationContext();
-        new Thread(new Runnable() {
-            @Override public void run() {
-                String msg;
-                try {
-                    java.io.File f = Seforim.download(app, p);
-                    msg = (p.books ? "הספרים ירדו: " : "האינדקס ירד: ") + f.getAbsolutePath();
-                    new Thread(new Runnable() {
-                        @Override public void run() { Seforim.close(); }
-                    }).start();
-                } catch (Throwable t) {
-                    msg = "ההורדה נכשלה: " + Files.why(t);
-                }
-                Files.log("אינדקס ספרים: " + msg);
-                final String m = msg;
-                runOnUiThread(new Runnable() {
-                    @Override public void run() {
-                        if (isFinishing()) return;
-                        seforimStatus();
-                        ui.message("הורדת ספרים", m);
-                    }
-                });
-            }
-        }, "seforim-download").start();
     }
 
     // ---------- אפליקציות נלוות ----------

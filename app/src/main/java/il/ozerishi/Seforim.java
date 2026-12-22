@@ -1023,7 +1023,35 @@ final class Seforim {
         return search(c, query, only, upTo, max, SEARCH_MS, err);
     }
 
-    static synchronized List<Hit> search(Context c, String query, Set<Long> only, int upTo, int max, long ms, String[] err) {
+    // ---------- חיווי בזמן החיפוש ----------
+
+    /** חיפוש רץ עכשיו (0 = לא): מתי התחיל. */
+    static volatile long searchingSince;
+    private static volatile int part, parts, found;
+
+    /** "קובץ 2 מתוך 5 · נמצאו 12 · 4 שניות". */
+    static String searchLine() {
+        long since = searchingSince;
+        if (since == 0) return "";
+        long sec = (System.currentTimeMillis() - since) / 1000;
+        StringBuilder b = new StringBuilder();
+        if (parts > 1 && part > 0) b.append("קובץ ").append(Math.min(part, parts)).append(" מתוך ").append(parts);
+        if (found > 0) b.append(b.length() > 0 ? " · " : "").append(found == 1 ? "נמצא מקום אחד" : "נמצאו " + found);
+        if (sec > 0) b.append(b.length() > 0 ? " · " : "").append(sec == 1 ? "שנייה" : sec + " שניות");
+        return b.toString();
+    }
+
+    static List<Hit> search(Context c, String query, Set<Long> only, int upTo, int max, long ms, String[] err) {
+        part = parts = found = 0;
+        searchingSince = System.currentTimeMillis();
+        try {
+            return searchNow(c, query, only, upTo, max, ms, err);
+        } finally {
+            searchingSince = 0;
+        }
+    }
+
+    private static synchronized List<Hit> searchNow(Context c, String query, Set<Long> only, int upTo, int max, long ms, String[] err) {
         List<Hit> out = new ArrayList<>();
         deadline = System.currentTimeMillis() + ms;
         cutShort = false;
@@ -1052,8 +1080,12 @@ final class Seforim {
                 return out;
             }
             // קודם החבילות (הטקסט באותו קובץ), אחר כך קובצי האינדקס של המאגר המלא
+            part = 0;
+            parts = packs.size() + idx.size();
             for (Src s : packs) {
                 if (out.size() >= max) break;
+                part++;
+                found = out.size();
                 try {
                     if (s.v2) findV2(s, query, pass, only, max, out, seen);
                     else if (tables(s.db).contains("fts")) find(s.db, q, query, s, only, max, out, seen);
@@ -1063,6 +1095,8 @@ final class Seforim {
             }
             for (File f : idx) {
                 if (out.size() >= max) break;
+                part++;
+                found = out.size();
                 SQLiteDatabase x = null;
                 try {
                     x = SQLiteDatabase.openDatabase(f.getAbsolutePath(), null,
@@ -1083,6 +1117,7 @@ final class Seforim {
         if (out.isEmpty() && packs.isEmpty() && stale == idx.size()) {
             err[0] = "קובץ האינדקס נבנה למהדורה אחרת של מאגר הספרים. צריך להוריד אינדקס שמתאים למאגר שבטלפון.";
         }
+        found = out.size();
         Map<Long, List<SeforimRef.Entry>> tocs = new HashMap<>();
         for (Hit h : out) {
             try {
@@ -1227,14 +1262,15 @@ final class Seforim {
     }
 
     /** מוריד לתיקיית המאגר (או Ozer). מחזיר את הקובץ. ארוך - בתהליכון רקע. */
-    static File download(Context c, Pack p) throws Exception {
+    static File download(Context c, Pack p, Updater.Progress progress, java.util.concurrent.atomic.AtomicBoolean cancel) throws Exception {
         File db0 = locate(c);
         File dir = db0 != null && db0.getParentFile().canWrite() ? db0.getParentFile() : Files.dataDir(c);
         File part = new File(dir, p.name + ".part");
         File dest = new File(dir, p.name);
+        Downloads.room(dir, Math.max(p.size, p.dbSize));
         HttpURLConnection conn = Updater.open(p.url, null);
         try {
-            InputStream in = conn.getInputStream();
+            InputStream in = new Downloads.Counter(conn.getInputStream(), p.size, progress, cancel);
             if (p.url.endsWith(".gz")) in = new java.util.zip.GZIPInputStream(in, 65536);
             OutputStream out = new FileOutputStream(part);
             try {
