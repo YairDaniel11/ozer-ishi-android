@@ -266,7 +266,7 @@ public class DownloadsActivity extends Activity {
                 if (loading == 0 && jump) {
                     jump = false;
                     select(ZIM);
-                } else if (first && !field.isFocused() && !shown.isEmpty()) {
+                } else if (first && field.length() == 0 && !shown.isEmpty()) {
                     select(null);
                 }
             }

@@ -64,7 +64,7 @@ final class Downloads {
         /** "הורדה 2.1 MB · בטלפון 3.4 MB". */
         String sizes() {
             if (size <= 0) return "";
-            return phone > size ? "הורדה " + bytes(size) + " · בטלפון " + bytes(phone) : bytes(size);
+            return phone > size ? "הורדה " + ltr(size) + " · בטלפון " + ltr(phone) : ltr(size);
         }
     }
 
@@ -95,6 +95,11 @@ final class Downloads {
         if (b >= 10L * 1024 * 1024) return Math.round(b / 1048576.0) + " MB";
         if (b >= 1024 * 1024) return String.format(Locale.ROOT, "%.1f MB", b / 1048576.0).replace(".0 ", " ");
         return Math.max(1, Math.round(b / 1024.0)) + " KB";
+    }
+
+    /** בתוך משפט בעברית: "4.9 MB" ולא "MB 4.9", ובלי שבירת שורה באמצע. */
+    static String ltr(long b) {
+        return "\u200E" + bytes(b).replace(' ', '\u00A0') + "\u200E";
     }
 
     /** חבילות הספרים (או האינדקס, כשיש בטלפון את המאגר המלא). רשת - בתהליכון רקע. */
@@ -305,7 +310,7 @@ final class Downloads {
     static void room(File dir, long need) throws IOException {
         long free = dir.getUsableSpace();
         if (free > 0 && need + 20L * 1024 * 1024 > free) {
-            throw new IOException("אין מספיק מקום בטלפון: צריך " + bytes(need) + ", ופנויים " + bytes(free) + ".");
+            throw new IOException("אין מספיק מקום בטלפון: צריך " + ltr(need) + ", ופנויים " + ltr(free) + ".");
         }
     }
 
