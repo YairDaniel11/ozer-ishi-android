@@ -47,6 +47,15 @@ public class MacrosTest {
         assertTrue(Macros.decode(null).isEmpty());
     }
 
+    @Test public void days() {
+        assertEquals("כל יום", Macros.daysText(127));
+        assertEquals("כל יום חוץ משבת", Macros.daysText(63));
+        assertEquals("כל יום חוץ מיום ראשון", Macros.daysText(126));
+        assertEquals("ימים: ראשון עד חמישי", Macros.daysText(31));
+        assertEquals("ימים: שישי", Macros.daysText(32));
+        assertEquals("אף יום", Macros.daysText(0));
+    }
+
     @Test public void clock() {
         assertEquals("07:30", Macros.clock("0730"));
         assertEquals("07:30", Macros.clock("730"));

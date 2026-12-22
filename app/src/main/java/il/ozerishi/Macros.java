@@ -130,6 +130,10 @@ final class Macros {
     static String daysText(int mask) {
         mask &= ALL_DAYS;
         if (mask == ALL_DAYS) return "כל יום";
+        // רוב הימים: קצר יותר לומר מה חסר ("כל יום חוץ מיום ראשון")
+        int off = ALL_DAYS & ~mask;
+        if (Integer.bitCount(off) == 1) return "כל יום חוץ מ" + (off == 64 ? "" : "יום ") + DAY[Integer.numberOfTrailingZeros(off)];
+        if (mask == 0b0011111) return "ימים: ראשון עד חמישי";
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < 7; i++) if ((mask & 1 << i) != 0) sb.append(sb.length() > 0 ? ", " : "").append(DAY[i]);
         return sb.length() == 0 ? "אף יום" : "ימים: " + sb;
