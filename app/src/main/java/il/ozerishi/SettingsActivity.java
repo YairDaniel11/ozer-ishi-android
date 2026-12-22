@@ -392,11 +392,10 @@ public class SettingsActivity extends Activity {
                 Prefs.setReminderShow(SettingsActivity.this, i);
                 render();
                 if (i == 0) return;
-                if (Build.VERSION.SDK_INT >= 29 && needOverlay("כדי להציג את החלונית מעל אפליקציות אחרות")) return;
-                startActivity(ReminderPopup.intent(SettingsActivity.this, 0, "כך תיראה תזכורת").putExtra(ReminderPopup.EXTRA_SAMPLE, true));
+                if (!needOverlay("כדי להציג את החלונית מעל אפליקציות אחרות")) ReminderPopup.show(SettingsActivity.this, 0, "כך תיראה תזכורת", true);
             }
         });
-        overlayRow(Build.VERSION.SDK_INT >= 29 && Prefs.reminderShow(this) == 1, "החלונית של התזכורות עוד לא מוצגת");
+        overlayRow(Prefs.reminderShow(this) == 1, "החלונית של התזכורות עוד לא מוצגת");
 
         addSection("מציאת הטלפון");
         toggleRow("צלצול חזק כשאותו מספר מתקשר 3 פעמים תוך 5 דקות (גם במצב שקט)", Prefs.findCalls(this), new Toggle() {

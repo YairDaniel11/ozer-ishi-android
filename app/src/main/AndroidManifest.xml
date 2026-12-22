@@ -20,6 +20,9 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SEND_SMS" />
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <!-- תזכורת בשעה המדויקת (בלי זה, מאנדרואיד 12 היא יכולה לאחר בכמה דקות) -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <!-- צילום תמונות (ופנס באנדרואיד 4-5) -->
     <uses-permission android:name="android.permission.CAMERA" />
@@ -190,16 +193,6 @@
             android:taskAffinity="il.ozerishi.dictate"
             android:theme="@android:style/Theme.Holo.Light.Dialog.NoActionBar"
             android:label="הכתבה" />
-        <!-- תזכורת בחלונית קטנה עם פעמון, מעל האפליקציה הפתוחה -->
-        <activity
-            android:name=".ReminderPopup"
-            android:exported="false"
-            android:excludeFromRecents="true"
-            android:launchMode="singleInstance"
-            android:taskAffinity="il.ozerishi.reminder"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode"
-            android:theme="@android:style/Theme.Holo.Light.Dialog.NoActionBar"
-            android:label="תזכורת" />
         <!-- הכתבה בשביל אפליקציות אחרות ("לחצן מיקרופון"): בלי noHistory, כדי שאפשר יהיה להחזיר תוצאה -->
         <activity
             android:name=".VoiceInputActivity"

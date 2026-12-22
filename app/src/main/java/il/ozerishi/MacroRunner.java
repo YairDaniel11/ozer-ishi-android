@@ -153,8 +153,7 @@ final class MacroRunner {
         if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
         PendingIntent pi = PendingIntent.getBroadcast(c, id, new Intent(c, Alarm.class).setAction(action).putExtra("id", id), flags);
         if (at <= 0) am.cancel(pi);
-        else if (Build.VERSION.SDK_INT >= 31) am.set(AlarmManager.RTC_WAKEUP, at, pi);
-        else am.setExact(AlarmManager.RTC_WAKEUP, at, pi);
+        else Reminders.exact(am, at, pi);
     }
 
     // ---------- אירועים ----------

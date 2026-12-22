@@ -57,9 +57,7 @@ final class RuleRunner {
         @Override public void schedule(int alarmId, long at) {
             AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
             PendingIntent pi = duePending(c, alarmId);
-            // מאנדרואיד 12 התראה מדויקת דורשת הרשאה מיוחדת; שם מסתפקים בתזמון רגיל (כמו בתזכורות)
-            if (Build.VERSION.SDK_INT >= 31) am.set(AlarmManager.RTC_WAKEUP, at, pi);
-            else am.setExact(AlarmManager.RTC_WAKEUP, at, pi);
+            Reminders.exact(am, at, pi);
         }
 
         @Override public void unschedule(int alarmId) {

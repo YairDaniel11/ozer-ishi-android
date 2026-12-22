@@ -150,8 +150,13 @@ final class Reminders {
         if (am == null) return;
         PendingIntent pi = pending(c, it);
         long at = Math.max(it.at, System.currentTimeMillis() + 1000);
-        // מאנדרואיד 12 התראה מדויקת דורשת הרשאה מיוחדת; שם מסתפקים בתזמון רגיל
-        if (Build.VERSION.SDK_INT >= 31) am.set(AlarmManager.RTC_WAKEUP, at, pi);
+        exact(am, at, pi);
+    }
+
+    /** בשעה המדויקת, גם כשהמכשיר במצב שינה. מאנדרואיד 12 צריך אישור (ניתן בהתקנה; מי שביטל אותו מקבל תזמון מקורב). */
+    static void exact(AlarmManager am, long at, PendingIntent pi) {
+        if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) am.set(AlarmManager.RTC_WAKEUP, at, pi);
+        else if (Build.VERSION.SDK_INT >= 23) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
         else am.setExact(AlarmManager.RTC_WAKEUP, at, pi);
     }
 
@@ -428,15 +433,9 @@ final class Reminders {
             fired(c, id); // חד פעמית נמחקת, חוזרת עוברת למועד הבא
             Files.initLog(c);
             Files.log("תזכורת: " + text);
-            notify(c, id, text);
-            if (Prefs.reminderShow(c) == 1 && ReminderPopup.canShow(c)) {
-                try {
-                    c.startActivity(ReminderPopup.intent(c, id, text));
-                    return;
-                } catch (Throwable t) {
-                    Files.log("חלונית תזכורת: " + t);
-                }
-            }
+            boolean popup = ReminderPopup.on(c);
+            notify(c, id, text, popup);
+            if (popup && ReminderPopup.show(c, id, text, false)) return;
             Intent open = new Intent(c, MainActivity.class);
             open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             open.putExtra(EXTRA_TEXT, text);
@@ -448,16 +447,19 @@ final class Reminders {
         }
 
         @SuppressWarnings("deprecation")
-        private static void notify(Context c, int id, String text) {
+        /** quiet: יש חלונית משלנו - צליל וסמל, בלי החלון הקופץ של המערכת (הוא כיסה את החלונית). */
+        private static void notify(Context c, int id, String text, boolean quiet) {
             NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
             Notification.Builder b;
             if (Build.VERSION.SDK_INT >= 26) {
-                nm.createNotificationChannel(new NotificationChannel(CHANNEL, "תזכורות", NotificationManager.IMPORTANCE_HIGH));
-                b = new Notification.Builder(c, CHANNEL);
+                String ch = quiet ? CHANNEL + "_popup" : CHANNEL;
+                nm.createNotificationChannel(new NotificationChannel(ch, quiet ? "תזכורות (עם חלונית)" : "תזכורות",
+                        quiet ? NotificationManager.IMPORTANCE_DEFAULT : NotificationManager.IMPORTANCE_HIGH));
+                b = new Notification.Builder(c, ch);
             } else {
                 b = new Notification.Builder(c);
                 b.setDefaults(Notification.DEFAULT_ALL);
-                b.setPriority(Notification.PRIORITY_HIGH);
+                b.setPriority(quiet ? Notification.PRIORITY_DEFAULT : Notification.PRIORITY_HIGH);
             }
             Intent open = new Intent(c, MainActivity.class);
             open.putExtra(EXTRA_TEXT, text);

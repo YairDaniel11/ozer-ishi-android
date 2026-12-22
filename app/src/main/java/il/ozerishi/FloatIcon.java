@@ -57,7 +57,6 @@ final class FloatIcon {
         registered = true;
         ((Application) c).registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
             @Override public void onActivityResumed(Activity a) {
-                if (a instanceof ReminderPopup) return; // חלונית קטנה: האפליקציה שמתחת עדיין מוצגת
                 shown.add(System.identityHashCode(a));
                 apply(c);
             }
@@ -94,6 +93,7 @@ final class FloatIcon {
                     Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
                     PixelFormat.TRANSLUCENT);
+            lp.setTitle("FloatIcon");
             lp.gravity = Gravity.TOP | Gravity.LEFT;
             place(c);
             ImageView v = new ImageView(c);

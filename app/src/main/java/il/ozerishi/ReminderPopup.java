@@ -1,23 +1,21 @@
 package il.ozerishi;
 
-import android.app.Activity;
 import android.app.NotificationManager;
 import android.content.Context;
-import android.content.Intent;
+import android.content.res.Configuration;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.PixelFormat;
 import android.graphics.RectF;
-import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
-import android.os.Bundle;
 import android.os.Handler;
+import android.os.Looper;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.Window;
 import android.view.WindowManager;
 import android.view.animation.Animation;
 import android.view.animation.RotateAnimation;
@@ -30,44 +28,83 @@ import java.util.List;
 
 /**
  * תזכורת שהגיע זמנה בחלונית קטנה עם פעמון, בראש המסך, מעל האפליקציה הפתוחה (ניווט, מוזיקה) - במקום לפתוח
- * את כל העוזר. מגע מחוץ לחלונית ממשיך לעבוד באפליקציה שמתחת. במקשים: המיקוד על "סגירה", חץ ל"עוד 10 דקות".
+ * את כל העוזר. חלון צף ולא Activity: כך היא נשארת גם כשעוברים מסך באפליקציה שמתחת, ומגע מחוץ לה ממשיך לעבוד שם.
+ * צריך את האישור "הצגה מעל אפליקציות אחרות" (לפני אנדרואיד 6 הוא ניתן בהתקנה); בלעדיו - התראה, והעוזר נפתח כמו קודם.
+ * במכשיר מקשים החלונית מקבלת את המקשים: המיקוד על "סגירה", חץ ל"עוד 10 דקות", וחזור סוגר. במסך מגע - לא, כדי לא לגעת בניווט.
  * הצליל עצמו מגיע מההתראה (Reminders.Receiver), ואחריו ההקראה.
  */
-public class ReminderPopup extends Activity {
-    static final String EXTRA_ID = "id", EXTRA_SAMPLE = "sample";
+final class ReminderPopup {
     static final int SNOOZE_MIN = 10;
 
     private static ReminderPopup open;
 
-    private Ui ui;
-    private LinearLayout texts;
-    private Bell bell;
-    private final Handler handler = new Handler();
+    private final Context c;
+    private final Ui ui;
+    private final LinearLayout box;
+    private final LinearLayout texts;
+    private final Bell bell;
+    private final Handler handler = new Handler(Looper.getMainLooper());
     private final List<Integer> ids = new ArrayList<>();
     private final List<String> shown = new ArrayList<>();
     private boolean spoke;
 
-    /** מאנדרואיד 10 חלון שנפתח מהרקע דורש אישור "הצגה מעל אפליקציות אחרות". */
-    static boolean canShow(Context c) {
-        return Build.VERSION.SDK_INT < 29 || MainActivity.foreground || FloatIcon.allowed(c);
+    static boolean on(Context c) {
+        return Prefs.reminderShow(c) == 1 && FloatIcon.allowed(c);
     }
 
-    static Intent intent(Context c, int id, String text) {
-        return new Intent(c, ReminderPopup.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_USER_ACTION)
-                .putExtra(EXTRA_ID, id).putExtra(Reminders.EXTRA_TEXT, text);
+    /** תהליכון ראשי. חלונית פתוחה - התזכורת מצטרפת אליה. false = לא הוצגה. */
+    static boolean show(Context ctx, int id, String text, boolean sample) {
+        Context c = ctx.getApplicationContext();
+        try {
+            if (open == null) {
+                ReminderPopup p = new ReminderPopup(c);
+                ((WindowManager) c.getSystemService(Context.WINDOW_SERVICE)).addView(p.box, p.params());
+                open = p;
+            }
+            open.add(id, text, sample);
+            return true;
+        } catch (Throwable t) {
+            Files.log("חלונית תזכורת: " + t);
+            return false;
+        }
     }
 
     /** התזכורת נפתחה בדרך אחרת (לחיצה על ההתראה). */
     static void dismiss() {
-        if (open != null) open.finish();
+        if (open != null) open.close();
     }
 
-    @Override protected void onCreate(Bundle b) {
-        super.onCreate(b);
-        requestWindowFeature(Window.FEATURE_NO_TITLE);
-        open = this;
-        ui = new Ui(this);
-        LinearLayout box = ui.column();
+    private static boolean keypad(Context c) {
+        return c.getResources().getConfiguration().touchscreen != Configuration.TOUCHSCREEN_FINGER;
+    }
+
+    @SuppressWarnings("deprecation")
+    private WindowManager.LayoutParams params() {
+        int flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
+        if (!keypad(c)) flags |= WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+        WindowManager.LayoutParams p = new WindowManager.LayoutParams(
+                Math.min(c.getResources().getDisplayMetrics().widthPixels - ui.dp(16), ui.dp(420)), ViewGroup.LayoutParams.WRAP_CONTENT,
+                Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE,
+                flags, PixelFormat.TRANSLUCENT);
+        p.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        p.y = ui.dp(12);
+        p.setTitle("ReminderPopup");
+        return p;
+    }
+
+    private ReminderPopup(Context c) {
+        this.c = c;
+        ui = new Ui(c);
+        box = new LinearLayout(c) {
+            @Override public boolean dispatchKeyEvent(KeyEvent e) {
+                if (e.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+                    if (e.getAction() == KeyEvent.ACTION_UP) close();
+                    return true;
+                }
+                return super.dispatchKeyEvent(e);
+            }
+        };
+        box.setOrientation(LinearLayout.VERTICAL);
         if (Build.VERSION.SDK_INT >= 17) box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         GradientDrawable bg = ui.shape(ui.surface, 20);
         bg.setStroke(ui.dp(2), ui.primary);
@@ -76,16 +113,17 @@ public class ReminderPopup extends Activity {
 
         LinearLayout head = ui.row();
         head.setPadding(ui.dp(16), 0, ui.dp(16), 0);
-        bell = new Bell(this, ui.primary);
+        bell = new Bell(c, ui.primary);
         head.addView(bell, Ui.lp(ui.dp(40), ui.dp(40)));
         texts = ui.column();
-        ScrollView sv = new ScrollView(this) {
+        ScrollView sv = new ScrollView(c) {
             // תזכורת ארוכה (או כמה יחד) נגללת ולא מכסה את המסך
             @Override protected void onMeasure(int w, int h) {
                 int max = getResources().getDisplayMetrics().heightPixels / 3;
                 super.onMeasure(w, View.MeasureSpec.makeMeasureSpec(max, View.MeasureSpec.AT_MOST));
             }
         };
+        sv.setFocusable(false); // במקשים: החצים עוברים בין הכפתורים ולא נעצרים בטקסט
         sv.addView(texts);
         head.addView(sv, ui.margins(Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1), 12, 0, 0, 0));
         box.addView(head, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -95,35 +133,14 @@ public class ReminderPopup extends Activity {
             @Override public void onClick(View v) { snooze(); }
         });
         close.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { finish(); }
+            @Override public void onClick(View v) { close(); }
         });
-        LinearLayout bar = ui.pair(later, close);
-        box.addView(bar, ui.margins(Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), 0, 8, 0, 0));
-        setContentView(box);
-
-        Window w = getWindow();
-        w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-        w.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels - ui.dp(16), ui.dp(420)), ViewGroup.LayoutParams.WRAP_CONTENT);
-        w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-        w.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL);
-        WindowManager.LayoutParams p = w.getAttributes();
-        p.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-        p.y = ui.dp(12);
-        w.setAttributes(p);
+        box.addView(ui.pair(later, close), ui.margins(Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), 0, 8, 0, 0));
         close.requestFocus();
-        add(getIntent());
     }
 
-    @Override protected void onNewIntent(Intent i) {
-        super.onNewIntent(i);
-        add(i);
-    }
-
-    private void add(Intent i) {
-        final String t = i.getStringExtra(Reminders.EXTRA_TEXT);
+    private void add(int id, String t, boolean sample) {
         final String text = t == null || t.trim().length() == 0 ? "תזכורת" : t.trim();
-        int id = i.getIntExtra(EXTRA_ID, 0);
-        boolean sample = i.getBooleanExtra(EXTRA_SAMPLE, false);
         if (!sample) {
             ids.add(id);
             shown.add(text);
@@ -133,48 +150,48 @@ public class ReminderPopup extends Activity {
         texts.addView(v);
         bell.ring();
         if (sample) return;
-        final Core core = Core.get(this);
+        final Core core = Core.get(c);
         // נרשמת בשיחה כמו תמיד; ההקראה מכאן, אחרי הצליל
         Assistant.Reply r = new Assistant.Reply(text);
         r.title = "תזכורת";
         r.speech = "";
         core.deliver(r);
-        if (Prefs.output(this) != Prefs.OUT_SHOW) {
-            handler.postDelayed(new Runnable() {
-                @Override public void run() {
-                    spoke = true;
-                    core.speaker.speak("תזכורת: " + text);
-                }
-            }, 1800);
-        }
+        if (Prefs.output(c) == Prefs.OUT_SHOW) return;
+        handler.removeCallbacksAndMessages(null);
+        handler.postDelayed(new Runnable() {
+            @Override public void run() {
+                // כמה תזכורות באותו רגע: מקריאים את כולן, ולא רק את האחרונה
+                spoke = true;
+                core.speaker.speak((shown.size() == 1 ? "תזכורת: " : "תזכורות: ") + android.text.TextUtils.join(". ", shown));
+            }
+        }, 1800);
     }
 
     private void snooze() {
         try {
-            for (String s : shown) Reminders.add(this, System.currentTimeMillis() + SNOOZE_MIN * 60000L, s);
+            for (String s : shown) Reminders.add(c, System.currentTimeMillis() + SNOOZE_MIN * 60000L, s);
             if (!shown.isEmpty()) {
-                android.widget.Toast.makeText(this, "אזכיר שוב בעוד " + SNOOZE_MIN + " דקות", android.widget.Toast.LENGTH_SHORT).show();
+                android.widget.Toast.makeText(c, "אזכיר שוב בעוד " + SNOOZE_MIN + " דקות", android.widget.Toast.LENGTH_SHORT).show();
             }
         } catch (Throwable t) {
             // לא סוגרים: אחרת התזכורת הולכת לאיבוד
-            android.widget.Toast.makeText(this, "לא הצלחתי לקבוע שוב: " + Files.why(t), android.widget.Toast.LENGTH_LONG).show();
+            android.widget.Toast.makeText(c, "לא הצלחתי לקבוע שוב: " + Files.why(t), android.widget.Toast.LENGTH_LONG).show();
             return;
         }
-        finish();
+        close();
     }
 
-    @Override public void finish() {
+    private void close() {
+        if (open != this) return;
+        open = null;
         handler.removeCallbacksAndMessages(null);
-        if (spoke) Core.get(this).speaker.stop();
-        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (spoke) Core.get(c).speaker.stop();
+        try {
+            ((WindowManager) c.getSystemService(Context.WINDOW_SERVICE)).removeView(box);
+        } catch (Throwable ignored) {
+        }
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         for (int id : ids) nm.cancel(id);
-        super.finish();
-    }
-
-    @Override protected void onDestroy() {
-        handler.removeCallbacksAndMessages(null);
-        if (open == this) open = null;
-        super.onDestroy();
     }
 
     /** פעמון מצויר, שמתנדנד כמה פעמים כשמגיעה תזכורת. */
