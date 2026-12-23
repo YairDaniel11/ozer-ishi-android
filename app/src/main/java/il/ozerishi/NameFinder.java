@@ -71,14 +71,30 @@ final class NameFinder {
         return names.length;
     }
 
+    /** כמו {@link Understand.Name}, בלי תבנית: רץ על אלפי שמות. */
     private static String[] words(String s) {
-        return new Understand.Name(s, null).words;
+        List<String> w = new ArrayList<>(6);
+        int from = -1;
+        for (int i = 0; i <= s.length(); i++) {
+            boolean cut = i == s.length() || " \t-–_.,()\"׳'״|/".indexOf(s.charAt(i)) >= 0;
+            if (!cut && from < 0) from = i;
+            if (cut && from >= 0) {
+                String f = Lexicon.fold(s.substring(from, i));
+                if (f.length() > 0) w.add(f);
+                from = -1;
+            }
+        }
+        return w.toArray(new String[0]);
     }
 
     private static void keys(String s, int id, LongList out) {
         out.add((long) s.hashCode() << 32 | id);
         if (s.length() < 4) return;
-        for (int i = 0; i < s.length(); i++) out.add((long) (s.substring(0, i) + s.substring(i + 1)).hashCode() << 32 | id);
+        for (int i = 0; i < s.length(); i++) {
+            int h = 0; // String.hashCode בלי האות ה-i
+            for (int j = 0; j < s.length(); j++) if (j != i) h = 31 * h + s.charAt(j);
+            out.add((long) h << 32 | id);
+        }
     }
 
     /** המועמדים לפי המילים שנאמרו (מקופלות), הקרוב קודם. */

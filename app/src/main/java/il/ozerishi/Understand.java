@@ -121,6 +121,22 @@ final class Understand {
         return u.out;
     }
 
+    /**
+     * יש במשפט שם עצם או מעשה שאינם של הטלפון ("האופניים", "הלהבה", "נשבר"). כללים שדי להם במילה אחת ("פנס", "תנמיך")
+     * לא מבצעים אז דבר; בלי זה כל משפט כזה היה צריך להיכנס לרשימה של יוצאים מהכלל.
+     */
+    static boolean foreign(String s) {
+        for (String x : s.split("[\\s,.;:!?\"״]+")) {
+            String f = Lexicon.fold(x);
+            if (f.length() < 3 || number(x) || x.length() > 2 && number(x.substring(1))) continue;
+            if (Lexicon.story(f) && !Lexicon.filler(f)) return true;
+            if (Lexicon.filler(f) || !Lexicon.exact(f).isEmpty() || !Lexicon.heard(f).isEmpty() || !Lexicon.typo(f).isEmpty()) continue;
+            if (f.charAt(0) == 'ו' && Lexicon.filler(f.substring(1))) continue;
+            return true;
+        }
+        return false;
+    }
+
     // ---------- מילים ----------
 
     private void tokens(String raw) {
@@ -186,6 +202,11 @@ final class Understand {
             for (; n > 0 && i < t.size() && t.size() > 1; n--) t.remove(i);
         }
         // כינוי ("הוא") מספר רק כשאחריו פועל: "הוא שאל", "הוא תמיד מרים", ולא "מתי הוא בא", "כמה דקות הוא פה"
+        if (t.size() > 1 && t.get(0).c.contains("TRIED") && t.get(0).f.equals("צלצלו")) t.get(0).c = Collections.singleton("CALL"); // בקשה ברבים
+        for (int i = 1; i < t.size(); i++) if (t.get(i).f.matches("שהי[הו]|שהיתה") && t.get(i - 1).c.contains("SONG")) {
+            t.get(i).story = false; // "השיר שהיה לפני כן"
+            t.get(i).filler = true;
+        }
         for (int i = 0; i < t.size(); i++) {
             Tok k = t.get(i);
             if (k.story && k.filler && (i > 0 && (t.get(i - 1).c.contains("Q") || t.get(i - 1).c.contains("WHEN"))
@@ -322,6 +343,11 @@ final class Understand {
                     for (int j = i; j < i + len; j++) b.append(t.get(j).f);
                     double s = like(b.toString(), n.all, k);
                     if (len == k && s < 1 && k > 1) s = Math.max(s, byWords(i, n));
+                    if (len == k + 1 && k > 1 && s < 0.9) { // "הרדיו של קול ברמה"
+                        StringBuilder z = new StringBuilder();
+                        for (int j = i; j < i + len; j++) if (!t.get(j).f.equals("של")) z.append(t.get(j).f);
+                        if (z.length() < b.length()) s = Math.max(s, like(z.toString(), n.all, k) - 0.03);
+                    }
                     if (s >= min && (best == null || s > best.sim || s == best.sim && n.all.length() > best.name.all.length())) best = hit(n, i, i + len, s, false);
                 }
             }
@@ -367,6 +393,7 @@ final class Understand {
     /** 1 = אותו שם; אות שימוש בתחילת המילה לא נחשבת. */
     static double like(String said, String name, int words) {
         double s = raw(said, name);
+        if (name.equals("הבית") && said.equals("הביתה")) return 0.97;
         if (s < 1 && said.length() > 2 && PRE.indexOf(said.charAt(0)) >= 0) {
             s = Math.max(s, raw(said.substring(1), name));
             if (said.length() > 4 && PRE.indexOf(said.charAt(1)) >= 0) s = Math.max(s, raw(said.substring(2), name) - 0.02);
@@ -485,7 +512,9 @@ final class Understand {
             String body = clock(rest(u, true), w.now);
             if (body.length() > 0 && HebNum.parseWhen(body, w.now) != null) out.add(new Guess("reminder_add", "תזכיר לי " + body, 0.85));
         }
-        if (wake >= 0 && !has("ALARM") && t.get(wake).now) wake = -1; // "אני קם כל יום בחמש"
+        // "אני קם כל יום בחמש" אינה בקשה; "מחר אני קם בשש, תדאג שאקום" - כן
+        for (int i = wake; i >= 0 && i < t.size() && t.get(wake).now && !has("ALARM"); i++) if (t.get(i).c.contains("WAKE") && !t.get(i).now) wake = i;
+        if (wake >= 0 && !has("ALARM") && t.get(wake).now) wake = -1;
         if (wake >= 0 && !has("DELETE", "SHOW", "OFF", "STOP") && remind < 0) {
             Set<Integer> u = used("WAKE", "ALARM", "CLOCK", "PUT", "ACTIVATE", "SHABBATX");
             when = time(u);
@@ -504,6 +533,12 @@ final class Understand {
             Set<Integer> u = used("MEASURE", "BEEP", "TIMER", "PUT", "ACTIVATE", "TIME");
             String d = duration(u);
             if (d != null) out.add(new Guess("timer", "טיימר ל-" + d, 0.95 - 0.4 * unexplained(u)));
+        }
+        // "שבע דקות על השעון"
+        if (has("CLOCK") && (word("דקות") || word("דקה")) && !has("MEASURE", "BEEP", "TIMER", "WAKE", "ALARM", "Q", "WHEN", "OPEN", "DELETE")) {
+            Set<Integer> u = used("CLOCK", "PUT", "ACTIVATE", "TIME");
+            String d = duration(u);
+            if (d != null) out.add(new Guess("timer", "טיימר ל-" + d, 0.8 - 0.4 * unexplained(u)));
         }
         // קניות: "ביצים, תוסיף אותן לקניות", "נייר אפיה לרשימת קניות"
         boolean list = shop >= 0 && (has("ADD", "WRITE", "PUT") || has("LIST") || t.get(shop).f.startsWith("ל") && !t.get(shop).heard && t.size() <= 4)
@@ -533,7 +568,8 @@ final class Understand {
             boolean toMan = who != null && who.from == v + 1 && t.get(who.from).f.startsWith("ל");
             boolean first = v == 0 || v == t.size() - 1 || t.get(v).clause != t.get(v - 1).clause || v + 1 < t.size() && t.get(v + 1).f.matches("לי|לנו");
             boolean me = word("לי") || word("לנו");
-            double c = note >= 0 ? 0.88 : first && me ? 0.72 : 0.5;
+            boolean that = v == 0 && t.size() > 2 && t.get(1).f.startsWith("ש") && t.get(1).c.isEmpty() || v == 0 && t.size() > 2 && t.get(1).f.startsWith("שה");
+            double c = note >= 0 ? 0.88 : first && (me || that) ? 0.72 : 0.5;
             if (t.get(v).now) c -= 0.3;
             if (body.length() > 1 && !toMan) out.add(new Guess("note_add", "רשום פתק " + body, c - storyBefore(v)));
         }
@@ -589,6 +625,11 @@ final class Understand {
         return number(r) || r.length() > 2 && "בלוה".indexOf(r.charAt(0)) >= 0 && number(r.substring(1));
     }
 
+    static boolean startsWithNumber(String rest) {
+        String s = rest.trim();
+        return s.length() > 0 && number(s.split("\\s+")[0]);
+    }
+
     private static boolean number(String r) {
         return r.matches("\\d{1,6}") || HebNum.parse(new String[]{r}, 0) != null || HebNum.big(new String[]{r}, 0) != null;
     }
@@ -598,6 +639,7 @@ final class Understand {
         String[] x = new String[t.size()];
         for (int i = 0; i < x.length; i++) x[i] = i > 0 ? t.get(i).raw : t.get(i).raw;
         for (int i = 0; i < x.length; i++) {
+            if (x[i].matches("היום|היומית?|יום")) continue; // "הספירה של היום"
             for (String first : new String[]{x[i], x[i].length() > 2 && "לבה".indexOf(x[i].charAt(0)) >= 0 ? x[i].substring(1).replaceFirst("^-", "") : x[i]}) {
                 String[] y = x.clone();
                 y[i] = first;
@@ -620,6 +662,7 @@ final class Understand {
      */
     static String clock(String s, Calendar now) {
         String x = " " + HebNum.less(s.replaceAll("[,;]", " ").replaceAll("\\s+", " ").trim()) + " ";
+        x = x.replaceAll(" לעוד (?=\\S)", " בעוד ").replaceAll(" ל(מחר|מחרתיים) ", " $1 ").replaceAll(" ליום (?=ראשון|שני|שלישי|רביעי|חמישי|שישי|שבת)", " ביום ");
         if (x.matches(".* (?:בעוד|עוד) .*") && HebNum.parseWhen(x.trim(), now) != null) return x.trim();
         x = x.replaceAll(" ([בל])-?(\\d{1,2})(?=[: ])", " ב $2");
         Matcher m = HOUR.matcher(x);
@@ -698,10 +741,13 @@ final class Understand {
         boolean by = ph >= 0 && t.get(ph).f.startsWith("ב");
         // "תעשה טלפון לאבא", "תרים טלפון ליוסי" - להתקשר; "תביא לי את הטלפון של יוסי" - המספר
         boolean ring = ph > 0 && !by && !has("NUMBER", "CALL", "CONNECT") && t.get(ph).f.equals("טלפונ")
-                && t.get(ph - 1).f.matches("(?:ת|ל)?(?:עשה|עשי|עשות|רימ|הרימ|רימי|נ|תנ|תני)");
+                && (t.get(ph - 1).f.matches("[תלנ]?(?:עשה|עשי|עשות|עשו)") || ph + 1 < t.size() && !t.get(ph + 1).f.equals("של")
+                && !Collections.disjoint(t.get(ph - 1).c, java.util.Arrays.asList("UP", "RAISE", "RETURN", "GET", "PUT")));
         boolean number = !ring && has("NUMBER") || !ring && ph >= 0 && !by && !has("CALL", "CONNECT", "CALLN");
         boolean msg = has("SEND", "MSG", "SMSV", "TELL");
-        boolean call = ring || has("CALL", "CALLN", "CONNECT", "GET", "LINE") || has("RING") && (has("GET") || t.size() <= 3 && !has("RETURN", "ON", "OFF", "STOP", "ACTIVATE"));
+        // "עם מיכל אני רוצה לדבר", "תנסה את אורי בטלפון" - לחיוג יש תמיד אישור
+        boolean talk = has("TALK") && !has("Q", "WHEN", "NEG", "WHO") && (wish() || word("צריך") || word("תן") || word("אפשר")) || has("TRY") && by;
+        boolean call = ring || talk || has("CALL", "CALLN", "CONNECT", "GET", "LINE") || has("RING") && (has("GET") || t.size() <= 3 && !has("RETURN", "ON", "OFF", "STOP", "ACTIVATE"));
         if (!number && !msg && !call && !has("SAY", "WRITE")) return;
         Hit h = find(w.people, true, 0.72);
         if (h == null) return;
@@ -731,22 +777,27 @@ final class Understand {
             add("contact_number", "מה המספר של " + who, 0.92 - sim, u);
         }
         if (call) {
-            Set<Integer> u = used("CALL", "CALLN", "CONNECT", "GET", "PHONE", "LINE", "OPEN");
+            Set<Integer> u = used("CALL", "CALLN", "CONNECT", "GET", "PHONE", "LINE", "OPEN", "TALK", "TRY");
             mark(u, "RING");
             span(u, h);
             if (ring) u.add(ph - 1);
             boolean sure = ring || has("CALL", "CONNECT") || has("CALLN")
                     || has("GET") && has("PHONE", "RING", "LINE") && !(ph >= 0 && (t.get(ph).f.startsWith("ה") || ph + 1 < t.size() && t.get(ph + 1).f.equals("של")));
-            double miss = has("MISSED", "TRIED", "WHEN", "WHO", "Q", "MSG", "SEND", "SMSV") ? 0.4 : 0;
-            add("call", "תתקשר ל" + who, (sure ? 0.95 : 0.72) - sim - miss, u);
+            // שאלה אחרי השם היא הסיבה: "נצלצל ליעל לראות מה איתה"
+            int ask = at("Q", "WHO", "WHEN");
+            boolean why = ask > h.from && at("CALL", "CONNECT") >= 0 && at("CALL", "CONNECT") < h.from;
+            if (why) for (int i = h.to; i < t.size(); i++) u.add(i);
+            double miss = has("MISSED", "TRIED", "MSG", "SEND", "SMSV") || ask >= 0 && !why ? 0.4 : 0;
+            add("call", who.equals("הבית") ? "תתקשר הביתה" : "תתקשר ל" + who, (sure ? 0.95 : 0.72) - sim - miss, u);
         }
     }
 
     /** תוכן ההודעה כשהוא בא אחרי השם ("תכתוב לרוני אני כבר באוטובוס"): כל המילים, חוץ מנימוס בקצוות. "" = הפועל בא אחרי השם. */
     private String body(int to) {
+        if (to < t.size() && (t.get(to).c.contains("MSG") || t.get(to).c.contains("SMSV"))) to++; // "לשלוח לאורי הודעה תודה על הכול"
         for (int i = to; i < t.size(); i++) for (String c : new String[]{"SEND", "MSG", "SMSV", "TELL", "SAY", "WRITE"}) if (t.get(i).c.contains(c)) return "";
         int a = to, b = t.size();
-        while (a < b && t.get(a).f.matches(POLITE)) a++;
+        while (a < b && t.get(a).f.matches("בבקשה|נא|אנא")) a++; // "תודה על הכול" היא ההודעה עצמה
         while (b > a && t.get(b - 1).f.matches(POLITE)) b--;
         StringBuilder s = new StringBuilder();
         for (int i = a; i < b; i++) s.append(s.length() > 0 ? " " : "").append(t.get(i).raw);
@@ -767,7 +818,7 @@ final class Understand {
     }
 
     private void music() {
-        boolean verb = has("PLAY", "HEAR", "ON", "PUT", "ACTIVATE"), soft = has("OPEN", "GET", "RAISE", "SHOW", "OUT", "SEARCH");
+        boolean verb = has("PLAY", "HEAR", "ON", "PUT", "ACTIVATE"), soft = has("OPEN", "GET", "RAISE", "SHOW", "OUT", "SEARCH", "MOVE", "SKIP", "ADD");
         boolean song = has("SONG");
         if (has("BLOCK", "RECORD", "DELETE", "BOOK", "SIDDUR", "MSG")) return;
         Hit a = find(w.artists, true, 0.72), s = song();
@@ -798,13 +849,16 @@ final class Understand {
             if (a == null || of) return;
         }
         if (a != null) {
-            Set<Integer> u = used("PLAY", "HEAR", "ON", "PUT", "ACTIVATE", "OPEN", "GET", "RAISE", "SONG", "OUT", "PLAYER", "MORE", "SEARCH", "SHOW");
+            Set<Integer> u = used("PLAY", "HEAR", "ON", "PUT", "ACTIVATE", "OPEN", "GET", "RAISE", "SONG", "OUT", "PLAYER", "MORE", "SEARCH", "SHOW", "MOVE", "SKIP", "ADD");
             span(u, a);
             drop(u, "כל קול ברקע דרך לדרך");
             double sim = a.sim >= 0.9 ? 0 : (0.95 - a.sim) * 0.7;
             double base = song || has("PLAY", "HEAR") ? 0.95 : verb || has("PLAYER") ? 0.88 : soft || wish() ? 0.78 : a.from > 0 && t.get(a.from - 1).f.equals("של") && (word("משהו") || word("קצת") || word("איזה")) ? 0.76 : 0.5;
             add("play_artist", "נגן את כל השירים של " + a.name.name, base - sim, u).about = a.name.name;
             return;
+        }
+        if (song && a == null && s == null && has("UP", "RAISE") && (word("איזה") || word("לנו") && word("עם")) && !has("SOUND", "NEXT", "PREV")) {
+            add("play_any", "תפעיל מוזיקה", 0.92, used("UP", "RAISE", "SONG"));
         }
         // "עוד שירים שלו" - הזמר מהתשובה הקודמת
         if (w.lastArtist != null && song && s == null && (word("שלו") || word("שלה") || has("MORE")) && !has("NEXT", "PREV", "STOP")) {
@@ -829,7 +883,7 @@ final class Understand {
                 while (i >= 0 && t.get(i).filler && !t.get(i).c.contains("SONG")) i--;
                 boolean named = i >= 0 && (t.get(i).c.contains("SONG") || t.get(i).c.contains("PLAY") || t.get(i).c.contains("HEAR"));
                 int left = 0;
-                for (int j = h.to; j < t.size(); j++) if (!t.get(j).filler) left++;
+                for (int j = h.to; j < t.size(); j++) if (!t.get(j).filler && !t.get(j).c.contains("PLAY") && !t.get(j).c.contains("ACTIVATE")) left++;
                 boolean by = n.by != null && find(Collections.singletonList(new Name(n.by, null)), true, 0.8) != null;
                 if (!by && (!named || h.sim < 0.9 || left > 0)) continue;
             }
@@ -846,7 +900,7 @@ final class Understand {
 
     /** "אשמח ל...", "בא לי", "אני רוצה". */
     private boolean wish() {
-        return word("אשמח") || word("נשמח") || word("רוצה") || word("רוצים") || word("מבקש") || word("אבקש") || word("בא") && (word("לי") || word("לנו"));
+        return word("אשמח") || word("נשמח") || word("רוצה") || word("רוצים") || word("מבקש") || word("אבקש") || word("מתאים") && word("לי") || word("בא") && (word("לי") || word("לנו"));
     }
 
     private void siddur() {
@@ -893,15 +947,73 @@ final class Understand {
         boolean verb = has("OPEN", "ACTIVATE", "SHOW", "GET", "RAISE", "PUT"), app = has("APP");
         if (has("BLOCK", "DELETE") && !verb) return;
         Hit h = find(w.apps, false, 0.76);
+        if (h == null) h = latin();
+        if (h == null && has("OPEN", "ACTIVATE")) h = find(w.apps, true, 0.9);
         if (h == null) return;
         Set<Integer> u = used("OPEN", "ACTIVATE", "SHOW", "APP", "RAISE");
         if (has("GET")) mark(u, "GET");
         span(u, h);
         boolean take = word("קח") || word("תיקח") || wish();
         drop(u, "קח תיקח");
-        double c = (has("OPEN") || app ? 0.95 : verb || take ? 0.86 : h.name.words.length > 1 ? 0.74 : 0.6) - (h.sim >= 0.9 ? 0 : (0.95 - h.sim) * (has("OPEN") || app ? 0.7 : 1.6));
+        double c = (has("OPEN") || app ? 0.95 : verb || take ? 0.86 : h.name.words.length > 1 || h.sim > 0.99 && alone(h) ? 0.74 : 0.6) - (h.sim >= 0.9 ? 0 : (0.95 - h.sim) * (has("OPEN") || app ? 0.7 : 1.6));
         boolean when = has("WHEN", "WHO", "MISSED");
         add("app_open", "פתח את " + h.name.name, c - (when ? 0.4 : 0), u).about = h.name.name;
+    }
+
+    /** השם נאמר לבד, עם מילות נימוס בלבד, ואין איש קשר בשם הזה. */
+    private boolean alone(Hit h) {
+        for (int i = 0; i < t.size(); i++) if ((i < h.from || i >= h.to) && !t.get(i).filler) return false;
+        return find(w.people, false, 0.9) == null;
+    }
+
+    /** "ווצאפ" = WhatsApp, "אוסם אנד" = OsmAnd: לפי העיצורים. */
+    private Hit latin() {
+        for (Name n : w.apps) {
+            if (!n.name.matches("[A-Za-z][A-Za-z0-9 .+\\-]{2,}")) continue;
+            Set<String> want = consonants(n.name.toLowerCase(java.util.Locale.ROOT));
+            for (int len = 2; len >= 1; len--) for (int i = 0; i + len <= t.size(); i++) {
+                String f = t.get(i).f + (len == 2 ? t.get(i + 1).f : "");
+                if (len == 1 && !t.get(i).c.isEmpty()) continue;
+                for (int cut = 0; cut < 2 && f.length() - cut > 3; cut++) {
+                    if (cut == 1 && PRE.indexOf(f.charAt(0)) < 0) break;
+                    String s = skeleton(f.substring(cut));
+                    if (s.length() >= 3 && want.contains(s)) return hit(n, i, i + len, 0.92, false);
+                }
+            }
+        }
+        return null;
+    }
+
+    private static String skeleton(String f) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < f.length(); i++) {
+            char c = f.charAt(i);
+            if (c == 'א' || c == 'ה' || c == 'ע' || c == 'י' || c == 'ו' && i > 0) continue;
+            c = c == 'ב' && i > 0 ? 'ו' : Lexicon.cls(c);
+            if (b.length() == 0 || b.charAt(b.length() - 1) != c) b.append(c);
+        }
+        return b.toString();
+    }
+
+    /** העיצורים של שם באנגלית באותיות עבריות; כמה דרכים (ts = צ או תס). */
+    private static Set<String> consonants(String s) {
+        Set<String> out = new HashSet<>();
+        String[][] pairs = {{"sh", "ש"}, {"ch", "צ"}, {"ph", "פ"}, {"th", "ת"}, {"wh", "ו"}, {"ck", "ק"}, {"x", "קס"}};
+        for (String[] p : pairs) s = s.replace(p[0], p[1]);
+        for (String ts : new String[]{"צ", "תס"}) {
+            String x = s.replace("ts", ts).replace("ats", ts);
+            StringBuilder b = new StringBuilder();
+            String from = "bcdfgjklmnpqrstvwz", to = "בקדפגגקלמנפקרסתווז";
+            for (int i = 0; i < x.length(); i++) {
+                int k = from.indexOf(x.charAt(i));
+                if (k >= 0) b.append(to.charAt(k));
+                else if (x.charAt(i) >= 'א') b.append(x.charAt(i));
+            }
+            String y = b.toString();
+            if (y.startsWith("ב")) out.add("ב" + skeleton("א" + y.substring(1)));
+            out.add(skeleton(y));
+        }
+        return out;
     }
 
     /** זמני היום ושבת. */
@@ -947,7 +1059,7 @@ final class Understand {
             drop(u, "השבוע");
             add("shabbat", "מתי יוצאת שבת", 0.95, u);
         }
-        if (has("OMER") || word("לאומר") && has("Q")) {
+        if (has("OMER") || word("לאומר") && has("Q") || word("הספירה") && word("היום") || word("ספירה") && has("Q")) {
             mark(u, "OMER", "MEASURE");
             drop(u, "ספירת לאומר ספרנו סופרים היום");
             add("omer", "ספירת העומר", 0.9, u);
@@ -1016,10 +1128,24 @@ final class Understand {
     }
 
     private void books() {
-        if (!has("BOOK")) return;
+        if (!has("BOOK")) {
+            // "מה כתוב על השבת אבידה", "איפה מוזכרת הכנסת אורחים"
+            for (int i = 1; i + 1 < t.size() && has("Q", "WHERE"); i++) {
+                if (!t.get(i).f.matches("כתוב|כתובה|מוזכר|מוזכרת|מובא|מובאת|נאמר|מופיע|מופיעה") || !t.get(i - 1).c.contains("Q") && !t.get(i - 1).c.contains("WHERE")) continue;
+                Set<Integer> u = new HashSet<>();
+                for (int j = 0; j <= i; j++) u.add(j);
+                if (t.get(i + 1).f.matches("על|ב|לגבי|בעניינ|בנושא")) u.add(i + 1);
+                String q = rest(u, true);
+                boolean thing = has("MSG", "NOTE", "LIST", "DIARY", "SCREEN", "REMINDER");
+                if (q.length() > 2 && !thing) out.add(new Guess("books_search", "חפש בספרים " + q, q.split(" ").length <= 5 ? 0.8 : 0.6));
+                return;
+            }
+            return;
+        }
         String bf = t.get(at("BOOK")).f;
         boolean in = bf.startsWith("ב") || bf.startsWith("מה");
-        boolean search = has("SEARCH", "LEARN") || in && has("OUT", "GET") || has("Q", "WHERE") && (word("כתוב") || word("מובא") || word("מוזכר") || word("מופיע") || word("נאמר") || word("אומרים")) || word("מקורות");
+        boolean search = has("SEARCH", "LEARN") || in && has("OUT", "GET") || has("Q", "WHERE") && (word("כתוב") || word("מובא") || word("מוזכר") || word("מופיע") || word("נאמר") || word("אומרים")) || word("מקורות")
+                || at("BOOK") + 1 < t.size() && at("BOOK") <= 1 && t.get(at("BOOK") + 1).f.matches("על|בעניינ|בנושא|לגבי");
         Set<Integer> u = used("BOOK", "SEARCH", "LEARN", "OUT", "GET", "WHERE", "KNOW", "SAY", "SHOW");
         for (int i : new ArrayList<>(u)) around(u, i);
         drop(u, "מוזכר מוזכרים מוזכרת מופיע מופיעה מופיעים מובאת הקודש קודש כתוב הדין הדינים דין אומרים אומר בעניין לגבי בנושא מה איפה בקשר מכין שיעור ללמוד כתובים מובא נאמר");
@@ -1040,6 +1166,13 @@ final class Understand {
     /** כוונה | בקשה שהכללים מכירים | בסיס | קבוצות מושגים (כולן נדרשות, | = אחד מהם) | אסור | נחשבות מוסברות. */
     private static final String[][] TABLE = {
             {"music_pause", "עצור את המוזיקה", "0.95", "STOP|OFF|MUTE SONG", "ALARM TIMER", "PHONE"},
+            {"music_pause", "עצור את המוזיקה", "0.95", "ENOUGH SONG|PLAY|HEAR", "NEG Q ALARM LAST", "PHONE"},
+            {"music_pause", "עצור את המוזיקה", "0.9", "PAUSE", "", "SONG STOP PUT"},
+            {"volume_down", "תנמיך את הקול", "0.88", "LESS HIGH", "SCREEN BRIGHT", "SOUND"},
+            {"volume_up", "תגביר את הקול", "0.88", "LESS LOW", "SCREEN BRIGHT", "SOUND"},
+            {"where_am_i", "איפה אני", "0.85", "BEME WHERE", "SEARCH NAV", "SAY KNOW SHOW Q"},
+            {"music_next", "השיר הבא", "0.85", "OTHER SONG", "Q WHO SEARCH KNOW", "SKIP MOVE PUT PLAY GET"},
+            {"music_prev", "השיר הקודם", "0.85", "BEFORE SONG|PLAY", "REMIND WAKE TIME Q SHABBAT", "RETURN MOVE SKIP PUT GET"},
             {"music_next", "השיר הבא", "0.95", "NEXT SONG", "", "MOVE SKIP PLAY PUT GET"},
             {"music_next", "השיר הבא", "0.8", "SKIP|MOVE NEXT", "", "SONG"},
             {"music_next", "השיר הבא", "0.85", "SKIP SONG", "PREV RETURN", ""},
@@ -1126,7 +1259,9 @@ final class Understand {
             }
             if (!ok) continue;
             // שתי קבוצות שונות לא יכולות להישען על אותה מילה אחת
-            if (r[3].indexOf(' ') > 0 && u.size() < 2 && !r[3].contains("ME")) continue;
+            if (r[3].equals("BEME WHERE")) {
+                if (!word("מיקום") && !word("המיקום") && !word("מיקומי")) continue;
+            } else if (r[3].indexOf(' ') > 0 && u.size() < 2 && !r[3].contains("ME")) continue;
             boolean bad = false;
             for (String f : r[4].split(" ")) if (f.length() > 0 && has(f)) bad = true;
             if (bad) continue;

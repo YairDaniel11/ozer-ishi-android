@@ -249,6 +249,9 @@ public class UnderstandTest {
     public void wordingsAreUnderstood() throws IOException {
         check("understand-dev.tsv", 90, 84);
         check("understand-held.tsv", 80, 86);
+        // סבב שני (23.12.2026): בקשות חדשות, שתי חצאים אקראיים; לפני ההבנה הכללית 61% ו-64%
+        check("understand-dev2.tsv", 86, 85);
+        check("understand-held2.tsv", 88, 80);
     }
 
     private static void check(String name, double min, double safe) throws IOException {
@@ -337,9 +340,61 @@ public class UnderstandTest {
     @Test
     public void ordinaryTalkDoesNothing() {
         for (String s : new String[]{"סגור את השער", "תשלח חבילה לאמא", "הוא תמיד מרים את הקול כשהוא כועס", "אבא כותב מכתב לסבתא", "תשלח את הילד הביתה",
-                "תבשל לי משהו טעים", "יוסי לוי מוסר דרישת שלום", "איזה שיר יפה זה היה"}) {
+                "תבשל לי משהו טעים", "יוסי לוי מוסר דרישת שלום", "איזה שיר יפה זה היה", "הפנס של האופניים נשבר",
+                "תנקה את המסך של הרכב", "מתי אתה חוזר הביתה", "זה השיר האחרון ודי"}) {
             CorpusEvalTest.Res x = CorpusEvalTest.run(new CorpusEvalTest.Phone(), s);
             assertTrue(s + " -> " + x.pred, x.exc == null && !CorpusEvalTest.acted(x));
+        }
+    }
+
+    /** שם מתוך אלפי שירים, גם כשנשמע לא מדויק - וגם כשהוא האחרון ברשימה. */
+    @Test
+    public void everySongIsFound() {
+        String[] a = {"שמחה", "נשמה", "ירושלים", "אמונה", "כנפיים", "מדבר", "חלום", "דמעה", "ציפור", "שושנה", "מנורה", "תקווה"}, b = {"רחוקה", "קרובה", "גדולה", "חדשה", "ישנה", "טובה", "לבנה", "כחולה"};
+        List<String> n = new ArrayList<>(), by = new ArrayList<>();
+        for (int i = 0; i < 9000; i++) {
+            n.add(a[i % 12] + " " + b[i / 12 % 8] + " " + (i / 96 + 1));
+            by.add("זמר מומצא");
+        }
+        n.add("ניגון הגעגועים");
+        by.add("נחמן שטרנברג");
+        Understand.World w = new Understand.World();
+        w.songFinder = new NameFinder(n, by);
+        w.artistFinder = new NameFinder(Arrays.asList("נחמן שטרנברג", "דודי פרנקל"), null);
+        for (String s : new String[]{"תשמיע את השיר ניגון הגעגועים", "ניגון הגעגוים תנגן לי", "תנגן ניגון הגאגועים", "תנגן ניגון הגעגועימ"}) {
+            List<Understand.Guess> g = Understand.read(s, w);
+            assertTrue(s, !g.isEmpty() && "תפעיל את השיר ניגון הגעגועים".equals(g.get(0).canon));
+        }
+        assertTrue(Understand.read("שירים של נחמן שטנברג", w).get(0).canon.contains("נחמן שטרנברג"));
+    }
+
+    /** דיבור על דבר אחר, עם מילה אחת של הטלפון. */
+    @Test
+    public void foreignWordsStopQuickRules() {
+        for (String s : new String[]{"הפנס של האופניים נשבר", "תנקה את המסך של הרכב"}) assertTrue(s, Understand.foreign(s));
+        for (String s : new String[]{"תדליק את הפנס בבקשה", "תגביר קצת את הקול", "תנמיך לי את המוזיקה", "כבה את הפנס של הטלפון", "תנקה את המסך"}) assertTrue(s, !Understand.foreign(s));
+    }
+
+    /** הסידור הישן, החדש, או שניהם - וגם כשנאמר השם של זה שלא מותקן. */
+    @Test
+    public void bothSiddurs() {
+        String[][] all = Phone.testApps;
+        String[] old = {"אמרי פי", "com.siduri.app"}, now = {"הגיון ליבי", "il.hegyonlibi"};
+        try {
+            for (int k = 1; k < 4; k++) {
+                List<String[]> l = new ArrayList<>();
+                l.add(new String[]{"מחשבון", "com.android.calculator2"});
+                if ((k & 1) != 0) l.add(old);
+                if ((k & 2) != 0) l.add(now);
+                Phone.testApps = l.toArray(new String[0][]);
+                String want = (k & 2) != 0 ? now[0] : old[0];
+                for (String s : new String[]{"תפתח תפילת מנחה", "פתח מנחה בסידור אמרי פי", "תפתח תפילת מנחה באמרי פי", "פתח מנחה בסידור הגיון ליבי", "תפתח מנחה בהגיון לבי"}) {
+                    CorpusEvalTest.Res x = CorpusEvalTest.run(new CorpusEvalTest.Phone(), s);
+                    assertTrue(k + " " + s + " -> " + (x.reply == null ? x.where : x.reply.text), x.exc != null || x.reply.text.contains(want));
+                }
+            }
+        } finally {
+            Phone.testApps = all;
         }
     }
 
@@ -347,6 +402,9 @@ public class UnderstandTest {
     public void openingsAndPhones() {
         String[][] t = {{"כשתוכל תגביר קצת את הווליום", "תגביר את הקול"}, {"אם אתה יכול, תפתח את המחשבון", "פתח את מחשבון"},
                 {"ליוסי לוי תעשה טלפון", "תתקשר ליוסי לוי"}, {"תביא לי את הטלפון של יוסי לוי", "מה המספר של יוסי לוי"},
+                {"תכנס לווצאפ", "פתח את WhatsApp"}, {"תפתח אוסם אנד", "פתח את OsmAnd"}, {"נצלצל ליעל לראות מה איתה", "תתקשר ליעל"},
+                {"תחזיר טלפון לסבתא", "תתקשר לסבתא"}, {"מה כתוב על השבת אבידה", "חפש בספרים השבת אבידה"},
+                {"תזכורת לעוד שעה להתקשר לסבא", "תזכיר לי בעוד שעה להתקשר לסבא"}, {"שיר אחר בבקשה", "השיר הבא"},
                 {"תכתוב לרוני אני כבר באוטובוס", "שלח הודעה לרוני אני כבר באוטובוס"}};
         for (String[] x : t) org.junit.Assert.assertEquals(x[0], x[1], Understand.read(x[0], Meaning.world(new CorpusEvalTest.Phone().a)).get(0).canon);
         // נימוס, לא כלל של "כש..."

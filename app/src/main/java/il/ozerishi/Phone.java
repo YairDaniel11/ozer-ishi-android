@@ -269,6 +269,8 @@ final class Phone {
             @Override public void run() {
                 try {
                     songIndex(c);
+                    songsWarming = false;
+                    Meaning.warm(c); // החיפוש לפי צליל מוכן לפני הבקשה הראשונה
                 } catch (Throwable t) {
                     Files.log("בניית אינדקס שירים נכשלה: " + t);
                 } finally {
@@ -279,6 +281,16 @@ final class Phone {
         th.setPriority(Thread.MIN_PRIORITY);
         songsWarming = true;
         th.start();
+    }
+
+    private static final java.util.regex.Pattern TRACK = java.util.regex.Pattern.compile("^\\d{1,3}[\\s.\\-_]+"),
+            BRACKETS = java.util.regex.Pattern.compile("[(\\[][^)\\]]*[)\\]]"), SPACES = java.util.regex.Pattern.compile("\\s+");
+
+    private static String bare(String title) {
+        String s = title;
+        if (s.length() > 0 && Character.isDigit(s.charAt(0))) s = TRACK.matcher(s).replaceFirst("");
+        if (s.indexOf('(') >= 0 || s.indexOf('[') >= 0) s = BRACKETS.matcher(s).replaceAll(" ");
+        return (s.indexOf("  ") >= 0 ? SPACES.matcher(s).replaceAll(" ") : s).trim();
     }
 
     private static List<Indexed> namesOf;
@@ -330,7 +342,7 @@ final class Phone {
                 title = title.substring(dash + 3).trim();
             }
             // "03 - אשרי האיש (קליפ רשמי)": בלי מספר הרצועה ובלי הסוגריים
-            String bare = title.replaceFirst("^\\d{1,3}[\\s.\\-_]+", "").replaceAll("[(\\[][^)\\]]*[)\\]]", " ").replaceAll("\\s+", " ").trim();
+            String bare = bare(title);
             if (bare.length() > 1) title = bare;
             if (by != null && by.matches("\\d+")) by = null;
             boolean unknown = e.artist == null || e.artist.startsWith("<");
@@ -353,7 +365,7 @@ final class Phone {
             String t = idx.get(i).title;
             int dash = t.indexOf(" - ");
             if (dash > 1 && dash < t.length() - 4) t = t.substring(dash + 3);
-            out.add(t.replaceFirst("^\\d{1,3}[\\s.\\-_]+", "").replaceAll("[(\\[][^)\\]]*[)\\]]", " "));
+            out.add(bare(t));
         }
         return out;
     }

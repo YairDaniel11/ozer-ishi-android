@@ -289,28 +289,36 @@ final class Meaning {
     private static List<Understand.Name> people = new ArrayList<>(), apps = new ArrayList<>(), prayers;
     private static long appsAt;
 
-    static synchronized Understand.World world(Assistant a) {
-        Context c = a.ctx;
-        Understand.World w = new Understand.World();
-        try {
+    private static final Object SONGS = new Object();
+
+    /** בונה את החיפוש לפי צליל מרשימת השירים, כשהיא השתנתה. */
+    static void warm(Context c) {
+        synchronized (SONGS) {
             long t0 = System.currentTimeMillis();
             List<String[]> all = Phone.songNames(c);
             if (all != null && all != songsOf) {
                 List<String> s = new ArrayList<>(), of = new ArrayList<>();
-                Set<String> by = new LinkedHashSet<>();
+                Set<String> by = new LinkedHashSet<>(), seen = new HashSet<>();
                 for (String[] x : all) {
                     if (hebrew(x[0])) {
                         s.add(x[0]);
                         of.add(x[1]);
                     }
-                    for (int i = 1; i < x.length; i++) if (singer(x[i])) by.add(x[i].trim());
+                    for (int i = 1; i < x.length; i++) if (x[i] != null && seen.add(x[i]) && singer(x[i])) by.add(x[i].trim());
                 }
                 songs = new NameFinder(s, of);
                 artists = new NameFinder(new ArrayList<>(by), null);
                 songsOf = all;
-                Files.log("NameFinder: " + songs.count() + "+" + artists.count() + ", זיכרון " + Phone.mem());
+                Files.log("NameFinder: " + songs.count() + "+" + artists.count() + ", " + (System.currentTimeMillis() - t0) + "ms, זיכרון " + Phone.mem());
             }
-            Files.log("world " + (System.currentTimeMillis() - t0) + "ms");
+        }
+    }
+
+    static synchronized Understand.World world(Assistant a) {
+        Context c = a.ctx;
+        Understand.World w = new Understand.World();
+        try {
+            warm(c);
             w.songFinder = songs;
             w.artistFinder = artists;
         } catch (Throwable e) {
