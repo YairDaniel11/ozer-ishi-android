@@ -30,7 +30,12 @@ foc(){ echo "## $1"; python3 ci/foc.py; }
 open(){ adb shell am force-stop $A; adb shell am start -W -n $A/.SettingsActivity "$@" >/dev/null; sleep 4; }
 
 adb shell am start -W -n $A/.MainActivity >/dev/null; sleep 5
-open; k 16; tap "אודות" 3; sleep 2; shot about 0; for i in 1 2 3; do adb shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/4)) 400; sleep 1; done; shot about_end 0; python3 ci/foc.py
-tap "קרדיטים ורישיונות"; sleep 2; shot credits 0; k 4; tap "האתר של אוצריא"; sleep 3; shot site 0; top site
+curl -sSL https://github.com/YairDaniel11/otzaria-zim-plugin/releases/download/v0.5.0/wikisugya.zim -o /tmp/wikisugya.zim; ls -l /tmp/wikisugya.zim
+[ $API -ge 30 ] && adb shell appops set $A MANAGE_EXTERNAL_STORAGE allow
+adb shell mkdir -p /sdcard/Ozer; adb push /tmp/wikisugya.zim /sdcard/Ozer/ | tail -1
+adb shell am force-stop $A; adb shell am start -W -n $A/.MainActivity >/dev/null; sleep 6
+ask "מה זה ברית מילה" "ערך מילת גרים"; shot both 0
+ask "מה זה ברית מילה"; shot missing 0; python3 ci/foc.py
+tap "הורדת מאגרים"; sleep 8; shot downloads 0; top downloads
 echo "@@LOG"; adb shell cat /sdcard/Ozer/log.txt | grep -v @ | tail -12
 echo "@@LOGCAT"; adb logcat -d | grep -iE "FATAL|AndroidRuntime.*il.ozerishi|WindowLeaked|BadToken" | head -20; echo "@@END"
