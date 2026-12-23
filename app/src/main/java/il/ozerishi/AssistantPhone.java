@@ -1264,6 +1264,8 @@ abstract class AssistantPhone extends AssistantPeople {
                 shop.replace(items);
                 return showList("רשימה חדשה");
             }
+            // "תפתח את רשימת הקניות", "הרשימה תפתח": זו שיש, לא חדשה
+            if (t.matches("^(תפתח|פתח|תפתחי|פתחי)( לי)?( את)? (רשימת הקניות|הרשימה)$")) return showList(null);
             // רשימה חדשה ריקה
             if (t.matches("^(תיצור|צור|תכין|הכן|תעשה|עשה|תפתח|פתח|תתחיל|התחל)( לי)? " + LIST + "( חדשה)?$")) {
                 List<String> old = shop.items();

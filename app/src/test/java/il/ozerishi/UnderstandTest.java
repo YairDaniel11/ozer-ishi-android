@@ -368,6 +368,14 @@ public class UnderstandTest {
         assertTrue(Understand.read("שירים של נחמן שטנברג", w).get(0).canon.contains("נחמן שטרנברג"));
     }
 
+    @Test
+    public void openTheListShowsIt() {
+        CorpusEvalTest.Phone p = new CorpusEvalTest.Phone();
+        ask(p, "תוסיף חלב לרשימת הקניות");
+        assertTrue(ask(p, "רשימת הקניות תפתח").text.contains("חלב"));
+        assertTrue(ask(p, "תפתח את רשימת הקניות").text.contains("חלב"));
+    }
+
     /** דיבור על דבר אחר, עם מילה אחת של הטלפון. */
     @Test
     public void foreignWordsStopQuickRules() {
