@@ -184,12 +184,18 @@ abstract class AssistantBase {
 
     // ---------- נרמול ----------
 
+    /** "קריאת שמע שעל המיטה תפתח", "רשימת הקניות תפתח לי": הפועל עובר להתחלה, כמו שהכללים מכירים. */
+    static String front(String t) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(\\S+ .*?),? (פתח|תפתח|תפתחי|פתחי)(?: (?:לי|לנו|בבקשה|אותו|אותה))*$").matcher(t);
+        return m.find() && !Lexicon.verbForm(m.group(1).split(" ")[0]) ? m.group(2) + " " + m.group(1) : t;
+    }
+
     static String normalize(String s) {
         String t = s.replace('׳', '\'').replace('״', '"').replace('״', '"').replace('׳', '\'');
         t = t.replaceAll("(?i)(אס\\.? ?אם\\.? ?אס|אסאמאס|אס אמ אס|אסמס|s\\.?m\\.?s)", "סמס");
         t = t.replaceAll("[?!,.:;]+(\\s|$)", " ");
         t = t.replaceAll("\\s+", " ").trim();
-        return polite(heardFixes(t));
+        return polite(heardFixes(front(t)));
     }
 
     // efrul-port: understanding - פנייה ברבים ("תתקשרו לאמא") ובקשה מנומסת ("אפשר בבקשה להוסיף חלב") -> הציווי שהכללים מכירים

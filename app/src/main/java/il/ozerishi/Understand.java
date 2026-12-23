@@ -534,6 +534,12 @@ final class Understand {
             String d = duration(u);
             if (d != null) out.add(new Guess("timer", "טיימר ל-" + d, 0.95 - 0.4 * unexplained(u)));
         }
+        // "שבע דקות על השעון"
+        if (has("CLOCK") && (word("דקות") || word("דקה")) && !has("MEASURE", "BEEP", "TIMER", "WAKE", "ALARM", "Q", "WHEN", "OPEN", "DELETE")) {
+            Set<Integer> u = used("CLOCK", "PUT", "ACTIVATE", "TIME");
+            String d = duration(u);
+            if (d != null) out.add(new Guess("timer", "טיימר ל-" + d, 0.8 - 0.4 * unexplained(u)));
+        }
         // קניות: "ביצים, תוסיף אותן לקניות", "נייר אפיה לרשימת קניות"
         boolean list = shop >= 0 && (has("ADD", "WRITE", "PUT") || has("LIST") || t.get(shop).f.startsWith("ל") && !t.get(shop).heard && t.size() <= 4)
                 || has("LIST") && !has("SONG", "BOOK", "NOTE", "PLAYER") && (has("ADD") || t.size() <= 3 && t.get(t.size() - 1).f.equals("לרשימה"));
@@ -562,7 +568,8 @@ final class Understand {
             boolean toMan = who != null && who.from == v + 1 && t.get(who.from).f.startsWith("ל");
             boolean first = v == 0 || v == t.size() - 1 || t.get(v).clause != t.get(v - 1).clause || v + 1 < t.size() && t.get(v + 1).f.matches("לי|לנו");
             boolean me = word("לי") || word("לנו");
-            double c = note >= 0 ? 0.88 : first && me ? 0.72 : 0.5;
+            boolean that = v == 0 && t.size() > 2 && t.get(1).f.startsWith("ש") && t.get(1).c.isEmpty() || v == 0 && t.size() > 2 && t.get(1).f.startsWith("שה");
+            double c = note >= 0 ? 0.88 : first && (me || that) ? 0.72 : 0.5;
             if (t.get(v).now) c -= 0.3;
             if (body.length() > 1 && !toMan) out.add(new Guess("note_add", "רשום פתק " + body, c - storyBefore(v)));
         }
@@ -616,6 +623,11 @@ final class Understand {
         String f = t.get(i).f, r = t.get(i).raw;
         if (TIME_WORDS.contains(f) || f.length() > 3 && "בלמה".indexOf(f.charAt(0)) >= 0 && TIME_WORDS.contains(f.substring(1)) || r.matches("[בל]?-?\\d{1,2}([:.]\\d{2})?")) return true;
         return number(r) || r.length() > 2 && "בלוה".indexOf(r.charAt(0)) >= 0 && number(r.substring(1));
+    }
+
+    static boolean startsWithNumber(String rest) {
+        String s = rest.trim();
+        return s.length() > 0 && number(s.split("\\s+")[0]);
     }
 
     private static boolean number(String r) {
@@ -845,6 +857,9 @@ final class Understand {
             add("play_artist", "נגן את כל השירים של " + a.name.name, base - sim, u).about = a.name.name;
             return;
         }
+        if (song && a == null && s == null && has("UP", "RAISE") && (word("איזה") || word("לנו") && word("עם")) && !has("SOUND", "NEXT", "PREV")) {
+            add("play_any", "תפעיל מוזיקה", 0.92, used("UP", "RAISE", "SONG"));
+        }
         // "עוד שירים שלו" - הזמר מהתשובה הקודמת
         if (w.lastArtist != null && song && s == null && (word("שלו") || word("שלה") || has("MORE")) && !has("NEXT", "PREV", "STOP")) {
             Set<Integer> u = used("PLAY", "HEAR", "ON", "PUT", "ACTIVATE", "GET", "SONG", "MORE");
@@ -885,7 +900,7 @@ final class Understand {
 
     /** "אשמח ל...", "בא לי", "אני רוצה". */
     private boolean wish() {
-        return word("אשמח") || word("נשמח") || word("רוצה") || word("רוצים") || word("מבקש") || word("אבקש") || word("בא") && (word("לי") || word("לנו"));
+        return word("אשמח") || word("נשמח") || word("רוצה") || word("רוצים") || word("מבקש") || word("אבקש") || word("מתאים") && word("לי") || word("בא") && (word("לי") || word("לנו"));
     }
 
     private void siddur() {
@@ -940,9 +955,15 @@ final class Understand {
         span(u, h);
         boolean take = word("קח") || word("תיקח") || wish();
         drop(u, "קח תיקח");
-        double c = (has("OPEN") || app ? 0.95 : verb || take ? 0.86 : h.name.words.length > 1 ? 0.74 : 0.6) - (h.sim >= 0.9 ? 0 : (0.95 - h.sim) * (has("OPEN") || app ? 0.7 : 1.6));
+        double c = (has("OPEN") || app ? 0.95 : verb || take ? 0.86 : h.name.words.length > 1 || h.sim > 0.99 && alone(h) ? 0.74 : 0.6) - (h.sim >= 0.9 ? 0 : (0.95 - h.sim) * (has("OPEN") || app ? 0.7 : 1.6));
         boolean when = has("WHEN", "WHO", "MISSED");
         add("app_open", "פתח את " + h.name.name, c - (when ? 0.4 : 0), u).about = h.name.name;
+    }
+
+    /** השם נאמר לבד, עם מילות נימוס בלבד, ואין איש קשר בשם הזה. */
+    private boolean alone(Hit h) {
+        for (int i = 0; i < t.size(); i++) if ((i < h.from || i >= h.to) && !t.get(i).filler) return false;
+        return find(w.people, false, 0.9) == null;
     }
 
     /** "ווצאפ" = WhatsApp, "אוסם אנד" = OsmAnd: לפי העיצורים. */
@@ -1123,7 +1144,8 @@ final class Understand {
         }
         String bf = t.get(at("BOOK")).f;
         boolean in = bf.startsWith("ב") || bf.startsWith("מה");
-        boolean search = has("SEARCH", "LEARN") || in && has("OUT", "GET") || has("Q", "WHERE") && (word("כתוב") || word("מובא") || word("מוזכר") || word("מופיע") || word("נאמר") || word("אומרים")) || word("מקורות");
+        boolean search = has("SEARCH", "LEARN") || in && has("OUT", "GET") || has("Q", "WHERE") && (word("כתוב") || word("מובא") || word("מוזכר") || word("מופיע") || word("נאמר") || word("אומרים")) || word("מקורות")
+                || at("BOOK") + 1 < t.size() && at("BOOK") <= 1 && t.get(at("BOOK") + 1).f.matches("על|בעניינ|בנושא|לגבי");
         Set<Integer> u = used("BOOK", "SEARCH", "LEARN", "OUT", "GET", "WHERE", "KNOW", "SAY", "SHOW");
         for (int i : new ArrayList<>(u)) around(u, i);
         drop(u, "מוזכר מוזכרים מוזכרת מופיע מופיעה מופיעים מובאת הקודש קודש כתוב הדין הדינים דין אומרים אומר בעניין לגבי בנושא מה איפה בקשר מכין שיעור ללמוד כתובים מובא נאמר");
@@ -1145,6 +1167,10 @@ final class Understand {
     private static final String[][] TABLE = {
             {"music_pause", "עצור את המוזיקה", "0.95", "STOP|OFF|MUTE SONG", "ALARM TIMER", "PHONE"},
             {"music_pause", "עצור את המוזיקה", "0.95", "ENOUGH SONG|PLAY|HEAR", "NEG Q ALARM LAST", "PHONE"},
+            {"music_pause", "עצור את המוזיקה", "0.9", "PAUSE", "", "SONG STOP PUT"},
+            {"volume_down", "תנמיך את הקול", "0.88", "LESS HIGH", "SCREEN BRIGHT", "SOUND"},
+            {"volume_up", "תגביר את הקול", "0.88", "LESS LOW", "SCREEN BRIGHT", "SOUND"},
+            {"where_am_i", "איפה אני", "0.85", "BEME WHERE", "SEARCH NAV", "SAY KNOW SHOW Q"},
             {"music_next", "השיר הבא", "0.85", "OTHER SONG", "Q WHO SEARCH KNOW", "SKIP MOVE PUT PLAY GET"},
             {"music_prev", "השיר הקודם", "0.85", "BEFORE SONG|PLAY", "REMIND WAKE TIME Q SHABBAT", "RETURN MOVE SKIP PUT GET"},
             {"music_next", "השיר הבא", "0.95", "NEXT SONG", "", "MOVE SKIP PLAY PUT GET"},
@@ -1233,7 +1259,9 @@ final class Understand {
             }
             if (!ok) continue;
             // שתי קבוצות שונות לא יכולות להישען על אותה מילה אחת
-            if (r[3].indexOf(' ') > 0 && u.size() < 2 && !r[3].contains("ME")) continue;
+            if (r[3].equals("BEME WHERE")) {
+                if (!word("מיקום") && !word("המיקום") && !word("מיקומי")) continue;
+            } else if (r[3].indexOf(' ') > 0 && u.size() < 2 && !r[3].contains("ME")) continue;
             boolean bad = false;
             for (String f : r[4].split(" ")) if (f.length() > 0 && has(f)) bad = true;
             if (bad) continue;

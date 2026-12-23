@@ -73,6 +73,11 @@ abstract class AssistantPeople extends AssistantBase {
         rest = left[0].replaceAll("\\s*,\\s*|\\s*:(?!\\d\\d)\\s*", " ").trim();
         HebNum.When w = HebNum.parseWhen(rest, now, true);
         if (w == null) w = HebNum.parseWhen("ב " + rest, now, true);
+        // "שבע ועשרה בבוקר": השעה נשארה בטקסט, ונקבעה שעת ברירת מחדל - מפרשים שוב, ואם עדיין לא - שואלים
+        if (w != null && Understand.startsWithNumber(w.rest)) {
+            w = HebNum.parseWhen(Understand.clock("ב" + rest.trim(), now), now, true);
+            if (w != null && Understand.startsWithNumber(w.rest)) w = null;
+        }
         if (w == null) {
             Reply r = new Reply("לאיזו שעה? למשל: \"תעיר אותי בשש וחצי\" או \"שעון מעורר לשבע בבוקר\".");
             r.error = true;
