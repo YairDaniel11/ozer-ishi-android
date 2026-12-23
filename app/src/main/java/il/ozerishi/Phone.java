@@ -34,6 +34,7 @@ final class Phone {
         final long id;
         final String title, artist, path;
         int score;
+        int miss; // מילים מהבקשה שאין בשיר
 
         Song(long id, String title, String artist, String path) {
             this.id = id;
@@ -352,6 +353,7 @@ final class Phone {
             if (e.titleKey.equals(qKey)) score += 5; // שם השיר בדיוק
             Song s = new Song(e.id, e.title, e.artist, e.path);
             s.score = score;
+            s.miss = miss;
             out.add(s);
         }
         java.util.Collections.sort(out, new java.util.Comparator<Song>() {
@@ -359,6 +361,28 @@ final class Phone {
         });
         while (out.size() > max) out.remove(out.size() - 1);
         return out;
+    }
+
+    /**
+     * המשפט הוא שם השיר, או הזמר והשיר, ולא יותר: "איתי לוי מתגעגע". בלי זה כל משפט רגיל דומה לשיר כלשהו
+     * כשיש בטלפון אלפי שירים.
+     */
+    static boolean named(Song s, String query) {
+        List<String> q = new ArrayList<>(), title = new ArrayList<>(), by = new ArrayList<>();
+        for (String w : Commands.tokens(query)) if (!w.equals("של") && !w.equals("את")) q.add(Commands.key1(w));
+        for (String w : Commands.tokens(s.title.replaceAll("[(\\[][^)\\]]*[)\\]]", " "))) if (!w.equals("של") && !w.equals("את") && !w.matches("\\d+")) title.add(Commands.key1(w));
+        if (s.artist != null && !s.artist.startsWith("<")) for (String w : Commands.tokens(s.artist)) by.add(Commands.key1(w));
+        if (title.isEmpty() || q.size() > title.size() + by.size()) return false;
+        int ofTitle = 0, ofBy = 0;
+        for (String w : title) if (has(q, w)) ofTitle++;
+        for (String w : by) if (!has(title, w) && has(q, w)) ofBy++;
+        for (String w : q) if (!has(title, w) && !has(by, w)) return false;
+        return ofTitle == title.size() ? title.size() > 1 || ofBy > 0 : ofBy > 0 && ofTitle > 0;
+    }
+
+    private static boolean has(List<String> l, String w) {
+        for (String x : l) if (x.equals(w) || w.length() >= 4 && x.length() >= 4 && Commands.within1(x, w)) return true;
+        return false;
     }
 
     static final class Call {

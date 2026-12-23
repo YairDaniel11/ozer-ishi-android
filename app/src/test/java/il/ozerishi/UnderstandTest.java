@@ -57,8 +57,20 @@ public class UnderstandTest {
         Meaning.off = System.getenv("MEANING_OFF") != null;
     }
 
+    /** SONGS, ואחריהם ספרייה גדולה מקובץ (אמן, שיר, תיקייה) - למדידה עם אלפי שירים. */
+    private static String[][] library(String path) {
+        if (path == null) return SONGS;
+        List<String[]> l = new ArrayList<>(Arrays.asList(SONGS));
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(path), StandardCharsets.UTF_8))) {
+            for (String x; (x = r.readLine()) != null; ) l.add(x.split("\t"));
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+        return l.toArray(new String[0][]);
+    }
+
     static void world() {
-        Phone.testSongs = SONGS;
+        Phone.testSongs = library(System.getenv("UNDERSTAND_LIB"));
         Phone.testApps = APPS;
         Phone.resetSongs();
         Phone.warmSongs(null);

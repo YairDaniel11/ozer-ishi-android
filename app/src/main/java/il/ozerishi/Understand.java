@@ -26,6 +26,8 @@ final class Understand {
         List<Name> people = new ArrayList<>(), artists = new ArrayList<>(), songs = new ArrayList<>(), apps = new ArrayList<>(), prayers = new ArrayList<>();
         /** הזמר מהתשובה הקודמת ("עוד שירים שלו"), או null. */
         String lastArtist;
+        /** כל השירים וכל הזמרים שבטלפון: לכל בקשה נבחרים מהם המועמדים (songs, artists). */
+        NameFinder songFinder, artistFinder;
         String siddurApp = SiddurLink.APP;
         Calendar now = Calendar.getInstance();
     }
@@ -100,7 +102,17 @@ final class Understand {
     /** כל הפירושים, הבטוח קודם. */
     static List<Guess> read(String raw, World w) {
         Understand u = new Understand(w);
-        u.tokens(AssistantBase.whenFree(raw.trim()));
+        String text = AssistantBase.whenFree(raw.trim());
+        if (w.songFinder != null) {
+            List<String> said = new ArrayList<>();
+            for (String x : text.split("[\\s\\-–_.,;:!?()\"״|/]+")) {
+                String f = Lexicon.fold(x);
+                if (f.length() > 0) said.add(f);
+            }
+            w.songs = w.songFinder.near(said);
+            w.artists = w.artistFinder.near(said);
+        }
+        u.tokens(text);
         if (u.t.isEmpty() || u.t.size() > 24) return u.out;
         u.guess();
         Collections.sort(u.out, new Comparator<Guess>() {
@@ -758,7 +770,10 @@ final class Understand {
         boolean verb = has("PLAY", "HEAR", "ON", "PUT", "ACTIVATE"), soft = has("OPEN", "GET", "RAISE", "SHOW", "OUT", "SEARCH");
         boolean song = has("SONG");
         if (has("BLOCK", "RECORD", "DELETE", "BOOK", "SIDDUR", "MSG")) return;
-        Hit a = find(w.artists, true, 0.72), s = find(w.songs, false, 0.76);
+        Hit a = find(w.artists, true, 0.72), s = song();
+        // "שים שמוליק אדלשטיין לדרך": שם מלא של זמר קודם לשיר של מילה אחת, של מישהו אחר
+        if (s != null && a != null && !a.partial && a.name.words.length > 1 && s.name.words.length == 1
+                && (s.name.by == null || !Lexicon.fold(s.name.by).contains(Lexicon.fold(a.name.name)))) s = null;
         boolean cue = song || verb || soft || has("PLAYER") || wish();
         if (s != null && a != null && s.name.by != null && s.from < a.to && a.from < s.to && a.sim > s.sim) s = null;
         if (s != null && a != null && s.from < a.to && a.from < s.to) {
@@ -773,6 +788,12 @@ final class Understand {
             if (a != null) span(u, a);
             boolean full = s.sim > 0.97 && s.name.words.length >= 3;
             double base = (song || verb ? 0.95 : soft || of ? 0.88 : full ? 0.86 : 0.74) - (s.sim >= 0.9 ? 0 : (0.95 - s.sim) * 0.7);
+            if (!cue && a == null) {
+                // רק שם, בלי פועל: משמיעים כשזה בדיוק השם ולא יותר ("בוא לאכול" אינו השיר "בוא לכלה")
+                int left = 0;
+                for (int i = 0; i < t.size(); i++) if ((i < s.from || i >= s.to) && !t.get(i).filler) left++;
+                if (s.sim < 0.97 || left > 0 || !s.said.replace(" ", "").equals(s.name.name.replace(" ", ""))) base = s.sim < 0.9 || left > 1 ? 0.3 : 0.5;
+            }
             add("play_song", "תפעיל את השיר " + s.name.name, base, u).about = s.name.name;
             if (a == null || of) return;
         }
@@ -790,6 +811,31 @@ final class Understand {
             Set<Integer> u = used("PLAY", "HEAR", "ON", "PUT", "ACTIVATE", "GET", "SONG", "MORE");
             add("play_artist", "נגן את כל השירים של " + w.lastArtist, 0.92, u);
         }
+    }
+
+    /**
+     * השיר שנאמר. בספרייה גדולה יש שיר כמעט לכל מילה ("השיר", "נשמה", "מהשקט"), ולכן שם של מילה אחת, או שם שכולו מילים
+     * של בקשה, נחשב רק מיד אחרי "השיר" או "תנגן" וכשהוא בדיוק כזה.
+     */
+    private Hit song() {
+        Hit best = null;
+        for (Name n : w.songs) {
+            Hit h = find(Collections.singletonList(n), false, 0.76);
+            if (h == null || best != null && (h.sim < best.sim || h.sim == best.sim && n.all.length() <= best.name.all.length())) continue;
+            int content = 0;
+            for (int i = h.from; i < h.to; i++) if (t.get(i).c.isEmpty() && !t.get(i).filler && !t.get(i).story) content++;
+            if (n.words.length == 1 || content == 0) {
+                int i = h.from - 1;
+                while (i >= 0 && t.get(i).filler && !t.get(i).c.contains("SONG")) i--;
+                boolean named = i >= 0 && (t.get(i).c.contains("SONG") || t.get(i).c.contains("PLAY") || t.get(i).c.contains("HEAR"));
+                int left = 0;
+                for (int j = h.to; j < t.size(); j++) if (!t.get(j).filler) left++;
+                boolean by = n.by != null && find(Collections.singletonList(new Name(n.by, null)), true, 0.8) != null;
+                if (!by && (!named || h.sim < 0.9 || left > 0)) continue;
+            }
+            best = h;
+        }
+        return best;
     }
 
     private boolean word(String x) {

@@ -284,9 +284,9 @@ final class Meaning {
     // ---------- מה יש בטלפון ----------
 
     private static final long APPS_MS = 5 * 60 * 1000L;
-    private static final int MAX_SONGS = 1500;
     private static Object songsOf, peopleOf;
-    private static List<Understand.Name> artists = new ArrayList<>(), songs = new ArrayList<>(), people = new ArrayList<>(), apps = new ArrayList<>(), prayers;
+    private static NameFinder songs, artists;
+    private static List<Understand.Name> people = new ArrayList<>(), apps = new ArrayList<>(), prayers;
     private static long appsAt;
 
     static synchronized Understand.World world(Assistant a) {
@@ -295,19 +295,21 @@ final class Meaning {
         try {
             List<String[]> all = Phone.songNames(c);
             if (all != null && all != songsOf) {
-                List<Understand.Name> s = new ArrayList<>(), r = new ArrayList<>();
+                List<String> s = new ArrayList<>(), of = new ArrayList<>();
                 Set<String> by = new LinkedHashSet<>();
                 for (String[] x : all) {
-                    if (s.size() < MAX_SONGS && hebrew(x[0])) s.add(new Understand.Name(x[0], x[1]));
+                    if (hebrew(x[0])) {
+                        s.add(x[0]);
+                        of.add(x[1]);
+                    }
                     for (int i = 1; i < x.length; i++) if (singer(x[i])) by.add(x[i].trim());
                 }
-                for (String x : by) r.add(new Understand.Name(x, null));
-                songs = s;
-                artists = r;
+                songs = new NameFinder(s, of);
+                artists = new NameFinder(new ArrayList<>(by), null);
                 songsOf = all;
             }
-            w.songs = songs;
-            w.artists = artists;
+            w.songFinder = songs;
+            w.artistFinder = artists;
         } catch (Throwable e) {
             Files.log("שמות השירים: " + e);
         }
