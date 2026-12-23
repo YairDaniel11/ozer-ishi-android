@@ -100,7 +100,7 @@ final class Understand {
     /** כל הפירושים, הבטוח קודם. */
     static List<Guess> read(String raw, World w) {
         Understand u = new Understand(w);
-        u.tokens(raw);
+        u.tokens(AssistantBase.whenFree(raw.trim()));
         if (u.t.isEmpty() || u.t.size() > 24) return u.out;
         u.guess();
         Collections.sort(u.out, new Comparator<Guess>() {
@@ -684,9 +684,12 @@ final class Understand {
     private void phone() {
         int ph = at("PHONE");
         boolean by = ph >= 0 && t.get(ph).f.startsWith("ב");
-        boolean number = has("NUMBER") || ph >= 0 && !by && !has("CALL", "CONNECT", "CALLN");
+        // "תעשה טלפון לאבא", "תרים טלפון ליוסי" - להתקשר; "תביא לי את הטלפון של יוסי" - המספר
+        boolean ring = ph > 0 && !by && !has("NUMBER", "CALL", "CONNECT") && t.get(ph).f.equals("טלפונ")
+                && t.get(ph - 1).f.matches("(?:ת|ל)?(?:עשה|עשי|עשות|רימ|הרימ|רימי|נ|תנ|תני)");
+        boolean number = !ring && has("NUMBER") || !ring && ph >= 0 && !by && !has("CALL", "CONNECT", "CALLN");
         boolean msg = has("SEND", "MSG", "SMSV", "TELL");
-        boolean call = has("CALL", "CALLN", "CONNECT", "GET", "LINE") || has("RING") && (has("GET") || t.size() <= 3 && !has("RETURN", "ON", "OFF", "STOP", "ACTIVATE"));
+        boolean call = ring || has("CALL", "CALLN", "CONNECT", "GET", "LINE") || has("RING") && (has("GET") || t.size() <= 3 && !has("RETURN", "ON", "OFF", "STOP", "ACTIVATE"));
         if (!number && !msg && !call && !has("SAY", "WRITE")) return;
         Hit h = find(w.people, true, 0.72);
         if (h == null) return;
@@ -702,10 +705,13 @@ final class Understand {
             if (!msg) mark(u, "SAY", "WRITE");
             span(u, h);
             for (int i : new ArrayList<>(u)) around(u, i);
-            String text = rest(u, true);
+            String text = body(h.to);
+            if (text.indexOf(' ') < 0) text = rest(u, true);
             boolean shown = has("SHOW", "Q", "READALOUD", "READ", "KNOW", "LAST");
             boolean thin = !has("MSG", "SMSV") && text.indexOf(' ') < 0 && !text.startsWith("ש");
-            if (text.length() > 1 && !shown && !thin) out.add(new Guess("sms", "שלח הודעה ל" + who + " " + text, (msg ? 0.88 : 0.6) - sim - storyBefore(at("SEND", "MSG", "SMSV", "TELL", "SAY", "WRITE"))));
+            // "תכתוב לרוני אני כבר באוטובוס": כתיבה לאדם היא הודעה; "תרשום לי..." - פתק
+            boolean letter = !msg && h.from == 1 && !t.get(0).now && t.get(0).f.contains("כת") && has("WRITE") && text.split(" ").length > 1;
+            if (text.length() > 1 && !shown && !thin) out.add(new Guess("sms", "שלח הודעה ל" + who + " " + text, (msg ? 0.88 : letter ? 0.86 : 0.6) - sim - storyBefore(at("SEND", "MSG", "SMSV", "TELL", "SAY", "WRITE"))));
         }
         if (number && !has("CALL", "SEND", "SMSV")) {
             Set<Integer> u = used("NUMBER", "PHONE", "Q", "KNOW", "GET", "SHOW", "SEARCH", "SAY");
@@ -716,11 +722,26 @@ final class Understand {
             Set<Integer> u = used("CALL", "CALLN", "CONNECT", "GET", "PHONE", "LINE", "OPEN");
             mark(u, "RING");
             span(u, h);
-            boolean sure = has("CALL", "CONNECT") || has("CALLN") || has("GET") && has("PHONE", "RING", "LINE");
+            if (ring) u.add(ph - 1);
+            boolean sure = ring || has("CALL", "CONNECT") || has("CALLN")
+                    || has("GET") && has("PHONE", "RING", "LINE") && !(ph >= 0 && (t.get(ph).f.startsWith("ה") || ph + 1 < t.size() && t.get(ph + 1).f.equals("של")));
             double miss = has("MISSED", "TRIED", "WHEN", "WHO", "Q", "MSG", "SEND", "SMSV") ? 0.4 : 0;
             add("call", "תתקשר ל" + who, (sure ? 0.95 : 0.72) - sim - miss, u);
         }
     }
+
+    /** תוכן ההודעה כשהוא בא אחרי השם ("תכתוב לרוני אני כבר באוטובוס"): כל המילים, חוץ מנימוס בקצוות. "" = הפועל בא אחרי השם. */
+    private String body(int to) {
+        for (int i = to; i < t.size(); i++) for (String c : new String[]{"SEND", "MSG", "SMSV", "TELL", "SAY", "WRITE"}) if (t.get(i).c.contains(c)) return "";
+        int a = to, b = t.size();
+        while (a < b && t.get(a).f.matches(POLITE)) a++;
+        while (b > a && t.get(b - 1).f.matches(POLITE)) b--;
+        StringBuilder s = new StringBuilder();
+        for (int i = a; i < b; i++) s.append(s.length() > 0 ? " " : "").append(t.get(i).raw);
+        return s.toString();
+    }
+
+    private static final String POLITE = "בבקשה|נא|אנא|תודה|רבה|צדיק|נשמה|חביבי|יישר|ישר|כוח|כח";
 
     /** "לוי" כשיש שניים כאלה - השאלה "למי מהם" של הכללים; "כהן" כשיש אחד - השם המלא. */
     private String onlyOne(Hit h) {

@@ -332,6 +332,16 @@ public class UnderstandTest {
     }
 
     @Test
+    public void openingsAndPhones() {
+        String[][] t = {{"כשתוכל תגביר קצת את הווליום", "תגביר את הקול"}, {"אם אתה יכול, תפתח את המחשבון", "פתח את מחשבון"},
+                {"ליוסי לוי תעשה טלפון", "תתקשר ליוסי לוי"}, {"תביא לי את הטלפון של יוסי לוי", "מה המספר של יוסי לוי"},
+                {"תכתוב לרוני אני כבר באוטובוס", "שלח הודעה לרוני אני כבר באוטובוס"}};
+        for (String[] x : t) org.junit.Assert.assertEquals(x[0], x[1], Understand.read(x[0], Meaning.world(new CorpusEvalTest.Phone().a)).get(0).canon);
+        // נימוס, לא כלל של "כש..."
+        assertTrue(!ask(new CorpusEvalTest.Phone(), "כשתוכל תזכיר לי מחר בשמונה לקום").text.contains("להגיב"));
+    }
+
+    @Test
     public void times() {
         java.util.Calendar now = java.util.Calendar.getInstance();
         now.set(2026, java.util.Calendar.DECEMBER, 23, 10, 0, 0); // יום רביעי
