@@ -24,10 +24,27 @@ adb shell am start -W -n $A/.MainActivity >/dev/null; sleep 4; adb shell am forc
 adb shell "grep -v tts_help_count $P | sed 's#</map>#<int name=\"tts_help_count\" value=\"5\" /></map>#' > /data/local/tmp/p.xml; cat /data/local/tmp/p.xml > $P"
 adb shell am start -W -n $A/.DownloadsActivity >/dev/null; sleep 6; tap "=תנ״ך" 1; tap "=תלמוד בבלי" 1; tap "=מדרש" 4
 for i in $(seq 60); do [ "$(adb shell cat /sdcard/Ozer/log.txt | grep -c 'הורדה הושלמה')" -ge 3 ] && break; sleep 2; done
-con(){ adb shell content insert --uri content://com.android.contacts/raw_contacts --bind account_type:n: --bind account_name:n:; adb shell content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:$1 --bind mimetype:s:vnd.android.cursor.item/name --bind data1:s:$2; adb shell content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:$1 --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:$3; }
-con 1 Alpha 0501111111
+adb shell rm -f /sdcard/Ozer/*.db; curl -sL https://github.com/YairDaniel11/ozer-seforim-index/releases/download/idx-v44-20261218123905-z/seforim-pack-1.db.zst | zstd -dq --long=31 > /tmp/seforim-pack-1.db; ls -l /tmp/seforim-pack-1.db; adb push /tmp/seforim-pack-1.db /sdcard/Ozer/seforim-pack-1.db 2>&1 | tail -1
+con(){ adb shell content insert --uri content://com.android.contacts/raw_contacts --bind account_type:s:t --bind account_name:s:t; adb shell content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:$1 --bind mimetype:s:vnd.android.cursor.item/name --bind data1:s:$2; adb shell content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:$1 --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:$3; }
+con 1 Alpha 0501111111 | head -5
+python3 - > /tmp/c.sql <<'P'
+L='אבגדהוזחטיכלמנסעפצקרשת'; print('begin;')
+for i in range(100,1700):
+    n=''.join(L[(i*k+k*k)%22] for k in (3,5,7,11))+' '+''.join(L[(i*k+k)%22] for k in (13,17,19,2,9))
+    print(f"insert into contacts(_id,name_raw_contact_id) values({i},{i}); insert into raw_contacts(_id,account_id,contact_id,display_name,display_name_alt) select {i},account_id,{i},'{n}','{n}' from raw_contacts where _id=1; insert into data(raw_contact_id,mimetype_id,data1,data2) select {i},_id,'05{i:08d}',2 from mimetypes where mimetype='vnd.android.cursor.item/phone_v2';")
+print('commit;')
+P
+adb push /tmp/c.sql /data/local/tmp/c.sql 2>&1 | tail -1; adb shell "sqlite3 /data/data/com.android.providers.contacts/databases/contacts2.db < /data/local/tmp/c.sql" | head -5; adb shell content query --uri content://com.android.contacts/data/phones --projection display_name | wc -l
 for run in 1 2; do
-ask 'מה המספר של alpha' 'חפש בספרים מים' 'חפש בספרים מים אחרונים' 'מחפש בספרים מים אחרונים חובה' 'חפש בספרים, מה זה תרומה' 'תודה רבה לא היום הזה' 'רשימת ספרים' 'פתח בספרים רש"י על בראשית פרק יד' 'פתח בספרים רש"י על ויקרא פרק ד' 'רשימת ספרים' 'אמר רבי יהודה לחכמים' 'מה המספר של alpha' 'מה המספר של beta'
+ask 'מה המספר של alpha' 'חפש בספרים מים' 'חפש בספרים מים אחרונים' 'מחפש בספרים מים אחרונים חובה' 'חפש בספרים, מה זה תרומה' 'חפש בספרים שבת' 'תודה רבה לא היום הזה' 'רשימת ספרים' 'פתח בספרים רש"י על בראשית פרק יד' 'פתח בספרים רש"י על ויקרא פרק ד' 'רשימת ספרים' 'אמר רבי יהודה לחכמים' 'מה המספר של alpha' 'מה המספר של beta'
 sleep 6; [ $run = 1 ] && con 2 Beta 0502222222; for i in $(seq 30); do [ "$(adb shell cat /sdcard/Ozer/log.txt | grep -c 'בקשה: מה המספר של beta')" -ge $run ] && break; sleep 2; done; sleep 3; done; shot end 1; unask
+echo "@@TRACE"; adb shell cat /data/data/$A/files/trace.jsonl | python3 -c "
+import sys,json
+for l in sys.stdin:
+    try: d=json.loads(l)
+    except Exception: continue
+    v=json.dumps(d,ensure_ascii=False)
+    print('T',d.get('ms'),(d.get('text') or d.get('q') or v)[:60],'|',str(d.get('reply') or d.get('answer') or v)[:110].replace(chr(10),' '))
+"
 echo "@@LOG"; adb shell cat /sdcard/Ozer/log.txt | tail -110
 echo "@@LOGCAT"; adb logcat -d | grep -iE "FATAL|AndroidRuntime.*il.ozerishi|OutOfMemory|ANR in|BadToken" | head -40; adb logcat -d | grep -A12 "FATAL EXC" | head -40; echo "@@END"
