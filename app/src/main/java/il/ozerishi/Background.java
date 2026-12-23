@@ -114,6 +114,7 @@ public class Background extends Service {
         String down = Downloads.line();
         Intent listen = new Intent(this, down != null ? DownloadsActivity.class : MainActivity.class);
         if (down == null) listen.setAction(Widget.ACTION_LISTEN);
+        else listen.putExtra(DownloadsActivity.ZIM, Downloads.zimRunning());
         listen.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         int flags = PendingIntent.FLAG_UPDATE_CURRENT;
         if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;

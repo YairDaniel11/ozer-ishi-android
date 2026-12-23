@@ -1,13 +1,18 @@
 package il.ozerishi;
 
+import android.app.Activity;
+import android.app.Dialog;
 import android.app.NotificationManager;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.content.res.Configuration;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.RectF;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Handler;
@@ -16,6 +21,7 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.view.WindowManager;
 import android.view.animation.Animation;
 import android.view.animation.RotateAnimation;
@@ -43,30 +49,68 @@ final class ReminderPopup {
     private final LinearLayout box;
     private final LinearLayout texts;
     private final Bell bell;
+    private final TextView close;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final List<Integer> ids = new ArrayList<>();
     private final List<String> shown = new ArrayList<>();
     private boolean spoke;
+    /** ההדגמה מההגדרות היא חלון רגיל של המסך; תזכורת אמיתית - null, ו-lp הוא החלון הצף. */
+    private Dialog demo;
+    private WindowManager.LayoutParams lp;
+    private static final int DEMO_MS = 8000;
 
     static boolean on(Context c) {
         return Prefs.reminderShow(c) == 1 && FloatIcon.allowed(c);
     }
 
     /** תהליכון ראשי. חלונית פתוחה - התזכורת מצטרפת אליה. false = לא הוצגה. */
-    static boolean show(Context ctx, int id, String text, boolean sample) {
+    static boolean show(Context ctx, int id, String text) {
         Context c = ctx.getApplicationContext();
         try {
             if (open == null) {
                 ReminderPopup p = new ReminderPopup(c);
-                ((WindowManager) c.getSystemService(Context.WINDOW_SERVICE)).addView(p.box, p.params());
+                p.lp = p.params();
+                ((WindowManager) c.getSystemService(Context.WINDOW_SERVICE)).addView(p.box, p.lp);
                 open = p;
             }
-            open.add(id, text, sample);
+            open.add(id, text);
             return true;
         } catch (Throwable t) {
             Files.log("חלונית תזכורת: " + t);
             return false;
         }
+    }
+
+    /** כך תיראה תזכורת. נסגרת בכפתורים, בחזור, בנגיעה מחוץ לה, ואחרי כמה שניות גם לבד (23.12.2026: ההדגמה לא נסגרה). */
+    static void demo(Activity a) {
+        final ReminderPopup p = new ReminderPopup(a);
+        final Dialog d = new Dialog(a);
+        p.demo = d;
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        d.setContentView(p.box);
+        d.setCanceledOnTouchOutside(true);
+        Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            w.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+            w.setLayout(p.width(), ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        p.texts.addView(p.ui.text("כך תיראה תזכורת", 20, p.ui.onSurface, true));
+        p.texts.addView(p.ui.text("הדגמה. נסגרת גם לבד", 14, p.ui.onSurfaceVariant, false));
+        d.setOnDismissListener(new DialogInterface.OnDismissListener() {
+            @Override public void onDismiss(DialogInterface x) { p.handler.removeCallbacksAndMessages(null); }
+        });
+        try {
+            d.show();
+        } catch (Throwable t) {
+            Files.log("הדגמת תזכורת: " + t);
+            return;
+        }
+        p.close.requestFocus();
+        p.bell.ring();
+        p.handler.postDelayed(new Runnable() {
+            @Override public void run() { p.close(); }
+        }, DEMO_MS);
     }
 
     /** התזכורת נפתחה בדרך אחרת (לחיצה על ההתראה). */
@@ -78,12 +122,16 @@ final class ReminderPopup {
         return c.getResources().getConfiguration().touchscreen != Configuration.TOUCHSCREEN_FINGER;
     }
 
+    private int width() {
+        return Math.min(c.getResources().getDisplayMetrics().widthPixels - ui.dp(16), ui.dp(420));
+    }
+
     @SuppressWarnings("deprecation")
     private WindowManager.LayoutParams params() {
         int flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
         if (!keypad(c)) flags |= WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
         WindowManager.LayoutParams p = new WindowManager.LayoutParams(
-                Math.min(c.getResources().getDisplayMetrics().widthPixels - ui.dp(16), ui.dp(420)), ViewGroup.LayoutParams.WRAP_CONTENT,
+                width(), ViewGroup.LayoutParams.WRAP_CONTENT,
                 Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE,
                 flags, PixelFormat.TRANSLUCENT);
         p.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
@@ -128,7 +176,8 @@ final class ReminderPopup {
         head.addView(sv, ui.margins(Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1), 12, 0, 0, 0));
         box.addView(head, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        TextView later = ui.tonal("עוד " + SNOOZE_MIN + " דקות"), close = ui.filled("סגירה");
+        TextView later = ui.tonal("עוד " + SNOOZE_MIN + " דקות");
+        close = ui.filled("סגירה");
         later.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { snooze(); }
         });
@@ -139,17 +188,14 @@ final class ReminderPopup {
         close.requestFocus();
     }
 
-    private void add(int id, String t, boolean sample) {
+    private void add(int id, String t) {
         final String text = t == null || t.trim().length() == 0 ? "תזכורת" : t.trim();
-        if (!sample) {
-            ids.add(id);
-            shown.add(text);
-        }
+        ids.add(id);
+        shown.add(text);
         TextView v = ui.text(text, 20, ui.onSurface, true);
         v.setPadding(0, texts.getChildCount() == 0 ? 0 : ui.dp(8), 0, 0);
         texts.addView(v);
         bell.ring();
-        if (sample) return;
         final Core core = Core.get(c);
         // נרשמת בשיחה כמו תמיד; ההקראה מכאן, אחרי הצליל
         Assistant.Reply r = new Assistant.Reply(text);
@@ -173,6 +219,7 @@ final class ReminderPopup {
             if (!shown.isEmpty()) {
                 android.widget.Toast.makeText(c, "אזכיר שוב בעוד " + SNOOZE_MIN + " דקות", android.widget.Toast.LENGTH_SHORT).show();
             }
+            shown.clear(); // לחיצה נוספת לא תקבע אותן שוב
         } catch (Throwable t) {
             // לא סוגרים: אחרת התזכורת הולכת לאיבוד
             android.widget.Toast.makeText(c, "לא הצלחתי לקבוע שוב: " + Files.why(t), android.widget.Toast.LENGTH_LONG).show();
@@ -182,14 +229,20 @@ final class ReminderPopup {
     }
 
     private void close() {
-        if (open != this) return;
-        open = null;
+        // בלי לצאת כשכבר נסגרה: אם החלון נשאר על המסך, לחיצה נוספת מנסה שוב
+        if (open == this) open = null;
         handler.removeCallbacksAndMessages(null);
-        if (spoke) Core.get(c).speaker.stop();
-        try {
-            ((WindowManager) c.getSystemService(Context.WINDOW_SERVICE)).removeView(box);
-        } catch (Throwable ignored) {
+        if (demo != null) {
+            try {
+                demo.dismiss();
+            } catch (Throwable ignored) {
+                // המסך עצמו כבר נסגר
+            }
+            return;
         }
+        if (spoke) Core.get(c).speaker.stop();
+        spoke = false;
+        Overlay.remove(c, box, lp, "חלונית התזכורת");
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         for (int id : ids) nm.cancel(id);
     }

@@ -383,7 +383,7 @@ public class SettingsActivity extends Activity {
                 Prefs.setReminderShow(SettingsActivity.this, i);
                 render();
                 if (i == 0) return;
-                if (!needOverlay("כדי להציג את החלונית מעל אפליקציות אחרות")) ReminderPopup.show(SettingsActivity.this, 0, "כך תיראה תזכורת", true);
+                if (!needOverlay("כדי להציג את החלונית מעל אפליקציות אחרות")) ReminderPopup.demo(SettingsActivity.this);
             }
         });
         overlayRow(Prefs.reminderShow(this) == 1, "החלונית של התזכורות עוד לא מוצגת");

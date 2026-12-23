@@ -34,7 +34,7 @@ import java.util.List;
  * במקשים: חצים ו-OK, חץ למעלה מהשורה הראשונה או ✱ = שדה החיפוש.
  */
 public class DownloadsActivity extends Activity {
-    /** מתחילים ברשימת מאגרי ה-ZIM. */
+    /** רק מאגרי ה-ZIM; בלעדיו - רק ספרים (23.12.2026: "נכנסתי להוריד קובצי ZIM, למה מופיעים הספרים?"). */
     static final String ZIM = "zim";
     /** הורדה גדולה מזה - קודם שואלים. */
     private static final long ASK_FROM = 50L * 1024 * 1024;
@@ -54,7 +54,7 @@ public class DownloadsActivity extends Activity {
     private List<Downloads.Item> books = new ArrayList<>(), zims = new ArrayList<>();
     private String booksError;
     private int loading;
-    private boolean jump;
+    private boolean zimOnly;
     /** Downloads.Item, או String = כותרת / הודעה. */
     private final List<Object> shown = new ArrayList<>();
     private final Rows rows = new Rows();
@@ -65,9 +65,18 @@ public class DownloadsActivity extends Activity {
         super.onCreate(b);
         ui = new Ui(this);
         ui.styleWindow(this);
-        jump = getIntent().getBooleanExtra(ZIM, false);
+        zimOnly = getIntent().getBooleanExtra(ZIM, false);
         build();
         load();
+    }
+
+    /** ההתראה של הורדה מהסוג השני, כשהמסך כבר פתוח. */
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        if (i.getBooleanExtra(ZIM, false) == zimOnly) return;
+        setIntent(i);
+        recreate();
     }
 
     @Override
@@ -91,13 +100,13 @@ public class DownloadsActivity extends Activity {
         LinearLayout root = ui.column();
         root.setBackgroundColor(ui.surface);
         if (android.os.Build.VERSION.SDK_INT >= 35) root.setFitsSystemWindows(true);
-        TextView head = ui.text("הורדת ספרים", 20, ui.onSurface, true);
+        TextView head = ui.text(zimOnly ? "הורדת מאגרים" : "הורדת ספרים", 20, ui.onSurface, true);
         head.setPadding(ui.dp(18), ui.dp(8), ui.dp(18), ui.dp(4));
         root.addView(head);
 
         field = new EditText(this);
         field.setSingleLine(true);
-        field.setHint("חיפוש: תנ״ך, הלכה, ויקי...");
+        field.setHint(zimOnly ? "חיפוש: מילון, ויקי..." : "חיפוש: תנ״ך, הלכה, תלמוד...");
         field.setTextColor(ui.onSurface);
         field.setHintTextColor(ui.onSurfaceVariant);
         field.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16 * ui.scale);
@@ -230,9 +239,15 @@ public class DownloadsActivity extends Activity {
     // ---------- הרשימה ----------
 
     private void load() {
-        loading = 2;
+        loading = 1;
         booksError = null;
         fill();
+        if (zimOnly) {
+            new Thread(new Runnable() {
+                @Override public void run() { got(null, Downloads.zims(DownloadsActivity.this), null); }
+            }, "zim-list").start();
+            return;
+        }
         new Thread(new Runnable() {
             @Override public void run() {
                 List<Downloads.Item> l = new ArrayList<>();
@@ -245,9 +260,6 @@ public class DownloadsActivity extends Activity {
                 got(l, null, e);
             }
         }, "books-list").start();
-        new Thread(new Runnable() {
-            @Override public void run() { got(null, Downloads.zims(DownloadsActivity.this), null); }
-        }, "zim-list").start();
     }
 
     private void got(final List<Downloads.Item> b, final List<Downloads.Item> z, final String err) {
@@ -263,21 +275,15 @@ public class DownloadsActivity extends Activity {
                 }
                 boolean first = shown.isEmpty();
                 fill();
-                if (loading == 0 && jump) {
-                    jump = false;
-                    select(ZIM);
-                } else if (first && field.length() == 0 && !shown.isEmpty()) {
-                    select(null);
-                }
+                if (first && field.length() == 0 && !shown.isEmpty()) select();
             }
         });
     }
 
-    /** ממקד את השורה הראשונה (או את מאגר ה-ZIM הראשון). */
-    private void select(String what) {
+    /** ממקד את השורה הראשונה. */
+    private void select() {
         for (int i = 0; i < shown.size(); i++) {
             if (!(shown.get(i) instanceof Downloads.Item)) continue;
-            if (what != null && ((Downloads.Item) shown.get(i)).kind != Downloads.ZIM) continue;
             list.requestFocus();
             list.setSelectionFromTop(i, ui.dp(34));
             return;
@@ -343,7 +349,7 @@ public class DownloadsActivity extends Activity {
     private void toList() {
         InputMethodManager im = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
         if (im != null) im.hideSoftInputFromWindow(field.getWindowToken(), 0);
-        select(null);
+        select();
     }
 
     @Override
@@ -369,7 +375,7 @@ public class DownloadsActivity extends Activity {
             return true;
         }
         if (down && k == KeyEvent.KEYCODE_DPAD_DOWN && field.isFocused()) {
-            select(null);
+            select();
             return true;
         }
         return super.dispatchKeyEvent(e);

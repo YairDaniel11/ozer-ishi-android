@@ -435,7 +435,7 @@ final class Reminders {
             Files.log("תזכורת: " + text);
             boolean popup = ReminderPopup.on(c);
             notify(c, id, text, popup);
-            if (popup && ReminderPopup.show(c, id, text, false)) return;
+            if (popup && ReminderPopup.show(c, id, text)) return;
             Intent open = new Intent(c, MainActivity.class);
             open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             open.putExtra(EXTRA_TEXT, text);
