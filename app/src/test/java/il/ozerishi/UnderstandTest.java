@@ -370,6 +370,7 @@ public class UnderstandTest {
 
     @Test
     public void openTheListShowsIt() {
+        assertTrue(ask(new CorpusEvalTest.Phone(), "רשימת הקניות תפתח").text.contains("ריקה"));
         CorpusEvalTest.Phone p = new CorpusEvalTest.Phone();
         ask(p, "תוסיף חלב לרשימת הקניות");
         assertTrue(ask(p, "רשימת הקניות תפתח").text.contains("חלב"));

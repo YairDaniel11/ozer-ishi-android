@@ -560,7 +560,9 @@ final class Understand {
             for (int i : new ArrayList<>(u)) around(u, i);
             drop(u, "נגמר נגמרה נגמרו אזל אזלה אזלו חסר חסרה חסרים שתהיה שיהיה שיהיו ביקשה ביקש אשתי שלא צריך צריכים חייב חייבים");
             String item = rest(u, true);
-            if (item.length() > 1 && item.split(" ").length <= 5) out.add(new Guess("shop_add", "תוסיף " + item + " לרשימת הקניות", add >= 0 || at("ADD") >= 0 ? 0.9 : 0.8));
+            boolean thing = false; // "רשימת הקניות תפתח": פועל אינו מצרך
+            for (String x : item.split(" ")) if (!Lexicon.verbForm(x)) thing = true;
+            if (thing && item.length() > 1 && item.split(" ").length <= 5) out.add(new Guess("shop_add", "תוסיף " + item + " לרשימת הקניות", add >= 0 || at("ADD") >= 0 ? 0.9 : 0.8));
         }
         // פתק
         if (note < 0 && has("Q", "WHO", "WHEN", "BLOCK")) return;
