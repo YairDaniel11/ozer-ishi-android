@@ -110,7 +110,7 @@ final class Backup {
      * asr_load_ms - זמן טעינת המודל שנמדד במכשיר הזה;
      * asr_flags - ניסוי מנוע למדידה במכשיר הזה (לא הגדרה שעוברת למכשיר אחר);
      * update_check, update_later_tag, update_later_at - מתי נבדק עדכון ואיזו גרסה נדחתה;
-     * tts_help_count, books_help_count - כמה פעמים הוצגו ההסבר על קול עברי להקראה וההסבר במסך הספרים;
+     * tts_help_count, books_help_count, pound_help_count - כמה פעמים הוצגו ההסבר על קול עברי להקראה וההסבר במסך הספרים;
      * root_key - שם מקש של המכשיר הזה (getevent), ו-root לא בהכרח קיים במכשיר שמשחזרים אליו;
      * migrate_offered_<חבילה> - הצעת העברת נתונים שכבר הוצגה (קידומת: מסתיים ב-_);
      * seforim_db, seforim_dir - נתיב מאגר הספרים (אוצריא) ותיקיית החלקים במכשיר הזה.
@@ -118,7 +118,7 @@ final class Backup {
     static final String[] EXCLUDED = {
             "crash_at", "crash_shown", "night_saved", "shabbat_saved", "alarm_saved", "shabbat_until",
             "shabbat_reminded", "recent_calls", "asked_perm", "asr_load_ms", "asr_flags", "update_check",
-            "update_later_tag", "update_later_at", "tts_help_count", "books_help_count", "root_key", "migrate_offered_", "seforim_db", "seforim_dir",
+            "update_later_tag", "update_later_at", "tts_help_count", "books_help_count", "pound_help_count", "root_key", "migrate_offered_", "seforim_db", "seforim_dir",
             "float_icon_pos", // מקום האייקון הצף במסך הזה
             "macros_due", "macros_wait", "macro_wifi", // מאקרו: מה שמחכה עכשיו במכשיר הזה
             "rules_due", // efrul-port: rules - שעונים ממתינים של כללים במכשיר הזה

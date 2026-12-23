@@ -1,5 +1,6 @@
 package il.ozerishi;
 
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -13,8 +14,32 @@ import android.os.Build;
 final class BtMic {
     private BtMic() { }
 
-    /** כמה לחכות שהאוזנייה תתחבר לשמע (בדרך כלל פחות משנייה). */
+    /** כמה לחכות שהאוזנייה תתחבר לשמע (ביומנים: 0.1 עד 0.5 שנייה). */
     private static final int WAIT_MS = 2500;
+    /**
+     * אחרי חיבור שנכשל: בלחיצות הבאות מחכים רק כזה זמן. מספיק לאוזנייה שחזרה לעבוד, ולא מרגישים כשהיא לא
+     * (23.12.2026: אוזנייה מחוברת שלא נפתחה לשמע, וכל לחיצה על ✱ חיכתה 2.5 שניות בלי סימן - נראה כאילו ההכתבה לא עובדת).
+     */
+    private static final int WAIT_AGAIN_MS = 700;
+    private static final long FORGET_MS = 30 * 60 * 1000L;
+    /** מתי החיבור נכשל לאחרונה (elapsedRealtime), 0 = עבד. */
+    private static volatile long failedAt;
+
+    /** האם עדיין רוצים להקשיב (לחיצה נוספת מבטלת, ואז אין למה לחכות). */
+    interface Wanted {
+        boolean go();
+    }
+
+    static int waitFor(long failedAt, long now) {
+        return failedAt > 0 && now - failedAt < FORGET_MS ? WAIT_AGAIN_MS : WAIT_MS;
+    }
+
+    /** מחוברת אוזנייה והאפשרות פועלת: הפתיחה עלולה לקחת רגע, ואומרים את זה על המסך. */
+    static boolean wanted(Context c) {
+        if (!Prefs.btMic(c)) return false;
+        AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+        return am != null && am.isBluetoothScoAvailableOffCall() && headsetConnected(c, am);
+    }
 
     /** האם מחוברות אוזניות בלוטות' עם מיקרופון. */
     static boolean headsetConnected(Context c, AudioManager am) {
@@ -35,28 +60,48 @@ final class BtMic {
     }
 
     /** מעביר את ההקלטה לאוזנייה. true = הצליח (ואז צריך stop בסוף); false = נשאר המיקרופון של הטלפון. */
-    static boolean start(Context c) {
-        if (!Prefs.btMic(c)) return false;
+    static boolean start(Context c, Wanted want) {
+        if (!wanted(c)) return false;
         AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
-        if (am == null || !am.isBluetoothScoAvailableOffCall() || !headsetConnected(c, am)) return false;
-        long t0 = System.currentTimeMillis();
+        Context app = c.getApplicationContext();
+        long t0 = android.os.SystemClock.elapsedRealtime();
+        int wait = waitFor(failedAt, t0);
+        // המערכת סירבה: "מתחבר" ומיד "מנותק" - אין למה לחכות עד הסוף
+        final boolean[] seen = new boolean[2];
+        BroadcastReceiver watch = new BroadcastReceiver() {
+            @Override public void onReceive(Context x, Intent i) {
+                if (isInitialStickyBroadcast()) return;
+                int st = i.getIntExtra(AudioManager.EXTRA_SCO_AUDIO_STATE, -1);
+                if (st == AudioManager.SCO_AUDIO_STATE_CONNECTING) seen[0] = true;
+                else if (seen[0] && (st == AudioManager.SCO_AUDIO_STATE_DISCONNECTED || st == AudioManager.SCO_AUDIO_STATE_ERROR)) seen[1] = true;
+            }
+        };
+        boolean watching = false, go = true;
         try {
+            app.registerReceiver(watch, new IntentFilter(AudioManager.ACTION_SCO_AUDIO_STATE_UPDATED));
+            watching = true;
             am.startBluetoothSco();
             am.setBluetoothScoOn(true);
-            Context app = c.getApplicationContext();
-            while (System.currentTimeMillis() - t0 < WAIT_MS) {
+            while ((go = want.go()) && !seen[1] && android.os.SystemClock.elapsedRealtime() - t0 < wait) {
                 Intent st = app.registerReceiver(null, new IntentFilter(AudioManager.ACTION_SCO_AUDIO_STATE_UPDATED));
                 int state = st == null ? -1 : st.getIntExtra(AudioManager.EXTRA_SCO_AUDIO_STATE, -1);
                 if (state == AudioManager.SCO_AUDIO_STATE_CONNECTED) {
-                    Files.log("מיקרופון: אוזניות בלוטות' (" + (System.currentTimeMillis() - t0) + "ms)");
+                    Files.log("מיקרופון: אוזניות בלוטות' (" + (android.os.SystemClock.elapsedRealtime() - t0) + "ms)");
+                    failedAt = 0;
                     return true;
                 }
-                Thread.sleep(100);
+                Thread.sleep(50);
             }
         } catch (Throwable t) {
             Files.log("מעבר לאוזניות בלוטות' נכשל: " + t);
+        } finally {
+            if (watching) try { app.unregisterReceiver(watch); } catch (Throwable ignored) { }
         }
-        Files.log("מיקרופון: האוזניות לא התחברו לשמע בזמן - מקליט מהטלפון");
+        if (go) {
+            failedAt = android.os.SystemClock.elapsedRealtime();
+            Files.log("מיקרופון: האוזניות לא התחברו לשמע " + (seen[1] ? "(המערכת סירבה)" : "בזמן") + " אחרי " + (failedAt - t0)
+                    + "ms, מצב השמע " + am.getMode() + " - מקליט מהטלפון");
+        }
         stop(c);
         return false;
     }

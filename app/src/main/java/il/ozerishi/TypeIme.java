@@ -328,7 +328,9 @@ public class TypeIme extends InputMethodService implements Core.Screen {
 
     @Override public void onRecognizerState(Recognizer.State s) {
         if (hint == null) return;
-        if (s == Recognizer.State.LISTENING) {
+        if (s == Recognizer.State.STARTING) {
+            text.setText(core.recognizer.startingText());
+        } else if (s == Recognizer.State.LISTENING) {
             text.setText(core.recognizer.isLoaded() ? "" : "שומע אותך, מכין את ההכתבה...");
             hint.setText("מקשיב... · אישור / ✱ = סיום · חזור = ביטול");
         } else if (s == Recognizer.State.PROCESSING) {

@@ -23,6 +23,8 @@ adb install $G -r app/build/outputs/apk/debug/ozer-ishi_lite.apk | tail -1
 adb shell input keyevent 82; adb shell wm dismiss-keyguard 2>/dev/null
 [ $API -ge 23 ] && adb shell appops set $A SYSTEM_ALERT_WINDOW deny
 
+adb shell pm disable com.android.mms >/dev/null 2>&1
+
 k(){ for x in "$@"; do adb shell input keyevent $x; sleep 0.6; done; sleep 0.8; }
 foc(){ echo "## $1"; python3 ci/foc.py; }
 open(){ adb shell am force-stop $A; adb shell am start -W -n $A/.SettingsActivity "$@" >/dev/null; sleep 4; }
@@ -41,5 +43,15 @@ echo "== טקסט גדול"; open; k 9; tap "גודל טקסט" 3; sleep 1.5; sh
 echo "== מתג"; open; k 11; tap "חיוג מיד" 3; sleep 2; foc "after toggle"
 if [ $W != 240 ]; then echo "== מגע"; open; tap "זמנים ותזכורות" 1; sleep 2; shot t_times 0; tap "חזרה לתפריט"; sleep 1.5; foc "arrow"; tap "שיחה וגיבוי" 1; sleep 1.5; adb shell input swipe 60 500 420 500 150; sleep 2; shot t_swiped 0; foc "swipe"; adb shell input swipe 60 500 420 500 150; sleep 2; top "second swipe"; fi
 echo "== תזכורת במקשים אחרי נגיעה"; if [ $W = 240 ]; then ask 'תזכיר לי בעוד דקה לשלם חשבון'; home; adb shell input tap 5 200; wait_popup; sleep 2; echo "open: $(fr ReminderPopup)"; k 23; sleep 2; echo "after OK: $(fr ReminderPopup || echo none)"; fi
+
+echo "== סולמית"; adb shell am force-stop $A; adb shell am start -W -n $A/.MainActivity >/dev/null; sleep 6; shot main 0; foc main
+k 18; top "# once"; shot pound1 0; foc books; k 18; top "# twice"; k 18; top "# in settings"; k 4; sleep 1; top "back from books"; adb shell input keyevent --longpress 18; sleep 2; top "long #"; k 4; sleep 1
+echo "== הכתבה עם אוזנייה שלא נפתחת"
+adb shell am force-stop $A; adb shell am start -W -n $A/.MainActivity >/dev/null; sleep 6
+adb shell input keyevent 17; shot mic_wait 0.3; sleep 3; shot mic_listen 0; k 17; sleep 2
+adb shell input keyevent 17; sleep 3; k 17; sleep 2
+echo cancel; adb shell input keyevent 17; sleep 0.2; adb shell input keyevent 17; sleep 3; shot mic_after 0
+adb shell am start -W -n $A/.DictateActivity >/dev/null; shot dict 0.2; sleep 3; shot dict2 0; k 4
+echo "@@MIC"; adb shell cat /sdcard/Ozer/log.txt /sdcard/Android/data/$A/files/log.txt 2>/dev/null | grep -E "@TEST|@TEXT|@PRESS|@DICT|מיקרופון|שגיא"; echo "@@MICEND"
 echo "@@LOG"; adb shell cat /sdcard/Ozer/log.txt /sdcard/Android/data/$A/files/log.txt 2>/dev/null | tail -30
 echo "@@LOGCAT"; adb logcat -d | grep -iE "FATAL|AndroidRuntime.*il.ozerishi|WindowLeaked|BadToken" | head -20; echo "@@END"

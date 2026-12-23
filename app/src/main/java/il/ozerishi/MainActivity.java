@@ -35,7 +35,7 @@ import java.util.List;
  * מסך השיחה: פס עליון, רצף בקשות ותשובות (כרטיסים עם פעולות), ושורת כתיבה עם מיקרופון.
  * נבנה כולו בקוד; ההבנה ב-Assistant, הקול ב-Recognizer/Speaker, והעיצוב ב-Ui.
  *
- * מקשים: ✱ (או לחצן האוזנייה) = דיבור, # = הגדרות, חיוג = אישור, כל מקש בזמן הקראה = עצירה.
+ * מקשים: ✱ (או לחצן האוזנייה) = דיבור, # = הספרים, ## = הגדרות, חיוג = אישור, כל מקש בזמן הקראה = עצירה.
  */
 public class MainActivity extends Activity implements Core.Screen {
 
@@ -246,7 +246,7 @@ public class MainActivity extends Activity implements Core.Screen {
             composer.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(12));
         }
 
-        TextView h = ui.text("✱ דיבור   ·   # הגדרות   ·   אישור = שליחה", 12, ui.onSurfaceVariant, false);
+        TextView h = ui.text("✱ דיבור   ·   # ספרים   ·   ## הגדרות", 12, ui.onSurfaceVariant, false);
         h.setGravity(Gravity.CENTER);
         h.setPadding(0, 0, 0, ui.dp(8));
         hint = h;
@@ -995,7 +995,7 @@ public class MainActivity extends Activity implements Core.Screen {
                 break;
             case LISTEN:
                 core.speaker.stop();
-                if (recState != Recognizer.State.LISTENING && recState != Recognizer.State.PROCESSING) toggleMic();
+                if (recState != Recognizer.State.STARTING && recState != Recognizer.State.LISTENING && recState != Recognizer.State.PROCESSING) toggleMic();
                 break;
             case ALARM:
                 setAlarm(a.arg);
@@ -1602,18 +1602,21 @@ public class MainActivity extends Activity implements Core.Screen {
         }
     }
 
-    /** בקשה בקול שלא הובנה: # (בשדה ריק) מחזיר אותה לשדה לתיקון, במקום לפתוח את ההגדרות. מתאפס בבקשה הבאה. */
+    /** בקשה בקול שלא הובנה: # (בשדה ריק) מחזיר אותה לשדה לתיקון, במקום לפתוח את הספרים. מתאפס בבקשה הבאה. */
     private String editOffer;
 
-    /** # בשדה ריק: עריכת בקשה שלא הובנה אם יש כזו, אחרת ההגדרות. */
-    /** # לחוץ, ועוד לא ידוע אם זו לחיצה קצרה (הגדרות) או ארוכה (הספרים). */
+    /**
+     * # לחוץ, ועוד לא ידוע אם זו לחיצה קצרה (הספרים) או ארוכה (ההגדרות).
+     * עד 23.12.2026 היה הפוך, אבל ב-Qin המערכת לוקחת את הלחיצה הארוכה על # לעצמה ("תחליף את לחיצה קצרה בסולמית
+     * מהגדרות לספרים"). להגדרות במקשים: # פעמיים (BooksActivity), או מקש התפריט.
+     */
     private boolean poundHeld;
 
     private void openBooks() {
         startActivity(BooksActivity.list(this, ""));
     }
 
-    /** # קצר = הגדרות, # ארוך = הספרים. false = לטפל כרגיל (עריכה אחרי "לא הבנתי", עצירת הקראה או שיר). */
+    /** # קצר = הספרים, # ארוך = הגדרות. false = לטפל כרגיל (עריכה אחרי "לא הבנתי", עצירת הקראה או שיר). */
     private boolean pound(KeyEvent e) {
         if (e.getAction() == KeyEvent.ACTION_DOWN) {
             if (e.getRepeatCount() == 0) {
@@ -1621,13 +1624,13 @@ public class MainActivity extends Activity implements Core.Screen {
                 poundHeld = true;
             } else if (poundHeld) {
                 poundHeld = false;
-                openBooks();
+                openSettings();
             }
             return true;
         }
         if (!poundHeld) return false;
         poundHeld = false;
-        poundKey();
+        if (!e.isCanceled()) poundKey(); // המערכת לקחה את הלחיצה הארוכה לעצמה: לא פותחים כלום מתחתיה
         return true;
     }
 
@@ -1637,7 +1640,7 @@ public class MainActivity extends Activity implements Core.Screen {
             editOffer = null;
             editRequest(t, true);
         } else {
-            openSettings();
+            startActivity(BooksActivity.list(this, "").putExtra(BooksActivity.POUND, true));
         }
     }
 
@@ -1721,7 +1724,7 @@ public class MainActivity extends Activity implements Core.Screen {
 
     @Override public void onRecognizerState(Recognizer.State s) {
         recState = s;
-        if (s == Recognizer.State.LISTENING || s == Recognizer.State.PROCESSING) {
+        if (s == Recognizer.State.STARTING || s == Recognizer.State.LISTENING || s == Recognizer.State.PROCESSING) {
             input.removeCallbacks(suggestTask);
             hideSuggestions();
         }
@@ -1733,7 +1736,9 @@ public class MainActivity extends Activity implements Core.Screen {
                 }
             });
         }
-        boolean listening = s == Recognizer.State.LISTENING;
+        // הלחיצה נקלטה והמיקרופון עוד נפתח: המסך מגיב מיד, ולחיצה נוספת מבטלת (23.12.2026: "כוכבית הפסיק להפעיל לי את ההכתבה")
+        boolean starting = s == Recognizer.State.STARTING;
+        boolean listening = s == Recognizer.State.LISTENING || starting;
         boolean processing = s == Recognizer.State.PROCESSING;
         mic.setImageResource(listening || Capture.isRecording() ? R.drawable.ic_stop : R.drawable.ic_mic);
         mic.setBackgroundDrawable(listening
@@ -1747,7 +1752,7 @@ public class MainActivity extends Activity implements Core.Screen {
             pulse.setRepeatMode(Animation.REVERSE);
             pulse.setRepeatCount(Animation.INFINITE);
             mic.startAnimation(pulse);
-            input.setHint("מקשיב... דבר עכשיו");
+            input.setHint(starting ? core.recognizer.startingText() : "מקשיב... דבר עכשיו");
             onLevel(0f);
             level.setVisibility(View.VISIBLE);
         } else {
@@ -1760,7 +1765,7 @@ public class MainActivity extends Activity implements Core.Screen {
         if (listening || processing) {
             // המודל עוד נטען: ההקלטה כבר רצה, והזיהוי יתחיל כשיהיה מוכן
             boolean ready = core.recognizer.isLoaded();
-            String st = listening ? (ready ? "מקשיב..." : "שומע אותך, מכין את ההכתבה...")
+            String st = starting ? core.recognizer.startingText() : listening ? (ready ? "מקשיב..." : "שומע אותך, מכין את ההכתבה...")
                     : (ready ? "מעבד את הדיבור..." : "מכין את ההכתבה...");
             if (dock != null) { // efrul-port: design - המצב מוצג בתוך הגלולה, לא בשורה נוספת
                 dock.state(listening, processing, st);
@@ -1848,7 +1853,7 @@ public class MainActivity extends Activity implements Core.Screen {
     }
 
     @Override public void onStatus(String s) {
-        if (recState == Recognizer.State.LISTENING || recState == Recognizer.State.PROCESSING) return;
+        if (recState == Recognizer.State.STARTING || recState == Recognizer.State.LISTENING || recState == Recognizer.State.PROCESSING) return;
         // תזכורת קבועה שאנחנו במצב הכתבה/רשימה, ואיך יוצאים ממנו
         if ((s == null || s.length() == 0) && core.assistant.inList()) {
             s = core.assistant.inDict() ? "מצב הכתבה פעיל · \"עצור הכתבה\" או חזור = שמירה ויציאה"

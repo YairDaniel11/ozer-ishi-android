@@ -679,11 +679,19 @@ abstract class AssistantBase {
                     + "ספר לי על|תספר לי על|ספרי לי על|מידע על|חפש|תחפש|חפשי|חפש בויקיפדיה|ויקיפדיה|אנציקלופדיה|"
                     + "מה אתה יודע על|הסבר על|תסביר על|תסביר לי מה זה|הסבר מה זה)\\s+(.+)$");
 
+    /** "ערך ברית מילה", "תחפש לי את הערך ברית מילה", "פתח את הערך של ..." (23.12.2026). */
+    static final Pattern ENTRY = Pattern.compile("^(?:(?:חפש|תחפש|חפשי|פתח|תפתח|פתחי|הצג|תציג|הראה|תראה|קרא|תקרא|הקרא|תקריא|מצא|תמצא|תביא|תן)\\s+)?"
+            + "(?:לי\\s+)?(?:את\\s+)?ה?ערך\\s+(?:של\\s+|על\\s+|בשם\\s+)?(.+)$");
+    /** מילים שבין "חפש" לשם הערך: "חפש לי ...", "חפש בויקישיבה ...". */
+    private static final Pattern ENTRY_LEAD = Pattern.compile("^(?:לי\\s+|על\\s+|ב(?:ויקי|ווקי)\\S*\\s+(?:את\\s+)?|באנציקלופדיה\\s+(?:את\\s+)?|במכלול\\s+(?:את\\s+)?|(?:את\\s+)?ה?ערך\\s+)+(?=\\S)");
+
     static String wikiQuery(String t) {
-        Matcher m = WIKI.matcher(t);
-        if (!m.find()) return null;
-        String q = m.group(m.groupCount()).trim();
-        if (q.startsWith("על ")) q = q.substring(3);
+        Matcher m = ENTRY.matcher(t);
+        if (!m.find()) {
+            m = WIKI.matcher(t);
+            if (!m.find()) return null;
+        }
+        String q = ENTRY_LEAD.matcher(m.group(m.groupCount()).trim()).replaceFirst("").trim();
         return q.length() > 0 ? q : null;
     }
 

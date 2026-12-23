@@ -137,8 +137,8 @@ public class SettingsActivity extends Activity {
             });
             top.addView(back, Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
-        TextView title = ui.text(topic < 0 ? "הגדרות" : SettingsTopics.NAMES[topic], small() ? 19 : 22, ui.onSurface, true);
-        title.setPadding(ui.dp(12), 0, 0, 0);
+        TextView title = ui.text(topic < 0 ? "הגדרות" : SettingsTopics.NAMES[topic], topic < 0 && !small() ? 22 : 19, ui.onSurface, true);
+        title.setPadding(0, 0, ui.dp(topic >= 0 && !keypad() ? 8 : 0), 0);
         title.setSingleLine(true);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         top.addView(title, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
@@ -708,7 +708,7 @@ public class SettingsActivity extends Activity {
         row(Faq.TITLE, "שאלות נפוצות ותשובות", new Runnable() {
             @Override public void run() { faqWindow(); }
         });
-        row("מקשים", "✱ דיבור · # הגדרות · חיוג = אישור", new Runnable() {
+        row("מקשים", "✱ דיבור · # ספרים · ## הגדרות · חיוג = אישור", new Runnable() {
             @Override public void run() { ui.message("מקשים", keysHelp()); }
         });
         row("שליחת יומן תקלות", "שולח את היומן ואת פירוט הבקשות דרך תפריט השיתוף", new Runnable() {
@@ -784,6 +784,7 @@ public class SettingsActivity extends Activity {
                     allText(v, all);
                     String extra = all.toString().replace('\n', ' ').replaceAll("\\s+", " ").trim();
                     if (extra.startsWith(title)) extra = extra.substring(title.length()).trim();
+                    if (extra.endsWith("...")) extra = ""; // "מחפש קבצים...": השורה נבנתה בלי לסרוק
                     if (extra.length() > 60) extra = extra.substring(0, 60) + "…";
                     String also = searchAlias(title);
                     labels.add(title + "  ·  " + SettingsTopics.NAMES[t] + (extra.length() > 0 ? "\n" + extra : "") + (also.length() > 0 ? "\n(" + also + ")" : ""));
@@ -808,6 +809,7 @@ public class SettingsActivity extends Activity {
     /** מילים נוספות שמוצאות שורה בחיפוש (18.12.2026: חיפוש "לוג" לא מצא את שליחת היומן). */
     static String searchAlias(String title) {
         if (title == null) return "";
+        if (title.equals("הורדת מאגרים")) return "ZIM, ויקי, אנציקלופדיה";
         if (title.contains("יומן")) return "לוג, log, באג, תקלה, שגיאה";
         if (title.contains("היסטוריית")) return "היסטוריה, בקשות קודמות";
         if (title.contains("קיצור מקש") || title.contains("לחיצה ארוכה")) return "מקש, כפתור, קיצור";
@@ -2316,7 +2318,8 @@ public class SettingsActivity extends Activity {
 
     private String keysHelp() {
         return "✱ או לחצן האוזנייה - התחלת דיבור, ולחיצה נוספת - עצירה.\n"
-                + "# או תפריט - הגדרות. במסך ההגדרות: 1 עד 9 - פתיחת נושא, ✱ - חיפוש, # - חזרה.\n"
+                + "# - הספרים. # פעמיים, או מקש התפריט אם יש כזה - ההגדרות.\n"
+                + "במסך ההגדרות: 1 עד 9 - פתיחת נושא, ✱ - חיפוש, # - חזרה.\n"
                 + "# כשהשדה ריק אחרי \"לא הבנתי\" - עריכת הבקשה בהקלדה.\n"
                 + "אישור (OK) - שליחת מה שהוקלד, או לחיצה על הכפתור המסומן.\n"
                 + "חיוג (המקש הירוק) - אישור חיוג שהעוזר הציע.\n"

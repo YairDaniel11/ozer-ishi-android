@@ -124,7 +124,21 @@ final class Downloads {
             for (File f : here) if (f.getName().equalsIgnoreCase(p.name)) i.have = f;
             out.add(i);
         }
+        distinct(out);
         return out;
+    }
+
+    /** "משנה" פעמיים (ספרי היסוד, והמפרשים): השנייה נקראת "משנה: מפרשים ועוד". */
+    static void distinct(List<Item> items) {
+        for (Item a : items) {
+            if (a.pack == null || !split(a.pack.title)[1].startsWith("מפרשים")) continue;
+            for (Item b : items) {
+                if (a != b && b.title.equals(a.title)) {
+                    a.title += ": מפרשים ועוד";
+                    break;
+                }
+            }
+        }
     }
 
     /** "תנ״ך - ספרי יסוד" -> {"תנ״ך", "ספרי יסוד"}. */
