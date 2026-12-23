@@ -30,13 +30,7 @@ foc(){ echo "## $1"; python3 ci/foc.py; }
 open(){ adb shell am force-stop $A; adb shell am start -W -n $A/.SettingsActivity "$@" >/dev/null; sleep 4; }
 
 adb shell am start -W -n $A/.MainActivity >/dev/null; sleep 5
-echo "== הכתבה עם אוזנייה שלא עונה"
-adb shell am force-stop $A; adb shell am start -W -n $A/.MainActivity >/dev/null; sleep 6
-adb shell input keyevent 17; shot wait 0.4; sleep 3; adb shell input keyevent 17; sleep 2
-adb shell input keyevent 17; shot wait2 0; sleep 2; adb shell input keyevent 17; sleep 2
-echo cancel; adb shell "input keyevent 17; input keyevent 17"; sleep 3; shot after 0
-echo "@@MIC"; adb shell cat /sdcard/Ozer/log.txt /sdcard/Android/data/$A/files/log.txt 2>/dev/null | grep -E "@TEST|@TEXT|@PRESS|@DICT|מיקרופון|שגיא"; echo "@@MICEND"
-echo "== תזכורת במקשים אחרי נגיעה"; open; k 13; tap "כשמגיעה תזכורת" 3; sleep 1; tap "=חלונית קטנה עם פעמון"; sleep 2; shot demo 0; k 23; sleep 1; foc "demo after OK"
-ask 'תזכיר לי בעוד 40 שניות לשלם חשבון'; shot sec 0; home; adb shell input tap 5 200; wait_popup; sleep 2; echo "open: $(fr ReminderPopup)"; k 23; sleep 2; echo "after OK: $(fr ReminderPopup || echo none)"
+open; k 16; tap "אודות" 3; sleep 2; shot about 0; for i in 1 2 3; do adb shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/4)) 400; sleep 1; done; shot about_end 0; python3 ci/foc.py
+tap "קרדיטים ורישיונות"; sleep 2; shot credits 0; k 4; tap "האתר של אוצריא"; sleep 3; shot site 0; top site
 echo "@@LOG"; adb shell cat /sdcard/Ozer/log.txt | grep -v @ | tail -12
 echo "@@LOGCAT"; adb logcat -d | grep -iE "FATAL|AndroidRuntime.*il.ozerishi|WindowLeaked|BadToken" | head -20; echo "@@END"
