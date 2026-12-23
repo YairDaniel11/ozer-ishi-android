@@ -662,7 +662,7 @@ abstract class AssistantBase {
         if (t.matches(".*(היסטוריה|היסטוריית|ההיסטוריה|ההיסטוריית).*")) {
             return new Reply("השיחה וההיסטוריה נמחקו.").act(Action.Kind.CLEAR_CHAT, null, HISTORY);
         }
-        if (t.matches(".*(שיחה|שיחות|המסך|הצ'אט|הצאט).*")) {
+        if (t.matches(".*(שיחה|שיחות|המסך|הצ'אט|הצאט).*") && !Understand.foreign(t)) { // "תנקה את המסך של הרכב"
             return new Reply("השיחה נוקתה.").act(Action.Kind.CLEAR_CHAT, null, null);
         }
         return null;

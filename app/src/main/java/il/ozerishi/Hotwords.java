@@ -61,8 +61,8 @@ final class Hotwords {
      * כמה שמות של שירים, מעבר לביטויים האחרים: לפי הזיכרון של הטלפון. אלה רק רמזים להכתבה - שיר שלא נכנס נמצא אחר כך
      * לפי הצליל בכל הספרייה ({@link NameFinder}).
      */
-    static int maxSongs(long heap) {
-        return heap >= 192L << 20 ? 2000 : heap >= 96L << 20 ? 1000 : 500;
+    static int maxSongs(int memoryClass) {
+        return memoryClass >= 192 ? 2000 : memoryClass >= 96 ? 1000 : 500;
     }
 
     /** הזמרים, מי שיש לו הכי הרבה שירים קודם. */
@@ -151,7 +151,7 @@ final class Hotwords {
         if (l.size() > MAX) out = new LinkedHashSet<>(l.subList(0, MAX));
         // השירים אחרונים, ובנוסף ל-MAX: מה שהושמע בעוזר ומה שנוסף לאחרונה קודם
         try {
-            addSongs(out, Phone.songHints(c), maxSongs(Runtime.getRuntime().maxMemory()));
+            addSongs(out, Phone.songHints(c), maxSongs(((android.app.ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE)).getMemoryClass()));
         } catch (Throwable t) {
             Files.log("הטיית הזיהוי: רשימת השירים נכשלה: " + Files.why(t));
         }
