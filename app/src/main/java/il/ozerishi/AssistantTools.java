@@ -410,7 +410,7 @@ abstract class AssistantTools extends AssistantPhone {
             try {
                 java.io.File f = Backup.save(ctx);
                 Reply r = new Reply("ההגדרות נשמרו בקובץ:\n" + f.getAbsolutePath()
-                        + "\n\nאפשר לשלוח את הקובץ מההגדרות > גיבוי ושחזור, ולשחזר ממנו בטלפון אחר או אחרי התקנה מחדש.");
+                        + "\n\nאפשר לשלוח את הקובץ מההגדרות > שיחה וגיבוי, ולשחזר ממנו בטלפון אחר או אחרי התקנה מחדש.");
                 r.title = "גיבוי הגדרות";
                 r.speech = "גיביתי את ההגדרות לקובץ " + Backup.FILE + " בתיקיית העוזר.";
                 return r;
@@ -437,7 +437,7 @@ abstract class AssistantTools extends AssistantPhone {
                 p = Backup.readFile(ctx);
             } catch (java.io.FileNotFoundException e) {
                 return fail("לא מצאתי קובץ גיבוי (" + Backup.file(ctx).getAbsolutePath()
-                        + "). אפשר לגבות עכשיו: \"גבה את ההגדרות\", או לבחור קובץ בהגדרות > גיבוי ושחזור.");
+                        + "). אפשר לגבות עכשיו: \"גבה את ההגדרות\", או לבחור קובץ בהגדרות > שיחה וגיבוי.");
             } catch (IllegalArgumentException e) {
                 return fail("קובץ הגיבוי לא תקין: " + Files.why(e));
             } catch (Throwable e) {
@@ -1098,8 +1098,8 @@ abstract class AssistantTools extends AssistantPhone {
             r.act(Action.Kind.CALL, "התקשר ל" + name, num);
         } else {
             r = new Reply(em.length() > 0
-                    ? "לא מצאתי את איש הקשר לחירום \"" + em + "\". אפשר לתקן בהגדרות > שיחה ואנשי קשר."
-                    : "לא הוגדר איש קשר לחירום (בהגדרות > שיחה ואנשי קשר).");
+                    ? "לא מצאתי את איש הקשר לחירום \"" + em + "\". אפשר לתקן בהגדרות > טלפון ואפליקציות."
+                    : "לא הוגדר איש קשר לחירום (בהגדרות > טלפון ואפליקציות).");
             r.speech = "מצב חירום. אפשר להתקשר למד\"א, מאה ואחת, למשטרה, מאה, או לכבאות, מאה ושתיים.";
         }
         r.title = "מצב חירום";

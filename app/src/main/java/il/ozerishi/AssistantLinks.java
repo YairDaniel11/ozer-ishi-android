@@ -158,7 +158,7 @@ abstract class AssistantLinks extends AssistantCommands {
         if (!ClockLink.available(ctx)) {
             String next = systemNextAlarm();
             Reply r = new Reply((next != null ? "השעון הבא: " + next + "." : "אין שעון מעורר פעיל.")
-                    + "\nאת הרשימה המלאה אפשר לקבל רק מהאפליקציה \"שעון\" של העוזר (הגדרות > אפליקציות נלוות).");
+                    + "\nאת הרשימה המלאה אפשר לקבל רק מהאפליקציה \"שעון\" של העוזר (הגדרות > טלפון ואפליקציות).");
             r.speech = next != null ? "השעון הבא " + next : "אין שעון מעורר פעיל.";
             return r.act(Action.Kind.INTENT, "פתח את השעון", uri(new Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)));
         }
@@ -808,7 +808,7 @@ abstract class AssistantLinks extends AssistantCommands {
             Reminders.Item it = Reminders.add(ctx, at, what + " (" + date + ")", rule);
             boolean adar = h.kind == DateTalk.ADAR;
             Reply r = new Reply(it.text + "\n" + it.when(Calendar.getInstance())
-                    + (adar ? "\nבשנה מעוברת: " + Prefs.ADAR_NAMES[Prefs.adarRule(ctx)] + " (אפשר לשנות בהגדרות > זמני היום)." : ""));
+                    + (adar ? "\nבשנה מעוברת: " + Prefs.ADAR_NAMES[Prefs.adarRule(ctx)] + " (אפשר לשנות בהגדרות > זמנים ותזכורות)." : ""));
             r.title = "תזכורת שנתית";
             r.speech = "בסדר, אזכיר לך כל שנה ב" + date + ": " + what;
             return r;

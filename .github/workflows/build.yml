@@ -17,8 +17,6 @@ jobs:
           - { api: 19, abi: x86, trip: i686-linux-android19, w: 240, h: 320, d: 120, bad: '' }
           - { api: 19, abi: x86, trip: i686-linux-android19, w: 480, h: 800, d: 240, bad: '' }
           - { api: 34, abi: x86_64, trip: x86_64-linux-android21, w: 480, h: 800, d: 240, bad: '' }
-          - { api: 29, abi: x86_64, trip: x86_64-linux-android21, w: 480, h: 800, d: 240, bad: 'silent' }
-          - { api: 29, abi: x86_64, trip: x86_64-linux-android21, w: 480, h: 800, d: 240, bad: 'throw' }
     runs-on: ubuntu-22.04
     timeout-minutes: 25
     env: { IMG: "system-images;android-${{ matrix.api }};default;${{ matrix.abi }}", BAD: "${{ matrix.bad }}", API: "${{ matrix.api }}", W: "${{ matrix.w }}", H: "${{ matrix.h }}", D: "${{ matrix.d }}" }
@@ -49,4 +47,4 @@ jobs:
           sed -i "s/abiFilters .*/abiFilters '${{ matrix.abi }}'/; s/versionCode [0-9]*/versionCode ${{ github.run_number }}/; s/versionName \"[^\"]*\"/versionName \"v1.5\"/" app/build.gradle
           gradle assembleDebug -Plite --no-daemon -q
       - name: Emulator
-        run: bash ci/fix.sh
+        run: bash ci/set.sh

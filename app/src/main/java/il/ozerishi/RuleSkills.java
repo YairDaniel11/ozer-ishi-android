@@ -82,7 +82,7 @@ final class RuleSkills {
                     + android.Manifest.permission.READ_CALL_LOG + "|הכללים שלי");
         } else if (android.os.Build.VERSION.SDK_INT >= 26 && (Rules.CHARGE_ON.equals(saved.trigger)
                 || Rules.CHARGE_OFF.equals(saved.trigger)) && !Prefs.background(a.ctx) && !NotifyListener.allowed(a.ctx)) {
-            sb.append("\n\nבטלפון הזה כלל של מטען פועל רק כשהעוזר רץ ברקע: \"פעולה ברקע\" בהגדרות, או גישה להתראות.");
+            sb.append("\n\nבטלפון הזה כלל של מטען פועל רק כשהעוזר רץ ברקע: הסמל בשורת ההתראות (הגדרות > פתיחה מהירה), או גישה להתראות.");
         }
         sb.append("\nכשהעוזר לא פתוח, הכלל מראה התראה; פעולה שצריכה מסך (חיוג, פתיחת אפליקציה) מתבצעת בלחיצה עליה.");
         out.text = sb.toString();

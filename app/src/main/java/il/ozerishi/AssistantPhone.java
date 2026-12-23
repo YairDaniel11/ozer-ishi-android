@@ -397,7 +397,7 @@ abstract class AssistantPhone extends AssistantPeople {
             if (off) return new Reply("מצב שבת כבוי.");
             String[] st = Shabbat.status(ctx);
             Reply r = new Reply((Prefs.shabbat(ctx) ? "מצב שבת פועל" : "מצב שבת כבוי") + ".\n" + st[0] + ": " + st[1]
-                    + "\nאת הפרטים משנים בהגדרות > מצב שבת.");
+                    + "\nאת הפרטים משנים בהגדרות > זמנים ותזכורות > מצב שבת.");
             r.speech = (Prefs.shabbat(ctx) ? "מצב שבת פועל. " : "מצב שבת כבוי. ") + st[0] + ": " + st[1].replace(" · ", ", ");
             if (!Prefs.shabbat(ctx)) {
                 r.act(Action.Kind.ASK, "הפעל", "הפעל מצב שבת");
@@ -652,7 +652,7 @@ abstract class AssistantPhone extends AssistantPeople {
             i.putExtra(android.provider.CalendarContract.EXTRA_EVENT_ALL_DAY, true);
         }
         if (ctx.getPackageManager().resolveActivity(i, 0) == null) {
-            return fail("אין בטלפון אפליקציית יומן שאפשר להוסיף אליה אירוע. אפשר להתקין את \"לוח\" מ\"אפליקציות נלוות\" בהגדרות, והאירוע יישמר בו.");
+            return fail("אין בטלפון אפליקציית יומן שאפשר להוסיף אליה אירוע. אפשר להתקין את \"לוח\" בהגדרות > טלפון ואפליקציות, והאירוע יישמר בו.");
         }
         Reply r = new Reply(title + "\n" + when + "\n\nנפתח לוח השנה עם האירוע - נשאר רק לשמור.");
         r.title = "אירוע חדש ביומן";
@@ -1222,7 +1222,7 @@ abstract class AssistantPhone extends AssistantPeople {
             String lab = Contacts.norm(a.label).toLowerCase(java.util.Locale.ROOT), q = Contacts.norm(name);
             if (q.length() < 3 || !(lab.startsWith(q) || q.startsWith(lab))) continue;
             Reply out = new Reply("פותח את " + a.label + ". את \"" + what + "\" אני לא יכול לבחור בתוכה: אפליקציה אחרת"
-                    + " לא מאפשרת לפתוח מבחוץ מסך מסוים. אם היא מציעה קיצור דרך, אפשר להוסיף אותו בהגדרות > פקודות שלי"
+                    + " לא מאפשרת לפתוח מבחוץ מסך מסוים. אם היא מציעה קיצור דרך, אפשר להוסיף אותו בהגדרות > פקודות ומאקרו > פקודות שלי"
                     + " ולקרוא לו \"" + what + "\".");
             out.speech = "פותח את " + a.label;
             out.act(Action.Kind.INTENT, null, uri(a.intent()));
