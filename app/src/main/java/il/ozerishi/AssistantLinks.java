@@ -1150,6 +1150,7 @@ abstract class AssistantLinks extends AssistantCommands {
             lastNavPkg = null;
             return null;
         }
+        if (ask.dest != null || ask.home) trace("navigate", ask.home ? "הביתה" : ask.dest);
         // "איך מגיעים ל..." עם מובידוס: תכנון מסלול בתחבורה ציבורית (כמו קודם)
         boolean how = s.matches("^(?:איך|באיזה קו|באיזה אוטובוס).*");
         if ((ask.transit || how) && !ask.map && ask.dest != null && Moovidos.installed(ctx)) {
@@ -1254,6 +1255,7 @@ abstract class AssistantLinks extends AssistantCommands {
     Reply maps(String t) {
         Maps.Req q = Maps.parse(t);
         if (q == null) return null;
+        trace("navigate", t);
         String pkg = q.app;
         if (pkg != null && !Maps.installed(ctx, pkg)) {
             return fail("האפליקציה " + Maps.labelOf(pkg) + " לא מותקנת.");
@@ -1323,6 +1325,7 @@ abstract class AssistantLinks extends AssistantCommands {
             if (isRoute && stop == null && line == null && !bus) return null; // "איך מגיעים ל..." - אולי שאלה אחרת
             return fail("כדי לדעת זמני אוטובוסים ומסלולים צריך להתקין את האפליקציה \"מובידוס\".");
         }
+        trace("transit", (line == null ? "" : line) + " " + (stop == null ? "" : stop) + (isRoute ? " " + route.group(8) : ""));
         try {
             if (stop != null) return moovStop(stop, line);
             if (isRoute) {

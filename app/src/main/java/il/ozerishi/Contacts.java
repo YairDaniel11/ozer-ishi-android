@@ -38,6 +38,15 @@ final class Contacts {
     /** efrul-port: corpus - אנשי קשר מדומים ({שם, מספר}) לבדיקות JVM ("מבחן העוזר"). null באפליקציה. */
     static String[][] testPeople;
 
+    /** השמות. key[0] = אובייקט שמשתנה כשהרשימה משתנה. */
+    static List<String> names(Context c, Object[] key) {
+        List<Row> r = rows(c);
+        key[0] = testPeople != null ? testPeople : r;
+        List<String> out = new ArrayList<>(r.size());
+        for (Row x : r) out.add(x.name);
+        return out;
+    }
+
     /** שורה מאנשי הקשר, מוכנה להשוואה: השם המנורמל, המילים שלו ומפתחות הצליל שלהן. */
     private static final class Row {
         final String name, norm, num;

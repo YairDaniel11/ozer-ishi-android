@@ -28,6 +28,8 @@ final class Moovidos {
     private static int seq;
 
     static boolean installed(Context c) {
+        Boolean fake = Phone.testHas(PKG);
+        if (fake != null) return fake;
         try {
             c.getPackageManager().getPackageInfo(PKG, 0);
             return true;
@@ -131,10 +133,11 @@ final class Moovidos {
 
     /** Intent לפתיחת מסך במובידוס: path = "stop/2186", "search?q=..." וכו'. */
     static Intent open(String path) {
-        return new Intent(Intent.ACTION_VIEW, Uri.parse("moovidos://" + path))
-                .setPackage(PKG)
-                // CLEAR_TASK: כשמובידוס כבר פתוחה, בלי זה היא רק עולה לחזית במסך שהיה בה ולא בתחנה המבוקשת
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("moovidos://" + path));
+        i.setPackage(PKG);
+        // CLEAR_TASK: כשמובידוס כבר פתוחה, בלי זה היא רק עולה לחזית במסך שהיה בה ולא בתחנה המבוקשת
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        return i;
     }
 
     static String enc(String s) {

@@ -27,13 +27,34 @@ final class SiddurLink {
     static final String ACTION = "il.ozerishi.action.OPEN_ITEM";
     static final String APP = "אמרי פי";
 
+    /** {חבילה, שם}: הסידור יוצא מחדש בשם "הגיון ליבי" ובחבילה אחרת, עם אותו חוזה. החדש קודם. */
+    private static final String[][] APPS = {{"il.hegyonlibi", "הגיון ליבי"}, {PKG, APP}};
+
     static boolean installed(Context c) {
-        try {
-            c.getPackageManager().getPackageInfo(PKG, 0);
-            return true;
-        } catch (Throwable t) {
-            return false;
+        return find(c) != null;
+    }
+
+    private static String[] find(Context c) {
+        for (String[] a : APPS) {
+            Boolean fake = Phone.testHas(a[0]);
+            if (fake != null) {
+                if (fake) return a;
+                continue;
+            }
+            try {
+                c.getPackageManager().getPackageInfo(a[0], 0);
+                return a;
+            } catch (Throwable t) {
+                // לא מותקן
+            }
         }
+        return null;
+    }
+
+    /** שם הסידור שמותקן ("אמרי פי" כשאין). */
+    static String app(Context c) {
+        String[] a = find(c);
+        return a == null ? APP : a[1];
     }
 
     /** הבקשה שזוהתה. */
@@ -105,6 +126,11 @@ final class SiddurLink {
             "תהילים יומי", "סליחות",
     };
 
+    /** השמות המוכרים (ל-{@link Understand}). */
+    static String[] names() {
+        return NAMES;
+    }
+
     private static final Set<String> KNOWN = new HashSet<>();
     /** יש להם משמעות אחרת אצלנו (ספירת העומר = כמה לעומר, תהילים יומי = הפרקים): רק עם "פתח" או "באמרי פי". */
     private static final Set<String> AMBIG = new HashSet<>();
@@ -140,7 +166,7 @@ final class SiddurLink {
             + "|נתפלל)(?: |$)");
     /** "באמרי פי", "בסידור", "באפליקציית אמרי פי", "מהסידור". */
     private static final Pattern SIDDUR = Pattern.compile("(?:^| )(?:ב|מ)(?:ה)?(?:אפליקציית |אפליקציה |אפליקצית )?"
-            + "(?:ה)?(?:סידור(?: אמרי פי)?|אמרי פי)$");
+            + "(?:ה)?(?:סידור(?: אמרי פי| הגיון ליבי)?|אמרי פי|הגיון ליבי)$");
     private static final Pattern FILLER = Pattern.compile("^(?:לי|את|הקטע|קטע|בבקשה)(?: |$)");
     private static final Pattern TAIL = Pattern.compile(" (?:בבקשה|עכשיו|של היום|להיום|היום)$");
     private static final String PRAYERS = "(שחרית|מנחה|ערבית|מעריב)";
@@ -203,6 +229,12 @@ final class SiddurLink {
         boolean tefilat = name.startsWith("תפילת ");
         String sec = known(name);
         if (sec == null) {
+            // "ערווית בסידור", "שכרית בסידור": שם תפילה לפי הצליל
+            if (siddur && name.indexOf(' ') < 0) {
+                for (String p : new String[]{"שחרית", "מנחה", "ערבית", "מעריב"}) {
+                    if (Understand.like(Lexicon.fold(name), Lexicon.fold(p), 1) >= 0.8) return new Req(prayerId(p), null, true, true, true, spoken);
+                }
+            }
             // שם שלא ברשימה - רק כשאמרו במפורש "באמרי פי"/"בסידור" (הסידור מחפש בכותרות שלו)
             if (!siddur || !name.matches("[א-ת0-9 ]+")) return null;
             sec = name;
@@ -249,9 +281,10 @@ final class SiddurLink {
     }
 
     /** ה-Intent לסידור. */
-    static Intent intent(Req q, String text) {
+    static Intent intent(Context c, Req q, String text) {
         Intent i = new Intent(ACTION);
-        i.setPackage(PKG);
+        String[] a = find(c);
+        i.setPackage(a == null ? PKG : a[0]);
         i.putExtra("id", q.id());
         i.putExtra("text", text);
         i.putExtra("source", "il.ozerishi");

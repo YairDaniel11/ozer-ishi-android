@@ -35,7 +35,7 @@ public class VocabTest {
     static final Set<String> LEXICON = new HashSet<>(Arrays.asList(
             "Suggest.java", "Holidays.java", "Units.java", "Parasha.java", "HebNum.java"));
     /** קבצים שלא נכנסים: התיקון עצמו, ממשק, הגדרות ואבחון (לא כללים). */
-    static final Set<String> SKIP = new HashSet<>(Arrays.asList("Vocab.java", "TypoFix.java", "TypoRescue.java",
+    static final Set<String> SKIP = new HashSet<>(Arrays.asList("Lexicon.java", "Understand.java", "Meaning.java", "Vocab.java", "TypoFix.java", "TypoRescue.java",
             "MainActivity.java", "SettingsActivity.java", "SettingsHearing.java", "Ui.java", "Look.java", "Dock.java",
             "Diag.java", "DiagText.java", "Updater.java", "ModelInstaller.java", "Migrate.java", "Widget.java",
             "QuickCard.java", "CardRow.java", "RailView.java", "LevelBars.java", "Logo.java", "ChipFlowLayout.java",

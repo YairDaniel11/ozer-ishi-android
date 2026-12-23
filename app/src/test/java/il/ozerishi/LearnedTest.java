@@ -63,14 +63,27 @@ public class LearnedTest {
         CorpusEvalTest.Phone p = new CorpusEvalTest.Phone();
         CorpusEvalTest.Res x = CorpusEvalTest.run(p, "תביא לי את הזמנים");
         assertEquals("nu", x.pred);
-        x = CorpusEvalTest.run(p, "השני"); // = "מה השעה"
-        assertEquals("time", x.pred);
-        assertEquals("מה השעה", Learned.get(p.ctx, "תביא לי את הזמנים"));
+        x = CorpusEvalTest.run(p, "הראשון"); // = "זמני היום"
+        assertEquals("zmanim", x.pred);
+        assertEquals("זמני היום", Learned.get(p.ctx, "תביא לי את הזמנים"));
         x = CorpusEvalTest.run(p, "תביא לי את הזמנים");
-        assertEquals("time", x.pred);
+        assertEquals("zmanim", x.pred);
         assertTrue(x.reply.text, x.reply.text.contains("כמו שבחרת"));
         // בקשה אחרת לא מושפעת
         assertEquals("nu", CorpusEvalTest.run(p, "זמנים").pred);
+    }
+
+    /** יומן 23.12.2026: נשמרו בחירות שגם הן לא הובנו, והבקשה נשארה תקועה עליהן. */
+    @Test
+    public void onlyWorkingChoiceIsLearned() {
+        CorpusEvalTest.Phone p = new CorpusEvalTest.Phone();
+        p.a.learnWatch.failed("בלה בלה", java.util.Collections.singletonList("קשקוש אחר לגמרי"), System.currentTimeMillis());
+        p.a.handle("קשקוש אחר לגמרי");
+        assertNull(Learned.get(p.ctx, "בלה בלה"));
+        // זוג ישן שלא עובד נמחק בשימוש הראשון
+        Learned.add(p.ctx, "בלה בלה", "קשקוש אחר לגמרי");
+        assertTrue(p.a.handle("בלה בלה").notUnderstood);
+        assertNull(Learned.get(p.ctx, "בלה בלה"));
     }
 
     @Test

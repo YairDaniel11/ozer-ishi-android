@@ -406,6 +406,11 @@ abstract class AssistantTools extends AssistantPhone {
 
     /** גיבוי ההגדרות לקובץ, או שאלת אישור לשחזור (השחזור עצמו - רק אחרי "כן"). null = לא הבקשה הזו. */
     Reply settingsBackup(String t) {
+        if (t.matches("^גיבוי (של )?(ה)?אנשי (ה)?קשר$")) {
+            Reply r = new Reply("גיבוי של אנשי הקשר אין אצלי. באפליקציה \"אנשי קשר\" של הטלפון יש בתפריט \"ייצוא\", והוא שומר אותם לקובץ.");
+            r.title = "גיבוי אנשי קשר";
+            return r.act(Action.Kind.ASK, "פתיחת אנשי הקשר", "פתח את אנשי הקשר");
+        }
         if (t.matches(BACKUP_RX)) {
             try {
                 java.io.File f = Backup.save(ctx);
@@ -603,6 +608,7 @@ abstract class AssistantTools extends AssistantPhone {
         Reply missing = missingBook(rest, marked);
         if (missing != null) return missing;
         boolean aloud = m.group(1).matches("קרא|תקרא|תקראי|הקרא|תקריא|תקריאי");
+        trace("books_search", rest);
         String[] err = new String[1];
         Seforim.Passage p = Seforim.read(ctx, rest, marked, err);
         if (p == null) {
@@ -648,6 +654,7 @@ abstract class AssistantTools extends AssistantPhone {
 
     /** "תציג לי את רשימת הספרים": כמה ספרים יש בכל נושא, והמסך עם הרשימה נפתח. filter - רק ספרים בשם הזה. */
     private Reply booksList(String filter) {
+        trace("books_list", filter);
         String[] err = new String[1];
         List<SeforimRef.Book> all = Seforim.allBooks(ctx, err);
         if (all.isEmpty()) return noBooks(err[0] != null ? err[0] : "אין ספרים בקבצים שבטלפון. אפשר להוריד ספרים בהגדרות של העוזר.");
@@ -782,6 +789,7 @@ abstract class AssistantTools extends AssistantPhone {
 
     private Reply seforimSearch(String q) {
         q = q == null ? "" : q.trim();
+        trace("books_search", q);
         if (q.length() == 0) {
             if (Seforim.available(ctx)) booksAskAt = System.currentTimeMillis();
             Reply ask = new Reply("מה לחפש בספרים? אפשר לומר רק את המילים, או למשל: \"חפש בספרים שמע ישראל\".");

@@ -12,6 +12,12 @@ import java.util.regex.Pattern;
 
 /** בסיס העוזר: מבני התשובה, המצב המשותף ועזרים. הפיצול לשכבות - רק לקריאוּת (ראה Assistant). */
 abstract class AssistantBase {
+    /** לבדיקות בלבד: מה הובן (פעולה ונושא), כשהביצוע עצמו לא אפשרי בלי טלפון. null = כבוי. */
+    static List<String> testTrace;
+
+    static void trace(String what, String about) {
+        if (testTrace != null) testTrace.add(what + "|" + about);
+    }
 
     /** פעולה שאפשר לבצע מתוך תשובה (כפתור). */
     static final class Action {
@@ -131,6 +137,13 @@ abstract class AssistantBase {
     boolean dictMode;
     /** שינוי עוצמה אחרון - כדי ש"תגביה"/"עוד קצת"/"פחות" מיד אחריו ימשיכו אותו. */
     long volumeAt;
+    /** שאלת המשך של העוזר ("מתי להזכיר?") - הבקשה שאליה התשובה תצורף, ומתי נשאלה. */
+    String askStem;
+    char askKind;
+    long askAt;
+    /** הזמר שהושמע לאחרונה ("עוד שירים שלו"), ומתי. */
+    String lastArtist;
+    long lastArtistAt;
     int volumeDir;
     boolean volumeRing;
     /** "המשך הכתבה": הקובץ שאליו נשמור (null = קובץ חדש). */
@@ -253,6 +266,9 @@ abstract class AssistantBase {
         t = t.replaceAll("(^| )מורר(?= |$)", "$1מעורר");
         t = t.replaceAll("(^| )פעמי(?= (ראשון|שני|שלישי|רביעי|חמישי|שישי|חול))", "$1בימי");
         if (t.equals("עזרא")) t = "עזרה";
+        // מספר שנשמע עם ס: "עסרים וחמש", "סלוש"
+        t = t.replaceAll("(^| )([בלומה]?)עסר(ים|ה)?(?= |$)", "$1$2עשר$3").replaceAll("(^| )([בלומה]?)סלוש(ה|ים)?(?= |$)", "$1$2שלוש$3").replaceAll("(^| )([בלומה]?)סמונ(ה|ים)(?= |$)", "$1$2שמונ$3");
+        t = t.replaceAll("(^| )(כמה|היום)( היום)? לאומר(?= |$)", "$1$2$3 לעומר");
         t = SeforimAsk.heard(t);
         // "רבנו תם" (יומן 22.12.2026)
         t = t.replaceAll("(^| )(?:רב בן אדם|רבנו אדם|רבינו אדם|רב נותם)(?= |$)", "$1רבנו תם");

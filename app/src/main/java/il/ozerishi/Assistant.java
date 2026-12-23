@@ -25,6 +25,8 @@ final class Assistant extends AssistantLinks {
     final AppsChat apps = new AppsChat(this);
     /** efrul-port: learned - הבקשה האחרונה שלא הובנה וההצעות שלה (Learned). */
     final Learned.Watch learnWatch = new Learned.Watch();
+    /** {בקשה, בחירה} שמחכה לראות אם הבחירה הצליחה. */
+    String[] learnPending;
 
     /** כמה זמן אחרי תשובה עם הצעות אפשר עוד לבחור בקול ("השני"). */
     static final long OFFER_MS = 60 * 1000L;
@@ -217,6 +219,8 @@ final class Assistant extends AssistantLinks {
         Learned.before(this, t); // efrul-port: learned - בחירה בהצעה של "לא הבנתי" הקודם נלמדת
         // efrul-port: understanding - "תוסיפו"/"אפשר להוסיף" גם בטקסט המקורי (חלק מהכללים קוראים ממנו), לא בתוך רשימה/הכתבה
         Reply r = handleInner(listItems == null ? polite(raw.trim()) : raw, t);
+        r = Meaning.better(this, raw.trim(), t, r);
+        Meaning.asked(this, t, r);
         Learned.after(this, t, r); // efrul-port: learned
         if (closed != null) r.text = closed + "\n\n" + r.text;
         // הצעות/בחירות בתשובה: המשפט הבא (עד דקה) יכול לבחור בקול ("השני", "כן", "ביטול")
@@ -243,8 +247,8 @@ final class Assistant extends AssistantLinks {
         }
         if (!q.open) return null;
         String said = raw == null ? t : raw.trim();
-        Reply r = new Reply("פותח את " + q.label() + " ב" + SiddurLink.APP + ".");
-        r.act(Action.Kind.INTENT, null, uri(SiddurLink.intent(q, said)));
+        Reply r = new Reply("פותח את " + q.label() + " ב" + SiddurLink.app(ctx) + ".");
+        r.act(Action.Kind.INTENT, null, uri(SiddurLink.intent(ctx, q, said)));
         Files.log("סידור: " + q.id());
         return r;
     }
@@ -296,7 +300,7 @@ final class Assistant extends AssistantLinks {
         }
         if (t.matches("^(המשך|תמשיך|להמשיך|נמשיך)( את)? (ה)?הכתבה( האחרונה| הקודמת)?$")) return dictContinue();
         // מזג אוויר דורש אינטרנט
-        if (t.matches(".*(מזג|תחזית|ירד גשם|יהיה גשם|יורד גשם|כמה מעלות בחוץ|כמה מעלות היום|חם היום|קר היום|יהיה חם|יהיה קר).*")
+        if (t.matches(".*(מזג(?!ן)|תחזית|ירד גשם|יהיה גשם|יורד גשם|כמה מעלות בחוץ|כמה מעלות היום|חם היום|קר היום|יהיה חם|יהיה קר).*")
                 && !t.matches(".*(צלזיוס|פרנהייט|פרנהיט).*")) {
             Reply r = new Reply("את מזג האוויר אני לא יודע: הוא דורש חיבור לאינטרנט, ואני עובד בלי אינטרנט.");
             r.title = "מזג האוויר";
@@ -305,6 +309,8 @@ final class Assistant extends AssistantLinks {
 
         Reply confirm = handlePending(t);
         if (confirm != null) return confirm;
+        Reply slot = Meaning.answer(this, t);
+        if (slot != null) return slot;
         // תשובה בקול לרשימת הצעות מהתשובה הקודמת ("הראשון", "השני", "כן", "ביטול")
         Reply picked = pickOffered(t);
         if (picked != null) return picked;
@@ -333,6 +339,14 @@ final class Assistant extends AssistantLinks {
                     return fail("לא הצלחתי לשמור את הרשימה: " + Files.why(e));
                 }
             }
+        }
+
+        // "וגם ביצים", "ועוד לחם" מיד אחרי שנוסף פריט
+        if (lastReply != null && lastReply.title != null && lastReply.title.startsWith("רשימת קניות") && System.currentTimeMillis() - offeredAt < 2 * 60 * 1000L
+                && t.matches("^(וגם|ועוד|גם) (?!ל)\\S+( \\S+){0,2}$")) {
+            String req = "תוסיף " + t.replaceFirst("^\\S+ ", "") + " לרשימת הקניות";
+            Reply more = shopping(req, req);
+            if (more != null) return more;
         }
 
         Matcher m;
@@ -536,7 +550,9 @@ final class Assistant extends AssistantLinks {
                 Reply shop = shopping("תוסיף " + sl.group(1) + " לרשימת הקניות", "תוסיף " + sl.group(1) + " לרשימת הקניות");
                 if (shop != null) return shop;
             }
-            return addNote(m.group(3));
+            // "תשמור עותק של ההגדרות", "תרשום בקניות סוכר": הפועל כללי, והפירוש המלא ברור יותר מפתק
+            Reply other = Meaning.instead(this, raw, "note_add");
+            return other != null ? other : addNote(m.group(3));
         }
         if (t.matches(".*(מה רשמתי|הפתקים|פתקים|תקרא פתקים|הקרא פתקים|מה כתבתי).*") && !t.startsWith("מחק")) {
             return listNotes();
@@ -580,6 +596,10 @@ final class Assistant extends AssistantLinks {
         // efrul-port: phrasing, learned - בהרצה החוזרת של ניסוח/בחירה שנלמדה: אם לא הובן, לא מנחשים
         if (Phrasing.busy() || Learned.busy()) return null;
         // חלק של משפט עם "ואז" שלא הובן: לא מנחשים ערך - המשפט כולו יטופל כרגיל
+        // הבנה כללית: פעולה ונושא בכל הטיה ובכל סדר, לפי מה שיש בטלפון - לפני הניחושים
+        if (Meaning.busy()) return null;
+        Reply meant = Meaning.run(this, raw, t);
+        if (meant != null) return meant;
         if (stepping && commandDepth == 0) return null;
         // "תפעיל את <שם>" בלי המילה "שיר" - אם יש שיר כזה בטלפון, משמיעים אותו
         Reply song = playByNameOnly(t);
@@ -613,7 +633,7 @@ final class Assistant extends AssistantLinks {
         // שם של איש קשר לבד ("אבא", "סבתא נייד") - הצעה להתקשר
         Reply who = bareContact(t);
         if (who != null) return who;
-        return offerBooks(t, TypoRescue.offers(t, NluHook.notUnderstood(this, t, notUnderstood(t, commandNames())))); // efrul-port: nlu, typo
+        return offerBooks(t, Meaning.tidy(this, t, TypoRescue.offers(t, NluHook.notUnderstood(this, t, notUnderstood(t, commandNames()))))); // efrul-port: nlu, typo
     }
 
     Reply extra(String t, String raw) {

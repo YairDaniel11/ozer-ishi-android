@@ -67,6 +67,14 @@ final class Learned {
         return format(l);
     }
 
+    /** הרשימה בלי הבקשה הזו. */
+    static String remove(String stored, String request) {
+        List<String[]> l = parse(stored);
+        String k = key(request);
+        for (int i = l.size() - 1; i >= 0; i--) if (key(l.get(i)[0]).equals(k)) l.remove(i);
+        return format(l);
+    }
+
     private static String clean(String s) {
         return s.replace('\n', ' ').replace('\t', ' ').trim();
     }
@@ -121,7 +129,10 @@ final class Learned {
 
     // ---------- חיבור ל-Assistant ----------
 
-    /** ב-handle, לפני הטיפול: אם המשפט הוא בחירה בהצעה של "לא הבנתי" הקודם - נלמד. */
+    /**
+     * ב-handle, לפני הטיפול: המשפט הוא בחירה בהצעה של "לא הבנתי" הקודם - נלמד רק ב-{@link #after}, אם הבחירה הצליחה
+     * (יומן 23.12.2026: נשמרו בחירות שגם הן לא הובנו).
+     */
     static void before(Assistant a, String t) {
         try {
             String picked = null;
@@ -131,10 +142,7 @@ final class Learned {
             }
             String failed = a.learnWatch.failed;
             String choice = a.learnWatch.pick(t, picked, System.currentTimeMillis());
-            if (choice != null) {
-                add(a.ctx, failed, choice);
-                Files.log("נלמד: \"" + failed + "\" -> \"" + choice + "\"");
-            }
+            a.learnPending = choice == null ? null : new String[]{failed, choice};
         } catch (RuntimeException e) {
             Files.log("נלמד: " + e);
         }
@@ -142,6 +150,13 @@ final class Learned {
 
     /** ב-handle, אחרי הטיפול: "לא הבנתי"/"התכוונת ל…?" עם הצעות - זוכרים את הבקשה ואת ההצעות. */
     static void after(Assistant a, String t, AssistantBase.Reply r) {
+        String[] p = a.learnPending;
+        a.learnPending = null;
+        if (p != null && r != null) {
+            boolean ok = !r.notUnderstood && !r.error && !"התכוונת ל…?".equals(r.title);
+            if (ok) add(a.ctx, p[0], p[1]);
+            Files.log((ok ? "נלמד: \"" : "לא נלמד, כי גם הבחירה לא הצליחה: \"") + p[0] + "\" -> \"" + p[1] + "\"");
+        }
         if (r == null || r.offer == null || !(r.notUnderstood || "התכוונת ל…?".equals(r.title))) return;
         List<String> c = new ArrayList<>();
         for (AssistantBase.Action x : r.offer) if (x.kind == AssistantBase.Action.Kind.ASK) c.add(x.arg);
@@ -167,7 +182,11 @@ final class Learned {
         depth++;
         try {
             AssistantBase.Reply r = a.handleInner(choice, AssistantBase.normalize(choice));
-            if (r == null || r.notUnderstood) return null;
+            if (r == null || r.notUnderstood) {
+                Prefs.setLearned(a.ctx, remove(Prefs.learned(a.ctx), t));
+                Files.log("נמחק ניסוח שנלמד ולא עובד: \"" + t + "\" -> \"" + choice + "\"");
+                return null;
+            }
             Files.log("ניסוח שנלמד: \"" + t + "\" -> \"" + choice + "\"");
             if (!r.error && r.text != null) r.text += "\n(כמו שבחרת בפעם הקודמת: \"" + choice + "\")";
             return r;
