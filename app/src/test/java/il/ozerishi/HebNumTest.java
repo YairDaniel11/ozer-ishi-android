@@ -201,4 +201,15 @@ public class HebNumTest {
     public void midnight() {
         assertTime(at(2026, 12, 8, 0, 0), HebNum.parseWhen("בשעה שתים עשרה בלילה", now()));
     }
+
+    /** יומן 23.12.2026: "תזכיר לי עוד עשר שניות לשתות" נענה ב"מתי להזכיר?". */
+    @Test public void seconds() {
+        HebNum.When w = HebNum.parseWhen("עוד עשר שניות לשתות.", now());
+        assertEquals(10, w.seconds);
+        assertEquals("לשתות.", w.rest);
+        assertEquals(now().getTimeInMillis() + 10000, w.at.getTimeInMillis());
+        assertEquals(30, HebNum.parseWhen("בעוד 30 שניות", now()).seconds);
+        assertEquals(0, HebNum.parseWhen("בעוד 10 דקות", now()).seconds);
+        assertNull(HebNum.parseWhen("עוד שתי עוד", now()));
+    }
 }

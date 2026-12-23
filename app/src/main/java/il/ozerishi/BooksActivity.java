@@ -47,6 +47,8 @@ public class BooksActivity extends Activity {
     private static final String FILTER = "filter", QUERY = "query", BOOK = "book", LINE = "line";
     /** נפתח מההגדרות (ולא מהשיחה): חזור מחזיר לשם. */
     static final String SETTINGS = "settings";
+    /** נפתח ב-# מהשיחה: בפעמים הראשונות אומרים ש-# נוספת פותחת את ההגדרות. */
+    static final String POUND = "pound";
 
     static Intent list(Context c, String filter) {
         Intent i = new Intent(c, BooksActivity.class);
@@ -122,6 +124,10 @@ public class BooksActivity extends Activity {
         ui.styleWindow(this);
         build();
         start(getIntent());
+        if (b == null && getIntent().getBooleanExtra(POUND, false) && Prefs.poundHelpCount(this) < 3) {
+            Prefs.addPoundHelpCount(this);
+            hint("# שוב: ההגדרות");
+        }
     }
 
     @Override
@@ -718,7 +724,7 @@ public class BooksActivity extends Activity {
         if (keys) s = "• שמאלה או מקש 4: הקטע הבא.\n• ימינה או מקש 6: הקטע הקודם.\n"
                 + "• למטה ולמעלה: דפדוף מסך אחרי מסך. בסוף הקטע עוברים לקטע הבא.";
         if (touch) s += (s.length() > 0 ? "\n" : "") + "• החלקה ימינה: הקטע הבא, כמו דפדוף בספר.\n• החלקה שמאלה: הקטע הקודם.";
-        return s + (keys ? "\n• לספרייה ישר מהשיחה: לחיצה ארוכה על #." : "\n• לספרייה ישר מהשיחה: סמל הספר למעלה.");
+        return s + (keys ? "\n• לספרייה ישר מהשיחה: מקש #. # נוספת: ההגדרות." : "\n• לספרייה ישר מהשיחה: סמל הספר למעלה.");
     }
 
     private int bottom() {
@@ -815,10 +821,27 @@ public class BooksActivity extends Activity {
         if (!back()) super.onBackPressed();
     }
 
+    private boolean poundDown;
+
+    /** # = ההגדרות (מהשיחה: # פעמיים). כשהמסך נפתח מההגדרות - חזרה אליהן. */
+    private void settings() {
+        if (getIntent().getBooleanExtra(SETTINGS, false)) finish();
+        else startActivity(new Intent(this, SettingsActivity.class));
+    }
+
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         int k = e.getKeyCode();
         boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
+        // רק לחיצה שהתחילה כאן (ולא השחרור של המקש שפתח את המסך)
+        if (k == KeyEvent.KEYCODE_MENU || k == KeyEvent.KEYCODE_POUND && !(field.isFocused() && field.length() > 0)) {
+            if (down && e.getRepeatCount() == 0) poundDown = true;
+            else if (!down && poundDown) {
+                poundDown = false;
+                if (!e.isCanceled()) settings();
+            }
+            return true;
+        }
         if (page() instanceof Text) {
             // המסך מימין לשמאל: שמאלה = קדימה
             boolean fwd = k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_4;

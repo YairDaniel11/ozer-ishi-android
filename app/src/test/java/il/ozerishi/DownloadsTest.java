@@ -64,4 +64,21 @@ public class DownloadsTest {
             assertEquals("בוטל", e.getMessage());
         }
     }
+
+    private static Downloads.Item pack(String title) {
+        Downloads.Item i = new Downloads.Item();
+        i.pack = new Seforim.Pack();
+        i.pack.title = title;
+        i.title = Downloads.split(title)[0];
+        return i;
+    }
+
+    /** צילום 23.12.2026: חיפוש "משנה" הציג שתי שורות באותו שם. */
+    @Test public void sameNameTwiceSaysWhichIsTheCommentaries() {
+        java.util.List<Downloads.Item> l = java.util.Arrays.asList(pack("משנה - ספרי יסוד"), pack("משנה - מפרשים ושאר הספרים"), pack("קבלה - מפרשים ושאר הספרים"));
+        Downloads.distinct(l);
+        assertEquals("משנה", l.get(0).title);
+        assertEquals("משנה: מפרשים ועוד", l.get(1).title);
+        assertEquals("קבלה", l.get(2).title);
+    }
 }

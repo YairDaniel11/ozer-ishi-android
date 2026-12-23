@@ -144,8 +144,11 @@ public class DictateActivity extends Activity implements Core.Screen {
     }
 
     @Override public void onRecognizerState(Recognizer.State s) {
-        if (quick != null) quick.state(s == Recognizer.State.LISTENING, s == Recognizer.State.PROCESSING); // efrul-port: design
-        if (s == Recognizer.State.LISTENING) {
+        boolean starting = s == Recognizer.State.STARTING;
+        if (quick != null) quick.state(s == Recognizer.State.LISTENING || starting, s == Recognizer.State.PROCESSING, starting ? core.recognizer.startingText() : null); // efrul-port: design
+        if (starting) {
+            hint.setText("אישור / ✱ = סיום · חזור = ביטול");
+        } else if (s == Recognizer.State.LISTENING) {
             if (!heard) text.setText(core.recognizer.isLoaded() ? "" : "שומע אותך, מכין את ההכתבה...");
             hint.setText("מקשיב... · אישור / ✱ = סיום · חזור = ביטול");
         } else if (s == Recognizer.State.PROCESSING) {

@@ -528,18 +528,32 @@ abstract class AssistantPeople extends AssistantBase {
             Reply r = new Reply("לא מצאתי בטלפון קובצי אנציקלופדיה (ZIM). חיפשתי בכל הזיכרון ובכרטיס, בכל תיקייה (גם \"ויקי\")."
                     + " אם הקבצים בטלפון, אפשר לחפש שוב בהגדרות > ספרים ומאגרים > \"קבצי ZIM\".");
             r.error = true;
-            return r;
+            return entryElsewhere(r, q);
         }
         Wiki.Article a = wiki.lookup(ctx, q);
         if (a == null) {
             if (!explicit) return null;
-            Reply r = new Reply("לא מצאתי ערך בשם \"" + q + "\".");
+            Reply r = new Reply("לא מצאתי ערך בשם \"" + q + "\" במאגרים שבטלפון: " + joinNames(wiki.names(ctx)) + ".");
+            r.speech = "לא מצאתי ערך בשם " + q + ".";
             r.error = true;
-            return r;
+            return entryElsewhere(r, q);
         }
         article = a;
         articlePos = 0;
         return paragraph();
+    }
+
+    private static String joinNames(List<String> l) {
+        StringBuilder b = new StringBuilder();
+        for (String x : l) b.append(b.length() > 0 ? ", " : "").append(x);
+        return b.toString();
+    }
+
+    /** אין ערך כזה (23.12.2026: "לא מצא לי ערך ברית מילה" - הוא רק בוויקישיבה): חיפוש בספרים שבטלפון, או הורדת עוד מאגר. */
+    private Reply entryElsewhere(Reply r, String q) {
+        if (!Seforim.allBooks(ctx, new String[1]).isEmpty()) r.act(Action.Kind.ASK, "חיפוש בספרים", "חפש בספרים " + q);
+        r.act(Action.Kind.INTENT, "הורדת מאגרים", uri(DownloadsActivity.intent(ctx, true)));
+        return r;
     }
 
     /** שאלת ידע ("מה בירת צרפת"): המשפט מהערך שעונה עליה, ו"המשך" קורא את הערך מתחילתו. */
@@ -655,8 +669,9 @@ abstract class AssistantPeople extends AssistantBase {
             blankReminder = blank ? it : null;
             blankAt = System.currentTimeMillis();
             Reply r = new Reply(it.text);
-            r.title = "אזכיר " + it.when(now);
-            r.speech = "בסדר, אזכיר לך " + it.when(now) + ": " + it.text;
+            String when = w.seconds > 0 ? "בעוד " + w.seconds + " שניות" : it.when(now);
+            r.title = "אזכיר " + when;
+            r.speech = "בסדר, אזכיר לך " + when + ": " + it.text;
             return r;
         } catch (java.io.IOException e) {
             Reply r = new Reply("לא הצלחתי לשמור את התזכורת: " + Files.why(e));

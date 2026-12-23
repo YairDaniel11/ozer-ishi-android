@@ -421,6 +421,9 @@ final class Prefs {
     static void addTtsHelpCount(Context c) { sp(c).edit().putInt("tts_help_count", ttsHelpCount(c) + 1).apply(); }
     /** כמה פעמים הוצג במסך הספרים ההסבר איך עוברים קטע (מוצג בשתי הפתיחות הראשונות). */
     static int booksHelpCount(Context c) { return sp(c).getInt("books_help_count", 0); }
+    /** כמה פעמים נאמר ש-# נוספת במסך הספרים פותחת את ההגדרות. */
+    static int poundHelpCount(Context c) { return sp(c).getInt("pound_help_count", 0); }
+    static void addPoundHelpCount(Context c) { sp(c).edit().putInt("pound_help_count", poundHelpCount(c) + 1).apply(); }
     static void addBooksHelpCount(Context c) { sp(c).edit().putInt("books_help_count", booksHelpCount(c) + 1).apply(); }
     static String postponedTag(Context c) { return sp(c).getString("update_later_tag", ""); }
     static long postponedAt(Context c) { return sp(c).getLong("update_later_at", 0); }

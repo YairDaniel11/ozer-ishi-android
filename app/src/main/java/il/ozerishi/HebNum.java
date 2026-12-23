@@ -152,10 +152,17 @@ final class HebNum {
     static final class When {
         final Calendar at;
         final String rest;
+        /** "בעוד עשר שניות" = 10; בזמן אחר 0. */
+        final int seconds;
 
         When(Calendar at, String rest) {
+            this(at, rest, 0);
+        }
+
+        When(Calendar at, String rest, int seconds) {
             this.at = at;
             this.rest = rest;
+            this.seconds = seconds;
         }
     }
 
@@ -180,6 +187,13 @@ final class HebNum {
                     Calendar c = (Calendar) now.clone();
                     c.add(Calendar.MINUTE, minutes);
                     return new When(c, join(w, i, i + 1 + used[0]));
+                }
+                Num n = i + 1 < w.length ? parse(w, i + 1) : null;
+                int u = n == null ? w.length : i + 1 + n.words;
+                if (u < w.length && n.value > 0 && w[u].matches("שני(?:ות|י?ה)")) {
+                    Calendar c = (Calendar) now.clone();
+                    c.add(Calendar.SECOND, n.value);
+                    return new When(c, join(w, i, u + 1), n.value);
                 }
             }
         }
@@ -333,7 +347,7 @@ final class HebNum {
         if (unit.startsWith("דק")) mult = 1;
         else if (unit.startsWith("שע")) mult = 60;
         else if (unit.equals("ימים") || unit.equals("יום")) mult = 24 * 60;
-        else if (unit.startsWith("שני")) mult = 0; // שניות - לא נתמך
+        else if (unit.startsWith("שני")) mult = 0; // שניות - ב-parseWhen
         else return 0;
         used[0] = n.words + 1;
         int total = n.value * mult;

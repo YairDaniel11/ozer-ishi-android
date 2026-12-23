@@ -30,7 +30,8 @@ final class Recognizer {
         void onLevel(float level);
     }
 
-    enum State { LOADING, READY, LISTENING, PROCESSING, IDLE }
+    /** STARTING = לחצו, והמיקרופון עוד נפתח (עם אוזניות בלוטות' זה יכול לקחת רגע). */
+    enum State { LOADING, READY, STARTING, LISTENING, PROCESSING, IDLE }
 
     private static final int SR = 16000;
     private static final int BUF = 1600;          // 0.1 שניה
@@ -304,6 +305,7 @@ final class Recognizer {
         longPause = false;
         inSession = true;
         final Session s = new Session();
+        listener.onState(State.STARTING); // סימן מיד בלחיצה, עוד לפני שהמיקרופון נפתח
         micThread(s, beep).start();
         worker.execute(new Runnable() {
             @Override public void run() { listen(s); }
@@ -312,6 +314,11 @@ final class Recognizer {
 
     /** הקשבה פעילה (כולל טעינת המודל בתוכה). כך Core יודע שהמודל נטען באמצע הקשבה ולא מחליף את המצב במסך. */
     boolean inListenSession() { return inSession; }
+
+    /** מה כותבים במסך מהלחיצה ועד שהמיקרופון נפתח. */
+    String startingText() {
+        return audioCtx != null && BtMic.wanted(audioCtx) ? "רגע, מתחבר לאוזניות..." : "רגע...";
+    }
 
     /** עצירה ידנית: מסיים את ההקלטה, והטקסט הסופי יגיע ב-onFinal. */
     void stop() {
@@ -532,7 +539,14 @@ final class Recognizer {
                     // מוזיקה שמתנגנת נעצרת לפני הצפצוף, וחוזרת כשהמיקרופון נסגר
                     takeFocus();
                     // אוזניות בלוטות' מחוברות: מקליטים מהמיקרופון שלהן (לפני פתיחת ההקלטה)
-                    sco = BtMic.start(audioCtx);
+                    sco = BtMic.start(audioCtx, new BtMic.Wanted() {
+                        @Override public boolean go() { return recording; }
+                    });
+                    if (!recording) { // נעצר בזמן ההמתנה לאוזניות
+                        s.micFailed = true;
+                        if (!loaded) listener.onState(State.PROCESSING); // המודל עוד נטען: "מכין את ההכתבה..."
+                        return;
+                    }
                     // ה-AudioRecord נוצר לפני הצפצוף (היצירה לוקחת זמן במכשירים ישנים), אבל ההקלטה
                     // מתחילה רק אחריו: בחלק מהמכשירים אין צליל יציאה כשההקלטה כבר פתוחה.
                     r = openRecord();
