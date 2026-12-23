@@ -48,7 +48,7 @@ final class Meaning {
             boolean songs = Phone.songsReady();
             w = world(a);
             g = Understand.read(raw, w);
-            if (!songs && (g.isEmpty() || g.get(0).conf < Understand.RUN) && Phone.awaitSongs(3000)) g = Understand.read(raw, w = world(a));
+            if (!songs && (g.isEmpty() || g.get(0).conf < Understand.RUN) && Phone.awaitSongs(Understand.musical(raw) ? 8000 : 3000)) g = Understand.read(raw, w = world(a));
         } catch (Throwable e) {
             Files.log("ההבנה הכללית נכשלה: " + e);
             return null;

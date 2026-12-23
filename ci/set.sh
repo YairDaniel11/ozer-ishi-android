@@ -61,17 +61,8 @@ ask "מתי השקיעה"; clr; sleep 12
 SONG="$(sed -n 9001p ci/lib.tsv | cut -f2)"; SINGER="$(sed -n 7000p ci/lib.tsv | cut -f1)"; echo "SONG $SONG / $SINGER"
 ask "$SONG תשמיע לי" "שירים של $SINGER תביא לי" "ליוסי לוי תעשה טלפון" "תכנס לווצאפ" "השעון המעורר בשבע ועשרה בבוקר" "רשימת הקניות תפתח"; clr; sleep 15; shot lib 0; txt lib
 adb shell rm /sdcard/Ozer/lib.tsv
-adb shell am force-stop $A; adb shell am start -W -n $A/.DownloadsActivity >/dev/null; sleep 9; shot downlist 0; txt downlist
-tap "=סדר התפילה" 1; tap "=ספרי מוסר" 4
-for i in $(seq 90); do [ "$(adb shell cat /sdcard/Ozer/log.txt | grep -c 'הורדה הושלמה')" -ge 2 ] && break; sleep 2; done; shot downdone 1
-adb shell ls -l /sdcard/Ozer/ | grep seforim
-for p in 184 663; do adb pull /sdcard/Ozer/seforim-pack-$p.db /tmp/p$p.db >/dev/null 2>&1; python3 - $p <<'P'
-import sqlite3,sys
-p=sys.argv[1]; d=sqlite3.connect('/tmp/p%s.db'%p); n=[r[0] for r in d.execute('select title from book')]
-print('PACK',p,len(n),d.execute('pragma integrity_check').fetchone()[0],'removed still in:',[x for x in ('מלחמת מצווה','ברכת המזון נוסח תימן','מנחה','שחרית','אמרות טהורות','חזון למועד','ספר משלים','שערי מוסר','מצות הבטחון') if x in n],'kept:',[x for x in ('לכה דודי','ברכת המזון','אורחות צדיקים','מסילת ישרים') if x in n])
-P
-done
-ask "רשימת הספרים" "חפש בספרים זריזות" "פתח בספרים מסילת ישרים" "פתח בספרים אמרות טהורות" "חפש בספרים שערי מוסר"; sleep 14; shot books 0; txt books
-adb shell am force-stop $A; adb shell am start -W -n $A/.BooksActivity >/dev/null 2>&1; sleep 4; shot bookwin 0; txt bookwin
+ask "תוסיף חלב לרשימת הקניות" "רשימת הקניות תפתח" "הפנס של האופניים נשבר" "פאוזה"; sleep 3; shot list 0; txt list
+ask "השירים של דודי פרנקל תביא לי" "לדודי פרנקל תעבור" "תנגן ניגון הגעגוים"; sleep 3; shot songs 0; txt songs
+ask "מה כתוב על השבת אבידה" "תזכורת לעוד שעה להתקשר לסבא" "תחזיר טלפון ליוסי לוי"; sleep 3; shot misc 0; txt misc
 echo "@@LOG"; for f in /sdcard/Ozer/log.txt /sdcard/Android/data/$A/files/log.txt; do adb shell cat $f 2>/dev/null; done | grep -v @ | tail -130
 echo "@@LOGCAT"; adb logcat -d | grep -iE "FATAL|AndroidRuntime.*il.ozerishi|WindowLeaked|BadToken" | head -20; echo "@@END"

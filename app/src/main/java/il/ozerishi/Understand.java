@@ -137,6 +137,15 @@ final class Understand {
         return false;
     }
 
+    /** יש מילה של נגינה: כדאי לחכות לרשימת השירים. */
+    static boolean musical(String s) {
+        for (String x : s.split("[\\s,.;:!?]+")) {
+            Set<String> c = Lexicon.exact(Lexicon.fold(x));
+            if (c.contains("PLAY") || c.contains("HEAR") || c.contains("SONG")) return true;
+        }
+        return false;
+    }
+
     // ---------- מילים ----------
 
     private void tokens(String raw) {
@@ -1146,7 +1155,7 @@ final class Understand {
         boolean in = bf.startsWith("ב") || bf.startsWith("מה");
         boolean search = has("SEARCH", "LEARN") || in && has("OUT", "GET") || has("Q", "WHERE") && (word("כתוב") || word("מובא") || word("מוזכר") || word("מופיע") || word("נאמר") || word("אומרים")) || word("מקורות")
                 || at("BOOK") + 1 < t.size() && at("BOOK") <= 1 && t.get(at("BOOK") + 1).f.matches("על|בעניינ|בנושא|לגבי");
-        Set<Integer> u = used("BOOK", "SEARCH", "LEARN", "OUT", "GET", "WHERE", "KNOW", "SAY", "SHOW");
+        Set<Integer> u = used("BOOK", "SEARCH", "LEARN", "OUT", "GET", "WHERE", "KNOW", "SAY", "SHOW", "OPEN");
         for (int i : new ArrayList<>(u)) around(u, i);
         drop(u, "מוזכר מוזכרים מוזכרת מופיע מופיעה מופיעים מובאת הקודש קודש כתוב הדין הדינים דין אומרים אומר בעניין לגבי בנושא מה איפה בקשר מכין שיעור ללמוד כתובים מובא נאמר");
         String q = rest(u, true);
