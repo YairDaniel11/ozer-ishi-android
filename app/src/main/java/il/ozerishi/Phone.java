@@ -258,10 +258,11 @@ final class Phone {
 
     /**
      * בקשה מיד בפתיחה: האינדקס נבנה ברקע, וזמר או שיר עוד לא מוכרים. מחכה לו קצת, לא מהתהליכון הראשי.
-     * true = האינדקס נעשה מוכן בזמן ההמתנה.
+     * true = האינדקס מוכן עכשיו.
      */
     static boolean awaitSongs(long ms) {
-        if (songIndex != null || testSongs != null || android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) return false;
+        if (songIndex != null) return true;
+        if (testSongs != null || android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) return false;
         long end = System.currentTimeMillis() + ms;
         while (songIndex == null && System.currentTimeMillis() < end) {
             try {
@@ -269,7 +270,7 @@ final class Phone {
             } catch (InterruptedException e) {
                 return false;
             }
-            if (songIndex == null && !songsWarming) return false; // אין הרשאה, או שהבנייה נכשלה
+            if (songIndex == null && !songsWarming && !songsBuilding) return false; // אין הרשאה, או שהבנייה נכשלה
         }
         return songIndex != null;
     }
