@@ -1,0 +1,529 @@
+# קבוצה, תווית, נושא, סגנון, בקשה (UnderstandTest). כל השמות מומצאים; הבקשות נכתבו למבחן ואינן מהטלפון של אף אחד.
+# נשמרו בצד: לא לקרוא ולא לכתוב לפיהן - רק המספר הכולל נמדד, כדי לדעת אם השיפור כללי.
+gen_a	call	משה כהן	inflect	להתקשר אל משה כהן
+gen_a	call	יוסי לוי	order	ליוסי לוי תחייג
+gen_a	call	אמא	order	את אמא אני צריך על הקו עכשיו
+gen_a	call	רוני	order	לרוני, כן לרוני, תעשה טלפון
+gen_a	call	ישראל ישראלי	polite	שלום וברכה, אני מבקש לדבר עם ישראל ישראלי, תודה רבה
+gen_a	call	שרה	synonym	תטלפן לשרה
+gen_a	call	אמא	noun	טלפון לאמא
+gen_a	call	הבית	noun	צלצול הביתה דחוף
+gen_a	call	יוסי לוי	heard	תתכשר ליוסי לוי
+gen_a	call	אבא	heard	טיתקשר לאבא.
+gen_a	call	משה כהן	heard	תחייק למשה כהן
+gen_a	call	טלי	plain	תתקשר לטלי
+gen_a	call	ישראל ישראלי	typed	תתקשר לישראל ישרלי
+gen_a	call	אמא	typed	תתקשרלאמא
+gen_a	sms	אמא|מאחר	inflect	לשלוח הודעה לאמא שאני מאחר
+gen_a	sms	אבא|הגעתי	order	לאבא תשלח הודעה הגעתי בשלום
+gen_a	sms	יוסי לוי|מפתח	order	שהמפתח אצל השכן, את זה תכתוב בהודעה ליוסי לוי
+gen_a	sms	סבתא|שבת שלום	polite	אם אפשר בבקשה, תשלח לסבתא הודעה שבת שלום ומבורך
+gen_a	sms	רוני|אוטובוס	synonym	תכתוב לרוני אני כבר באוטובוס
+gen_a	sms	אבי|מזל טוב	noun	סמס לאבי עם המילים מזל טוב
+gen_a	sms	אורי|כולל	heard	תשלך הודעה לאורי אני בכולל
+gen_a	contact_number	סבתא	order	של סבתא מה המספר
+gen_a	contact_number	יוסי לוי	synonym	תביא לי את הנייד של יוסי לוי, אני צריך להעתיק אותו
+gen_a	contact_number	תמר	heard	תראה לי את מספר טלפון שלתמר
+gen_a	missed_calls	-	polite	תגיד לי בבקשה, מישהו חיפש אותי בטלפון ולא עניתי לו
+gen_a	missed_calls	-	synonym	מי צלצל אליי ולא הספקתי להרים
+gen_a	messages_read	-	inflect	להקריא את ההודעות החדשות
+gen_a	messages_read	-	order	הודעות חדשות יש לי, תקרא אותן
+gen_a	messages_read	-	synonym	תשמיע לי את הסמסים שהגיעו
+gen_a	messages_read	-	heard	תקרה לי את ההודעות
+gen_a	play_artist	מקהלת ענבלי זהב	inflect	תנגנו משירי מקהלת ענבלי זהב
+gen_a	play_artist	נחמן שטרנברג	order	של נחמן שטרנברג, שירים, תנגן
+gen_a	play_artist	מקהלת ענבלי זהב	polite	היה לי יום קשה, תשמח אותי עם מקהלת ענבלי זהב
+gen_a	play_artist	דודי פרנקל	synonym	תזרום עם דודי פרנקל
+gen_a	play_artist	אליקים ברזילי	synonym	תריץ את הדיסק של אליקים ברזילי
+gen_a	play_artist	אליקים ברזילי	noun	משהו מאליקים ברזילי
+gen_a	play_artist	אליקים ברזילי	heard	תנגן אליקים ברזילאי
+gen_a	play_artist	מקהלת ענבלי זהב	heard	תנגן את מקהלת הענבלי זהב
+gen_a	play_artist	דודי פרנקל	heard	תנגן לי דודי פרנכל.
+gen_a	play_artist	נחמן שטרנברג	plain	תשמיע לי שירים של נחמן שטרנברג
+gen_a	play_artist	איציק מלכיאל	typed	תנגן איציק מלכאיל
+gen_a	play_artist	דודי פרנקל	typed	שיריםשל דודי פרנקל
+gen_a	play_song	אורות בלילה	inflect	לנגן את אורות בלילה
+gen_a	play_song	שבת אצל סבא	inflect	תשמיעו לנו את השיר שבת אצל סבא
+gen_a	play_song	תפילה לעני	inflect	אפשר לשמוע את תפילה לעני
+gen_a	play_song	ניגון הגעגועים	order	את ניגון הגעגועים תנגן לי
+gen_a	play_song	ואהבת	order	ואהבת, השיר של דודי פרנקל, תשמיע
+gen_a	play_song	בואי בשלום	polite	לכבוד שבת קודש, תשמיע לנו בבקשה את בואי בשלום
+gen_a	play_song	ילד של אבא	polite	הבן שלי מבקש יפה את השיר ילד של אבא
+gen_a	play_song	רק ניגון	polite	תהיה בריא, תשים לי את רק ניגון
+gen_a	play_song	תחזיקו חזק	polite	אני עייף מאוד, אולי תעיר אותי עם השיר תחזיקו חזק
+gen_a	play_song	שמחת בית השואבה	synonym	תרקיד אותנו עם שמחת בית השואבה
+gen_a	play_song	שמחת בית השואבה	heard	תנגן שמחת בית השועבה.
+gen_a	play_song	לך דודי החדש	plain	תנגן את לך דודי החדש
+gen_a	play_song	מודה אני	plain	תשמיע את השיר מודה אני
+gen_a	play_any	-	order	איזה שיר, לא משנה מה, תשים
+gen_a	play_any	-	polite	יהודי יקר, משעמם לי בנסיעה, תנגן לי משהו
+gen_a	play_any	-	synonym	תעשה פה קצת אווירה עם שירים
+gen_a	play_any	-	noun	קצת מוזיקה
+gen_a	play_any	-	plain	תנגן שיר
+gen_a	music_pause	-	inflect	לעצור את השיר
+gen_a	music_pause	-	order	את המוזיקה תפסיק רגע
+gen_a	music_pause	-	polite	אבא נרדם, תפסיק בבקשה את הנגינה
+gen_a	music_pause	-	noun	הפסקה בשיר
+gen_a	music_pause	-	heard	תעצור את המוסיקא.
+gen_a	music_pause	-	inflect	עצרו את הנגינה
+gen_a	music_pause	-	synonym	מספיק עם השירים, תכבה אותם
+gen_a	music_next	-	inflect	לעבור לשיר הבא
+gen_a	music_next	-	polite	את זה כבר שמעתי מאה פעם, תעבור בבקשה לשיר אחר ברשימה
+gen_a	music_next	-	synonym	דלג על השיר הזה
+gen_a	music_next	-	noun	השיר שאחריו
+gen_a	music_next	-	heard	תעביר לסיר הבא
+gen_a	music_prev	-	inflect	לחזור לשיר שהיה קודם
+gen_a	music_prev	-	order	לשיר הקודם תחזור
+gen_a	music_prev	-	synonym	תחזור שיר אחד אחורה
+gen_a	music_prev	-	heard	תנגן את השיר הכודם
+gen_a	volume_up	-	synonym	תחזק את השמע, לא שומעים כלום
+gen_a	volume_down	-	inflect	להנמיך את הווליום
+gen_a	volume_down	-	polite	התינוק ישן, אולי תנמיך קצת, תודה
+gen_a	volume_down	-	synonym	תוריד את העוצמה, זה מחריש אוזניים
+gen_a	silent	-	polite	אנחנו מתחילים תפילה, תשתיק בבקשה את המכשיר
+gen_a	silent	-	heard	תאביר למצב שקט
+gen_a	vibrate	-	inflect	לשים על רטט
+gen_a	vibrate	-	noun	מצב רטט
+gen_a	vibrate	-	heard	תעביר למצב רתת
+gen_a	ring_normal	-	inflect	להחזיר את הצלצול
+gen_a	ring_normal	-	synonym	תבטל את ההשתקה של הטלפון
+gen_a	flashlight_on	-	synonym	תפעיל את הפנס
+gen_a	flashlight_on	-	heard	תדליק את הפנץ
+gen_a	flashlight_on	-	heard	תדלי קפנס
+gen_a	flashlight_off	-	inflect	לכבות את הפנס כבר
+gen_a	flashlight_off	-	order	הפנס דולק סתם, תסגור אותו
+gen_a	flashlight_off	-	heard	תחבה את הפנס
+gen_a	brightness	-	synonym	תחליש את התאורה של המסך
+gen_a	brightness	-	heard	תוריד את הבהירות של המסח
+gen_a	alarm_set	5:15	inflect	תעירו אותי מחר בחמש ורבע לפנות בוקר
+gen_a	alarm_set	6:45	order	בשבע פחות רבע בבוקר תעיר אותי
+gen_a	alarm_set	15:30	polite	אני הולך לנוח קצת, תעיר אותי בשלוש וחצי אחר הצהריים, טוב
+gen_a	alarm_set	7:10	polite	לילה טוב, תוכל בבקשה להעיר אותי בשבע ועשר בבוקר
+gen_a	alarm_set	5:00	synonym	תקים אותי בחמש בבוקר
+gen_a	alarm_set	9:00	synonym	תקבע צלצול השכמה לתשע
+gen_a	alarm_set	8:00	heard	תעיר הותי בשמונה בבוקר
+gen_a	alarm_set	7:15	heard	תשים שעון מעורר שבע ורבע.
+gen_a	alarm_set	22:30	heard	תכבין שעון מעורר לעשר וחצי בלילה
+gen_a	alarm_set	7:20	typed	תעירא ותי ב 7:20
+gen_a	timer	45	order	ארבעים וחמש דקות, טיימר
+gen_a	timer	15	synonym	תפעיל שעון עצר לרבע שעה
+gen_a	timer	30	synonym	תתחיל ספירה לאחור של חצי שעה
+gen_a	timer	12	noun	טיימר שתים עשרה דקות
+gen_a	timer	40	noun	ספירה לאחור, ארבעים דקות
+gen_a	timer	60	polite	הרב נתן לנו שעה בדיוק, תפעיל טיימר לשעה, תודה
+gen_a	alarms_show	-	order	שעונים מעוררים, איזה יש לי
+gen_a	alarms_show	-	noun	רשימת השעונים המעוררים
+gen_a	alarms_show	-	heard	תראה לי את השעונים המאוררים
+gen_a	reminder_add	תרופה	order	לקחת תרופה, בתשע בערב, תזכיר לי
+gen_a	reminder_add	משכנתא	order	מחר בעשר בבוקר על המשכנתא תזכיר
+gen_a	reminder_add	נרות	order	ביום שישי בשתיים, נרות, שלא אשכח, תזכיר לי
+gen_a	reminder_add	דרשה	polite	תודה לך, ועוד דבר, תזכיר לי מחר בשבע להכין דרשה
+gen_a	reminder_add	מים	synonym	תעדכן אותי בעוד חצי שעה לסגור את המים
+gen_a	reminder_add	חברותא	synonym	אל תיתן לי לשכוח את החברותא בשמונה וחצי
+gen_a	reminder_add	חשמל	synonym	תקפיץ לי מחר באחת עשרה תזכורת לשלם חשמל
+gen_a	reminder_add	יארצייט	synonym	תרשום תזכורת למחר בשבע בערב, נר יארצייט
+gen_a	reminder_add	אסיפה	noun	תזכורת לאסיפה בתלמוד תורה בשמונה בערב
+gen_a	reminder_add	כדור	noun	תזכורת בשבע בבוקר, כדור ללחץ דם
+gen_a	reminder_add	חלות	noun	תזכורת ליום חמישי בחמש, חלות
+gen_a	reminder_add	מעשר	heard	תזחיר לי בשמונה בערב לחשב מעשר
+gen_a	reminder_add	שטרודל	heard	תזכיר לי עוד רבע שעה, שטרודל בטנור
+gen_a	reminder_add	אורחים	plain	תזכיר לי בחמש להתקשר לאורחים
+gen_a	reminder_add	חבילה	typed	תזכי רלי בשלוש לקחת חבילה מהדואר
+gen_a	reminder_add	קידוש	typed	תזכיר לי ב 18:00 להזמין קדוש קידוש
+gen_a	reminders_list	-	order	תזכורות, אילו יש לי להיום
+gen_a	reminders_list	-	polite	הראש שלי מפוזר, תגיד לי בבקשה מה ביקשתי שתזכיר לי
+gen_a	reminders_list	-	synonym	תפרט לי את כל התזכורות הפעילות
+gen_a	note_add	מידה	inflect	תרשמו לי בפתקים נעליים מידה ארבעים ושתיים
+gen_a	note_add	מתנה	noun	פתק חדש, רעיון למתנה לחתן, סט משניות
+gen_a	note_add	צבע	noun	פתק, צבע לקיר שמנת
+gen_a	note_add	ארון	heard	תרסום פתק רוחב הארון מטר שמונים
+gen_a	notes_list	-	noun	הפתקים שלי
+gen_a	notes_list	-	heard	תראה לי את הפתכים
+gen_a	shop_add	חלב	inflect	להוסיף חלב לרשימת הקניות
+gen_a	shop_add	קמח	order	לרשימת הקניות, קמח, תוסיף
+gen_a	shop_add	שמן זית	order	שמן זית חסר בבית, תכניס לקניות
+gen_a	shop_add	דגים	noun	עוד דבר לרשימת הקניות, דגים
+gen_a	shop_add	חיתולים	noun	חיתולים לרשימת הקניות
+gen_a	shop_add	מלפפונים	plain	תוסיף מלפפונים לרשימת הקניות
+gen_a	shop_add	קפה	typed	תוסיףקפה לרשימת קניות
+gen_a	shop_show	-	synonym	תפתח לי את הרשימה של הסופר
+gen_a	shop_show	-	noun	רשימת קניות
+gen_a	shop_show	-	heard	מה יש ברשימת הקניוט
+gen_a	app_open	נגן מקשים	inflect	להיכנס לנגן מקשים
+gen_a	app_open	שלט למזגן	order	חם פה, שלט למזגן תפתח
+gen_a	app_open	מנהל קבצים	order	למנהל קבצים תיכנס
+gen_a	app_open	גלריה	synonym	קח אותי לאפליקציה של הגלריה
+gen_a	app_open	OsmAnd	noun	אפליקציית OsmAnd
+gen_a	app_open	הגדרות	noun	הגדרות הטלפון
+gen_a	app_open	מחשבון	heard	תפתח מכשבון
+gen_a	app_open	אנשי קשר	typed	תפתחאנשי קשר
+gen_a	wifi	-	order	את הוויפי תכבה
+gen_a	bluetooth	-	order	האוזנייה לא מחוברת, בלוטוס תדליק
+gen_a	bluetooth	-	noun	הדלקת בלוטות'
+gen_a	battery	-	polite	אני יוצא לדרך ארוכה בלי מטען, תגיד לי בבקשה כמה סוללה יש
+gen_a	storage	-	noun	נפח אחסון פנוי
+gen_a	camera	-	synonym	תכין את המצלמה, אני רוצה להסריט
+gen_a	camera	-	heard	תפתך את המצלמה
+gen_a	record	-	inflect	להקליט את השיעור
+gen_a	record	-	synonym	תתחיל להקליט קול
+gen_a	record	-	noun	הקלטה חדשה
+gen_a	record	-	heard	תכליט אותי
+gen_a	where_am_i	-	inflect	לברר איפה אני נמצא
+gen_a	where_am_i	-	order	הרחוב הזה, איך קוראים לו, איפה אנחנו
+gen_a	where_am_i	-	synonym	באיזה מקום אני נמצא כרגע
+gen_a	prayer	ברכת המזון	inflect	אנחנו רוצים לברך ברכת המזון
+gen_a	prayer	תפילת הדרך	order	יוצאים מהעיר עכשיו, תפילת הדרך תפתח
+gen_a	prayer	עלינו לשבח	order	את עלינו לשבח תראה לי
+gen_a	prayer	ערבית	polite	אין לי סידור ביד, תפתח לי בבקשה את תפילת ערבית
+gen_a	prayer	ברכת המזון	polite	אכלתי לחם ושבעתי ברוך השם, תן לי בבקשה ברכת המזון
+gen_a	prayer	מנחה	polite	המניין כבר מתחיל, אנא פתח לי תפילת מנחה
+gen_a	prayer	עלינו לשבח	synonym	קפוץ בסידור לעלינו לשבח
+gen_a	prayer	ערבית	synonym	תן לי מעריב בסידור
+gen_a	prayer	קריאת שמע שעל המיטה	noun	קריאת שמע שעל המיטה
+gen_a	prayer	ברכת המזון	noun	ברכת המזון
+gen_a	prayer	תפילת הדרך	noun	הנוסח של תפילת הדרך
+gen_a	prayer	שחרית	heard	תפתח תפילת שכרית
+gen_a	prayer	מנחה	plain	תפתח מנחה
+gen_a	prayer	שחרית	typed	תפתחשחרית
+gen_a	zmanim	שקיעה	order	השקיעה היום, באיזו שעה היא
+gen_a	zmanim	חצות	order	חצות היום בשעה כמה יוצא
+gen_a	zmanim	קריאת שמע	order	סוף זמן קריאת שמע של הגר"א, מתי הוא
+gen_a	zmanim	הנץ	polite	תגיד לי ידידי, מתי מחר הנץ החמה
+gen_a	zmanim	תפילה	synonym	מתי נגמר הזמן של תפילת שחרית
+gen_a	zmanim	קריאת שמע	noun	סוף זמן קריאת שמע
+gen_a	zmanim	הנץ	noun	שעת הנץ החמה מחר
+gen_a	zmanim	שקיעה	heard	מתי השכיעה היום
+gen_a	zmanim	קריאת שמע	heard	מתי סוף זמן קריאט שמע
+gen_a	zmanim	צאת הכוכבים	plain	מתי צאת הכוכבים
+gen_a	shabbat	-	inflect	מתי מדליקים נרות השבוע
+gen_a	shabbat	-	order	השבת, מתי היא יוצאת
+gen_a	shabbat	-	heard	מתי הדלקת נירות
+gen_a	shabbat	-	plain	מתי יוצאת שבת
+gen_a	time	-	order	עכשיו מה השעה
+gen_a	time	-	heard	מה השעא
+gen_a	date	-	inflect	הייתי רוצה לדעת איזה תאריך לועזי היום
+gen_a	date	-	order	היום התאריך הלועזי מה הוא
+gen_a	date	-	noun	התאריך הלועזי
+gen_a	hebdate	-	polite	אני כותב צ'ק, אמור לי בבקשה את התאריך העברי
+gen_a	hebdate	-	heard	מה התאריך האיברי
+gen_a	parasha	-	order	השבת הזאת, מה הפרשה
+gen_a	parasha	-	synonym	באיזו סדרה אנחנו אוחזים השבוע בתורה
+gen_a	parasha	-	heard	מה פרשט השבוע
+gen_a	holiday	חנוכה	inflect	מתי מתחילים להדליק נרות חנוכה
+gen_a	holiday	סוכות	synonym	באיזה תאריך נופל סוכות
+gen_a	holiday	ראש השנה	synonym	בעוד כמה זמן יהיה ראש השנה
+gen_a	holiday	יום כיפור	heard	מתי יום קיפור
+gen_a	holiday	פורים	noun	פורים השנה, באיזה יום
+gen_a	dafyomi	-	inflect	איזה דף לומדים היום בדף היומי
+gen_a	dafyomi	-	polite	אני רץ לשיעור, תגיד לי בבקשה מה הדף היומי
+gen_a	dafyomi	-	synonym	איפה אוחז היום הדף היומי
+gen_a	dafyomi	-	heard	מה הדף היומיי של היום.
+gen_a	omer	-	order	לעומר, כמה ימים היום
+gen_a	omer	-	polite	שכחתי אם ספרתי, תגיד לי בבקשה איזה יום היום בספירת העומר
+gen_a	omer	-	noun	ספירת העומר
+gen_a	transit	17	inflect	לדעת מתי מגיע קו 17
+gen_a	transit	21590	order	בתחנה 21590 מה מגיע עכשיו
+gen_a	transit	39	polite	אני עומד בגשם, תבדוק לי בבקשה מתי מגיע 39
+gen_a	transit	1	polite	סליחה ידידי, מתי האוטובוס הבא של קו 1
+gen_a	transit	27	synonym	תן לי זמן אמת לקו 27
+gen_a	transit	14720	noun	תחנה 14720
+gen_a	transit	11	heard	מתי קו אחד עסרה מגיע
+gen_a	transit	68	plain	מתי מגיע קו 68
+gen_a	transit	54	typed	מתי מגיעקו 54
+gen_a	navigate	מירון	synonym	קח אותי בדרך הקצרה למירון
+gen_a	navigate	רכסים	synonym	תוביל אותי לרכסים
+gen_a	navigate	אשדוד	noun	מסלול נסיעה לאשדוד
+gen_a	navigate	טבריה	noun	הדרך לטבריה
+gen_a	navigate	אלעד	heard	תנבט לאלעד
+gen_a	navigate	רבי עקיבא	heard	תנווט לרכוב רבי עקיבא בבני ברק
+gen_a	books_search	תשובה	order	הלכות תשובה ברמב"ם, תחפש
+gen_a	books_search	קידוש	order	בשולחן ערוך על קידוש, תחפש לי מה כתוב
+gen_a	books_search	נטילת ידיים	polite	שאלו אותי שאלה, תחפש לי בבקשה בספרים על נטילת ידיים
+gen_a	books_search	ריבית	synonym	תדפדף לי בספרים ותביא מקורות לאיסור ריבית
+gen_a	books_search	ואהבת לרעך	synonym	תאתר בספרים את המילים ואהבת לרעך כמוך
+gen_a	books_search	ציצית	noun	מקורות בספרים על ציצית
+gen_a	books_search	תפילין	heard	תחפש בספרים, הלכות תפילין של ראס
+gen_a	books_search	כתובה	plain	תחפש בספרים כתובה
+gen_a	books_search	שעטנז	plain	חפש בספרים שעטנז
+gen_a	books_search	לולב	typed	תחפש בספרםי לולב
+gen_a	books_list	-	inflect	לראות אילו ספרים מותקנים בטלפון
+gen_a	calc	150	inflect	כמה יוצאים מאה ועשרים ועוד שלושים
+gen_a	calc	45	order	מתשעים, חצי, כמה זה
+gen_a	calc	25	order	מאה לחלק לארבע, תחשב
+gen_a	calc	180	polite	אני במכולת, תחשב לי בבקשה כמה זה תשעים ועוד תשעים
+gen_a	calc	63	synonym	מה התוצאה של תשע פעמים שבע
+gen_a	calc	38	synonym	תוריד שתים עשרה מחמישים, כמה נשאר
+gen_a	calc	144	noun	12 כפול 12
+gen_a	calc	17	heard	כמה זה שלושים פכות שלוש עשרה
+gen_a	calc	200	plain	כמה זה 250 פחות 50
+gen_a	settings_backup	-	inflect	לגבות את ההגדרות של העוזר
+gen_a	settings_backup	-	order	את ההגדרות שלך, תגבה
+gen_a	settings_backup	-	heard	תעשה גיבוי להגדארות
+gen_a	calendar_view	-	inflect	לבדוק מה יש לי היום ביומן
+gen_a	calendar_view	-	polite	יש לי שבוע עמוס, תראה לי בבקשה מה ביומן
+gen_a	calendar_view	-	noun	היומן שלי להיום
+gen_a	calendar_view	-	heard	מה יש לי, ביומאן
+gen_a	none	-	inflect	הם כבר התקשרו אלינו אתמול בערב
+gen_a	none	-	inflect	ישבנו כולם וזימרנו עד חצות
+gen_a	none	-	inflect	להזמין לי מונית לעשר
+gen_a	none	-	inflect	ביקשתי מהם שינמיכו והם לא הקשיבו
+gen_a	none	-	inflect	רצינו להדליק את המדורה אבל ירד גשם
+gen_a	none	-	inflect	תשלמו לי את הארנונה מהבנק
+gen_a	none	-	inflect	הקלטנו פעם דרשה ונמחקה לנו
+gen_a	none	-	order	אצל השכן הטלפון צלצל כל הלילה
+gen_a	none	-	order	נחמד היה אתמול השיעור
+gen_a	none	-	order	את המטוס כמעט פספסנו אז
+gen_a	none	-	order	על הספסל הוא ישב והמתין לאוטובוס
+gen_a	none	-	order	חבל, את הנורה בסלון צריך להחליף
+gen_a	none	-	polite	סליחה, לא דיברתי אליך, דיברתי עם הילד
+gen_a	none	-	polite	בבקשה תעביר לי את המלח
+gen_a	none	-	polite	יישר כוח גדול, הכל בסדר, אין צורך בכלום
+gen_a	none	-	polite	ברוך הבא, תיכנס, תשב, מה תשתה
+gen_a	none	-	polite	שלום, אתה יכול לתקן לי את מכונת הכביסה
+gen_a	none	-	polite	רפואה שלמה שיהיה לך ובשורות טובות
+gen_a	none	-	polite	אנא ממך, תנקה את החלונות עד הערב
+gen_a	none	-	synonym	תפעיל את מדיח הכלים
+gen_a	none	-	synonym	תרים את התריסים בחדר השינה
+gen_a	none	-	synonym	תשגר פקס למשרד הפנים
+gen_a	none	-	synonym	הסוללה של הרכב התרוקנה אתמול
+gen_a	none	-	synonym	תפתח את הדלת, מישהו דופק
+gen_a	none	-	synonym	סיפרו לי שהספר הזה עבה ומעניין
+gen_a	none	-	noun	שני קילו עגבניות במבצע, איזה יופי
+gen_a	none	-	noun	סתם דיבורים
+gen_a	none	-	noun	אצלנו בבניין רק שלוש קומות
+gen_a	none	-	noun	חבל על הזמן, איזה אוכל
+gen_a	none	-	noun	כן, נו, אה
+gen_a	none	-	noun	הדוד של השכנים מהקומה השנייה
+gen_a	none	-	heard	הוא אמר לי עת זה כבר עתמול
+gen_a	none	-	heard	תשלח לו אימיל עם הכובץ
+gen_a	none	-	heard	שנייה מה, אמרת אני לו
+gen_a	none	-	heard	איך כוראים לזה נו
+gen_a	none	-	heard	הטלפון נפל לו למיים
+gen_a	none	-	heard	בא לכ אן תראה מי הגיע
+gen_a	none	-	heard	תכניס את החלב למקרר לפני שהוא מתכלכל
+gen_a	none	-	typed	תזמיןלי המבורגר
+gen_a	none	-	typed	דיברתי איתואתמול
+gen_a	wifi	-	typed	תדליקוויפי
+gen_a	none	-	typed	כבר אכלנו צהרימ
+gen_b	call	משה כהן	heard	תתכשר למשה כהן בבקשה.
+gen_b	call	הבית	heard	צלצל. הביתה.
+gen_b	call	דני	heard	תחזיר תלפון לדני
+gen_b	sms	תמר|נדחה	heard	תכתוב לטמר בהודעה שהתור נדחה
+gen_b	sms	אבי|מאחר	heard	סמס לאבי, אני מאחר ברבע. שעה.
+gen_b	contact_number	מיכל	heard	מה המיספר של מיכל
+gen_b	missed_calls	-	heard	מי חיפס אותי כשהטלפון היה סגור
+gen_b	messages_read	-	heard	תקריא לי תהודעות שנכנסו
+gen_b	messages_read	-	heard	מה כתבו לי, בהודה האחרונה.
+gen_b	play_artist	נחמן שטרנברג	heard	תשים לי נחמן שטרן. ברג.
+gen_b	play_artist	שמוליק אדלשטיין	heard	אני רוצה לשמוע שמוליק עדל שטיין
+gen_b	play_artist	מקהלת ענבלי זהב	heard	מכהלת ענבלי זהב
+gen_b	play_song	אורות בלילה	heard	תנגן אורות בליילה
+gen_b	play_song	הלב שלי	heard	שים את השיר הלב שאלי
+gen_b	play_song	תפילה לעני	heard	תשמיע לי תפילה. לעני.
+gen_b	play_song	מודה אני	heard	את השיר מודע אני של ברזילי
+gen_b	play_song	דרך ארוכה	heard	תנגן לי את דרך הרוכה
+gen_b	play_song	שמחת בית השואבה	heard	שמחת בית השו אבה, תשמיע
+gen_b	music_pause	-	heard	תעצור. את השיר.
+gen_b	music_next	-	heard	תעביר לשיר אבא בתור
+gen_b	music_prev	-	heard	תחזור לשיר הכודם
+gen_b	volume_down	-	heard	תנמיח קצת את העוצמה
+gen_b	silent	-	heard	תעביר את הטלפון להשטקה
+gen_b	vibrate	-	heard	תשים על רתת
+gen_b	ring_normal	-	heard	תחזיר את הצילצול. לרגיל.
+gen_b	flashlight_on	-	heard	תדליק פנאס
+gen_b	brightness	-	heard	המסך חשוך מידי, תגביר תבהירות
+gen_b	alarm_set	7:15	heard	תשים שעון מעורר לשבה ורבע
+gen_b	alarm_set	5:30	heard	להאיר אותי מחר בחמש וחצי לפנות בוקר
+gen_b	timer	10	heard	תספור לי אסר דקות
+gen_b	reminder_add	הילדים	heard	תזכיר לי בארבה לאסוף את הילדים מהחיידר
+gen_b	reminder_add	העוגה	heard	תזקיר לי עוד עשרים דקות להוציא את העוגה
+gen_b	reminder_add	החליפה	heard	תזכירת להיום בשש לקחת את החליפה מהניקוי
+gen_b	reminder_add	שיניים	heard	עוד שעתיים תזכיר לי להתקשר לרופה שיניים
+gen_b	shop_add	חלב	heard	תוסיף לרשימת כניות שני חלב
+gen_b	app_open	אמרי פי	heard	תיפתח את אמרי פה
+gen_b	app_open	WhatsApp	heard	תפתח לי ווצאפ
+gen_b	app_open	שלט למזגן	heard	אני צריך את השלט למסגן
+gen_b	app_open	מובידוס	heard	מובי דוס, תפתח
+gen_b	battery	-	heard	כמה סוללה נשערה
+gen_b	storage	-	heard	כמה מכום פנוי יש בטלפון
+gen_b	camera	-	heard	אני רוצה לצלם תמונה, תפעיל מצלימה
+gen_b	record	-	heard	תקליט אותי אכשיו
+gen_b	prayer	מנחה	heard	פתח תפילת מינכה
+gen_b	prayer	ברכת המזון	heard	תפתח לי ברכת. המזו
+gen_b	prayer	תפילת הדרך	heard	תראה לי תפילת הדרח
+gen_b	prayer	ערבית	heard	תפתח ארבית, אני ממהר
+gen_b	zmanim	הנץ	heard	מתי הנת החמה מחר
+gen_b	shabbat	-	heard	מתי נכנסת. שבט.
+gen_b	date	-	heard	מה התעריך הלועזי של היום
+gen_b	hebdate	-	heard	איזה תאריך אברי היום
+gen_b	parasha	-	heard	איזו פרשע קוראים השבוע
+gen_b	holiday	פורים	heard	מתי חל פורין השנה
+gen_b	transit	39	heard	קו שלושים ותשע, מתי הוא. עובר
+gen_b	navigate	האילנות	heard	תנבט לי לרחוב האילנות 12
+gen_b	books_search	ברכת האילנות	heard	חפס בספרי קודש ברכת האילנות
+gen_b	books_list	-	heard	איזה שפרים יש בטלפון
+gen_b	settings_backup	-	heard	תגבע את ההגדרות של העוזר
+gen_b	calendar_view	-	heard	מה קבוע לי מחר ביומאן
+gen_b	none	-	heard	אז אמרתי לו. שהוא התקשר אתמול
+gen_b	none	-	heard	והשיר היה. ממש יפה, בחתונה
+gen_b	none	-	heard	הטלפון שלו היה על שקט, כל הזמן
+gen_b	none	-	heard	תכבה תתנור במטבח
+gen_b	none	-	heard	שמת את זה, על השולחן?
+gen_b	call	דוד	typed	חייג לדודד
+gen_b	contact_number	ישראל ישראלי	typed	מספרשל ישראל ישראלי
+gen_b	contact_number	אורי	typed	מה הטפלון של אורי
+gen_b	play_artist	נחמן שטרנברג	typed	נחמן שטרנבגר
+gen_b	play_artist	אליקים ברזילי	typed	אליקים ברזיל שירים
+gen_b	play_artist	איציק מלכיאל	typed	איציקמלכיאל
+gen_b	play_artist	שמוליק אדלשטיין	typed	כל השירים של שמוליק אדלשטין
+gen_b	play_artist	מקהלת ענבלי זהב	typed	נגן ענבלי זבה
+gen_b	play_song	שבת אצל סבא	typed	שבת אצלסבא
+gen_b	play_song	אשרי האיש	typed	נגן אשרי האישש
+gen_b	play_song	הללויה	typed	שים הלולויה
+gen_b	play_song	תחזיקו חזק	typed	תחזיקוחזק
+gen_b	play_song	בואי בשלום	typed	תשמיע בואי בשלם
+gen_b	play_any	-	typed	שיםשיר
+gen_b	music_pause	-	typed	עצור מוזקה
+gen_b	volume_up	-	typed	הגבר עצמה
+gen_b	silent	-	typed	מצבשקט
+gen_b	alarm_set	6:30	typed	תעיר אותיב6 וחצי בבוקר
+gen_b	alarm_set	5:45	typed	שעון מעורר 5.45 לפנותבוקר
+gen_b	alarm_set	7:00	typed	העראותי ב 7
+gen_b	alarm_set	22:30	typed	שעוןמעורר 22:30
+gen_b	timer	12	typed	טימיר 12דקות
+gen_b	timer	3	typed	ספירה לאחור 3דק
+gen_b	alarms_show	-	typed	הצג שעוניםמעוררים
+gen_b	reminder_add	חלות	typed	תזכירלי ב17 להביא חלות
+gen_b	reminder_add	תרופה	typed	מחר 8 בבקר תזכיר תרופה
+gen_b	reminder_add	לכבות	typed	תזכיר ליעוד 40 דקות לכבות דוד
+gen_b	reminder_add	טכנאי	typed	תזכורת מחר ב10 טכנאי כבסה
+gen_b	note_add	מפתח	typed	פתק מפתח אצל השכןמלמעלה
+gen_b	note_add	נעליים	typed	רשוםלי מידת נעליים 42
+gen_b	notes_list	-	typed	הצג פתקם
+gen_b	app_open	מובידוס	typed	פתח מובדוס
+gen_b	app_open	הגדרות	typed	הגדורת הטלפון
+gen_b	app_open	אנשי קשר	typed	אנשיקשר
+gen_b	app_open	רשמקול	typed	פתח רשמקל
+gen_b	app_open	OsmAnd	typed	פתח osmnd
+gen_b	app_open	WhatsApp	typed	whatsap
+gen_b	app_open	מילון כיס	typed	מילוןכיס
+gen_b	app_open	אמרי פי	typed	אמריפי
+gen_b	app_open	שלט למזגן	typed	פתחשלט למזגן
+gen_b	wifi	-	typed	הדלק ויפי
+gen_b	bluetooth	-	typed	בלוטוט להפעיל
+gen_b	battery	-	typed	מצב סולללה
+gen_b	storage	-	typed	כמה זכרוןפנוי
+gen_b	camera	-	typed	צלםתמונה
+gen_b	where_am_i	-	typed	איפהאני
+gen_b	prayer	שחרית	typed	פתח שחירת
+gen_b	prayer	ערבית	typed	תפילת ערביית
+gen_b	prayer	ברכת המזון	typed	ברכת המזןו
+gen_b	prayer	תפילת הדרך	typed	תפילתהדרך
+gen_b	prayer	קריאת שמע שעל המיטה	typed	קריאת שמע שעלהמיט
+gen_b	zmanim	שקיעה	typed	זמן שקיעהה בירושלים
+gen_b	zmanim	תפילה	typed	סוף זמן תפלהה
+gen_b	shabbat	-	typed	הדלקת נרת
+gen_b	shabbat	-	typed	מתי צאתשבת
+gen_b	date	-	typed	תאריך לעוזי
+gen_b	hebdate	-	typed	תאריך עיברי היום
+gen_b	holiday	סוכות	typed	כמה זמן עדסוכות
+gen_b	dafyomi	-	typed	דףיומי היום
+gen_b	transit	210	typed	קו210 מתי מגיע
+gen_b	transit	57	typed	זמנים שלק ו 57
+gen_b	transit	149	typed	לאיפה נוסעקו 149
+gen_b	navigate	טבריה	typed	נוט לטבריה
+gen_b	books_search	תפילין	typed	חפש בספריםתפילין
+gen_b	books_search	שילוח הקן	typed	ספרים חפשש שילוח הקן
+gen_b	books_search	נר חנוכה	typed	חפשבספרים נר חנוכה
+gen_b	none	-	typed	בסדרר
+gen_b	none	-	typed	שלח מייל למורהה
+gen_b	none	-	typed	ןןןן
+gen_b	none	-	typed	אחרי זה נרא
+gen_b	none	-	typed	הפעל דודשמש
+gen_b	call	רחל לוי	noun	שיחה עם רחל לוי, דחוף
+gen_b	sms	שרה|ארוחת	noun	הודעה לשרה: ארוחת ערב בשבע
+gen_b	contact_number	משה כהן	noun	הנייד של משה כהן
+gen_b	play_artist	נחמן שטרנברג	noun	דיסק שלם של נחמן שטרנברג
+gen_b	play_song	מי האיש	noun	הניגון "מי האיש"
+gen_b	reminder_add	מרשם	noun	תזכורת להיום בשלוש: מרשם מהקופה
+gen_b	reminders_list	-	noun	התזכורות של מחר
+gen_b	app_open	מראה לתפילין	noun	המראה של התפילין
+gen_b	bluetooth	-	noun	אוזניות בלוטוס, חיבור
+gen_b	battery	-	noun	אחוז הסוללה כרגע
+gen_b	prayer	ערבית	noun	סידור, ערבית של חול
+gen_b	zmanim	צאת הכוכבים	noun	צאת הכוכבים לפי רבנו תם
+gen_b	shabbat	-	noun	כניסת ויציאת השבת הקרובה
+gen_b	hebdate	-	noun	היום בלוח העברי
+gen_b	transit	30617	noun	האוטובוס הבא בתחנה 30617
+gen_b	transit	163	noun	לוח זמנים של קו 163
+gen_b	navigate	צפת	noun	מסלול נסיעה לצפת
+gen_b	calc	51	noun	תשע עשרה ועוד שלושים ושתיים
+gen_b	none	-	noun	המחיר של הבננות בסופר
+gen_b	none	-	noun	שיחה ארוכה מאוד אתמול עם הרב
+gen_b	none	-	noun	פיצה משפחתית עם זיתים
+gen_b	call	נועה	order	את נועה תשיג לי בטלפון
+gen_b	sms	יעל|סגור	order	ליעל בהודעה תכתוב שהגן סגור מחר
+gen_b	messages_read	-	order	את ההודעות שהגיעו תקריא
+gen_b	play_artist	מקהלת ענבלי זהב	order	את מקהלת ענבלי זהב אני רוצה לשמוע
+gen_b	play_song	דרך ארוכה	order	את דרך ארוכה תשמיע לי
+gen_b	music_prev	-	order	אחורה שיר אחד תחזור
+gen_b	silent	-	order	על שקט את הטלפון תשים
+gen_b	alarm_set	21:45	order	ל-21:45 שעון מעורר תכוון
+gen_b	timer	17	order	שבע עשרה דקות תמדוד לי
+gen_b	reminder_add	חבילה	order	ב-16:20 שאני צריך לאסוף חבילה תזכיר לי
+gen_b	note_add	חניה	order	את זה תרשום כפתק: חניה בקומה מינוס שתיים
+gen_b	app_open	מחשבון	order	מחשבון, אותו אני צריך עכשיו
+gen_b	record	-	order	את השיעור שמתחיל עכשיו תקליט
+gen_b	prayer	תפילת הדרך	order	את תפילת הדרך תפתח לי
+gen_b	zmanim	קריאת שמע	order	לקריאת שמע עד איזו שעה יש לי זמן
+gen_b	parasha	-	order	השבוע איזו פרשה
+gen_b	navigate	נתיבות	order	לנתיבות תנווט
+gen_b	books_search	אבידה	order	בספרים תחפש לי אבידה ומציאה
+gen_b	books_list	-	order	הספרים שבטלפון, תראה אותם
+gen_b	none	-	order	לי הוא אמר שהשיר הזה ישן
+gen_b	none	-	order	בחנות הזאת קנינו את השעון
+gen_b	none	-	order	לרופא תקבע לי תור באינטרנט
+gen_b	call	אמא	synonym	תקשר אותי אל אמא
+gen_b	sms	רוני|החברותא	synonym	תעדכן את רוני במסרון שהחברותא בוטלה
+gen_b	play_artist	נחמן שטרנברג	synonym	תדליק את נחמן שטרנברג ברמקול
+gen_b	volume_down	-	synonym	חזק לי מדי באוזניים, תחליש
+gen_b	vibrate	-	synonym	שירעד במקום לצלצל
+gen_b	ring_normal	-	synonym	תבטל את ההשתקה
+gen_b	flashlight_on	-	synonym	חשוך כאן, תן קצת אור
+gen_b	alarm_set	4:50	synonym	תדאג שאתעורר ב-4:50
+gen_b	reminder_add	הפגישה	synonym	אל תיתן לי לשכוח מחר בשתים עשרה את הפגישה בבנק
+gen_b	battery	-	synonym	עוד כמה הטעינה תחזיק
+gen_b	zmanim	שקיעה	synonym	מתי השמש יורדת היום
+gen_b	zmanim	הנץ	synonym	מתי זורחת החמה
+gen_b	navigate	אשדוד	synonym	תוביל אותי לאשדוד
+gen_b	books_search	צער	synonym	תנבור בספרי הקודש אחרי צער בעלי חיים
+gen_b	settings_backup	-	synonym	תשמור עותק של ההעדפות שלך
+gen_b	none	-	synonym	תדאג שהחלון יהיה סגור
+gen_b	none	-	synonym	תרים את הילד מהמיטה
+gen_b	none	-	synonym	תנקה לי את השולחן
+gen_b	none	-	synonym	תחליף לי גלגל באוטו
+gen_b	call	הבית	inflect	התקשרו בבקשה אל הבית
+gen_b	call	שרה	inflect	בוא נתקשר לשרה
+gen_b	sms	יוסי לוי|מזל	inflect	שלחו ליוסי לוי הודעה: מזל טוב
+gen_b	missed_calls	-	inflect	לראות מי חייג ולא נענה
+gen_b	play_artist	נחמן שטרנברג	inflect	נגנו לנו את נחמן שטרנברג
+gen_b	play_artist	אליקים ברזילי	inflect	שנשמע משהו של אליקים ברזילי
+gen_b	play_song	רק ניגון	inflect	הייתי שומע עכשיו את רק ניגון
+gen_b	play_any	-	inflect	לנגן משהו, לא משנה מה
+gen_b	volume_up	-	inflect	מבקש להגביר
+gen_b	volume_down	-	inflect	שיונמך קצת הקול
+gen_b	reminder_add	הספר	inflect	שתזכירו לי מחר בבוקר להחזיר את הספר
+gen_b	note_add	הארנונה	inflect	רשמו לפניכם: הארנונה שולמה בינואר
+gen_b	shop_add	תפוחי	inflect	להכניס תפוחי אדמה לקניות
+gen_b	prayer	מנחה	inflect	נתפלל מנחה, פתחו סידור
+gen_b	prayer	עלינו לשבח	inflect	רוצים לומר עלינו לשבח
+gen_b	shabbat	-	inflect	מתי נדליק נרות שבת
+gen_b	omer	-	inflect	כמה נספור הלילה לעומר
+gen_b	books_search	השבת	inflect	שנחפש בספרים השבת אבידה
+gen_b	calc	92	inflect	לכפול עשרים ושלוש בארבע
+gen_b	settings_backup	-	inflect	לגבות את כל ההגדרות שלכם
+gen_b	calendar_view	-	inflect	שהיומן של מחר יוצג
+gen_b	none	-	inflect	התקשרנו אליו אתמול והוא לא ענה
+gen_b	none	-	inflect	להזמין לנו ארוחה מהמסעדה
+gen_b	none	-	inflect	שמענו את השיר הזה בחתונה
+gen_b	none	-	inflect	הדלקנו נרות בזמן, ברוך השם

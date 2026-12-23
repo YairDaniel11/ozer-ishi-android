@@ -731,7 +731,12 @@ abstract class AssistantPhone extends AssistantPeople {
             if (by != Phone.BY_ALL) r.act(Action.Kind.ASK, "חפש שיר בשם הזה", "תפעיל את השיר " + q);
             return r;
         }
-        if (!inside && by != Phone.BY_ALL && name[0] != null) {
+        if (by == Phone.BY_ARTIST) {
+            lastArtist = name[0] != null ? name[0] : q;
+            lastArtistAt = System.currentTimeMillis();
+        }
+        trace(by == Phone.BY_ARTIST ? "play_artist" : "play_any", name[0] != null ? name[0] : q);
+        if (!inside && by != Phone.BY_ALL && name[0] != null && Prefs.musicApp(ctx).length() > 0) {
             android.content.Intent ps = new android.content.Intent(android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
                     .putExtra(android.app.SearchManager.QUERY, name[0])
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -1042,15 +1047,21 @@ abstract class AssistantPhone extends AssistantPeople {
     }
 
     private static android.content.Intent viewSong(Phone.Song s) {
-        return new android.content.Intent(android.content.Intent.ACTION_VIEW)
-                .setDataAndType(android.content.ContentUris.withAppendedId(
-                        android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, s.id), "audio/*")
-                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_VIEW);
+        i.setDataAndType(android.content.ContentUris.withAppendedId(
+                android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, s.id), "audio/*");
+        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        return i;
     }
 
     Reply songReply(Phone.Song s) {
         android.content.Intent v = viewSong(s);
+        trace("play_song", s.title);
         Files.log("משמיע שיר: " + s.title);
+        if (s.artist != null && !s.artist.startsWith("<")) {
+            lastArtist = s.artist;
+            lastArtistAt = System.currentTimeMillis();
+        }
         android.content.Intent app = inMusicApp(v);
         if (app != null) {
             // נגן ברירת המחדל מההגדרות: השיר נפתח שם
@@ -1192,6 +1203,7 @@ abstract class AssistantPhone extends AssistantPeople {
             a = null;
         }
         if (a == null) return null; // אולי זו בקשה אחרת (למשל ערך באנציקלופדיה)
+        trace("app_open", a.label);
         Reply r = new Reply("פותח את " + a.label);
         r.act(Action.Kind.INTENT, null, uri(a.intent()));
         return r;
@@ -1218,9 +1230,15 @@ abstract class AssistantPhone extends AssistantPeople {
                 a = null;
             }
             if (a == null) continue;
+            // "פתח את <זמר> במיוזיק": הנגן הוא איפה להשמיע, לא מה לפתוח
+            if (a.pkg.equals(Prefs.musicApp(ctx)) || name.matches(".*(נגן|מיוזיק|מוזיק|music|player).*") || a.pkg.matches("(?i).*(music|player).*")) {
+                Reply song = Meaning.play((Assistant) this, what.toString());
+                if (song != null) return song;
+            }
             // רק התאמה חזקה לשם האפליקציה: מילה אחרת אחרי ב' (למשל "בבית") לא תפתח אפליקציה בטעות
             String lab = Contacts.norm(a.label).toLowerCase(java.util.Locale.ROOT), q = Contacts.norm(name);
             if (q.length() < 3 || !(lab.startsWith(q) || q.startsWith(lab))) continue;
+            trace("app_open", a.label);
             Reply out = new Reply("פותח את " + a.label + ". את \"" + what + "\" אני לא יכול לבחור בתוכה: אפליקציה אחרת"
                     + " לא מאפשרת לפתוח מבחוץ מסך מסוים. אם היא מציעה קיצור דרך, אפשר להוסיף אותו בהגדרות > פקודות ומאקרו > פקודות שלי"
                     + " ולקרוא לו \"" + what + "\".");
@@ -1334,8 +1352,8 @@ abstract class AssistantPhone extends AssistantPeople {
     Reply zmanim(String t) {
         boolean tomorrow = t.contains("מחר");
         // כניסת ויציאת שבת
-        if (t.matches(".*(הדלקת נרות|כניסת שבת|כניסת השבת|נכנסת שבת|נכנסת השבת|מתי שבת).*")) return shabbat(true);
-        if (t.matches(".*(יציאת שבת|יציאת השבת|מוצאי שבת|צאת שבת|יוצאת שבת|יוצאת השבת|מוצ\"ש).*")) return shabbat(false);
+        if (t.matches(".*(הדלקת נרות|כניסת שבת|כניסת השבת|נכנסת שבת|נכנסת השבת|מתי שבת(?! (יוצאת|נגמרת|מסתיימת))).*")) return shabbat(true);
+        if (t.matches(".*(יציאת שבת|יציאת השבת|מוצאי שבת|צאת שבת|יוצאת שבת|יוצאת השבת|שבת יוצאת|מוצ\"ש).*")) return shabbat(false);
         Calendar day = Calendar.getInstance();
         if (tomorrow) day.add(Calendar.DAY_OF_MONTH, 1);
         if (t.matches(".*(זמני היום|זמני תפילה|זמני התפילה|זמנים להיום|זמני מחר|כל הזמנים|לוח זמנים).*")) return zmanimList(day, tomorrow);
@@ -1621,6 +1639,10 @@ abstract class AssistantPhone extends AssistantPeople {
             dir = -1;
         } else if (t.matches(".*(תגביר|הגבר|תעלה|העלה|יותר|חשוך|כהה|תבהיר|להגביר|תגביה|חזק|תחזק|לחזק|להעלות).*")) {
             dir = 1;
+        } else if (t.matches("^(מה |כמה )?(ה)?בהירות( של)?( (ה)?מסך)?$")) {
+            Reply r = new Reply("לשנות את הבהירות של המסך?");
+            r.title = "בהירות המסך";
+            return r.act(Action.Kind.ASK, "בהיר יותר", "תגביר את הבהירות").act(Action.Kind.ASK, "כהה יותר", "תנמיך את הבהירות");
         } else {
             return null;
         }

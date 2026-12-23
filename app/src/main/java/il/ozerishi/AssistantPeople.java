@@ -70,7 +70,7 @@ abstract class AssistantPeople extends AssistantBase {
         Calendar now = Calendar.getInstance();
         String[] left = {rest};
         List<Integer> days = alarmDays(rest, left);
-        rest = left[0].replaceAll("\\s*[,:]\\s*", " ").trim();
+        rest = left[0].replaceAll("\\s*,\\s*|\\s*:(?!\\d\\d)\\s*", " ").trim();
         HebNum.When w = HebNum.parseWhen(rest, now, true);
         if (w == null) w = HebNum.parseWhen("ב " + rest, now, true);
         if (w == null) {

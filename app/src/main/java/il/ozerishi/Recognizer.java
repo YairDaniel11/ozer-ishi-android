@@ -115,6 +115,7 @@ final class Recognizer {
     private int flags;
     /** העדפת שמות ופקודות: הביטויים המקודדים {flat, lens}, מתי נאספו, ומה נשלח למנוע. תהליכון העבודה בלבד. */
     private int[][] hwEnc;
+    private boolean hwSongs;
     private long hwAt;
     private String hwApplied = "";
     static final long HOTWORDS_REFRESH_MS = 5 * 60 * 1000L;
@@ -417,11 +418,12 @@ final class Recognizer {
         if (app == null || tokens == null || handle == 0) return;
         final int pref = on ? Prefs.hotwords(app) : 0;
         final long now = System.currentTimeMillis();
-        if (pref > 0 && (hwEnc == null || now - hwAt > HOTWORDS_REFRESH_MS)) {
+        if (pref > 0 && (hwEnc == null || now - hwAt > HOTWORDS_REFRESH_MS || !hwSongs && Phone.songsReady())) {
             try {
                 new Thread(new Runnable() {
                     @Override public void run() { Contacts.warm(app); }
                 }, "contacts").start();
+                hwSongs = Phone.songsReady(); // בפתיחה רשימת השירים עוד נבנית: כשתהיה מוכנה - אוספים שוב, פעם אחת
                 List<String> phrases = Hotwords.collect(app);
                 int[] dropped = {0};
                 hwEnc = Hotwords.encode(phrases, tokens, dropped);

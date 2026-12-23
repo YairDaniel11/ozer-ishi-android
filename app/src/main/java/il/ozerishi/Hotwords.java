@@ -13,7 +13,7 @@ import java.util.Set;
 
 /**
  * ביטויים שמזהה ההכתבה מעדיף (hotwords): שמות אנשי קשר, הפקודות של המשתמש, מה שתוקן ב"תיקוני שמיעה",
- * שמות אפליקציות ומילות הפקודה של העוזר. המנוע (beam.h) נותן בונוס לרצף טוקנים שמתאים לביטוי שלם.
+ * זמרים ושירים, שמות אפליקציות ומילות הפקודה של העוזר. המנוע (beam.h) נותן בונוס לרצף טוקנים שמתאים לביטוי שלם.
  */
 final class Hotwords {
     private Hotwords() { }
@@ -54,6 +54,21 @@ final class Hotwords {
         if (w.length > 1) for (String x : w) if (x.length() >= 2 && hebrew(x)) out.add(x);
     }
 
+    /** כמה שמות של שירים: הגרף גדל בזיכרון, והפענוח כמעט לא מואט. */
+    static final int MAX_SONGS = 500;
+
+    /** הזמרים (גם שם המשפחה לבד), ואחריהם שירים ששמם שתי מילים ומעלה - שם של מילה אחת מושך אליו דיבור רגיל. */
+    static void addSongs(Set<String> out, List<String[]> songs) {
+        if (songs == null) return;
+        for (String[] s : songs) for (int i = 1; i < 3 && i < s.length && out.size() < MAX; i++) if (Meaning.singer(s[i])) addName(out, s[i]);
+        int n = 0;
+        for (String[] s : songs) {
+            if (n >= MAX_SONGS || out.size() >= MAX) break;
+            String t = clean(s[0]);
+            if (t.indexOf(' ') > 0 && t.split(" ").length <= 5 && hebrew(t) && out.add(t)) n++;
+        }
+    }
+
     /** כל הביטויים מהמכשיר. רץ בתהליכון רקע (שאילתת אנשי קשר). */
     static List<String> collect(Context c) {
         Set<String> out = new LinkedHashSet<>();
@@ -79,6 +94,12 @@ final class Hotwords {
             } finally {
                 if (cur != null) cur.close();
             }
+        }
+        // זמרים ושמות שירים, מהאינדקס שכבר בזיכרון (יומן 23.12.2026: שם של זמר שהוכתב ארבע פעמים יצא ארבעה דברים אחרים)
+        try {
+            addSongs(out, Phone.songNames(c));
+        } catch (Throwable t) {
+            Files.log("הטיית הזיהוי: רשימת השירים נכשלה: " + Files.why(t));
         }
         // שמות מהאפליקציות החיצוניות הפעילות (רחובות, עסקים) - מהקובץ ששמר AppSearch, בלי לפנות אליהן
         try {

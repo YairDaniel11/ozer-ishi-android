@@ -101,7 +101,7 @@ final class Suggest {
         for (String[] e : all) {
             if (out.contains(e[0])) continue;
             double s = score(q, e[0] + " " + e[1]);
-            if (s < 0.3) continue;
+            if (s < 0.45) continue;
             int pos = 0;
             while (pos < scores.size() && scores.get(pos) >= s) pos++;
             scores.add(pos, s);
