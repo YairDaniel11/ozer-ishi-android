@@ -652,7 +652,7 @@ abstract class AssistantTools extends AssistantPhone {
         List<SeforimRef.Book> all = Seforim.allBooks(ctx, err);
         if (all.isEmpty()) return noBooks(err[0] != null ? err[0] : "אין ספרים בקבצים שבטלפון. אפשר להוריד ספרים בהגדרות של העוזר.");
         StringBuilder b = new StringBuilder("יש בטלפון " + all.size() + " ספרים:");
-        SeforimCat.Node root = SeforimCat.tree(all);
+        SeforimCat.Node root = Seforim.tree(ctx);
         for (SeforimCat.Node k : root.kids) b.append("\n• ").append(k.title).append(": ").append(k.count());
         b.append("\n\nברשימה: בוחרים נושא, ספר ופרק. הקלדה מסננת את הרשימה, או מחפשת בתוכן.");
         Reply r = new Reply(b.toString());
@@ -720,12 +720,15 @@ abstract class AssistantTools extends AssistantPhone {
     }
 
     /** כמה זמן לחפש ציטוט שלא התבקש במפורש. */
-    private static final long QUOTE_MS = 4000;
+    private static final long QUOTE_MS = 3000;
 
     /** "מים אחרונים חובה" - בקשה שלא הובנה, 3 מילים ומעלה, שמופיעה ברצף בספרים: התוצאות. null = לא. */
     Reply quote(String t) {
+        // לא בהרצות החוזרות של ניחושים ותיקונים: כל אחת חיפשה שוב בכל הספרים, ו"לא הבנתי" הגיע אחרי 15 שניות
+        // (יומן 22.12.2026)
+        if (TypoRescue.busy() || NluHook.busy()) return null;
         if (!SeforimAsk.maybeQuote(t) || SeforimRef.norm(t).split(" ").length < 3 || !Seforim.available(ctx)) return null;
-        List<Seforim.Hit> hits = spread(Seforim.search(ctx, t, null, Seforim.PHRASE, 60, QUOTE_MS, new String[1]));
+        List<Seforim.Hit> hits = spread(Seforim.search(ctx, t, null, Seforim.PHRASE, CARD, PER_BOOK, QUOTE_MS, new String[1]));
         if (hits.isEmpty()) return null;
         Files.log("ציטוט מהספרים: " + hits.size() + " מקומות");
         return hitsReply(t, hits);
@@ -779,9 +782,20 @@ abstract class AssistantTools extends AssistantPhone {
 
     private Reply seforimSearch(String q) {
         q = q == null ? "" : q.trim();
-        if (q.length() == 0) return new Reply("מה לחפש בספרים? אמור למשל: \"חפש בספרים שמע ישראל\".");
+        if (q.length() == 0) {
+            if (Seforim.available(ctx)) booksAskAt = System.currentTimeMillis();
+            Reply ask = new Reply("מה לחפש בספרים? אפשר לומר רק את המילים, או למשל: \"חפש בספרים שמע ישראל\".");
+            ask.speech = "מה לחפש בספרים?";
+            return ask;
+        }
         String[] err = new String[1];
-        List<Seforim.Hit> hits = spread(Seforim.search(ctx, q, 60, err));
+        // "מה זה שמיטה": קודם המשפט עצמו ברצף (אולי הוא ציטוט), ואם אין - רק המילה
+        String about = SeforimAsk.about(q);
+        List<Seforim.Hit> hits = about == null ? null : spread(Seforim.search(ctx, q, null, Seforim.PHRASE, CARD, PER_BOOK, QUOTE_MS, err));
+        if (hits == null || hits.isEmpty() && err[0] == null) {
+            if (about != null) q = about;
+            hits = spread(Seforim.search(ctx, q, null, Seforim.FORMS, CARD, PER_BOOK, Seforim.SEARCH_MS, err));
+        }
         if (hits.isEmpty()) {
             if (err[0] != null) {
                 Reply r = fail(err[0]);
@@ -797,6 +811,23 @@ abstract class AssistantTools extends AssistantPhone {
         }
         return hitsReply(q, hits);
     }
+
+    /** אחרי "מה לחפש בספרים?": המשפט הבא, עד דקה, הוא מה לחפש. 0 = לא מחכים. */
+    long booksAskAt;
+
+    boolean booksAsking() {
+        return booksAskAt > 0 && System.currentTimeMillis() - booksAskAt <= 60000;
+    }
+
+    /** התשובה ל"מה לחפש בספרים?". null = זו בקשה אחרת. */
+    Reply booksAnswer(String t) {
+        booksAskAt = 0;
+        if (t.matches("^(ביטול|בטל|תבטל|לא|עזוב|תעזוב|לא משנה|אין צורך|כלום)$")) return new Reply("בסדר, לא חיפשתי.");
+        if (!SeforimAsk.isAnswer(t) || SeforimAsk.parse(t) != null) return null;
+        return seforimSearch(t);
+    }
+
+    private static final int CARD = 25, PER_BOOK = 3;
 
     /** לכרטיס בשיחה: עד 25 תוצאות, ולא יותר משלוש מאותו ספר (כל התוצאות - במסך הספרים). */
     private static List<Seforim.Hit> spread(List<Seforim.Hit> l) {

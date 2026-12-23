@@ -470,7 +470,7 @@ public class BooksActivity extends Activity {
                 if (e.contains("דחוסים")) out.add(ask("לפתוח את הקבצים הדחוסים", Seforim.UNPACK));
             } else {
                 title = "הספרים בטלפון (" + books.size() + ")";
-                SeforimCat.Node t = SeforimCat.tree(books);
+                SeforimCat.Node t = Seforim.tree(BooksActivity.this);
                 if (t.kids.size() == 1) { // קובץ אחד: ישר לתוכן שלו
                     SeforimCat.Node only = t.kids.get(0);
                     title = only.title + " (" + books.size() + ")";

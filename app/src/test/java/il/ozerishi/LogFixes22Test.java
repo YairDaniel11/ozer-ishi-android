@@ -29,6 +29,26 @@ public class LogFixes22Test {
         assertEquals("חיפוש בספרים", ask("איך לחפש בספרים").title);
     }
 
+    /** יומן טיוטה 48: הבקשות האלה הלכו לאנציקלופדיה או נענו ב"לא הבנתי". */
+    @Test public void booksMisheard() {
+        for (String t : new String[]{"מחפש בספרים מים אחרונים.", "חפש בספרים, מה זה שמיטה?", "תחפש בה ספרים", "חפש פה ספרים מה פירוש של המילה שמיטה",
+                "תפתח בספרים", "תפתח מה ספרים, רש\"י על שמות, פרק י\"ד."}) {
+            AssistantBase.Reply r = ask(t);
+            assertFalse(t, r.notUnderstood);
+            assertFalse(t + ": " + r.text, r.text.contains("ZIM") || r.text.contains("\"\"") || r.text.contains("אנציקלופדיה"));
+            assertTrue(t + ": " + r.text, r.text.contains("ספרים"));
+        }
+    }
+
+    /** "תודה רבה" שנשמע מרעש לפני התשובה לא מבטל אותה. */
+    @Test public void thanksBeforeAnswer() {
+        ask("תזכיר לי מחר בשעה 4 אחר הצהריים להשקות עציץ");
+        assertEquals("למחוק את כל התזכורות?", ask("מחק את כל התזכורות").text);
+        assertEquals("בוטל.", ask("תודה רבה. לא").text);
+        assertEquals("בשמחה.", ask("תודה רבה").text);
+        assertFalse(ask("תודה רבה. מה השעה").notUnderstood);
+    }
+
     @Test public void whatCanYouDo() {
         for (String t : new String[]{"אלו יכולות יש לך", "היינו יכולות יש לך", "אילו יכולות יש לך"}) {
             assertTrue(t, ask(t).title.startsWith("נעים להכיר"));

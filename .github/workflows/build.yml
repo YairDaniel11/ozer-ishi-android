@@ -14,12 +14,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 19, abi: x86, trip: i686-linux-android19, w: 240, h: 320, d: 120 }
+          - { api: 19, abi: x86, trip: i686-linux-android19, w: 240, h: 320, d: 120, old: '' }
+          - { api: 19, abi: x86, trip: i686-linux-android19, w: 240, h: 320, d: 121, old: '7423366' }
     runs-on: ubuntu-22.04
     timeout-minutes: 25
     env: { IMG: "system-images;android-${{ matrix.api }};default;${{ matrix.abi }}", API: "${{ matrix.api }}", W: "${{ matrix.w }}", H: "${{ matrix.h }}", D: "${{ matrix.d }}" }
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - if: matrix.old
+        run: git checkout ${{ matrix.old }} -- app
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - name: SDK

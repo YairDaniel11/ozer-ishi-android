@@ -411,7 +411,7 @@ final class MacroRunner {
             }
         }
         try {
-            if (own == null || own.hasPending() || own.inList() || own.noteAsking() || own.offering()) own = new Assistant(c);
+            if (own == null || own.hasPending() || own.inList() || own.noteAsking() || own.booksAsking() || own.offering()) own = new Assistant(c);
             Files.log("מאקרו " + r.m.id + ": " + request);
             return own.handle(request);
         } catch (Throwable e) {

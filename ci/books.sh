@@ -24,12 +24,10 @@ adb shell am start -W -n $A/.MainActivity >/dev/null; sleep 4; adb shell am forc
 adb shell "grep -v tts_help_count $P | sed 's#</map>#<int name=\"tts_help_count\" value=\"5\" /></map>#' > /data/local/tmp/p.xml; cat /data/local/tmp/p.xml > $P"
 adb shell am start -W -n $A/.DownloadsActivity >/dev/null; sleep 6; tap "=תנ״ך" 1; tap "=תלמוד בבלי" 1; tap "=מדרש" 4
 for i in $(seq 60); do [ "$(adb shell cat /sdcard/Ozer/log.txt | grep -c 'הורדה הושלמה')" -ge 3 ] && break; sleep 2; done
-adb shell am force-stop $A; adb shell am start -W -n $A/.DownloadsActivity --ez zim true >/dev/null; sleep 6
-tap "=ויקימילון כלי קודש" 2; tap "=ויקיסוגיה" 2; sleep 15; tap "=אוצר הספרים היהודי השיתופי" 3; sleep 1; tap "=הורדה"; shot run 4; tap "=אוצר הספרים היהודי השיתופי" 1; shot stop; tap "=לעצור"; shot stopped; adb shell ls -l /sdcard/Ozer
-tap "=אוצר הספרים היהודי השיתופי" 1; sleep 1; tap "=הורדה"; shot resume 1; k 3; shot home_note 2; adb shell am start -W -n $A/.DownloadsActivity >/dev/null; sleep 2; tap "=אוצר הספרים היהודי השיתופי" 12; sleep 1; tap "=לעצור"; sleep 4; adb shell ls -l /sdcard/Ozer | grep hasfarim
-adb shell dumpsys activity services $A | grep -c "ServiceRecord.*Background"
-mem(){ echo "MEM $1: $(adb shell dumpsys meminfo $A | grep -E "Dalvik Heap" | head -1 | tr -s ' ')"; }
-echo "== שיחה"; ask 'חפש בספרים ויאמר אל כל בני ישראל אשר היה בארץ' 'מה זה ברירה' 'מה הפירוש של ריספק במילון'; for i in $(seq 14); do sleep 2; mem s$i; done; shot chat1 1; for i in $(seq 12); do adb shell cat /sdcard/Ozer/log.txt | grep -c "תשובה" ; sleep 2; done | tail -1; shot chat2; unask
-ask 'חפש בספרים אמר רבי יהודה'; sleep 8; shot chat3; unask
-echo "@@LOG"; adb shell cat /sdcard/Ozer/log.txt | tail -40
+con(){ adb shell content insert --uri content://com.android.contacts/raw_contacts --bind account_type:n: --bind account_name:n:; adb shell content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:$1 --bind mimetype:s:vnd.android.cursor.item/name --bind data1:s:$2; adb shell content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:$1 --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:$3; }
+con 1 Alpha 0501111111
+for run in 1 2; do
+ask 'מה המספר של alpha' 'חפש בספרים מים' 'חפש בספרים מים אחרונים' 'מחפש בספרים מים אחרונים חובה' 'חפש בספרים, מה זה תרומה' 'תודה רבה לא היום הזה' 'רשימת ספרים' 'פתח בספרים רש"י על בראשית פרק יד' 'פתח בספרים רש"י על ויקרא פרק ד' 'רשימת ספרים' 'אמר רבי יהודה לחכמים' 'מה המספר של alpha' 'מה המספר של beta'
+sleep 6; [ $run = 1 ] && con 2 Beta 0502222222; for i in $(seq 30); do [ "$(adb shell cat /sdcard/Ozer/log.txt | grep -c 'בקשה: מה המספר של beta')" -ge $run ] && break; sleep 2; done; sleep 3; done; shot end 1; unask
+echo "@@LOG"; adb shell cat /sdcard/Ozer/log.txt | tail -110
 echo "@@LOGCAT"; adb logcat -d | grep -iE "FATAL|AndroidRuntime.*il.ozerishi|OutOfMemory|ANR in|BadToken" | head -40; adb logcat -d | grep -A12 "FATAL EXC" | head -40; echo "@@END"

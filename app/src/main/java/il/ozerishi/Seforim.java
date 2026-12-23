@@ -596,7 +596,6 @@ final class Seforim {
             Passage p = new Passage();
             p.book = f.book.title;
             p.bookId = f.book.id;
-            List<SeforimRef.Entry> toc = toc(f.book.id);
             int start = 0, end = -1;
             p.where = "";
             int li = SeforimRef.lineRef(f.rest);
@@ -604,6 +603,7 @@ final class Seforim {
                 start = li;
                 p.where = "שורה " + (li + 1);
             } else if (f.rest.length() > 0) {
+                List<SeforimRef.Entry> toc = toc(f.book.id);
                 int i = SeforimRef.match(toc, f.rest);
                 if (i < 0) {
                     err[0] = "לא מצאתי \"" + f.rest + "\" ב" + f.book.title + ".";
@@ -641,13 +641,26 @@ final class Seforim {
         return new ArrayList<>();
     }
 
+    private static SeforimCat.Node tree;
+    private static List<SeforimRef.Book> treeOf;
+
+    /** העץ של כל הספרים, פעם אחת לכל פתיחה של הקבצים (יומן 22.12.2026: "רשימת ספרים" - 4 שניות). */
+    static synchronized SeforimCat.Node tree(Context c) {
+        List<SeforimRef.Book> all = allBooks(c, new String[1]);
+        if (tree == null || treeOf != books) {
+            tree = SeforimCat.tree(all);
+            treeOf = books;
+        }
+        return tree;
+    }
+
     /** "718 ספרים: תנ״ך - מפרשים ושאר הספרים" - להגדרות. null = אין ספרים. */
     static String describe(Context c) {
         if (!available(c)) return null;
         List<SeforimRef.Book> all = allBooks(c, new String[1]);
         if (all.isEmpty()) return null;
         StringBuilder b = new StringBuilder(all.size() + " ספרים: ");
-        List<SeforimCat.Node> kids = SeforimCat.tree(all).kids;
+        List<SeforimCat.Node> kids = tree(c).kids;
         for (int i = 0; i < kids.size(); i++) b.append(i > 0 ? ", " : "").append(kids.get(i).title);
         return b.toString();
     }
@@ -876,13 +889,14 @@ final class Seforim {
     }
 
     /** חיפוש בחבילה בפורמט 2: כל המילים בשורה, ובביטוי - גם ברצף (נבדק מול הטקסט). */
-    private static void findV2(Src s, String query, int pass, Set<Long> only, int max, List<Hit> out, Set<String> seen) {
+    private static void findV2(Src s, String query, int pass, Set<Long> only, int max, int perBook, List<Hit> out, Set<String> seen) {
         boolean phrase = pass == PHRASE;
         String n = SeforimRef.norm(query);
         if (n.length() == 0) return;
         String[] words = n.split(" ");
         // ביט לכל שורה בחבילה: גם ביטוי ארוך של מילים נפוצות לוקח מעט זיכרון
         java.util.BitSet cand = null;
+        long t0 = System.currentTimeMillis();
         for (String w : words) {
             java.util.BitSet set = new java.util.BitSet();
             boolean any = false;
@@ -897,14 +911,25 @@ final class Seforim {
                 return;
             }
         }
+        wordsMs += System.currentTimeMillis() - t0;
         if (cand == null) return;
         boolean check = phrase && words.length > 1;
-        int checked = 0;
+        int checked = 0, lastBook = -1, inBook = 0;
         for (int ord = cand.nextSetBit(0); ord >= 0; ord = cand.nextSetBit(ord + 1)) {
             if (out.size() >= max) break;
             int i = PackCodec.owner(s.firsts, ord);
             if (i < 0 || only != null && !only.contains(s.firstBook[i]) || bookSrc.get(s.firstBook[i]) != s) continue;
+            if (i != lastBook) {
+                lastBook = i;
+                inBook = 0;
+            } else if (perBook > 0 && inBook >= perBook) {
+                // מספיק מהספר הזה: ישר לתחילת הספר הבא
+                if (i + 1 >= s.firsts.length) break;
+                ord = (int) s.firsts[i + 1] - 1;
+                continue;
+            }
             String text = line(s, ord);
+            linesRead++;
             if (check) {
                 if (++checked > 5000 || System.currentTimeMillis() > deadline) {
                     cutShort = true;
@@ -921,6 +946,7 @@ final class Seforim {
             if (!seen.add(h.ref)) continue;
             h.snippet = SeforimRef.snippet(text, query, 90);
             out.add(h);
+            inBook++;
         }
     }
 
@@ -1006,7 +1032,7 @@ final class Seforim {
     /** שלבי החיפוש: המילים ברצף; כל המילים בשורה; כל המילים, גם עם אותיות שימוש ("אחרונים" - "האחרונים"). */
     static final int PHRASE = 0, WORDS = 1, FORMS = 2;
     /** חיפוש לא נמשך יותר מזה: מילים נפוצות נבדקות מול הטקסט שורה-שורה, ובטלפון זה איטי. */
-    private static final long SEARCH_MS = 25000;
+    static final long SEARCH_MS = 25000;
     private static long deadline;
     /** החיפוש האחרון נעצר בגלל הזמן (אולי יש עוד). */
     static volatile boolean cutShort;
@@ -1035,19 +1061,27 @@ final class Seforim {
     }
 
     static List<Hit> search(Context c, String query, Set<Long> only, int upTo, int max, long ms, String[] err) {
+        return search(c, query, only, upTo, max, 0, ms, err);
+    }
+
+    /** perBook: לא יותר מזה מאותו ספר (0 = בלי הגבלה) - חוסך קריאה של טקסט שלא יוצג. */
+    static List<Hit> search(Context c, String query, Set<Long> only, int upTo, int max, int perBook, long ms, String[] err) {
         part = parts = found = 0;
         searchingSince = System.currentTimeMillis();
         try {
-            return searchNow(c, query, only, upTo, max, ms, err);
+            return searchNow(c, query, only, upTo, max, perBook, ms, err);
         } finally {
             searchingSince = 0;
         }
     }
 
-    private static synchronized List<Hit> searchNow(Context c, String query, Set<Long> only, int upTo, int max, long ms, String[] err) {
+    private static synchronized List<Hit> searchNow(Context c, String query, Set<Long> only, int upTo, int max, int perBook, long ms, String[] err) {
         List<Hit> out = new ArrayList<>();
-        deadline = System.currentTimeMillis() + ms;
+        long began = System.currentTimeMillis();
+        deadline = began + ms;
         cutShort = false;
+        wordsMs = 0;
+        linesRead = 0;
         String e = open(c);
         if (e != null) {
             err[0] = e;
@@ -1062,6 +1096,7 @@ final class Seforim {
             return out;
         }
         loadBooks();
+        long opened = System.currentTimeMillis();
         long maxId = edition();
         Set<String> seen = new HashSet<>();
         int stale = 0;
@@ -1080,7 +1115,7 @@ final class Seforim {
                 part++;
                 found = out.size();
                 try {
-                    if (s.v2) findV2(s, query, pass, only, max, out, seen);
+                    if (s.v2) findV2(s, query, pass, only, max, perBook, out, seen);
                     else if (tables(s.db).contains("fts")) find(s.db, q, query, s, only, max, out, seen);
                 } catch (Throwable t) {
                     Files.log("חיפוש בחבילה " + s.file.getName() + ": " + t);
@@ -1111,9 +1146,14 @@ final class Seforim {
             err[0] = "קובץ האינדקס נבנה למהדורה אחרת של מאגר הספרים. צריך להוריד אינדקס שמתאים למאגר שבטלפון.";
         }
         found = out.size();
+        long textAt = System.currentTimeMillis();
         Map<Long, List<SeforimRef.Entry>> tocs = new HashMap<>();
         for (Hit h : out) {
             try {
+                if (bookSrc.get(h.bookId).v2) {
+                    h.where = whereAt(bookSrc.get(h.bookId), h.bookId, h.line);
+                    continue;
+                }
                 List<SeforimRef.Entry> t = tocs.get(h.bookId);
                 if (t == null) {
                     if (tocs.size() >= 4) tocs.clear(); // לספר יכולות להיות אלפי כותרות
@@ -1123,7 +1163,40 @@ final class Seforim {
             } catch (Throwable ignored) {
             }
         }
+        long now = System.currentTimeMillis();
+        if (now - began > 1500) {
+            Files.log("חיפוש בספרים: " + (now - began) + "ms · פתיחה " + (opened - began) + ", מילים " + wordsMs + ", טקסט "
+                    + (textAt - opened - wordsMs) + " (" + linesRead + " שורות), כותרות " + (now - textAt) + " · " + out.size() + " תוצאות");
+        }
         return out;
+    }
+
+    /** לאן הלך הזמן בחיפוש האחרון - ליומן. */
+    private static long wordsMs;
+    private static int linesRead;
+
+    /** הנתיב לשורה בחבילה, בלי לקרוא את כל הכותרות של הספר (אלפים): הכותרת האחרונה שלפניה, וההורים שלה. */
+    private static String whereAt(Src s, long bookId, int line) {
+        String id = String.valueOf(bookId);
+        StringBuilder b = new StringBuilder();
+        Cursor cur = s.db.rawQuery("SELECT parent, level, text FROM toc WHERE bookId = ? AND line <= ? ORDER BY ord DESC LIMIT 1",
+                new String[]{id, String.valueOf(line)});
+        for (int guard = 0; guard < 20; guard++) {
+            int parent;
+            try {
+                if (!cur.moveToFirst()) break;
+                parent = cur.getInt(0);
+                if (parent < 0 && cur.getInt(1) == 0) break;
+                String t = SeforimRef.clean(cur.getString(2));
+                b.insert(0, b.length() > 0 ? t + " · " : t);
+            } finally {
+                cur.close();
+            }
+            if (parent < 0) break;
+            cur = s.db.rawQuery("SELECT parent, level, text FROM toc WHERE bookId = ? AND ord = ?", new String[]{id, String.valueOf(parent)});
+        }
+        cur.close();
+        return b.toString();
     }
 
     private static void find(SQLiteDatabase x, String q, String query, Src first, Set<Long> only, int max, List<Hit> out, Set<String> seen) {

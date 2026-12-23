@@ -50,7 +50,7 @@ final class Assistant extends AssistantLinks {
     boolean wantsListen() {
         // תשובה עם רשימת הצעות/בחירות כבר לא פותחת את המיקרופון לבד (18.12.2026: "כל הזמן מתחיל להקשיב לי"):
         // בוחרים במקשים, או לוחצים ✱ ואומרים "השני". רק שאלה שמחכה לתשובה (אישור, רשימה, פתק) מקשיבה שוב.
-        return super.wantsListen() || noteAsking();
+        return super.wantsListen() || noteAsking() || booksAsking();
     }
 
     /** "הראשון" / "השני" / "האחרון" / "כן" / "ביטול" אחרי תשובה עם הצעות. null = זו לא תשובה לבחירה. */
@@ -314,6 +314,11 @@ final class Assistant extends AssistantLinks {
             return addNote(t);
         }
         noteAskAt = 0;
+        if (booksAsking() && Commands.find(usableCommands(), t, false) == null) {
+            Reply found = booksAnswer(t);
+            if (found != null) return found;
+        }
+        booksAskAt = 0;
         // מיד אחרי הצגת רשימת הקניות: "מים, חלב, גבינה" - פריטים להוספה
         if (lastReply != null && lastReply.title != null && lastReply.title.startsWith("רשימת קניות")
                 && System.currentTimeMillis() - offeredAt < 2 * 60 * 1000L && raw.contains(",")) {
@@ -582,6 +587,9 @@ final class Assistant extends AssistantLinks {
         // efrul-port: learned - בקשה שבפעם הקודמת לא הובנה והמשתמש בחר לה הצעה: הבחירה רצה ישר
         Reply learned = Learned.run(this, t);
         if (learned != null) return learned;
+        // "תודה רבה. אבא" - תודה ואחריה בקשה (יומן 21.12.2026; "תודה רבה" לפני הבקשה הוא לפעמים רק רעש)
+        Matcher th = THANKS.matcher(t);
+        if (th.find()) return handleInner(th.group(1), th.group(1));
         // "מים אחרונים חובה": משפט שמופיע ברצף בספרים - חיפוש בהם (איש קשר בשם הזה קודם)
         Reply quote = quote(t);
         if (quote != null) {
@@ -597,12 +605,6 @@ final class Assistant extends AssistantLinks {
         // לא זוהתה בקשה: אולי זה שם של ערך
         Reply r = lookup(t, false);
         if (r != null) return r;
-        // "תודה רבה. אבא" - תודה ואחריה בקשה (יומן 21.12.2026)
-        Matcher th = Pattern.compile("^(?:תודה רבה|תודה לך|תודה)[ ,.!]+(\\S.*)$").matcher(t);
-        if (th.find()) {
-            Reply rest = handleInner(th.group(1), th.group(1));
-            if (rest != null && !rest.text.startsWith("לא הבנתי")) return rest;
-        }
         // רשימת סכומים בשורה אחת ("שלוימי 550 מוישי 580 צהרון 130") - כשאין לה פירוש אחר
         if (Calc.isAmountPairs(raw)) {
             Reply sr = sumList(raw);

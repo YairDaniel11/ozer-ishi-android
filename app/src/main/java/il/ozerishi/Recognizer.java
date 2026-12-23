@@ -410,6 +410,9 @@ final class Recognizer {
         final long now = System.currentTimeMillis();
         if (pref > 0 && (hwEnc == null || now - hwAt > HOTWORDS_REFRESH_MS)) {
             try {
+                new Thread(new Runnable() {
+                    @Override public void run() { Contacts.warm(app); }
+                }, "contacts").start();
                 List<String> phrases = Hotwords.collect(app);
                 int[] dropped = {0};
                 hwEnc = Hotwords.encode(phrases, tokens, dropped);

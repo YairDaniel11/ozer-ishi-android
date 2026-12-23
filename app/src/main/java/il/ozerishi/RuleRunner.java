@@ -228,7 +228,7 @@ final class RuleRunner {
                     reply = direct;
                 } else {
                     Assistant a = core.assistant;
-                    if (a.inList() || a.hasPending() || a.namingId != 0 || a.noteAsking() || a.offering()) {
+                    if (a.inList() || a.hasPending() || a.namingId != 0 || a.noteAsking() || a.booksAsking() || a.offering()) {
                         if (spare == null) spare = new Assistant(app);
                         a = spare;
                     }
