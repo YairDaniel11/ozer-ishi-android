@@ -34,8 +34,9 @@ curl -sSL https://github.com/YairDaniel11/otzaria-zim-plugin/releases/download/v
 [ $API -ge 30 ] && adb shell appops set $A MANAGE_EXTERNAL_STORAGE allow
 adb shell mkdir -p /sdcard/Ozer; adb push /tmp/wikisugya.zim /sdcard/Ozer/ | tail -1
 adb shell am force-stop $A; adb shell am start -W -n $A/.MainActivity >/dev/null; sleep 6
-ask "מה זה ברית מילה" "ערך מילת גרים"; shot both 0
-ask "מה זה ברית מילה"; shot missing 0; python3 ci/foc.py
+clr(){ [ $API -lt 24 ] && tap "OK"; tap "סגור"; sleep 1; }
+ask "מה זה ברית מילה" "ערך מילת גרים"; clr; sleep 2; shot both 0
+ask "מה זה ברית מילה"; clr; sleep 2; shot missing 0; adb shell uiautomator dump /sdcard/u.xml >/dev/null; echo "TEXT: $(adb shell cat /sdcard/u.xml | grep -o 'text="[^"]*"' | cut -d'"' -f2 | grep . | tr '\n' '~')"; python3 ci/foc.py
 tap "הורדת מאגרים"; sleep 8; shot downloads 0; top downloads
 echo "@@LOG"; adb shell cat /sdcard/Ozer/log.txt | grep -v @ | tail -12
 echo "@@LOGCAT"; adb logcat -d | grep -iE "FATAL|AndroidRuntime.*il.ozerishi|WindowLeaked|BadToken" | head -20; echo "@@END"
