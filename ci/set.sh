@@ -29,14 +29,43 @@ k(){ for x in "$@"; do adb shell input keyevent $x; sleep 0.6; done; sleep 0.8; 
 foc(){ echo "## $1"; python3 ci/foc.py; }
 open(){ adb shell am force-stop $A; adb shell am start -W -n $A/.SettingsActivity "$@" >/dev/null; sleep 4; }
 
-adb shell am start -W -n $A/.MainActivity >/dev/null; sleep 5
-curl -sSL https://github.com/YairDaniel11/otzaria-zim-plugin/releases/download/v0.5.0/wikisugya.zim -o /tmp/wikisugya.zim; ls -l /tmp/wikisugya.zim
+# שירים ואנשי קשר מומצאים
+python3 - <<'P'
+import os,struct
+os.makedirs('/tmp/mus',exist_ok=True)
+S=[('דודי פרנקל',['אשרי האיש','ירושלים שלי','רק ניגון','מודה אני']),('איציק מלכיאל',['דרך ארוכה','הלב שלי']),('נחמן שטרנברג',['ניגון הגעגועים','לחיים לחיים'])]
+def fr(i,t):
+    b=b'\x01'+t.encode('utf-16'); return i.encode()+struct.pack('>I',len(b))+b'\0\0'+b
+n=0
+for a,ts in S:
+    for t in ts:
+        n+=1; b=fr('TIT2',t)+fr('TPE1',a); L=len(b)
+        h=b'ID3\x03\0\0'+bytes([(L>>21)&127,(L>>14)&127,(L>>7)&127,L&127])
+        open('/tmp/mus/s%d.mp3'%n,'wb').write(h+b+(b'\xff\xfb\x90\x64'+b'\0'*413)*400)
+P
+adb shell mkdir -p /sdcard/Music; for f in /tmp/mus/*.mp3; do adb push $f /sdcard/Music/ >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Music/$(basename $f) >/dev/null; done
+con(){ adb shell "content insert --uri content://com.android.contacts/raw_contacts --bind account_type:n: --bind account_name:n:"; local id=$(adb shell "content query --uri content://com.android.contacts/raw_contacts --projection _id" | tr -d '\r' | sed -n 's/.*_id=//p' | sort -n | tail -1)
+ adb shell "content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:$id --bind mimetype:s:vnd.android.cursor.item/name --bind data1:s:'$1'"
+ adb shell "content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:$id --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:$2 --bind data2:i:2"; }
+con "יוסי לוי" 0521111111; con "אמא" 0522222222; con "רוני" 0523333333
 [ $API -ge 30 ] && adb shell appops set $A MANAGE_EXTERNAL_STORAGE allow
-adb shell mkdir -p /sdcard/Ozer; adb push /tmp/wikisugya.zim /sdcard/Ozer/ | tail -1
-adb shell am force-stop $A; adb shell am start -W -n $A/.MainActivity >/dev/null; sleep 6
+adb shell mkdir -p /sdcard/Ozer
+sleep 5
+echo "SONGS: $(adb shell "content query --uri content://media/external/audio/media --projection artist:title" | tail -8)"
+adb shell am start -W -n $A/.MainActivity >/dev/null; sleep 12
 clr(){ [ $API -lt 24 ] && tap "OK"; tap "סגור"; sleep 1; }
-ask "מה זה ברית מילה" "ערך מילת גרים"; clr; sleep 2; shot both 0
-ask "מה זה ברית מילה"; clr; sleep 2; shot missing 0; adb shell uiautomator dump /sdcard/u.xml >/dev/null; echo "TEXT: $(adb shell cat /sdcard/u.xml | grep -o 'text="[^"]*"' | cut -d'"' -f2 | grep . | tr '\n' '~')"; python3 ci/foc.py
-tap "הורדת מאגרים"; sleep 8; shot downloads 0; top downloads
-echo "@@LOG"; adb shell cat /sdcard/Ozer/log.txt | grep -v @ | tail -12
+txt(){ adb shell uiautomator dump /sdcard/u.xml >/dev/null; echo "TEXT $1: $(adb shell cat /sdcard/u.xml | grep -o 'text="[^"]*"' | cut -d'"' -f2 | grep . | tr '\n' '~')"; }
+ask "מתי השקיעה"; clr; sleep 8
+ask "השירים של דודי פרנקל תביא לי" "יש לך עוד שירים שלו"; clr; sleep 2; shot more 0; txt more
+ask "איציק מלכיאל"; clr; sleep 2; shot object 0; txt object; foc object
+k 23; sleep 2; shot objectok 0; txt objectok
+ask "תזכירי לי בצהריים לטפל במסמכים"; sleep 1; shot noon 0; txt noon
+ask "תזכיר לי לקנות חלב" "בשש בערב"; sleep 1; shot slot 0; txt slot
+ask "ליוסי לוי תעשה טלפון"; sleep 1; shot call 0; txt call
+ask "תכתוב לרוני אני כבר באוטובוס"; sleep 1; shot sms 0; txt sms
+ask "כשתוכל תגביר קצת את הווליום"; sleep 1; shot vol 0; txt vol
+ask "פתח את הנוסח הישן"; sleep 1; shot sug 0; txt sug
+ask "שלח חבילה לאמא"; sleep 1; shot none 0; txt none
+ask "תנגן משהו של נחמן שטרנברג"; sleep 3; shot play 0; txt play; top play
+echo "@@LOG"; for f in /sdcard/Ozer/log.txt /sdcard/Android/data/$A/files/log.txt; do adb shell cat $f 2>/dev/null; done | grep -v @ | tail -90
 echo "@@LOGCAT"; adb logcat -d | grep -iE "FATAL|AndroidRuntime.*il.ozerishi|WindowLeaked|BadToken" | head -20; echo "@@END"
