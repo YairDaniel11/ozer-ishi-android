@@ -307,7 +307,7 @@ final class Updater {
         return i;
     }
 
-    private static String json(String url) throws IOException {
+    static String json(String url) throws IOException {
         HttpURLConnection c = open(url, "application/vnd.github+json");
         ByteArrayOutputStream buf = new ByteArrayOutputStream();
         InputStream in = c.getInputStream();

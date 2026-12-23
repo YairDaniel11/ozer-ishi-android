@@ -120,6 +120,11 @@ public class DictateActivity extends Activity implements Core.Screen {
         finish();
     }
 
+    @Override public void onWindowFocusChanged(boolean has) {
+        super.onWindowFocusChanged(has);
+        if (has && quick != null && getCurrentFocus() == null) quick.focus(this);
+    }
+
     @Override
     protected void onDestroy() {
         if (!delivered && !cancelled) {

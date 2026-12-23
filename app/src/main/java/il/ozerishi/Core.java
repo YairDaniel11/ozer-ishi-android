@@ -638,6 +638,16 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
 
     // ---------- בקשות ----------
 
+    private volatile boolean asking;
+    /** חיווי בשיחה כל עוד הבקשה מחפשת בתוכן הספרים. */
+    private final Runnable searchTick = new Runnable() {
+        @Override public void run() {
+            if (!asking) return;
+            if (view instanceof MainActivity && Seforim.searchingSince != 0) ((MainActivity) view).searching(Seforim.searchLine());
+            main.postDelayed(this, 500);
+        }
+    };
+
     void ask(final String text) {
         ask(text, true);
     }
@@ -660,6 +670,8 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
             @Override public void run() {
                 Diag.Req d = Diag.begin(src, text); // efrul-port: diag
                 Assistant.Reply r;
+                asking = true;
+                main.postDelayed(searchTick, 500);
                 try {
                     r = assistant.handle(text);
                 } catch (Throwable t) {
@@ -667,6 +679,8 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
                     r = new Assistant.Reply("משהו השתבש בטיפול בבקשה.");
                     r.error = true;
                 }
+                asking = false;
+                main.removeCallbacks(searchTick);
                 Diag.done(d, r, assistant); // efrul-port: diag
                 deliver(r);
                 Diag.record(app, d); // efrul-port: diag (אחרי שהתשובה נשלחה)

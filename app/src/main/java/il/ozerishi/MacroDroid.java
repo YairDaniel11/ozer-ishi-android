@@ -27,6 +27,10 @@ final class MacroDroid {
     private MacroDroid() { }
 
     static final String PKG = "com.arlosoft.macrodroid";
+    /** מאקרו דרואיד של היום דורש אנדרואיד 6. זו גרסה ממרץ 2020 שמתאימה לאנדרואיד 4.2 ומעלה (נבדק באתר ב-22.12.2026). */
+    static final String OLD_VERSION = "4.9.8.3";
+    static final String OLD_URL = "https://www.apkmirror.com/apk/arlosoft/macrodroid-device-automation-2/macrodroid-device-automation-2-4-9-8-3-release/";
+    static final String STORE_URL = "https://play.google.com/store/apps/details?id=" + PKG;
     static final String ACTION = "il.ozerishi.MACRO";
     static final String ACTION_REPLY = "il.ozerishi.REPLY";
     static final String EXTRA_NAME = "name", EXTRA_TEXT = "text", EXTRA_REPLY_ID = "reply_id";

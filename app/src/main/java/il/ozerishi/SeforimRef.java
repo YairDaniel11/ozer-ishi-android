@@ -7,6 +7,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * החלק בלי Android של מאגר הספרים (Seforim): ניקוי טקסט, נרמול לחיפוש, והתאמה של הפניה ("ברכות ב א",
@@ -24,12 +25,47 @@ final class SeforimRef {
     /** HTML -> טקסט רגיל: בלי תגיות וישויות, רווחים מכווצים. */
     static String clean(String html) {
         if (html == null) return "";
+        String s = html;
         // תגיות עיצוב בתוך מילה (<big>בְּ</big>רֵאשִׁית) נמחקות בלי רווח; כל השאר הופכות לרווח
-        String s = html.replaceAll("(?i)<br\\s*/?>", " ").replaceAll(INLINE, "").replaceAll("<[^>]*>", " ");
-        s = s.replaceAll("&(?:thinsp|ensp|emsp|#8201|#8194|#8195);", " ").replaceAll("&(?:zwnj|zwj|lrm|rlm|shy);", "");
-        s = s.replace("&nbsp;", " ").replace("&quot;", "\"").replace("&lt;", "<").replace("&gt;", ">")
-                .replace("&#39;", "'").replace("&amp;", "&");
-        return s.replaceAll("\\s+", " ").trim();
+        if (s.indexOf('<') >= 0) {
+            s = TAG_BR.matcher(s).replaceAll(" ");
+            s = TAG_INLINE.matcher(s).replaceAll("");
+            s = TAG_ANY.matcher(s).replaceAll(" ");
+        }
+        if (s.indexOf('&') >= 0) {
+            s = ENT_SPACE.matcher(s).replaceAll(" ");
+            s = ENT_NONE.matcher(s).replaceAll("");
+            s = s.replace("&nbsp;", " ").replace("&quot;", "\"").replace("&lt;", "<").replace("&gt;", ">")
+                    .replace("&#39;", "'").replace("&amp;", "&");
+        }
+        return squeeze(s);
+    }
+
+    // הביטויים מוכנים מראש, והטקסט הרגיל (בלי תגיות) לא עובר בהם: לספר יש אלפי כותרות, ובטלפון
+    // "רש"י על בראשית פרק יד" לקח בגלל זה 5 שניות (יומן 22.12.2026)
+    private static final Pattern TAG_BR = Pattern.compile("(?i)<br\\s*/?>"), TAG_INLINE = Pattern.compile(INLINE),
+            TAG_ANY = Pattern.compile("<[^>]*>"),
+            ENT_SPACE = Pattern.compile("&(?:thinsp|ensp|emsp|#8201|#8194|#8195);"),
+            ENT_NONE = Pattern.compile("&(?:zwnj|zwj|lrm|rlm|shy);"),
+            AMUD_A = Pattern.compile("ע[\"״']?א(?![א-ת])"), AMUD_B = Pattern.compile("ע[\"״']?ב(?![א-ת])"),
+            LINE_REF = Pattern.compile("(?:^|\\s)שורה\\s+(\\d{1,7})\\s*$");
+
+    /** רצף רווחים (מכל סוג) -> רווח אחד, ובלי רווחים בקצוות. */
+    static String squeeze(String s) {
+        int n = s.length();
+        StringBuilder b = new StringBuilder(n);
+        boolean gap = false;
+        for (int i = 0; i < n; i++) {
+            char c = s.charAt(i);
+            if (c <= ' ' || c >= '\u0085' && (Character.isSpaceChar(c) || Character.isWhitespace(c))) {
+                gap = b.length() > 0;
+                continue;
+            }
+            if (gap) b.append(' ');
+            gap = false;
+            b.append(c);
+        }
+        return b.toString();
     }
 
     /**
@@ -48,7 +84,7 @@ final class SeforimRef {
             else if (c >= 'A' && c <= 'Z') b.append((char) (c + 32));
             else b.append(' ');
         }
-        return b.toString().replaceAll("\\s+", " ").trim();
+        return squeeze(b.toString());
     }
 
     // ---------- מספרים ----------
@@ -96,7 +132,7 @@ final class SeforimRef {
     /** עמוד א/ב בכותרת: "דף ב." "דף ב ע"א" "דף ב:" -> "דף ב א" / "דף ב ב". */
     static String amud(String heading) {
         String s = clean(heading).trim();
-        s = s.replaceAll("ע[\"״']?א(?![א-ת])", " א ").replaceAll("ע[\"״']?ב(?![א-ת])", " ב ");
+        if (s.indexOf('ע') >= 0) s = AMUD_B.matcher(AMUD_A.matcher(s).replaceAll(" א ")).replaceAll(" ב ");
         if (s.endsWith(".")) s = s.substring(0, s.length() - 1) + " א";
         else if (s.endsWith(":")) s = s.substring(0, s.length() - 1) + " ב";
         return s;
@@ -217,7 +253,7 @@ final class SeforimRef {
 
     /** "שורה 120" בהפניה -> 119 (אינדקס), אחרת -1. */
     static int lineRef(String ref) {
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?:^|\\s)שורה\\s+(\\d{1,7})\\s*$").matcher(ref == null ? "" : ref.trim());
+        java.util.regex.Matcher m = LINE_REF.matcher(ref == null ? "" : ref.trim());
         return m.find() ? Math.max(0, Integer.parseInt(m.group(1)) - 1) : -1;
     }
 
@@ -256,6 +292,14 @@ final class SeforimRef {
         }
     }
 
+    /** שמות ספרים בהגייה אשכנזית, כמו שההכתבה כותבת אותם ("בריישיס" - יומן 22.12.2026). n - אחרי norm. */
+    static String spoken(String n) {
+        String s = " " + n + " ";
+        s = s.replaceAll(" (?:בריישיס|בראשיס|ברישיס|בריישית|ברישית) ", " בראשית ").replaceAll(" (?:שמויס|שמוס) ", " שמות ")
+                .replaceAll(" דוורים ", " דברים ").replaceAll(" (?:ברוכוס|ברוכויס|בראכוס) ", " ברכות ");
+        return s.trim();
+    }
+
     /** תוצאה: הספר ומה שנשאר מהבקשה (ההפניה). */
     static final class Found {
         final Book book;
@@ -274,7 +318,7 @@ final class SeforimRef {
      * (כשלא נאמר "ספר"/"באוצריא" - כדי לא לתפוס בקשות אחרות כמו "קרא את הפתק").
      */
     static Found findBook(String text, Map<String, List<Book>> byNorm, List<Book> all, boolean loose) {
-        String[] w = norm(text).split(" ");
+        String[] w = spoken(norm(text)).split(" ");
         int start = 0;
         while (start < w.length - 1 && LEAD.contains(w[start])) start++;
         int max = Math.min(w.length - start, 10);

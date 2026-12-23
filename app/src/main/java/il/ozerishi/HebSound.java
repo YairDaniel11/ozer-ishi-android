@@ -56,7 +56,11 @@ final class HebSound {
 
     /** נשמעות כמעט אותו דבר: מפתחות צליל במרחק אות אחת (ולפחות 2 אותיות במפתח הקצר; ב-2 אותיות הקצוות זהים). */
     static boolean near(String a, String b) {
-        String ka = key(a), kb = key(b);
+        return nearKeys(key(a), key(b));
+    }
+
+    /** כמו near, כשמפתחות הצליל כבר מחושבים. */
+    static boolean nearKeys(String ka, String kb) {
         int min = Math.min(ka.length(), kb.length());
         if (min < 2) return false;
         // מפתח של 2 אותיות: אות אחת היא חצי מהשם, ולכן רק תוספת באמצע ("משה"/"מוישה") ולא "אילן"/"חזון"

@@ -253,6 +253,9 @@ abstract class AssistantBase {
         t = t.replaceAll("(^| )מורר(?= |$)", "$1מעורר");
         t = t.replaceAll("(^| )פעמי(?= (ראשון|שני|שלישי|רביעי|חמישי|שישי|חול))", "$1בימי");
         if (t.equals("עזרא")) t = "עזרה";
+        t = SeforimAsk.heard(t);
+        // "רבנו תם" (יומן 22.12.2026)
+        t = t.replaceAll("(^| )(?:רב בן אדם|רבנו אדם|רבינו אדם|רב נותם)(?= |$)", "$1רבנו תם");
         // פעלים שנשמעו לא נכון בתחילת בקשה (יומן 11.12.2026): "תפיל איתי לוי", "תיפתח את..."
         t = t.replaceAll("^(תפיל|טפעיל|תפאיל|תיפעיל)(?= )", "תפעיל");
         t = t.replaceAll("^תפעל(?= (את|לי|ה?שיר|ה?מוזיקה|כל) )", "תפעיל");
@@ -266,6 +269,8 @@ abstract class AssistantBase {
         return t;
     }
 
+    /** "תודה רבה" ואחריה עוד משהו. */
+    static final Pattern THANKS = Pattern.compile("^(?:תודה רבה לך|תודה רבה|תודה לך|תודה)[ ,.!]+(\\S.*)$");
     static final Pattern YES = Pattern.compile("^((כן|אישור|בטח|נכון|אוקיי|אוקי|יאללה)( .*)?|(תתקשר|חייג|תחייג|שלח|תשלח)( את זה| אותה| אותו| לו| לה)?)$");
     static final Pattern NO = Pattern.compile("^((לא|עזוב|תעזוב|אל תתקשר|אל תשלח)( .*)?|ביטול|בטל|תבטל)$");
 
@@ -370,6 +375,9 @@ abstract class AssistantBase {
     Reply handlePending(String t) {
         boolean any = hasPending();
         if (!any) return null;
+        // "תודה רבה. לא": ה"תודה רבה" הוא רעש לפני התשובה (יומן 22.12.2026)
+        java.util.regex.Matcher th = THANKS.matcher(t);
+        if (th.find() && (YES.matcher(th.group(1)).matches() || NO.matcher(th.group(1)).matches())) t = th.group(1);
         boolean yes = YES.matcher(t).matches(), no = NO.matcher(t).matches();
         if (!yes && !no) {
             clearPending();

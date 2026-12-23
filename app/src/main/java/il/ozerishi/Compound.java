@@ -85,7 +85,8 @@ final class Compound {
         List<String> out = new ArrayList<>();
         String s = raw == null ? "" : raw.trim();
         if (s.isEmpty()) return out;
-        if (WHOLE.matcher(AssistantBase.normalize(s)).matches()) {
+        String whole = AssistantBase.normalize(s);
+        if (WHOLE.matcher(whole).matches() || SeforimAsk.isSearch(whole)) {
             out.add(s);
             return out;
         }

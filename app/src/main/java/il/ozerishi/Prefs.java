@@ -31,6 +31,21 @@ final class Prefs {
     static boolean floatMic(Context c) { return sp(c).getBoolean("float_mic", false); }
     static void setFloatMic(Context c, boolean v) { sp(c).edit().putBoolean("float_mic", v).apply(); }
 
+    /** אייקון צף שפותח את העוזר: FloatIcon.OFF / OPEN / LISTEN, והמקום שלו במסך הזה. */
+    static final String[] FLOAT_ICON_NAMES = {"כבוי", "פותח את העוזר", "פותח ומתחיל להקשיב"};
+    static int floatIcon(Context c) { return sp(c).getInt("float_icon", 0); }
+    static void setFloatIcon(Context c, int v) { sp(c).edit().putInt("float_icon", v).apply(); }
+    static String floatIconPos(Context c) { return sp(c).getString("float_icon_pos", ""); }
+    static void setFloatIconPos(Context c, String v) { sp(c).edit().putString("float_icon_pos", v).apply(); }
+
+    /** תזכורת שהגיע זמנה: 0 = העוזר נפתח ומקריא, 1 = חלונית קטנה עם פעמון. ברירת מחדל: חלונית במסך מגע, ובמכשיר מקשים כמו תמיד. */
+    static final String[] REMINDER_SHOW_NAMES = {"העוזר נפתח", "חלונית קטנה עם פעמון"};
+    static int reminderShow(Context c) {
+        int touch = c.getResources().getConfiguration().touchscreen;
+        return sp(c).getInt("reminder_show", touch == android.content.res.Configuration.TOUCHSCREEN_FINGER ? 1 : 0);
+    }
+    static void setReminderShow(Context c, int v) { sp(c).edit().putInt("reminder_show", v).apply(); }
+
     static boolean fieldDictation(Context c) { return sp(c).getBoolean("fieldDictation", true); }
     static void setFieldDictation(Context c, boolean v) { sp(c).edit().putBoolean("fieldDictation", v).apply(); }
 
@@ -323,6 +338,16 @@ final class Prefs {
     static void setRules(Context c, String v) { sp(c).edit().putString("rules", v).apply(); }
     static String rulesDue(Context c) { return sp(c).getString("rules_due", ""); }
     static void setRulesDue(Context c, String v) { sp(c).edit().putString("rules_due", v).apply(); }
+
+    // מאקרו (Macros.encode), ומה שמחכה עכשיו במכשיר הזה: שעונים, המתנות והרשת האחרונה (לא בגיבוי)
+    static String macros(Context c) { return sp(c).getString("macros", ""); }
+    static void setMacros(Context c, String v) { sp(c).edit().putString("macros", v).apply(); }
+    static String macrosDue(Context c) { return sp(c).getString("macros_due", ""); }
+    static void setMacrosDue(Context c, String v) { sp(c).edit().putString("macros_due", v).apply(); }
+    static String macrosWait(Context c) { return sp(c).getString("macros_wait", ""); }
+    static void setMacrosWait(Context c, String v) { sp(c).edit().putString("macros_wait", v).apply(); }
+    static String macroWifi(Context c) { return sp(c).getString("macro_wifi", ""); }
+    static void setMacroWifi(Context c, String v) { sp(c).edit().putString("macro_wifi", v).apply(); }
     static void setCommands(Context c, String v) { sp(c).edit().putString("commands", v).apply(); }
 
     // efrul-port: learned - "התכוונת ל..." שנלמד (Learned): שורה לכל ניסוח, "בקשה\tבחירה"
@@ -394,6 +419,9 @@ final class Prefs {
     /** כמה פעמים הוצג לבד ההסבר "אין קול עברי להקראה" (מוצג לבד עד 3 פעמים; מכפתור "הקרא" - תמיד). */
     static int ttsHelpCount(Context c) { return sp(c).getInt("tts_help_count", 0); }
     static void addTtsHelpCount(Context c) { sp(c).edit().putInt("tts_help_count", ttsHelpCount(c) + 1).apply(); }
+    /** כמה פעמים הוצג במסך הספרים ההסבר איך עוברים קטע (מוצג בשתי הפתיחות הראשונות). */
+    static int booksHelpCount(Context c) { return sp(c).getInt("books_help_count", 0); }
+    static void addBooksHelpCount(Context c) { sp(c).edit().putInt("books_help_count", booksHelpCount(c) + 1).apply(); }
     static String postponedTag(Context c) { return sp(c).getString("update_later_tag", ""); }
     static long postponedAt(Context c) { return sp(c).getLong("update_later_at", 0); }
     static void setPostponed(Context c, String tag, long t) {

@@ -111,8 +111,9 @@ final class QuickCard {
         b.setPadding(ui.dp(18), ui.dp(4), ui.dp(18), ui.dp(4));
         StateListDrawable s = new StateListDrawable();
         GradientDrawable pressed = ui.shape(Ui.mix(ui.surfaceHigh, ui.onSurface, 0.14f), 12);
-        GradientDrawable focused = ui.shape(ui.primaryContainer, 12);
-        focused.setStroke(ui.dp(3), ui.ring);
+        // 23.12.2026: "לא רואים באיזה כפתור אני נמצא" - מסגרת שחורה (לבנה במצב כהה) ורקע בצבע מלא
+        GradientDrawable focused = ui.shape(Ui.mix(ui.primaryContainer, ui.primary, 0.25f), 12);
+        focused.setStroke(ui.dp(4), ui.dark ? Color.WHITE : Color.BLACK);
         s.addState(new int[]{android.R.attr.state_pressed}, pressed);
         s.addState(new int[]{android.R.attr.state_focused}, focused);
         s.addState(new int[]{}, ui.shape(ui.surfaceHigh, 12));
@@ -129,7 +130,14 @@ final class QuickCard {
         w.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
         w.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-        primary.requestFocus();
+        focus(a);
+    }
+
+    /** במכשיר מקשים תמיד יש כפתור מסומן, גם כשהחלון נפתח אחרי מגע או מקיצור. */
+    void focus(Activity a) {
+        if (a.getCurrentFocus() == primary && primary.isFocused()) return;
+        if (a.getResources().getConfiguration().touchscreen != android.content.res.Configuration.TOUCHSCREEN_FINGER) primary.requestFocusFromTouch();
+        else primary.requestFocus();
     }
 
     void state(boolean listen, boolean processing) {

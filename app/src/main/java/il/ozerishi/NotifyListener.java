@@ -31,7 +31,7 @@ public final class NotifyListener extends NotificationListenerService {
     public void onNotificationPosted(StatusBarNotification sbn) {
         try {
             if (sbn == null || sbn.getPackageName().equals(getPackageName()) || sbn.isOngoing()) return;
-            if (!Rules.has(new RuleRunner.AndroidHost(this), Rules.NOTIF)) return;
+            if (!Rules.has(new RuleRunner.AndroidHost(this), Rules.NOTIF) && !MacroRunner.has(this, Macros.NOTIF)) return;
             Notification n = sbn.getNotification();
             if (n == null || (n.flags & FLAG_GROUP_SUMMARY) != 0 || n.extras == null) return;
             Bundle x = n.extras;

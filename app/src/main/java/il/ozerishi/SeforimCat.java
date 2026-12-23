@@ -158,9 +158,11 @@ final class SeforimCat {
                 return b.books.size() - a.books.size();
             }
         });
+        final Map<SeforimRef.Book, Integer> places = new HashMap<>();
+        if (author) for (Node g : out.kids) for (SeforimRef.Book b : g.books) places.put(b, placeOfBook(b));
         Comparator<SeforimRef.Book> order = new Comparator<SeforimRef.Book>() {
             @Override public int compare(SeforimRef.Book a, SeforimRef.Book b) {
-                int x = placeOfBook(a), y = placeOfBook(b);
+                int x = places.get(a), y = places.get(b);
                 return x < y ? -1 : x > y ? 1 : 0;
             }
         };

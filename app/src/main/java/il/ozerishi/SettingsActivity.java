@@ -24,14 +24,15 @@ public class SettingsActivity extends Activity {
     /** פתיחה ישר לחלון מסוים (רק מתוך האפליקציה - המסך לא חשוף לאפליקציות אחרות). */
     static final String EXTRA_OPEN = "il.ozerishi.OPEN";
     static final String OPEN_COMMANDS = "commands";
+    static final String OPEN_MACROS = "macros";
     static final String OPEN_HEARING = "hearing";
-    static final String OPEN_SEFORIM = "seforim";
     private static final int REQ_SHORTCUT = 21;
     static final int REQ_HEARING_FILE = 22;
     private static final int REQ_BACKUP_FILE = 23;
 
     Ui ui;
     private final SettingsHearing hearing = new SettingsHearing(this);
+    private final SettingsMacros macros = new SettingsMacros(this);
     private final SettingsApps apps = new SettingsApps(this);
     private LinearLayout list;
     private View firstRow;
@@ -45,13 +46,9 @@ public class SettingsActivity extends Activity {
             list.post(new Runnable() {
                 @Override public void run() { if (!isFinishing()) manageCommands(); }
             });
-        } else if (b == null && OPEN_SEFORIM.equals(getIntent().getStringExtra(EXTRA_OPEN))) {
+        } else if (b == null && OPEN_MACROS.equals(getIntent().getStringExtra(EXTRA_OPEN))) {
             list.post(new Runnable() {
-                @Override public void run() {
-                    if (isFinishing()) return;
-                    jumpTo(seforimIndexRow);
-                    chooseIndex();
-                }
+                @Override public void run() { if (!isFinishing()) macros.manage(); }
             });
         } else if (b == null && OPEN_HEARING.equals(getIntent().getStringExtra(EXTRA_OPEN))) {
             list.post(new Runnable() {
@@ -203,6 +200,15 @@ public class SettingsActivity extends Activity {
                 if (i != 0 && !Keys.running() && Prefs.rootKey(SettingsActivity.this).length() == 0) shortcutHelp();
             }
         });
+        choiceRow("אייקון צף בקצה המסך שפותח את העוזר (במסך מגע)", Prefs.FLOAT_ICON_NAMES, Prefs.floatIcon(this), new Ui.OnChoose() {
+            @Override public void onChoose(int i) {
+                Prefs.setFloatIcon(SettingsActivity.this, i);
+                Background.apply(SettingsActivity.this);
+                render();
+                if (i != 0) needOverlay("כדי להציג את האייקון מעל אפליקציות אחרות");
+            }
+        });
+        overlayRow(FloatIcon.on(this), "האייקון הצף עוד לא מוצג");
         toggleRow("כשהסמן בשדה כתיבה באפליקציה אחרת - הקיצור מכתיב לתוך השדה", Prefs.fieldDictation(this), new Toggle() {
             @Override public void set(boolean v) { Prefs.setFieldDictation(SettingsActivity.this, v); }
         });
@@ -350,18 +356,21 @@ public class SettingsActivity extends Activity {
 
         addSection("פקודות שלי");
         commandsRow();
+
+        addSection("מאקרו");
+        macros.row();
         row("חיבור למאקרו דרואיד", MacroDroid.installed(this)
                 ? "איך מגדירים מאקרו שהעוזר מפעיל (ושעונה לו)"
-                : "מאקרו דרואיד לא מותקן. הוראות - לחיצה", new Runnable() {
+                : "לא מותקן. הורדה והוראות", new Runnable() {
             @Override public void run() { macroHelp(null, null); }
         });
 
         addSection("זמני היום");
         choiceRow("עיר", Zmanim.cityNames(), Prefs.city(this), new Ui.OnChoose() {
-            @Override public void onChoose(int i) { Prefs.setCity(SettingsActivity.this, i); Shabbat.apply(SettingsActivity.this); render(); }
+            @Override public void onChoose(int i) { Prefs.setCity(SettingsActivity.this, i); Shabbat.apply(SettingsActivity.this); MacroRunner.apply(SettingsActivity.this); render(); }
         });
         choiceRow("הדלקת נרות לפני השקיעה", Zmanim.CANDLE_NAMES, Prefs.candles(this), new Ui.OnChoose() {
-            @Override public void onChoose(int i) { Prefs.setCandles(SettingsActivity.this, i); Shabbat.apply(SettingsActivity.this); render(); }
+            @Override public void onChoose(int i) { Prefs.setCandles(SettingsActivity.this, i); Shabbat.apply(SettingsActivity.this); MacroRunner.apply(SettingsActivity.this); render(); }
         });
         choiceRow("יום זיכרון/הולדת ב\"אדר\" בשנה מעוברת", Prefs.ADAR_NAMES, Prefs.adarRule(this), new Ui.OnChoose() {
             @Override public void onChoose(int i) { Prefs.setAdarRule(SettingsActivity.this, i); Reminders.recomputeYearly(SettingsActivity.this); render(); }
@@ -369,6 +378,15 @@ public class SettingsActivity extends Activity {
         choiceRow("יום ל' בחודש שהשנה יש בו 29 יום", Prefs.DAY30_NAMES, Prefs.day30Rule(this), new Ui.OnChoose() {
             @Override public void onChoose(int i) { Prefs.setDay30Rule(SettingsActivity.this, i); Reminders.recomputeYearly(SettingsActivity.this); render(); }
         });
+        choiceRow("כשמגיעה תזכורת", Prefs.REMINDER_SHOW_NAMES, Prefs.reminderShow(this), new Ui.OnChoose() {
+            @Override public void onChoose(int i) {
+                Prefs.setReminderShow(SettingsActivity.this, i);
+                render();
+                if (i == 0) return;
+                if (!needOverlay("כדי להציג את החלונית מעל אפליקציות אחרות")) ReminderPopup.show(SettingsActivity.this, 0, "כך תיראה תזכורת", true);
+            }
+        });
+        overlayRow(Prefs.reminderShow(this) == 1, "החלונית של התזכורות עוד לא מוצגת");
 
         addSection("מציאת הטלפון");
         toggleRow("צלצול חזק כשאותו מספר מתקשר 3 פעמים תוך 5 דקות (גם במצב שקט)", Prefs.findCalls(this), new Toggle() {
@@ -492,12 +510,15 @@ public class SettingsActivity extends Activity {
         });
         zimValue = (TextView) zimRow.getChildAt(1);
         scanZims(wiki, false);
+        row("הורדת מאגרים", "ויקיסוגיה, ויקישיבה, מילון כלי קודש ועוד", new Runnable() {
+            @Override public void run() { openDownloads(true); }
+        });
 
         addSection("ספרי אוצריא");
         // 22.12.2026: "איך אני אמור לחפש, ואיך אני יכול לדעת מה יש"
         // צילום 38: שורה אחת קצרה מתחת לכל כותרת; הנתיבים והפירוט - בחלון שנפתח
         LinearLayout booksRow = row("רשימת הספרים וחיפוש", "לפי נושא, ספר ופרק", new Runnable() {
-            @Override public void run() { startActivity(BooksActivity.list(SettingsActivity.this, "")); }
+            @Override public void run() { startActivity(BooksActivity.list(SettingsActivity.this, "").putExtra(BooksActivity.SETTINGS, true)); }
         });
         seforimBooksValue = (TextView) booksRow.getChildAt(1);
         LinearLayout dbRow = row("קובץ הספרים", "מחפש...", new Runnable() {
@@ -505,7 +526,7 @@ public class SettingsActivity extends Activity {
         });
         seforimDbValue = (TextView) dbRow.getChildAt(1);
         seforimIndexRow = row("הורדת ספרים", "...", new Runnable() {
-            @Override public void run() { chooseIndex(); }
+            @Override public void run() { openDownloads(false); }
         });
         seforimIndexValue = (TextView) seforimIndexRow.getChildAt(1);
         seforimStatus();
@@ -687,6 +708,43 @@ public class SettingsActivity extends Activity {
     /** חיפוש קובצי ZIM ברקע (סריקת הזיכרון והכרטיס יכולה לקחת זמן) ועדכון השורה. */
     /** חזרה ממסך "גישה לכל הקבצים" - סורקים שוב. */
     private boolean askedAllFiles;
+    private boolean openedBooks;
+
+    private void openDownloads(boolean zim) {
+        openedBooks = true;
+        startActivity(DownloadsActivity.intent(this, zim));
+    }
+
+    // ---------- אישור "הצגה מעל אפליקציות אחרות" (אייקון צף, חלונית תזכורת) ----------
+
+    private boolean askedOverlay;
+
+    /** שורת תזכורת כל עוד האישור חסר. */
+    private void overlayRow(boolean wanted, String what) {
+        if (!wanted || FloatIcon.allowed(this)) return;
+        row(what, "חסר אישור \"הצגה מעל אפליקציות אחרות\". לחיצה לאישור", new Runnable() {
+            @Override public void run() { openOverlay(); }
+        });
+    }
+
+    /** true = האישור חסר, והוצגה בקשה. */
+    private boolean needOverlay(String why) {
+        if (FloatIcon.allowed(this)) return false;
+        ui.confirm("צריך אישור אחד", why + ", צריך לאשר לעוזר \"הצגה מעל אפליקציות אחרות\" במסך שייפתח.", "למסך האישור", "אחר כך", new Runnable() {
+            @Override public void run() { openOverlay(); }
+        }, null);
+        return true;
+    }
+
+    private void openOverlay() {
+        askedOverlay = true;
+        try {
+            startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
+        } catch (Throwable t) {
+            // יש מכשירי מולטימדיה בלי המסך הזה
+            ui.message("הצגה מעל אפליקציות", "המסך הזה לא נמצא במכשיר. אפשר לחפש אותו בהגדרות המכשיר, תחת אפליקציות > עוזר אישי.");
+        }
+    }
 
     @Override
     protected void onResume() {
@@ -694,6 +752,15 @@ public class SettingsActivity extends Activity {
         if (askedAllFiles) {
             askedAllFiles = false;
             scanZims(Core.get(this).assistant.wiki(), true);
+        } else if (openedBooks) { // חזרה ממסך ההורדות
+            openedBooks = false;
+            seforimStatus();
+            scanZims(Core.get(this).assistant.wiki(), false);
+        }
+        if (askedOverlay) {
+            askedOverlay = false;
+            Background.apply(this);
+            render();
         }
         if (askedAssist) {
             askedAssist = false;
@@ -768,14 +835,6 @@ public class SettingsActivity extends Activity {
 
     private TextView seforimDbValue, seforimIndexValue, seforimBooksValue;
     private LinearLayout seforimIndexRow;
-
-    /** פתיחת ההגדרות בהורדת אינדקס החיפוש (מתשובה של העוזר). */
-    static Intent seforimIntent(android.content.Context c) {
-        Intent i = new Intent(c, SettingsActivity.class);
-        i.putExtra(EXTRA_OPEN, OPEN_SEFORIM);
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        return i;
-    }
 
     private void seforimStatus() {
         final TextView dbv = seforimDbValue, ixv = seforimIndexValue;
@@ -937,80 +996,6 @@ public class SettingsActivity extends Activity {
             @Override public void run() { Seforim.close(); }
         }).start();
         seforimStatus();
-    }
-
-    /** רשימת קובצי האינדקס מ-GitHub, בחירה והורדה (ברקע). */
-    private void chooseIndex() {
-        seforimIndexValue.setText("בודק מה אפשר להוריד...");
-        new Thread(new Runnable() {
-            @Override public void run() {
-                List<Seforim.Pack> packs = null;
-                String err = null;
-                try {
-                    packs = Seforim.packs();
-                } catch (Throwable t) {
-                    err = Files.why(t);
-                }
-                final long edition = Seforim.editionOf(SettingsActivity.this);
-                final boolean full = Seforim.haveFull(SettingsActivity.this);
-                // עם המאגר המלא מספיק אינדקס; בלעדיו - חבילות ספרים (טקסט + אינדקס)
-                if (packs != null) {
-                    List<Seforim.Pack> keep = new ArrayList<>();
-                    for (Seforim.Pack p : packs) if (p.books != full) keep.add(p);
-                    packs = keep;
-                }
-                final List<Seforim.Pack> fp = packs;
-                final String fe = err;
-                runOnUiThread(new Runnable() {
-                    @Override public void run() {
-                        if (isFinishing()) return;
-                        seforimStatus();
-                        if (fp == null || fp.isEmpty()) {
-                            ui.message("הורדת ספרים", (fe != null ? "לא הצלחתי לקבל את רשימת הקבצים: " + fe : "אין עדיין קבצים להורדה.")
-                                    + "\n\nאפשר גם לבנות אינדקס במחשב (tools/seforim-index במאגר הקוד של העוזר) ולהעתיק אותו לתיקייה של seforim.db.");
-                            return;
-                        }
-                        final String[] items = new String[fp.size()];
-                        for (int i = 0; i < fp.size(); i++) {
-                            Seforim.Pack p = fp.get(i);
-                            boolean ok = edition < 0 || p.maxLineId < 0 || p.maxLineId == edition;
-                            items[i] = p.title + " (" + (p.dbSize > p.size ? "הורדה " + mb(p.size) + ", בטלפון " + mb(p.dbSize) : mb(p.size)) + ")" + (ok ? "" : " · למהדורה אחרת של המאגר");
-                        }
-                        ui.choose(full ? "איזה אינדקס להוריד?" : "אילו ספרים להוריד?", items, -1, new Ui.OnChoose() {
-                            @Override public void onChoose(int i) { downloadIndex(fp.get(i)); }
-                        });
-                    }
-                });
-            }
-        }, "seforim-packs").start();
-    }
-
-    private void downloadIndex(final Seforim.Pack p) {
-        seforimIndexValue.setText("מוריד את " + p.title + "... (אפשר לצאת מההגדרות, ההורדה ממשיכה)");
-        final android.content.Context app = getApplicationContext();
-        new Thread(new Runnable() {
-            @Override public void run() {
-                String msg;
-                try {
-                    java.io.File f = Seforim.download(app, p);
-                    msg = (p.books ? "הספרים ירדו: " : "האינדקס ירד: ") + f.getAbsolutePath();
-                    new Thread(new Runnable() {
-                        @Override public void run() { Seforim.close(); }
-                    }).start();
-                } catch (Throwable t) {
-                    msg = "ההורדה נכשלה: " + Files.why(t);
-                }
-                Files.log("אינדקס ספרים: " + msg);
-                final String m = msg;
-                runOnUiThread(new Runnable() {
-                    @Override public void run() {
-                        if (isFinishing()) return;
-                        seforimStatus();
-                        ui.message("הורדת ספרים", m);
-                    }
-                });
-            }
-        }, "seforim-download").start();
     }
 
     // ---------- אפליקציות נלוות ----------
@@ -1783,7 +1768,8 @@ public class SettingsActivity extends Activity {
     /** הוראות להגדרת מאקרו במאקרו דרואיד, עם כפתורי העתקה. after - אחרי סגירת החלון (או null). */
     private void macroHelp(String macro, final Runnable after) {
         LinearLayout inner = ui.column();
-        helpText(inner, (MacroDroid.installed(this) ? "" : "מאקרו דרואיד (MacroDroid) לא מותקן כרגע. אחרי ההתקנה:\n\n")
+        if (!MacroDroid.installed(this)) macroDroidDownload(inner);
+        helpText(inner, (MacroDroid.installed(this) ? "" : "אחרי ההתקנה:\n\n")
                 + "1. במאקרו דרואיד יוצרים מאקרו חדש עם הטריגר \"Intent Received\" (התקבל Intent), וממלאים:");
         copyRow(inner, "Action (פעולה)", MacroDroid.ACTION);
         copyRow(inner, "Extra (פרמטר) - שם", MacroDroid.EXTRA_NAME);
@@ -1807,6 +1793,29 @@ public class SettingsActivity extends Activity {
                 @Override public void onDismiss(android.content.DialogInterface di) { after.run(); }
             });
         }
+    }
+
+    /** מאיפה להתקין את מאקרו דרואיד. בגרסאות החדשות הוא דורש אנדרואיד 6, ולכן לטלפון ישן - הגרסה האחרונה שמתאימה לו. */
+    private void macroDroidDownload(LinearLayout inner) {
+        boolean old = Build.VERSION.SDK_INT < 23;
+        helpText(inner, old ? "מאקרו דרואיד (MacroDroid) לא מותקן. לאנדרואיד של הטלפון הזה מתאימה גרסה ישנה, "
+                + MacroDroid.OLD_VERSION + ", באתר APKMirror. באתר לוחצים על Download APK." : "מאקרו דרואיד (MacroDroid) לא מותקן.");
+        final String url = old ? MacroDroid.OLD_URL : MacroDroid.STORE_URL;
+        TextView open = ui.filled("פתיחת דף ההורדה");
+        open.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                } catch (Throwable t) {
+                    ui.message("מאקרו דרואיד", "אין בטלפון דפדפן שיפתח את הדף. אפשר להעתיק את הכתובת ולפתוח במחשב.");
+                }
+            }
+        });
+        LinearLayout r = ui.column();
+        r.setPadding(ui.dp(16), 0, ui.dp(16), ui.dp(8));
+        r.addView(open, Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        inner.addView(r);
+        copyRow(inner, "או להעתיק את הכתובת", url);
     }
 
     private void helpText(LinearLayout parent, String s) {

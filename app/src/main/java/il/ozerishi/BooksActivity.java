@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.Editable;
 import android.text.Spannable;
 import android.text.SpannableString;
@@ -12,6 +14,7 @@ import android.text.style.BackgroundColorSpan;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
@@ -21,8 +24,10 @@ import android.widget.BaseAdapter;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -34,11 +39,14 @@ import java.util.concurrent.Executors;
 /**
  * הספרים שבטלפון (22.12.2026: "איך אני יכול לדעת מה יש"): נושא > ספר > פרק > קריאה, עם סינון וחיפוש בתוכן.
  * בנוי למקשים: חצים ו-OK ברשימה, חזור = רמה אחת למעלה, חץ למעלה מראש הרשימה = שדה ההקלדה, ✱ = ישר לשדה.
- * בקריאה: למעלה/למטה גוללים, שמאלה = הקטע הבא, ימינה = הקודם.
+ * בקריאה (23.12.2026): למעלה/למטה (גם 2/8) מדפדפים מסך, ובקצה הקטע עוברים לקטע הסמוך; שמאלה (4) = הקטע הבא, ימינה (6) = הקודם;
+ * במגע - החלקה לצדדים. תמיד רק קטע אחד בזיכרון (עד 5,000 תווים), ולכן ספר ארוך לא מכביד על המכשיר.
  * כל הגישה לקבצים בתהליכון אחד (io); רשימות ארוכות ב-ListView, שמחזיק רק את השורות שעל המסך.
  */
 public class BooksActivity extends Activity {
     private static final String FILTER = "filter", QUERY = "query", BOOK = "book", LINE = "line";
+    /** נפתח מההגדרות (ולא מהשיחה): חזור מחזיר לשם. */
+    static final String SETTINGS = "settings";
 
     static Intent list(Context c, String filter) {
         Intent i = new Intent(c, BooksActivity.class);
@@ -96,8 +104,10 @@ public class BooksActivity extends Activity {
     private EditText field;
     private ListView listView;
     private ScrollView scroll;
-    private LinearLayout nav;
-    private TextView prev, next;
+    private ProgressBar spin;
+    private LinearLayout busy;
+    private float touchX, touchY;
+    private final Handler handler = new Handler(Looper.getMainLooper());
     private final ArrayList<Item> shown = new ArrayList<>();
     private List<Item> all = new ArrayList<>(), deep;
     private final Rows rows = new Rows();
@@ -144,6 +154,7 @@ public class BooksActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
         io.shutdownNow();
         super.onDestroy();
     }
@@ -189,9 +200,14 @@ public class BooksActivity extends Activity {
             }
         });
 
+        // חיווי: טעינה וחיפוש בתוכן (23.12.2026: "אני רוצה חיווי בעת החיפוש שלו בתוכן")
+        busy = ui.row();
+        busy.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
+        spin = new ProgressBar(this);
+        busy.addView(spin, ui.margins(Ui.lp(ui.dp(30), ui.dp(30)), 0, 0, 12, 0));
         empty = ui.text("", 16, ui.onSurfaceVariant, false);
-        empty.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
-        root.addView(empty);
+        busy.addView(empty, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        root.addView(busy);
 
         listView = new ListView(this);
         listView.setAdapter(rows);
@@ -212,15 +228,24 @@ public class BooksActivity extends Activity {
         body.setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(16));
         scroll.addView(body);
         root.addView(scroll, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
-
-        prev = ui.tonal("הקודם");
-        next = ui.tonal("הבא");
-        // במקשים: ימינה/שמאלה (dispatchKeyEvent); הכפתורים למגע, ולא תופסים מיקוד מהגלילה
-        prev.setFocusable(false);
-        next.setFocusable(false);
-        nav = ui.pair(prev, next);
-        root.addView(nav);
         setContentView(root);
+    }
+
+    /** שורת החיווי. text ריק = להסתיר. */
+    private void note(String text, boolean working) {
+        empty.setText(text);
+        spin.setVisibility(working ? View.VISIBLE : View.GONE);
+        busy.setVisibility(text.length() == 0 ? View.GONE : View.VISIBLE);
+    }
+
+    /** מתעדכן כל עוד החיפוש רץ: באיזה קובץ, כמה נמצאו, כמה שניות. */
+    private void searching(final String what, final int mine) {
+        if (mine != job || isFinishing()) return;
+        String l = Seforim.searchLine();
+        note(what + (l.length() > 0 ? "\n" + l : ""), true);
+        handler.postDelayed(new Runnable() {
+            @Override public void run() { if (mine == job && spin.getVisibility() == View.VISIBLE) searching(what, mine); }
+        }, 400);
     }
 
     private final class Rows extends BaseAdapter {
@@ -275,7 +300,19 @@ public class BooksActivity extends Activity {
         if (stack.size() <= 1) return false;
         stack.remove(stack.size() - 1);
         show(true);
+        // 23.12.2026: "חיווי קטן - לחץ שוב על חזור בכדי לחזור לשיחה"
+        if (stack.size() == 1) {
+            hint(getIntent().getBooleanExtra(SETTINGS, false) ? "לחץ שוב על חזור כדי לחזור להגדרות" : "לחץ שוב על חזור כדי לחזור לשיחה");
+        }
         return true;
+    }
+
+    private Toast toast;
+
+    private void hint(String s) {
+        if (toast != null) toast.cancel();
+        toast = Toast.makeText(this, s, Toast.LENGTH_SHORT);
+        toast.show();
     }
 
     private void show(final boolean restore) {
@@ -286,13 +323,12 @@ public class BooksActivity extends Activity {
         listView.setVisibility(View.GONE);
         field.setVisibility(text ? View.GONE : View.VISIBLE);
         scroll.setVisibility(View.GONE);
-        nav.setVisibility(View.GONE);
         filling = true;
         field.setText(p.filter);
         filling = false;
-        empty.setText("טוען...");
-        empty.setVisibility(View.VISIBLE);
         final int mine = ++job;
+        if (p instanceof Results) searching("מחפש \"" + ((Results) p).q + "\" בתוך הספרים...", mine);
+        else note("טוען...", true);
         io.execute(new Runnable() {
             @Override public void run() {
                 List<Item> l = new ArrayList<>();
@@ -312,11 +348,11 @@ public class BooksActivity extends Activity {
                         if (mine != job || isFinishing()) return;
                         head.setText(p.title);
                         if (fe != null) {
-                            empty.setText(fe);
+                            note(fe, false);
                             return;
                         }
                         if (p instanceof Text) {
-                            showText((Text) p, restore);
+                            showText((Text) p, false);
                             return;
                         }
                         all = fl;
@@ -347,8 +383,7 @@ public class BooksActivity extends Activity {
         if (n.length() > 0 && deep != null) add(deep, n, w, seen);
         rows.notifyDataSetChanged();
         boolean none = shown.isEmpty();
-        empty.setText(none ? "אין כאן כלום" : "");
-        empty.setVisibility(none ? View.VISIBLE : View.GONE);
+        note(none ? "אין כאן כלום" : "", false);
         listView.setVisibility(none ? View.GONE : View.VISIBLE);
         if (restore && p.first < shown.size()) {
             final int sel = Math.min(p.selected, shown.size() - 1), first = p.first, top = p.top;
@@ -435,7 +470,7 @@ public class BooksActivity extends Activity {
                 if (e.contains("דחוסים")) out.add(ask("לפתוח את הקבצים הדחוסים", Seforim.UNPACK));
             } else {
                 title = "הספרים בטלפון (" + books.size() + ")";
-                SeforimCat.Node t = SeforimCat.tree(books);
+                SeforimCat.Node t = Seforim.tree(BooksActivity.this);
                 if (t.kids.size() == 1) { // קובץ אחד: ישר לתוכן שלו
                     SeforimCat.Node only = t.kids.get(0);
                     title = only.title + " (" + books.size() + ")";
@@ -445,7 +480,7 @@ public class BooksActivity extends Activity {
                 }
             }
             out.add(new Item("הורדת ספרים נוספים", "תנ״ך, משנה, תלמוד בבלי ועוד. צריך אינטרנט", true, new Runnable() {
-                @Override public void run() { startActivity(SettingsActivity.seforimIntent(BooksActivity.this)); }
+                @Override public void run() { startActivity(DownloadsActivity.intent(BooksActivity.this, false)); }
             }));
             return out;
         }
@@ -524,7 +559,7 @@ public class BooksActivity extends Activity {
             List<Item> out = new ArrayList<>();
             final int from = parent >= 0 ? toc.get(parent).line : 0;
             out.add(new Item(parent >= 0 ? "לקרוא את כל " + SeforimRef.clean(toc.get(parent).text) : "לקרוא מההתחלה", null, true, new Runnable() {
-                @Override public void run() { push(new Text(book, name, from, toc)); }
+                @Override public void run() { push(library(new Text(book, name, from, toc))); }
             }));
             boolean[] has = new boolean[toc.size()];
             for (SeforimRef.Entry e : toc) if (e.parent >= 0 && e.parent < has.length) has[e.parent] = true;
@@ -533,12 +568,17 @@ public class BooksActivity extends Activity {
                 String t = SeforimRef.clean(toc.get(i).text);
                 out.add(new Item((deeper ? "▸ " : "") + (t.length() > 0 ? t : "(בלי כותרת)"), null, false, new Runnable() {
                     @Override public void run() {
-                        push(deeper ? new Toc(book, name, toc, i) : new Text(book, name, toc.get(i).line, toc));
+                        push(deeper ? new Toc(book, name, toc, i) : library(new Text(book, name, toc.get(i).line, toc)));
                     }
                 }));
             }
             return out;
         }
+    }
+
+    private static Text library(Text t) {
+        t.fromLibrary = true;
+        return t;
     }
 
     /** תוצאות חיפוש בתוכן. */
@@ -587,9 +627,12 @@ public class BooksActivity extends Activity {
         private String name;
         private List<SeforimRef.Entry> toc;
         private int line;
-        private final ArrayList<Integer> before = new ArrayList<>(); // מאיפה הגענו, ל"הקודם"
+        private int stop = -1; // הקטע נגמר כאן גם אם הפרק ממשיך (כשחזרנו אחורה, עד המקום שממנו באנו); -1 = לא
+        private final ArrayList<int[]> before = new ArrayList<>(); // מאיפה הגענו {line, stop}, ל"הקודם"
         private Seforim.Passage p;
         String mark;
+        /** נפתח מרשימת הפרקים (ולא מתשובה או מחיפוש): שם מוצג ההסבר. */
+        boolean fromLibrary, helped;
 
         Text(long book, String name, int line, List<SeforimRef.Entry> toc) {
             this.book = book;
@@ -603,59 +646,136 @@ public class BooksActivity extends Activity {
         @Override
         List<Item> items() {
             if (toc == null) toc = Seforim.contents(BooksActivity.this, book);
-            p = Seforim.readAt(BooksActivity.this, book, line, SeforimRef.readEnd(toc, line));
+            p = Seforim.readAt(BooksActivity.this, book, line, end());
             if (p == null) throw new IllegalStateException("הספר לא נמצא");
+            // אחורה: הקטע חייב להסתיים בדיוק במקום שממנו באנו, אחרת מדלגים על שורות
+            for (int guard = 0; stop >= 0 && p.next >= 0 && p.next < stop && guard < 20; guard++) {
+                line = p.next;
+                p = Seforim.readAt(BooksActivity.this, book, line, end());
+            }
             if (name.length() == 0) name = p.book;
             String w = SeforimRef.whereAt(toc, line);
             title = name + (w.length() > 0 ? " · " + w : "");
             return new ArrayList<>();
         }
 
+        private int end() {
+            int e = SeforimRef.readEnd(toc, line);
+            return stop >= 0 && (e < 0 || stop < e) ? stop : e;
+        }
+
         boolean forward() {
             if (p == null || p.next < 0) return false;
-            before.add(line);
+            before.add(new int[]{line, stop});
             line = p.next;
+            stop = -1;
             return true;
         }
 
         boolean backward() {
             if (!before.isEmpty()) {
-                line = before.remove(before.size() - 1);
+                int[] b = before.remove(before.size() - 1);
+                line = b[0];
+                stop = b[1];
                 return true;
             }
             if (line <= 0) return false;
             // הכותרת הקודמת, ובלעדיה - 20 שורות אחורה
             int to = Math.max(0, line - 20);
             for (SeforimRef.Entry e : toc) if (e.line < line && e.line > to) to = e.line;
+            stop = line;
             line = to;
             return true;
         }
     }
 
-    private void showText(final Text t, boolean restore) {
+    /** atEnd: הגענו בדפדוף אחורה - מתחילים מסוף הקטע. */
+    private void showText(final Text t, final boolean atEnd) {
         String s = t.p.text.length() > 0 ? t.p.text : "(אין טקסט בקטע הזה)";
         body.setText(t.mark == null ? s : marked(s, t.mark));
-        empty.setVisibility(View.GONE);
+        note("", false);
         scroll.setVisibility(View.VISIBLE);
-        nav.setVisibility(View.VISIBLE);
-        prev.setVisibility(t.line > 0 || !t.before.isEmpty() ? View.VISIBLE : View.INVISIBLE);
-        next.setVisibility(t.p.next >= 0 ? View.VISIBLE : View.INVISIBLE);
-        prev.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { turn(false); }
-        });
-        next.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { turn(true); }
-        });
         scroll.requestFocus();
+        scroll.scrollTo(0, 0);
         scroll.post(new Runnable() {
-            @Override public void run() { scroll.scrollTo(0, 0); }
+            @Override public void run() { scroll.scrollTo(0, atEnd ? bottom() : 0); }
         });
+        if (t.fromLibrary && !t.helped) {
+            t.helped = true;
+            if (Prefs.booksHelpCount(this) < 2) {
+                Prefs.addBooksHelpCount(this);
+                ui.message("איך קוראים כאן", help(this));
+            }
+        }
+    }
+
+    /** ההסבר בשתי הפתיחות הראשונות: מקשים או מגע, לפי המכשיר (מכשיר עם שניהם - שניהם). */
+    static String help(Context c) {
+        android.content.res.Configuration g = c.getResources().getConfiguration();
+        boolean touch = g.touchscreen == android.content.res.Configuration.TOUCHSCREEN_FINGER;
+        boolean keys = !touch || g.keyboard == android.content.res.Configuration.KEYBOARD_12KEY;
+        String s = "";
+        if (keys) s = "• שמאלה או מקש 4: הקטע הבא.\n• ימינה או מקש 6: הקטע הקודם.\n"
+                + "• למטה ולמעלה: דפדוף מסך אחרי מסך. בסוף הקטע עוברים לקטע הבא.";
+        if (touch) s += (s.length() > 0 ? "\n" : "") + "• החלקה ימינה: הקטע הבא, כמו דפדוף בספר.\n• החלקה שמאלה: הקטע הקודם.";
+        return s + (keys ? "\n• לספרייה ישר מהשיחה: לחיצה ארוכה על #." : "\n• לספרייה ישר מהשיחה: סמל הספר למעלה.");
+    }
+
+    private int bottom() {
+        return Math.max(0, body.getHeight() - scroll.getHeight());
     }
 
     private void turn(boolean fwd) {
-        Page p = page();
-        if (!(p instanceof Text) || ((Text) p).p == null) return;
-        if (fwd ? ((Text) p).forward() : ((Text) p).backward()) show(false);
+        turn(fwd, false);
+    }
+
+    /** מעבר קטע. הטקסט הנוכחי נשאר על המסך עד שהבא מוכן, בלי הבהוב. */
+    private void turn(boolean fwd, final boolean atEnd) {
+        final Page p = page();
+        if (!(p instanceof Text) || ((Text) p).p == null || turning) return;
+        final Text t = (Text) p;
+        if (!(fwd ? t.forward() : t.backward())) {
+            hint(fwd ? "זה סוף הספר" : "זו תחילת הספר");
+            return;
+        }
+        turning = true;
+        final int mine = ++job;
+        handler.postDelayed(new Runnable() {
+            @Override public void run() { if (turning && mine == job) note("טוען...", true); }
+        }, 500);
+        io.execute(new Runnable() {
+            @Override public void run() {
+                String err = null;
+                try {
+                    t.items();
+                } catch (Throwable x) {
+                    Files.log("מסך הספרים: " + x);
+                    err = "לא הצלחתי לקרוא מקובצי הספרים: " + Files.why(x);
+                }
+                final String fe = err;
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        turning = false;
+                        if (mine != job || isFinishing()) return;
+                        head.setText(t.title);
+                        if (fe != null) note(fe, false);
+                        else showText(t, atEnd);
+                    }
+                });
+            }
+        });
+    }
+
+    private boolean turning;
+
+    /** דפדוף במקשים: מסך אחד (פחות שורה, כדי לא לאבד את המקום), ובקצה - הקטע הסמוך. */
+    private void page(boolean down, boolean held) {
+        int y = scroll.getScrollY(), max = bottom(), step = Math.max(ui.dp(40), scroll.getHeight() - body.getLineHeight() * 2);
+        if (down ? y >= max - 1 : y <= 0) {
+            if (!held) turn(down, !down); // מקש שנשאר לחוץ עוצר בקצה הקטע
+            return;
+        }
+        scroll.smoothScrollTo(0, down ? Math.min(max, y + step) : Math.max(0, y - step));
     }
 
     /** המילים שחיפשו - מודגשות בטקסט. */
@@ -701,8 +821,14 @@ public class BooksActivity extends Activity {
         boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
         if (page() instanceof Text) {
             // המסך מימין לשמאל: שמאלה = קדימה
-            if (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT) {
-                if (down && e.getRepeatCount() == 0) turn(k == KeyEvent.KEYCODE_DPAD_LEFT);
+            boolean fwd = k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_4;
+            if (fwd || k == KeyEvent.KEYCODE_DPAD_RIGHT || k == KeyEvent.KEYCODE_6) {
+                if (down && e.getRepeatCount() == 0) turn(fwd);
+                return true;
+            }
+            boolean dn = k == KeyEvent.KEYCODE_DPAD_DOWN || k == KeyEvent.KEYCODE_8;
+            if (dn || k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_2) {
+                if (down && scroll.getVisibility() == View.VISIBLE && !turning) page(dn, e.getRepeatCount() > 0);
                 return true;
             }
         } else if (!field.isFocused()) {
@@ -727,5 +853,20 @@ public class BooksActivity extends Activity {
             return true;
         }
         return super.dispatchKeyEvent(e);
+    }
+
+    /** מגע: החלקה לצדדים עוברת קטע. ימינה = הבא, כמו דפדוף בספר בעברית. הגלילה למעלה ולמטה ממשיכה כרגיל. */
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent e) {
+        if (page() instanceof Text) {
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                touchX = e.getX();
+                touchY = e.getY();
+            } else if (e.getActionMasked() == MotionEvent.ACTION_UP) {
+                float dx = e.getX() - touchX, dy = e.getY() - touchY;
+                if (Math.abs(dx) > ui.dp(60) && Math.abs(dx) > Math.abs(dy) * 2 && e.getEventTime() - e.getDownTime() < 900) turn(dx > 0);
+            }
+        }
+        return super.dispatchTouchEvent(e);
     }
 }

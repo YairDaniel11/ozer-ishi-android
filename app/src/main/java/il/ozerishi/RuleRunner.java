@@ -57,9 +57,7 @@ final class RuleRunner {
         @Override public void schedule(int alarmId, long at) {
             AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
             PendingIntent pi = duePending(c, alarmId);
-            // מאנדרואיד 12 התראה מדויקת דורשת הרשאה מיוחדת; שם מסתפקים בתזמון רגיל (כמו בתזכורות)
-            if (Build.VERSION.SDK_INT >= 31) am.set(AlarmManager.RTC_WAKEUP, at, pi);
-            else am.setExact(AlarmManager.RTC_WAKEUP, at, pi);
+            Reminders.exact(am, at, pi);
         }
 
         @Override public void unschedule(int alarmId) {
@@ -99,6 +97,7 @@ final class RuleRunner {
         try {
             sync(c);
             if (Build.VERSION.SDK_INT >= 26) listen(c);
+            MacroRunner.apply(c);
         } catch (Throwable e) {
             Files.log("כללים: " + e);
         }
@@ -106,7 +105,8 @@ final class RuleRunner {
 
     /** ה-receiver שבמניפסט דולק רק כשיש כללים. אחרי שמירה/מחיקה של כלל. */
     static void sync(Context c) {
-        boolean any = !Rules.load(new AndroidHost(c)).isEmpty();
+        // גם מאקרו של טעינה או שיחה נשען על ה-receiver הזה
+        boolean any = !Rules.load(new AndroidHost(c)).isEmpty() || MacroRunner.has(c, Macros.CHARGE_ON, Macros.CHARGE_OFF, Macros.CALL);
         PackageManager pm = c.getPackageManager();
         ComponentName cn = new ComponentName(c, Receiver.class);
         int want = any ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED : PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
@@ -179,6 +179,7 @@ final class RuleRunner {
         Context app = c.getApplicationContext();
         List<Rules.Rule> now = Rules.event(new AndroidHost(app), kind, data);
         for (Rules.Rule r : now) fire(app, r, data);
+        MacroRunner.event(app, kind, data);
     }
 
     /** מניעת כפל: אותו כלל עם אותו אירוע (התראה שמתעדכנת, שני שידורים של אותה שיחה). */
@@ -227,7 +228,7 @@ final class RuleRunner {
                     reply = direct;
                 } else {
                     Assistant a = core.assistant;
-                    if (a.inList() || a.hasPending() || a.namingId != 0 || a.noteAsking() || a.offering()) {
+                    if (a.inList() || a.hasPending() || a.namingId != 0 || a.noteAsking() || a.booksAsking() || a.offering()) {
                         if (spare == null) spare = new Assistant(app);
                         a = spare;
                     }

@@ -76,7 +76,7 @@ final class Wiki {
         return files;
     }
 
-    private synchronized void swap(List<File> files) {
+    private void closeAll() {
         for (ZimFile z : books) {
             try {
                 z.close();
@@ -85,6 +85,10 @@ final class Wiki {
         }
         books.clear();
         names.clear();
+    }
+
+    private synchronized void swap(List<File> files) {
+        closeAll();
         scanned = true;
         open(files);
     }
@@ -97,6 +101,7 @@ final class Wiki {
     private void scan(Context c) {
         if (scanned) return;
         scanned = true;
+        closeAll(); // ניסיון חוזר אחרי שקובץ לא נפתח
         boolean[] stale = {false};
         List<File> files = Files.cachedZims(c, stale);
         if (files == null) {
@@ -127,6 +132,7 @@ final class Wiki {
                 Files.log("ZIM: " + f.getAbsolutePath());
             } catch (Throwable t) {
                 Files.log("לא ניתן לפתוח " + f.getName() + ": " + t);
+                if (t instanceof OutOfMemoryError) scanned = false; // רגע של עומס: לנסות שוב בבקשה הבאה, ולא לוותר על הקובץ
             }
         }
     }
@@ -222,6 +228,8 @@ final class Wiki {
     private static final Pattern SUBLIST = Pattern.compile("(?is)<(ul|dl|ol)[^>]*>.*?</\\1>");
     private static final Pattern LI = Pattern.compile("(?is)<li[^>]*>(.*?)(?=<li[\\s>]|$)");
 
+    private static final Pattern SENSE = Pattern.compile("(?is)<div class=['\"]sense['\"]>\\s*<span[^>]*>(.*?)</span>\\s*(?:<div class=['\"]src['\"]>(.*?)</div>)?");
+
     static List<String> paragraphs(String html) {
         List<String> out = new ArrayList<>();
         Matcher m = P.matcher(html);
@@ -231,6 +239,15 @@ final class Wiki {
         }
         // בוויקימילון הפסקה היחידה היא לפעמים הערה ("הקטגוריה מים בוויקימילון") וההגדרות ברשימה -
         // ההערה כבר סוננה (META), אז עוברים להגדרות (מהצילום, 17.12.2026)
+        if (!out.isEmpty()) return out;
+        // מילון כלי קודש (הגרסה מ-22.12.2026): <div class='sense'><span>פירוש</span><div class='src'>מקור: ...</div></div>
+        List<String> senses = new ArrayList<>();
+        Matcher s = SENSE.matcher(html);
+        while (s.find() && senses.size() < 40) {
+            String t = clean(s.group(1)), src = clean(s.group(2) == null ? "" : s.group(2)).replaceFirst("^מקור: ?", "");
+            if (t.length() > 0) senses.add(src.length() > 0 ? t + " (" + src + ")" : t);
+        }
+        for (int i = 0; i < senses.size(); i++) out.add(senses.size() > 1 ? (i + 1) + ". " + senses.get(i) : senses.get(i));
         if (!out.isEmpty()) return out;
         // אין פסקאות - ההגדרות מהרשימות הממוספרות (בלי דוגמאות ותתי-רשימות)
         Matcher o = OL.matcher(html);
@@ -249,7 +266,9 @@ final class Wiki {
     }
 
     /** פסקאות של הסבר על הדף עצמו, לא על הנושא. */
-    private static final Pattern META = Pattern.compile("^(הקטגוריה|קטגוריה:|ערך זה|דף זה|ראו גם|לפירושים נוספים|ערך מורחב|יש להבחין)");
+    private static final Pattern META = Pattern.compile("^(הקטגוריה|קטגוריה:|ערך זה|דף זה|ראו גם|לפירושים נוספים|ערך מורחב|יש להבחין"
+            // שורות ניווט ("< הקודם · הבא >", "<< · ברכות ג. · >>") והסבר על המיזם
+            + "|מטרת פרויקט פרשני)|^[<«]|מעבר לתחתית הדף$");
 
     private static String clean(String s) {
         String t = DROP.matcher(s).replaceAll(" ");
