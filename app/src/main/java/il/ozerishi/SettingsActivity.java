@@ -2529,11 +2529,22 @@ public class SettingsActivity extends Activity {
         t.setPadding(ui.dp(16), 0, ui.dp(16), ui.dp(8));
         inner.addView(t);
         for (String[] a : ABILITIES) ability(inner, a[0], a[1]);
+        ability(inner, "הספרים מאוצריא", OTZARIA);
         TextView credits = ui.tonal("קרדיטים ורישיונות");
         credits.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View x) { ui.message("קרדיטים ורישיונות", CREDITS, true); }
         });
-        LinearLayout one = ui.pair(credits);
+        TextView site = ui.tonal("האתר של אוצריא");
+        site.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View x) {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(OTZARIA_SITE)));
+                } catch (Exception e) {
+                    ui.message("האתר של אוצריא", "אין בטלפון הזה דפדפן. הכתובת:\n" + OTZARIA_SITE);
+                }
+            }
+        });
+        LinearLayout one = ui.pair(credits, site);
         one.setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(4));
         inner.addView(one);
         ui.sheet("עוזר אישי", inner);
@@ -2562,7 +2573,15 @@ public class SettingsActivity extends Activity {
             {"חשבון", "חישובים, סכום של רשימה, המרת יחידות וגימטריה"},
             {"התאמה אישית", "פקודות שלי, כללים, כינויים, תיקוני שמיעה, גיבוי ושחזור"}};
 
-    static final String CREDITS = "• מודל ההכתבה: ivrit.ai - zipformer2-66m-streaming-he, ברישיון CC-BY-4.0.\n\n"
+    /** הנוסח שהרישיון של otzaria-library מחייב (סעיף Attribution), מילה במילה - לא לשנות. */
+    static final String OTZARIA = "התכנים שלפניכם נאספו, מוינו, סוננו ונערכו בעמל רב ובמסירות על ידי צוות פרויקט 'אוצריא' (otzaria.org).";
+    private static final String OTZARIA_SITE = "https://www.otzaria.org/";
+
+    static final String CREDITS = "• הספרים: " + OTZARIA + "\n"
+            + "כל מקור נשאר בתנאים שלו: ספריא (GPL-3), דיקטה (CC BY-SA 4.0), פנינים (GNU FDL 1.3), תורת אמת (CC BY-NC-SA 2.5), "
+            + "הספרייה הלאומית ואור ברסלב (CC BY-NC-SA 4.0), אוצר הספרים היהודי השיתופי (באישור מיוחד), ועוד. "
+            + "הפירוט: github.com/Otzaria/otzaria-library\n\n"
+            + "• מודל ההכתבה: ivrit.ai - zipformer2-66m-streaming-he, ברישיון CC-BY-4.0.\n\n"
             + "• ONNX Runtime (Microsoft) - רישיון MIT.\n\n"
             + "• סדר הרמב\"ם היומי ושמות ההלכות: hebcal (@hebcal/learning) - רישיון BSD-2.\n\n"
             + "• פענוח ZIM: zstd-jni (BSD), aircompressor (Apache 2.0), XZ for Java (רשות הציבור).\n\n"

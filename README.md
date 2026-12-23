@@ -145,6 +145,7 @@
 - המיפוי מתשובה לסוג בקשה - `CorpusEvalTest.predict`; כשמשנים נוסח תשובה או מוסיפים כישור, לעדכן שם (ולהוציא את הכישור מ-`MISSING`).
 
 ## רישיונות וקרדיטים
+- ספרי אוצריא: התכנים שלפניכם נאספו, מוינו, סוננו ונערכו בעמל רב ובמסירות על ידי צוות פרויקט 'אוצריא' ([otzaria.org](https://otzaria.org)). המקור: [otzaria-library](https://github.com/Otzaria/otzaria-library), וכל ספר נשאר בתנאי הרישיון שלו.
 - מודל ההכתבה [ivrit-ai/zipformer2-66m-streaming-he](https://huggingface.co/ivrit-ai/zipformer2-66m-streaming-he) - CC-BY-4.0.
 - ONNX Runtime - MIT.
 - zstd-jni (BSD), aircompressor (Apache 2.0), XZ for Java (רשות הציבור).

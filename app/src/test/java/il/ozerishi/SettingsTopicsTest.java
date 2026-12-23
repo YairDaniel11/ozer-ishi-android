@@ -43,4 +43,10 @@ public class SettingsTopicsTest {
         assertEquals("", bad.toString());
         assertTrue("נמצאו רק " + n, n > 25);
     }
+
+    /** הרישיון של אוצריא מחייב קרדיט בנוסח הזה. */
+    @Test public void otzariaCreditInItsExactWords() {
+        assertEquals("התכנים שלפניכם נאספו, מוינו, סוננו ונערכו בעמל רב ובמסירות על ידי צוות פרויקט 'אוצריא' (otzaria.org).", SettingsActivity.OTZARIA);
+        assertTrue(SettingsActivity.CREDITS.contains(SettingsActivity.OTZARIA));
+    }
 }
