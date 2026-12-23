@@ -117,6 +117,8 @@ final class Phone {
         final long id;
         final String title, artist, path, titleKey, album, folder, file;
         final String[] hay;
+        /** מתי נוסף לטלפון (שניות). */
+        int added;
 
         Indexed(long id, String title, String artist, String path, String titleKey, String[] hay, String album) {
             this.id = id;
@@ -206,7 +208,8 @@ final class Phone {
             List<Indexed> list = new ArrayList<>();
             String[] cols = {android.provider.MediaStore.Audio.Media._ID, android.provider.MediaStore.Audio.Media.TITLE,
                     android.provider.MediaStore.Audio.Media.ARTIST, android.provider.MediaStore.Audio.Media.ALBUM,
-                    android.provider.MediaStore.Audio.Media.DATA};
+                    android.provider.MediaStore.Audio.Media.DATA,
+                    android.provider.MediaStore.Audio.Media.DATE_ADDED};
             Cursor cur = c.getContentResolver().query(android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cols,
                     android.provider.MediaStore.Audio.Media.DURATION + ">20000", null, null);
             if (cur == null) {
@@ -217,7 +220,9 @@ final class Phone {
                 while (cur.moveToNext()) {
                     String title = cur.getString(1), artist = cur.getString(2), album = cur.getString(3), path = cur.getString(4);
                     if (path == null) continue;
-                    list.add(indexed(cur.getLong(0), title, artist, album, path));
+                    Indexed x = indexed(cur.getLong(0), title, artist, album, path);
+                    x.added = (int) cur.getLong(5);
+                    list.add(x);
                 }
             } finally {
                 cur.close();
@@ -311,6 +316,55 @@ final class Phone {
         }
         namesOf = idx;
         return names = out;
+    }
+
+    /** שמות השירים לרמזים של ההכתבה: מה שהושמע מהעוזר, ואחריו מה שנוסף לאחרונה. */
+    static List<String> songHints(Context c) {
+        List<Indexed> idx = songIndex;
+        List<String> out = new ArrayList<>(played(c));
+        if (idx == null) return out;
+        idx = new ArrayList<>(idx);
+        java.util.Collections.sort(idx, new java.util.Comparator<Indexed>() {
+            @Override public int compare(Indexed a, Indexed b) { return a.added == b.added ? 0 : a.added > b.added ? -1 : 1; }
+        });
+        for (int i = 0; i < idx.size() && i < 6000; i++) {
+            String t = idx.get(i).title;
+            int dash = t.indexOf(" - ");
+            if (dash > 1 && dash < t.length() - 4) t = t.substring(dash + 3);
+            out.add(t.replaceFirst("^\\d{1,3}[\\s.\\-_]+", "").replaceAll("[(\\[][^)\\]]*[)\\]]", " "));
+        }
+        return out;
+    }
+
+    private static final int PLAYED = 200;
+
+    private static synchronized List<String> played(Context c) {
+        List<String> out = new ArrayList<>();
+        if (testSongs != null) return out;
+        java.io.File f = new java.io.File(c.getFilesDir(), "songs-played.txt");
+        if (!f.exists()) return out;
+        try {
+            for (String l : Files.readUtf8(f).split("\n")) if (l.length() > 0) out.add(l);
+        } catch (Exception e) {
+            Files.log("השירים האחרונים: " + Files.why(e));
+        }
+        return out;
+    }
+
+    /** שיר שהושמע מהעוזר עולה לראש הרשימה של הרמזים. */
+    static synchronized void addPlayed(Context c, String title) {
+        if (testSongs != null || title == null) return;
+        String t = title.replace('\n', ' ').trim();
+        List<String> l = played(c);
+        l.remove(t);
+        l.add(0, t);
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < l.size() && i < PLAYED; i++) b.append(l.get(i)).append('\n');
+        try {
+            Files.writeUtf8(new java.io.File(c.getFilesDir(), "songs-played.txt"), b.toString(), false);
+        } catch (Exception e) {
+            Files.log("השירים האחרונים: " + Files.why(e));
+        }
     }
 
     static List<Song> songs(Context c, String query, int max) {

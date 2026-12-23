@@ -371,7 +371,8 @@ public class UnderstandTest {
     @Test
     public void singersAreDictationHints() {
         Set<String> h = new java.util.LinkedHashSet<>();
-        Hotwords.addSongs(h, Phone.songNames(null));
+        Hotwords.addSingers(h, Phone.songNames(null));
+        Hotwords.addSongs(h, Phone.songHints(null), 500);
         assertTrue(h.toString(), h.contains("דודי פרנקל") && h.contains("פרנקל") && h.contains("אשרי האיש"));
         assertTrue(h.toString(), !h.contains("ואהבת") && !h.contains("שירי שבת") && !h.contains("חתונה"));
     }

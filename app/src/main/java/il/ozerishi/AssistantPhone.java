@@ -1060,6 +1060,7 @@ abstract class AssistantPhone extends AssistantPeople {
         android.content.Intent v = viewSong(s);
         trace("play_song", s.title);
         Files.log("משמיע שיר: " + s.title);
+        Phone.addPlayed(ctx, s.title);
         if (s.artist != null && !s.artist.startsWith("<")) {
             lastArtist = s.artist;
             lastArtistAt = System.currentTimeMillis();
