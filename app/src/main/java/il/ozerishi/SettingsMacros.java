@@ -658,7 +658,7 @@ final class SettingsMacros {
         final List<String> names = new ArrayList<>();
         for (Commands.Cmd c : Commands.load(a)) if (!c.names.isEmpty()) names.add(c.names.get(0));
         if (names.isEmpty()) {
-            confirm(m, "הפקודות שלי", "עוד אין פקודות. מוסיפים בהגדרות > פקודות שלי.", "פעולה אחרת", new Runnable() {
+            confirm(m, "הפקודות שלי", "עוד אין פקודות. מוסיפים בהגדרות > פקודות ומאקרו > פקודות שלי.", "פעולה אחרת", new Runnable() {
                 @Override public void run() { askStep(m, at, then); }
             });
             return;

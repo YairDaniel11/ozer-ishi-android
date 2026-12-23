@@ -185,6 +185,8 @@ final class ReminderPopup {
             @Override public void onClick(View v) { close(); }
         });
         box.addView(ui.pair(later, close), ui.margins(Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), 0, 8, 0, 0));
+        // במקשים אישור סוגר כבר בלחיצה הראשונה, גם אחרי נגיעה במסך (אחרת היא רק מסמנת את הכפתור)
+        if (keypad(c)) close.setFocusableInTouchMode(true);
         close.requestFocus();
     }
 

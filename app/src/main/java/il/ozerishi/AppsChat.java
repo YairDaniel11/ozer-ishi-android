@@ -125,7 +125,7 @@ final class AppsChat {
         if (best == null) return null;
         if (best.broken) return fail(best.name + " לא עונה לעוזר. אולי צריך לעדכן אותה.");
         if (AppSearch.OFF.equals(best.state)) {
-            return fail("החיפוש ב" + best.name + " כבוי. אפשר להפעיל אותו בהגדרות > אפליקציות שעונות לעוזר.");
+            return fail("החיפוש ב" + best.name + " כבוי. אפשר להפעיל אותו בהגדרות > טלפון ואפליקציות.");
         }
         if (!best.on()) return askApproval(best, t, q, null);
         if (q.length() == 0) {
@@ -155,7 +155,7 @@ final class AppsChat {
             }
         };
         StringBuilder sb = new StringBuilder("האפליקציה ").append(a.name).append(" יכולה לענות על זה. לאפשר לעוזר לשאול אותה?");
-        sb.append("\n(העוזר ישלח לה את הבקשה בלבד. אפשר לכבות בהגדרות > אפליקציות שעונות לעוזר.)");
+        sb.append("\n(העוזר ישלח לה את הבקשה בלבד. אפשר לכבות בהגדרות > טלפון ואפליקציות.)");
         Reply r = new Reply(sb.toString());
         r.title = "אפליקציה חדשה";
         r.speech = "האפליקציה " + a.name + " יכולה לענות על זה. לאפשר לי לשאול אותה?";

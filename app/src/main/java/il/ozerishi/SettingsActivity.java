@@ -19,7 +19,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 
-/** הגדרות: מראה, תשובות וקול, הכתבה, אנציקלופדיה, ועזרה. כל שורה פותחת בחירה או מחליפה מצב. */
+/** הגדרות: תפריט של תשעה נושאים (SettingsTopics), וכל נושא במסך משלו. כל שורה פותחת בחירה או מחליפה מצב. */
 public class SettingsActivity extends Activity {
     /** פתיחה ישר לחלון מסוים (רק מתוך האפליקציה - המסך לא חשוף לאפליקציות אחרות). */
     static final String EXTRA_OPEN = "il.ozerishi.OPEN";
@@ -36,11 +36,41 @@ public class SettingsActivity extends Activity {
     private final SettingsApps apps = new SettingsApps(this);
     private LinearLayout list;
     private View firstRow;
+    /** הנושא שמוצג, או MENU. */
+    private int topic = MENU;
+    private static final int MENU = -1;
+    /** נפתח ישר לחלון מתוך נושא: חזור יוצא, ולא עובר בתפריט. */
+    private boolean direct;
+    /** השורה שתקבל את הסימון אחרי הבנייה הבאה (-1 = מה שהיה מסומן). */
+    private int nextFocus = -1;
+    private boolean indexing;
+
+    /** השורות נבנות עכשיו לחיפוש, ולא מוצגות. */
+    boolean indexing() {
+        return indexing;
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle b) {
+        super.onSaveInstanceState(b);
+        b.putInt("topic", topic);
+        b.putInt("row", focusedRowIndex());
+        b.putBoolean("direct", direct);
+    }
 
     @Override
     protected void onCreate(Bundle b) {
         Ui.applyTheme(this);
         super.onCreate(b);
+        String target = getIntent().getStringExtra(EXTRA_OPEN);
+        if (b != null) {
+            topic = b.getInt("topic", MENU);
+            nextFocus = b.getInt("row", -1);
+            direct = b.getBoolean("direct");
+        } else if (target != null) {
+            topic = OPEN_HEARING.equals(target) ? SettingsTopics.DICTATION : SettingsTopics.COMMANDS;
+            direct = true;
+        }
         render();
         if (b == null && OPEN_COMMANDS.equals(getIntent().getStringExtra(EXTRA_OPEN))) {
             list.post(new Runnable() {
@@ -57,7 +87,7 @@ public class SettingsActivity extends Activity {
         }
     }
 
-    // החלקה משמאל לימין (מסך מגע) - חזרה למסך הראשי
+    // החלקה משמאל לימין (מסך מגע) - חזרה לתפריט, וממנו למסך הראשי
     private float swipeX, swipeY;
     private boolean swipeLive;
 
@@ -77,7 +107,7 @@ public class SettingsActivity extends Activity {
                 if (dy > 40 * d && dy > Math.abs(dx)) swipeLive = false; // גלילה - לא החלקה
                 else if (dx > 100 * d && dx > dy * 2) {
                     swipeLive = false;
-                    finish();
+                    onBackPressed();
                     return true;
                 }
                 break;
@@ -89,7 +119,9 @@ public class SettingsActivity extends Activity {
 
     /** בונה את כל המסך מחדש (אחרי שינוי מראה - בצבעים החדשים, בלי לאבד את המקום). */
     void render() {
-        final int focusedIndex = focusedRowIndex();
+        final int focusedIndex = nextFocus >= 0 ? nextFocus : shownTopic == topic ? focusedRowIndex() : -1;
+        final boolean reveal = nextFocus >= 0;
+        nextFocus = -1;
         ui = new Ui(this);
         ui.styleWindow(this);
         LinearLayout root = ui.column();
@@ -97,78 +129,234 @@ public class SettingsActivity extends Activity {
 
         LinearLayout top = ui.row();
         top.setPadding(ui.dp(8), ui.dp(8), ui.dp(20), ui.dp(8));
-        TextView title = ui.text("הגדרות", 22, ui.onSurface, true);
+        if (topic >= 0 && !keypad()) {
+            TextView back = ui.tonal("→");
+            back.setContentDescription("חזרה לתפריט");
+            back.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { show(MENU, topic); }
+            });
+            top.addView(back, Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        TextView title = ui.text(topic < 0 ? "הגדרות" : SettingsTopics.NAMES[topic], small() ? 19 : 22, ui.onSurface, true);
         title.setPadding(ui.dp(12), 0, 0, 0);
+        title.setSingleLine(true);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         top.addView(title, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        // חיפוש בהגדרות וקפיצה לקטגוריה (המסך ארוך, ובמכשיר מקשים הגלילה איטית)
-        TextView cats = ui.tonal("קטגוריות");
-        cats.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { openCategories(); }
-        });
-        TextView find = ui.tonal("חיפוש");
+        TextView find = ui.tonal(keypad() ? "✱ חיפוש" : "חיפוש");
+        if (small()) {
+            top.setPadding(ui.dp(8), ui.dp(4), ui.dp(12), ui.dp(2));
+            find.setPadding(ui.dp(12), ui.dp(5), ui.dp(12), ui.dp(5));
+            find.setMinHeight(0);
+            find.setMinimumHeight(0);
+        }
         find.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { openSearch(); }
         });
         LinearLayout.LayoutParams bp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         bp.setMargins(ui.dp(6), 0, 0, 0);
-        top.addView(cats, bp);
         top.addView(find, bp);
         root.addView(top);
 
-        final int keepY = scroller != null ? scroller.getScrollY() : 0;
+        final int keepY = scroller != null && shownTopic == topic ? scroller.getScrollY() : 0;
+        shownTopic = topic;
         final ScrollView sv = new ScrollView(this);
         list = ui.column();
-        list.setPadding(0, 0, 0, ui.dp(24));
+        list.setPadding(0, 0, 0, topic < 0 && small() ? 0 : ui.dp(24));
+        sv.setFillViewport(true);
         sv.addView(list);
         root.addView(sv, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         firstRow = null;
+        if (topic < 0) menuRows();
+        else topicRows(topic);
 
-        // השימושיים ביותר - בראש, כדי שלא יהיה צריך לדפדף עד הסוף
-        addSection("שיחה ואנשי קשר");
-        // 20.12.2026: הניקוי מחק תמיד גם את הפירוט ביומן - עכשיו המשתמש בוחר
-        row("ניקוי השיחה", "מוחק את הבקשות והתשובות שעל המסך. את הפירוט ביומן - לבחירתך", new Runnable() {
+        if (Build.VERSION.SDK_INT >= 35) root.setFitsSystemWindows(true); // אנדרואיד 15+: התצוגה נמתחת מתחת לפסי המערכת
+        setContentView(root);
+        scroller = sv;
+        final View target = focusedIndex >= 0 && focusedIndex < list.getChildCount() ? list.getChildAt(focusedIndex) : firstRow;
+        if (reveal && topic >= 0) {
+            jumpTo(target);
+            return;
+        }
+        // אחרי שינוי הגדרה המסך נבנה מחדש: חוזרים לאותו מיקום גלילה ורק אז ממקדים (אחרת המסך "קופץ")
+        sv.post(new Runnable() {
             @Override public void run() {
-                ui.choose("ניקוי השיחה", new String[]{"רק השיחה (הפירוט ביומן נשאר)", "השיחה וגם הפירוט ביומן"}, -1,
-                        new Ui.OnChoose() {
-                            @Override public void onChoose(int i) {
-                                Core.get(SettingsActivity.this).clearHistory();
-                                if (i == 1) Diag.clear(SettingsActivity.this); // efrul-port: diag
-                                ui.message("ניקוי השיחה", (i == 1 ? "השיחה והפירוט ביומן נוקו." : "השיחה נוקתה, והפירוט ביומן נשאר.")
-                                        + " השיחה תיעלם כשתחזור למסך הראשי.");
-                            }
-                        });
+                sv.scrollTo(0, keepY);
+                if (target != null) target.requestFocus();
             }
         });
-        // 18.12.2026: "איך אני מגיע להיסטוריה? לא מצאתי" - עד עכשיו רק בקול/בהקלדה "היסטוריה"
-        row("היסטוריית בקשות", "הבקשות האחרונות שלך (אפשר גם להגיד \"היסטוריה\" או \"חפש בהיסטוריה...\")", new Runnable() {
-            @Override public void run() {
-                Core.get(SettingsActivity.this).askOnReturn("היסטוריה", false);
-                startActivity(new Intent(SettingsActivity.this, MainActivity.class)
-                        .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
-                finish();
+    }
+
+    /** הנושא שהיה על המסך בבנייה הקודמת (גלילה וסימון נשמרים רק באותו נושא). */
+    private int shownTopic = MENU - 1;
+
+    private boolean keypad() {
+        return getResources().getConfiguration().touchscreen != android.content.res.Configuration.TOUCHSCREEN_FINGER;
+    }
+
+    /** מסך של מכשיר מקשים: כל התפריט צריך להיכנס בלי גלילה. */
+    private boolean small() {
+        return getResources().getConfiguration().screenHeightDp < 480;
+    }
+
+    /** t = MENU או נושא; row = השורה לסימון, -1 = הראשונה. */
+    private void show(int t, int row) {
+        topic = t;
+        nextFocus = row;
+        direct = false;
+        render();
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (topic < 0 || direct) super.onBackPressed();
+        else show(MENU, topic);
+    }
+
+    /** התפריט: במקשים או במסך קטן מספר לכל נושא, ובמסך מגע ציור ושורת הסבר. */
+    private void menuRows() {
+        final boolean small = small(), numbers = small || keypad();
+        int[] icons = {R.drawable.ic_set_dictation, R.drawable.ic_set_answers, R.drawable.ic_set_quick, R.drawable.ic_set_phone,
+                R.drawable.ic_set_commands, R.drawable.ic_set_times, R.drawable.ic_set_books, R.drawable.ic_set_chat, R.drawable.ic_set_help};
+        for (int i = 0; i < SettingsTopics.NAMES.length; i++) {
+            final int t = i;
+            LinearLayout r = ui.row();
+            r.setFocusable(true);
+            r.setClickable(true);
+            r.setBackgroundDrawable(ui.ghost(16));
+            r.setPadding(ui.dp(14), ui.dp(small ? 2 : 10), ui.dp(14), ui.dp(small ? 2 : 10));
+            View mark;
+            if (numbers) {
+                TextView n = ui.text(String.valueOf(i + 1), 16, ui.onPrimary, true);
+                n.setGravity(Gravity.CENTER);
+                n.setIncludeFontPadding(false);
+                n.setBackgroundDrawable(ui.shape(ui.primary, 20));
+                mark = n;
+            } else {
+                android.widget.ImageView v = new android.widget.ImageView(this);
+                v.setImageResource(icons[i]);
+                v.setColorFilter(ui.onPrimaryContainer);
+                v.setPadding(ui.dp(9), ui.dp(9), ui.dp(9), ui.dp(9));
+                v.setBackgroundDrawable(ui.shape(ui.primaryContainer, 21));
+                mark = v;
+            }
+            int size = ui.dp(numbers ? 26 : 42);
+            r.addView(mark, Ui.lp(size, size));
+            LinearLayout text = ui.column();
+            TextView name = ui.text(SettingsTopics.NAMES[i], 17, ui.onSurface, true);
+            if (small) name.setSingleLine(true);
+            text.addView(name);
+            if (!small) text.addView(ui.text(SettingsTopics.HINTS[i], 14, ui.onSurfaceVariant, false));
+            r.addView(text, ui.margins(Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1), 12, 0, 8, 0));
+            r.addView(ui.text("‹", 20, ui.primary, true));
+            r.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { show(t, -1); }
+            });
+            // במסך קטן השורות מתחלקות בגובה שיש; כשהטקסט גדול מדי - המסך נגלל
+            list.addView(r, ui.margins(small ? Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1)
+                    : Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), 8, 0, 8, 0));
+            if (firstRow == null) firstRow = r;
+        }
+    }
+
+    private void topicRows(int t) {
+        switch (t) {
+            case SettingsTopics.DICTATION: dictationRows(); break;
+            case SettingsTopics.ANSWERS: answersRows(); break;
+            case SettingsTopics.QUICK: quickRows(); break;
+            case SettingsTopics.PHONE: phoneRows(); break;
+            case SettingsTopics.COMMANDS: commandsRows(); break;
+            case SettingsTopics.TIMES: timesRows(); break;
+            case SettingsTopics.BOOKS: booksRows(); break;
+            case SettingsTopics.CHAT: chatRows(); break;
+            default: helpRows(); break;
+        }
+    }
+
+    // ---------- השורות של כל נושא (הסדר: SettingsTopics) ----------
+
+    private void dictationRows() {
+        addSection("ההקשבה");
+        ModelImport.settingsRow(this); // efrul-port: lite - רק בגרסה הקלה
+        // רק למודל בפורמט הישן (גרסה קלה עם קובץ מודל ישן). במודל שבאפליקציה הטעינה מהירה בלי מקום נוסף
+        if (!ModelInstaller.optimized(this)) {
+            toggleRow("טעינה מהירה של מודל ההכתבה (תופס עוד כ-70MB)", Prefs.fastLoad(this), new Toggle() {
+                @Override public void set(boolean v) {
+                    Prefs.setFastLoad(SettingsActivity.this, v);
+                    if (!v) ModelInstaller.dropOptCache(SettingsActivity.this);
+                }
+            });
+        }
+        String[] pauses = new String[Prefs.PAUSE_ORDER.length];
+        int pauseAt = 0;
+        for (int i = 0; i < pauses.length; i++) {
+            pauses[i] = Prefs.PAUSE_NAMES[Prefs.PAUSE_ORDER[i]];
+            if (Prefs.PAUSE_ORDER[i] == Prefs.pause(this)) pauseAt = i;
+        }
+        choiceRow("הפסקה שמסיימת את ההקשבה", pauses, pauseAt, new Ui.OnChoose() {
+            @Override public void onChoose(int i) { Prefs.setPause(SettingsActivity.this, Prefs.PAUSE_ORDER[i]); render(); }
+        });
+        toggleRow("שליחה מיד אחרי הדיבור", Prefs.autoSend(this), new Toggle() {
+            @Override public void set(boolean v) { Prefs.setAutoSend(SettingsActivity.this, v); }
+        });
+        toggleRow("להתחיל להקשיב כשהאפליקציה נפתחת", Prefs.listenOnOpen(this), new Toggle() {
+            @Override public void set(boolean v) { Prefs.setListenOnOpen(SettingsActivity.this, v); }
+        });
+        toggleRow("צפצוף בתחילת ההקשבה ובסופה", Prefs.beep(this), new Toggle() {
+            @Override public void set(boolean v) { Prefs.setBeep(SettingsActivity.this, v); }
+        });
+        toggleRow("לעצור מוזיקה בזמן שהעוזר מקשיב", Prefs.pauseMusic(this), new Toggle() {
+            @Override public void set(boolean v) { Prefs.setPauseMusic(SettingsActivity.this, v); }
+        });
+        toggleRow("סינון דיבור של אנשים אחרים בסביבה (רק מי שקרוב למיקרופון)", Prefs.nearOnly(this), new Toggle() {
+            @Override public void set(boolean v) { Prefs.setNearOnly(SettingsActivity.this, v); }
+        });
+        toggleRow("להקשיב דרך המיקרופון של אוזניות בלוטות' כשהן מחוברות", Prefs.btMic(this), new Toggle() {
+            @Override public void set(boolean v) { Prefs.setBtMic(SettingsActivity.this, v); }
+        });
+        if (Prefs.ASR_FLAGS_ENABLED) {
+            choiceRow("ניסוי מנוע ההכתבה (למדידה, פועל מהטעינה הבאה)", Prefs.ASR_FLAG_NAMES, Prefs.asrFlags(this), new Ui.OnChoose() {
+                @Override public void onChoose(int i) { Prefs.setAsrFlags(SettingsActivity.this, i); render(); }
+            });
+        }
+        addSection("שמות ותיקונים");
+        hearing.hearingRow();
+        nicknamesRow(); // ליד תיקוני השמיעה: שניהם "כשאני אומר X - הכוונה ל-Y" (22.12.2026)
+        choiceRow("העדפת שמות אנשי קשר ופקודות בזיהוי", Prefs.HOTWORDS_NAMES, Prefs.hotwords(this), new Ui.OnChoose() {
+            @Override public void onChoose(int i) { Prefs.setHotwords(SettingsActivity.this, i); render(); }
+        });
+        row("ייצוא תיקוני השמיעה", "שומר קובץ " + HearingFixes.FILE + " בתיקיית העוזר ומשתף אותו (פורום, GitHub)", new Runnable() {
+            @Override public void run() { hearing.exportHearing(); }
+        });
+        row("ייבוא תיקוני שמיעה", "מוסיף מקובץ שמישהו שיתף (מה שכבר קיים - לא משתנה)", new Runnable() {
+            @Override public void run() { hearing.importHearing(); }
+        });
+    }
+
+    private void answersRows() {
+        addSection("תשובות");
+        choiceRow("תשובות", Prefs.OUT_NAMES, Prefs.output(this), new Ui.OnChoose() {
+            @Override public void onChoose(int i) { Prefs.setOutput(SettingsActivity.this, i); render(); }
+        });
+        choiceRow("מהירות הקראה", Prefs.RATE_NAMES, Prefs.rate(this), new Ui.OnChoose() {
+            @Override public void onChoose(int i) {
+                Prefs.setRate(SettingsActivity.this, i);
+                Core c = Core.get(SettingsActivity.this);
+                c.speaker.setRate(Prefs.RATES[i]);
+                c.speaker.speak("כך נשמעת המהירות הזו.");
+                render();
             }
         });
-        String em = Prefs.emergency(this);
-        row("איש קשר לחירום", em.length() > 0 ? em + " (\"חירום\" מכין לו SMS עם המיקום)" : "לא הוגדר - לחיצה להגדרה", new Runnable() {
-            @Override public void run() {
-                contactName("איש קשר לחירום", new Ui.OnText() {
-                    @Override public void onText(String s) {
-                        Prefs.setEmergency(SettingsActivity.this, s);
-                        render();
-                    }
-                });
-            }
+        row("קול ההקראה", "הגדרות ההקראה של המערכת (בחירת \"אהרון\" כברירת מחדל)", new Runnable() {
+            @Override public void run() { openTtsSettings(); }
         });
-
-
         addSection("מראה");
-        paletteRow();
-        choiceRow("מצב תצוגה", Prefs.MODE_NAMES, Prefs.mode(this), new Ui.OnChoose() {
-            @Override public void onChoose(int i) { Prefs.setMode(SettingsActivity.this, i); recreate(); }
-        });
         choiceRow("גודל טקסט", Prefs.SIZE_NAMES, Prefs.textSize(this), new Ui.OnChoose() {
             @Override public void onChoose(int i) { Prefs.setTextSize(SettingsActivity.this, i); render(); }
         });
+        choiceRow("מצב תצוגה", Prefs.MODE_NAMES, Prefs.mode(this), new Ui.OnChoose() {
+            @Override public void onChoose(int i) { Prefs.setMode(SettingsActivity.this, i); recreate(); }
+        });
+        paletteRow();
         toggleRow("מראה חדש (שורת בקשה אחת, ערך בולט, צ'יפים)", Prefs.newLook(this), new Toggle() { // efrul-port: design
             @Override public void set(boolean v) { Prefs.setNewLook(SettingsActivity.this, v); }
         });
@@ -181,14 +369,9 @@ public class SettingsActivity extends Activity {
         toggleRow("המסך לא כבה כשהעוזר פתוח", Prefs.keepScreenOn(this), new Toggle() {
             @Override public void set(boolean v) { Prefs.setKeepScreenOn(SettingsActivity.this, v); }
         });
+    }
 
-        addSection("פעולה ברקע");
-        toggleRow("סמל בשורת ההתראות (פתיחה מהירה, המודל נשאר טעון)", Prefs.background(this), new Toggle() {
-            @Override public void set(boolean v) {
-                Prefs.setBackground(SettingsActivity.this, v);
-                Background.apply(SettingsActivity.this);
-            }
-        });
+    private void quickRows() {
         choiceRow("לחיצה ארוכה מכל מקום פותחת הקשבה", Prefs.KEY_NAMES, Prefs.shortcutKey(this), new Ui.OnChoose() {
             @Override public void onChoose(int i) {
                 Prefs.setShortcutKey(SettingsActivity.this, i);
@@ -200,6 +383,9 @@ public class SettingsActivity extends Activity {
                 if (i != 0 && !Keys.running() && Prefs.rootKey(SettingsActivity.this).length() == 0) shortcutHelp();
             }
         });
+        toggleRow("כשהסמן בשדה כתיבה באפליקציה אחרת - הקיצור מכתיב לתוך השדה", Prefs.fieldDictation(this), new Toggle() {
+            @Override public void set(boolean v) { Prefs.setFieldDictation(SettingsActivity.this, v); }
+        });
         choiceRow("אייקון צף בקצה המסך שפותח את העוזר (במסך מגע)", Prefs.FLOAT_ICON_NAMES, Prefs.floatIcon(this), new Ui.OnChoose() {
             @Override public void onChoose(int i) {
                 Prefs.setFloatIcon(SettingsActivity.this, i);
@@ -209,18 +395,12 @@ public class SettingsActivity extends Activity {
             }
         });
         overlayRow(FloatIcon.on(this), "האייקון הצף עוד לא מוצג");
-        toggleRow("כשהסמן בשדה כתיבה באפליקציה אחרת - הקיצור מכתיב לתוך השדה", Prefs.fieldDictation(this), new Toggle() {
-            @Override public void set(boolean v) { Prefs.setFieldDictation(SettingsActivity.this, v); }
+        toggleRow("סמל בשורת ההתראות (פתיחה מהירה, המודל נשאר טעון)", Prefs.background(this), new Toggle() {
+            @Override public void set(boolean v) {
+                Prefs.setBackground(SettingsActivity.this, v);
+                Background.apply(SettingsActivity.this);
+            }
         });
-        if (Keys.floatSupported()) {
-            toggleRow("כפתור מיקרופון צף ליד שדה כתיבה באפליקציות אחרות", Prefs.floatMic(this), new Toggle() {
-                @Override public void set(boolean v) {
-                    Prefs.setFloatMic(SettingsActivity.this, v);
-                    Keys.applyFloat();
-                    if (v && !Keys.running()) shortcutHelp();
-                }
-            });
-        }
         if (Build.VERSION.SDK_INT >= 23) {
             row("עוזר ברירת מחדל (לחיצה ארוכה על הבית)", isDefaultAssistant(this)
                     ? "מוגדר: לחיצה ארוכה על הבית פותחת הקשבה"
@@ -228,7 +408,6 @@ public class SettingsActivity extends Activity {
                 @Override public void run() { openAssistSettings(); }
             });
         }
-
         if (WakeWord.supported()) {
             toggleRow("מילת הפעלה: להקשיב ברקע ל\"" + Prefs.wakePhrase(this) + "\" (צורך סוללה)", Prefs.wakeWord(this), new Toggle() {
                 @Override public void set(boolean v) {
@@ -268,127 +447,36 @@ public class SettingsActivity extends Activity {
                 }
             }
         }
-
-        addSection("תשובות וקול");
-        choiceRow("תשובות", Prefs.OUT_NAMES, Prefs.output(this), new Ui.OnChoose() {
-            @Override public void onChoose(int i) { Prefs.setOutput(SettingsActivity.this, i); render(); }
-        });
-        choiceRow("מהירות הקראה", Prefs.RATE_NAMES, Prefs.rate(this), new Ui.OnChoose() {
-            @Override public void onChoose(int i) {
-                Prefs.setRate(SettingsActivity.this, i);
-                Core c = Core.get(SettingsActivity.this);
-                c.speaker.setRate(Prefs.RATES[i]);
-                c.speaker.speak("כך נשמעת המהירות הזו.");
-                render();
-            }
-        });
-        row("קול ההקראה", "הגדרות ההקראה של המערכת (בחירת \"אהרון\" כברירת מחדל)", new Runnable() {
-            @Override public void run() { openTtsSettings(); }
-        });
-
-        addSection("הכתבה");
-        ModelImport.settingsRow(this); // efrul-port: lite - רק בגרסה הקלה
-        // רק למודל בפורמט הישן (גרסה קלה עם קובץ מודל ישן). במודל שבאפליקציה הטעינה מהירה בלי מקום נוסף
-        if (!ModelInstaller.optimized(this)) {
-            toggleRow("טעינה מהירה של מודל ההכתבה (תופס עוד כ-70MB)", Prefs.fastLoad(this), new Toggle() {
+        if (Keys.floatSupported()) {
+            toggleRow("כפתור מיקרופון צף ליד שדה כתיבה באפליקציות אחרות", Prefs.floatMic(this), new Toggle() {
                 @Override public void set(boolean v) {
-                    Prefs.setFastLoad(SettingsActivity.this, v);
-                    if (!v) ModelInstaller.dropOptCache(SettingsActivity.this);
+                    Prefs.setFloatMic(SettingsActivity.this, v);
+                    Keys.applyFloat();
+                    if (v && !Keys.running()) shortcutHelp();
                 }
             });
         }
-        toggleRow("צפצוף בתחילת ההקשבה ובסופה", Prefs.beep(this), new Toggle() {
-            @Override public void set(boolean v) { Prefs.setBeep(SettingsActivity.this, v); }
-        });
-        toggleRow("לעצור מוזיקה בזמן שהעוזר מקשיב", Prefs.pauseMusic(this), new Toggle() {
-            @Override public void set(boolean v) { Prefs.setPauseMusic(SettingsActivity.this, v); }
-        });
-        String[] pauses = new String[Prefs.PAUSE_ORDER.length];
-        int pauseAt = 0;
-        for (int i = 0; i < pauses.length; i++) {
-            pauses[i] = Prefs.PAUSE_NAMES[Prefs.PAUSE_ORDER[i]];
-            if (Prefs.PAUSE_ORDER[i] == Prefs.pause(this)) pauseAt = i;
-        }
-        choiceRow("הפסקה שמסיימת את ההקשבה", pauses, pauseAt, new Ui.OnChoose() {
-            @Override public void onChoose(int i) { Prefs.setPause(SettingsActivity.this, Prefs.PAUSE_ORDER[i]); render(); }
-        });
-        toggleRow("סינון דיבור של אנשים אחרים בסביבה (רק מי שקרוב למיקרופון)", Prefs.nearOnly(this), new Toggle() {
-            @Override public void set(boolean v) { Prefs.setNearOnly(SettingsActivity.this, v); }
-        });
-        toggleRow("להקשיב דרך המיקרופון של אוזניות בלוטות' כשהן מחוברות", Prefs.btMic(this), new Toggle() {
-            @Override public void set(boolean v) { Prefs.setBtMic(SettingsActivity.this, v); }
-        });
-        toggleRow("שליחה מיד אחרי הדיבור", Prefs.autoSend(this), new Toggle() {
-            @Override public void set(boolean v) { Prefs.setAutoSend(SettingsActivity.this, v); }
-        });
-        toggleRow("להתחיל להקשיב כשהאפליקציה נפתחת", Prefs.listenOnOpen(this), new Toggle() {
-            @Override public void set(boolean v) { Prefs.setListenOnOpen(SettingsActivity.this, v); }
-        });
-        hearing.hearingRow();
-        nicknamesRow(); // ליד תיקוני השמיעה: שניהם "כשאני אומר X - הכוונה ל-Y" (22.12.2026)
-        row("ייצוא תיקוני השמיעה", "שומר קובץ " + HearingFixes.FILE + " בתיקיית העוזר ומשתף אותו (פורום, GitHub)", new Runnable() {
-            @Override public void run() { hearing.exportHearing(); }
-        });
-        row("ייבוא תיקוני שמיעה", "מוסיף מקובץ שמישהו שיתף (מה שכבר קיים - לא משתנה)", new Runnable() {
-            @Override public void run() { hearing.importHearing(); }
-        });
-        choiceRow("העדפת שמות אנשי קשר ופקודות בזיהוי", Prefs.HOTWORDS_NAMES, Prefs.hotwords(this), new Ui.OnChoose() {
-            @Override public void onChoose(int i) { Prefs.setHotwords(SettingsActivity.this, i); render(); }
-        });
-        if (Prefs.ASR_FLAGS_ENABLED) {
-            choiceRow("ניסוי מנוע ההכתבה (למדידה, פועל מהטעינה הבאה)", Prefs.ASR_FLAG_NAMES, Prefs.asrFlags(this), new Ui.OnChoose() {
-                @Override public void onChoose(int i) { Prefs.setAsrFlags(SettingsActivity.this, i); render(); }
-            });
-        }
+    }
 
-        addSection("שיחה");
-        choiceRow("בכל פתיחה", Prefs.OPEN_NAMES, Prefs.openMode(this), new Ui.OnChoose() {
-            @Override public void onChoose(int i) { Prefs.setOpenMode(SettingsActivity.this, i); render(); }
-        });
-        musicRow();
-        navRow();
-        choiceRow("כמה שיחות להציג ב\"מי התקשר\"", Prefs.CALLS_NAMES, Prefs.callsChoice(this), new Ui.OnChoose() {
-            @Override public void onChoose(int i) { Prefs.setCallsChoice(SettingsActivity.this, i); render(); }
-        });
+    private void phoneRows() {
+        addSection("שיחות");
         toggleRow("חיוג מיד כשנמצא איש קשר אחד (בלי אישור)", Prefs.autoCall(this), new Toggle() {
             @Override public void set(boolean v) { Prefs.setAutoCall(SettingsActivity.this, v); }
         });
-
-        addSection("פקודות שלי");
-        commandsRow();
-
-        addSection("מאקרו");
-        macros.row();
-        row("חיבור למאקרו דרואיד", MacroDroid.installed(this)
-                ? "איך מגדירים מאקרו שהעוזר מפעיל (ושעונה לו)"
-                : "לא מותקן. הורדה והוראות", new Runnable() {
-            @Override public void run() { macroHelp(null, null); }
+        choiceRow("כמה שיחות להציג ב\"מי התקשר\"", Prefs.CALLS_NAMES, Prefs.callsChoice(this), new Ui.OnChoose() {
+            @Override public void onChoose(int i) { Prefs.setCallsChoice(SettingsActivity.this, i); render(); }
         });
-
-        addSection("זמני היום");
-        choiceRow("עיר", Zmanim.cityNames(), Prefs.city(this), new Ui.OnChoose() {
-            @Override public void onChoose(int i) { Prefs.setCity(SettingsActivity.this, i); Shabbat.apply(SettingsActivity.this); MacroRunner.apply(SettingsActivity.this); render(); }
-        });
-        choiceRow("הדלקת נרות לפני השקיעה", Zmanim.CANDLE_NAMES, Prefs.candles(this), new Ui.OnChoose() {
-            @Override public void onChoose(int i) { Prefs.setCandles(SettingsActivity.this, i); Shabbat.apply(SettingsActivity.this); MacroRunner.apply(SettingsActivity.this); render(); }
-        });
-        choiceRow("יום זיכרון/הולדת ב\"אדר\" בשנה מעוברת", Prefs.ADAR_NAMES, Prefs.adarRule(this), new Ui.OnChoose() {
-            @Override public void onChoose(int i) { Prefs.setAdarRule(SettingsActivity.this, i); Reminders.recomputeYearly(SettingsActivity.this); render(); }
-        });
-        choiceRow("יום ל' בחודש שהשנה יש בו 29 יום", Prefs.DAY30_NAMES, Prefs.day30Rule(this), new Ui.OnChoose() {
-            @Override public void onChoose(int i) { Prefs.setDay30Rule(SettingsActivity.this, i); Reminders.recomputeYearly(SettingsActivity.this); render(); }
-        });
-        choiceRow("כשמגיעה תזכורת", Prefs.REMINDER_SHOW_NAMES, Prefs.reminderShow(this), new Ui.OnChoose() {
-            @Override public void onChoose(int i) {
-                Prefs.setReminderShow(SettingsActivity.this, i);
-                render();
-                if (i == 0) return;
-                if (!needOverlay("כדי להציג את החלונית מעל אפליקציות אחרות")) ReminderPopup.demo(SettingsActivity.this);
+        String em = Prefs.emergency(this);
+        row("איש קשר לחירום", em.length() > 0 ? em + " (\"חירום\" מכין לו SMS עם המיקום)" : "לא הוגדר - לחיצה להגדרה", new Runnable() {
+            @Override public void run() {
+                contactName("איש קשר לחירום", new Ui.OnText() {
+                    @Override public void onText(String s) {
+                        Prefs.setEmergency(SettingsActivity.this, s);
+                        render();
+                    }
+                });
             }
         });
-        overlayRow(Prefs.reminderShow(this) == 1, "החלונית של התזכורות עוד לא מוצגת");
-
-        addSection("מציאת הטלפון");
         toggleRow("צלצול חזק כשאותו מספר מתקשר 3 פעמים תוך 5 דקות (גם במצב שקט)", Prefs.findCalls(this), new Toggle() {
             @Override public void set(boolean v) {
                 Prefs.setFindCalls(SettingsActivity.this, v);
@@ -419,29 +507,26 @@ public class SettingsActivity extends Activity {
                 }
             });
         }
+        addSection("מוזיקה וניווט");
+        musicRow();
+        navRow();
+        addSection("אפליקציות נלוות");
+        for (int k = 0; k < Link.PKGS.length; k++) companionRow(k);
+        addSection("אפליקציות שעונות לעוזר");
+        apps.rows();
+    }
 
-        addSection("מצב לילה");
-        toggleRow("השתקה אוטומטית בלילה", Prefs.night(this), new Toggle() {
-            @Override public void set(boolean v) {
-                Prefs.setNight(SettingsActivity.this, v);
-                Guard.applyNight(SettingsActivity.this);
-                if (v && Build.VERSION.SDK_INT >= 24) {
-                    android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-                    if (nm != null && !nm.isNotificationPolicyAccessGranted()) {
-                        try {
-                            startActivity(new Intent("android.settings.NOTIFICATION_POLICY_ACCESS_SETTINGS"));
-                        } catch (Throwable ignored) {
-                        }
-                    }
-                }
-            }
+    private void commandsRows() {
+        commandsRow();
+        macros.row();
+        row("חיבור למאקרו דרואיד", MacroDroid.installed(this)
+                ? "איך מגדירים מאקרו שהעוזר מפעיל (ושעונה לו)"
+                : "לא מותקן. הורדה והוראות", new Runnable() {
+            @Override public void run() { macroHelp(null, null); }
         });
-        if (Prefs.night(this)) {
-            timeRow("מ-", true);
-            timeRow("עד", false);
-        }
+    }
 
-        addSection("מצב שבת");
+    private void timesRows() {
         toggleRow("מצב שבת: השתקה בכניסת שבת וחג, והחזרת הצלצול בצאתם", Prefs.shabbat(this), new Toggle() {
             @Override public void set(boolean v) {
                 Prefs.setShabbat(SettingsActivity.this, v);
@@ -482,7 +567,7 @@ public class SettingsActivity extends Activity {
             String[] st = Shabbat.status(this);
             row(st[0], st[1], new Runnable() {
                 @Override public void run() {
-                    ui.message("מצב שבת", "הזמנים לפי העיר והדלקת הנרות שבחרת ב\"זמני היום\". "
+                    ui.message("מצב שבת", "הזמנים לפי העיר והדלקת הנרות שבחרת ב\"זמנים ותזכורות\". "
                             + "צאת השבת והחג - צאת הכוכבים. חג שסמוך לשבת נחשב רצף אחד, והצלצול חוזר רק בסופו. "
                             + "ימים טובים לפי ארץ ישראל.\n"
                             + "אם מצב לילה פועל: הוא לא יחזיר צלצול באמצע שבת, ואם השבת יוצאת בשעות הלילה - "
@@ -491,8 +576,68 @@ public class SettingsActivity extends Activity {
                 }
             });
         }
+        toggleRow("השתקה אוטומטית בלילה", Prefs.night(this), new Toggle() {
+            @Override public void set(boolean v) {
+                Prefs.setNight(SettingsActivity.this, v);
+                Guard.applyNight(SettingsActivity.this);
+                if (v && Build.VERSION.SDK_INT >= 24) {
+                    android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                    if (nm != null && !nm.isNotificationPolicyAccessGranted()) {
+                        try {
+                            startActivity(new Intent("android.settings.NOTIFICATION_POLICY_ACCESS_SETTINGS"));
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                }
+            }
+        });
+        if (Prefs.night(this)) {
+            timeRow("מ-", true);
+            timeRow("עד", false);
+        }
+        choiceRow("כשמגיעה תזכורת", Prefs.REMINDER_SHOW_NAMES, Prefs.reminderShow(this), new Ui.OnChoose() {
+            @Override public void onChoose(int i) {
+                Prefs.setReminderShow(SettingsActivity.this, i);
+                render();
+                if (i == 0) return;
+                if (!needOverlay("כדי להציג את החלונית מעל אפליקציות אחרות")) ReminderPopup.demo(SettingsActivity.this);
+            }
+        });
+        overlayRow(Prefs.reminderShow(this) == 1, "החלונית של התזכורות עוד לא מוצגת");
+        addSection("לוח");
+        choiceRow("עיר", Zmanim.cityNames(), Prefs.city(this), new Ui.OnChoose() {
+            @Override public void onChoose(int i) { Prefs.setCity(SettingsActivity.this, i); Shabbat.apply(SettingsActivity.this); MacroRunner.apply(SettingsActivity.this); render(); }
+        });
+        choiceRow("הדלקת נרות לפני השקיעה", Zmanim.CANDLE_NAMES, Prefs.candles(this), new Ui.OnChoose() {
+            @Override public void onChoose(int i) { Prefs.setCandles(SettingsActivity.this, i); Shabbat.apply(SettingsActivity.this); MacroRunner.apply(SettingsActivity.this); render(); }
+        });
+        choiceRow("יום זיכרון/הולדת ב\"אדר\" בשנה מעוברת", Prefs.ADAR_NAMES, Prefs.adarRule(this), new Ui.OnChoose() {
+            @Override public void onChoose(int i) { Prefs.setAdarRule(SettingsActivity.this, i); Reminders.recomputeYearly(SettingsActivity.this); render(); }
+        });
+        choiceRow("יום ל' בחודש שהשנה יש בו 29 יום", Prefs.DAY30_NAMES, Prefs.day30Rule(this), new Ui.OnChoose() {
+            @Override public void onChoose(int i) { Prefs.setDay30Rule(SettingsActivity.this, i); Reminders.recomputeYearly(SettingsActivity.this); render(); }
+        });
+    }
 
-        addSection("אנציקלופדיה");
+    private void booksRows() {
+        // 22.12.2026: "איך אני אמור לחפש, ואיך אני יכול לדעת מה יש"
+        // צילום 38: שורה אחת קצרה מתחת לכל כותרת; הנתיבים והפירוט - בחלון שנפתח
+        LinearLayout booksRow = row("רשימת הספרים וחיפוש", "לפי נושא, ספר ופרק", new Runnable() {
+            @Override public void run() { startActivity(BooksActivity.list(SettingsActivity.this, "").putExtra(BooksActivity.SETTINGS, true)); }
+        });
+        seforimBooksValue = (TextView) booksRow.getChildAt(1);
+        seforimIndexRow = row("הורדת ספרים", "...", new Runnable() {
+            @Override public void run() { openDownloads(false); }
+        });
+        seforimIndexValue = (TextView) seforimIndexRow.getChildAt(1);
+        row("הורדת מאגרים", "ויקיסוגיה, ויקישיבה, מילון כלי קודש ועוד", new Runnable() {
+            @Override public void run() { openDownloads(true); }
+        });
+        addSection("הקבצים שבטלפון");
+        LinearLayout dbRow = row("קובץ הספרים", "מחפש...", new Runnable() {
+            @Override public void run() { chooseSeforimDb(); }
+        });
+        seforimDbValue = (TextView) dbRow.getChildAt(1);
         final Wiki wiki = Core.get(this).assistant.wiki();
         final LinearLayout zimRow = row("קבצי ZIM", "מחפש קבצים...", new Runnable() {
             @Override public void run() {
@@ -510,34 +655,38 @@ public class SettingsActivity extends Activity {
         });
         zimValue = (TextView) zimRow.getChildAt(1);
         scanZims(wiki, false);
-        row("הורדת מאגרים", "ויקיסוגיה, ויקישיבה, מילון כלי קודש ועוד", new Runnable() {
-            @Override public void run() { openDownloads(true); }
-        });
-
-        addSection("ספרי אוצריא");
-        // 22.12.2026: "איך אני אמור לחפש, ואיך אני יכול לדעת מה יש"
-        // צילום 38: שורה אחת קצרה מתחת לכל כותרת; הנתיבים והפירוט - בחלון שנפתח
-        LinearLayout booksRow = row("רשימת הספרים וחיפוש", "לפי נושא, ספר ופרק", new Runnable() {
-            @Override public void run() { startActivity(BooksActivity.list(SettingsActivity.this, "").putExtra(BooksActivity.SETTINGS, true)); }
-        });
-        seforimBooksValue = (TextView) booksRow.getChildAt(1);
-        LinearLayout dbRow = row("קובץ הספרים", "מחפש...", new Runnable() {
-            @Override public void run() { chooseSeforimDb(); }
-        });
-        seforimDbValue = (TextView) dbRow.getChildAt(1);
-        seforimIndexRow = row("הורדת ספרים", "...", new Runnable() {
-            @Override public void run() { openDownloads(false); }
-        });
-        seforimIndexValue = (TextView) seforimIndexRow.getChildAt(1);
         seforimStatus();
+    }
 
-        addSection("אפליקציות נלוות");
-        for (int k = 0; k < Link.PKGS.length; k++) companionRow(k);
-
-        addSection("אפליקציות שעונות לעוזר");
-        apps.rows();
-
-        addSection("גיבוי ושחזור");
+    private void chatRows() {
+        addSection("השיחה");
+        // 20.12.2026: הניקוי מחק תמיד גם את הפירוט ביומן - עכשיו המשתמש בוחר
+        row("ניקוי השיחה", "מוחק את הבקשות והתשובות שעל המסך. את הפירוט ביומן - לבחירתך", new Runnable() {
+            @Override public void run() {
+                ui.choose("ניקוי השיחה", new String[]{"רק השיחה (הפירוט ביומן נשאר)", "השיחה וגם הפירוט ביומן"}, -1,
+                        new Ui.OnChoose() {
+                            @Override public void onChoose(int i) {
+                                Core.get(SettingsActivity.this).clearHistory();
+                                if (i == 1) Diag.clear(SettingsActivity.this); // efrul-port: diag
+                                ui.message("ניקוי השיחה", (i == 1 ? "השיחה והפירוט ביומן נוקו." : "השיחה נוקתה, והפירוט ביומן נשאר.")
+                                        + " השיחה תיעלם כשתחזור למסך הראשי.");
+                            }
+                        });
+            }
+        });
+        // 18.12.2026: "איך אני מגיע להיסטוריה? לא מצאתי" - עד עכשיו רק בקול/בהקלדה "היסטוריה"
+        row("היסטוריית בקשות", "הבקשות האחרונות שלך (אפשר גם להגיד \"היסטוריה\" או \"חפש בהיסטוריה...\")", new Runnable() {
+            @Override public void run() {
+                Core.get(SettingsActivity.this).askOnReturn("היסטוריה", false);
+                startActivity(new Intent(SettingsActivity.this, MainActivity.class)
+                        .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+                finish();
+            }
+        });
+        choiceRow("בכל פתיחה", Prefs.OPEN_NAMES, Prefs.openMode(this), new Ui.OnChoose() {
+            @Override public void onChoose(int i) { Prefs.setOpenMode(SettingsActivity.this, i); render(); }
+        });
+        addSection("גיבוי");
         File bf = Backup.file(this);
         row("גיבוי ההגדרות לקובץ", bf.isFile()
                 ? "גיבוי אחרון: " + Backup.dateText(bf.lastModified()) + " · " + bf.getAbsolutePath()
@@ -550,22 +699,20 @@ public class SettingsActivity extends Activity {
         row("שליחת קובץ הגיבוי", "שומר גיבוי עדכני ושולח אותו דרך תפריט השיתוף", new Runnable() {
             @Override public void run() { shareBackup(); }
         });
+    }
 
-        addSection("עזרה");
-        row("מקשים", "✱ דיבור · # הגדרות · חיוג = אישור", new Runnable() {
-            @Override public void run() { ui.message("מקשים", keysHelp()); }
-        });
-        row("שליחת יומן תקלות", "שולח את היומן ואת פירוט הבקשות דרך תפריט השיתוף", new Runnable() {
-            @Override public void run() { shareLog(); }
-        });
-        row("אודות", versionName(), new Runnable() {
-            @Override public void run() { aboutWindow(); }
-        });
+    private void helpRows() {
         row(Guide.TITLE, "מה אפשר לבקש, לפי נושאים", new Runnable() {
             @Override public void run() { guideWindow(); }
         });
         row(Faq.TITLE, "שאלות נפוצות ותשובות", new Runnable() {
             @Override public void run() { faqWindow(); }
+        });
+        row("מקשים", "✱ דיבור · # הגדרות · חיוג = אישור", new Runnable() {
+            @Override public void run() { ui.message("מקשים", keysHelp()); }
+        });
+        row("שליחת יומן תקלות", "שולח את היומן ואת פירוט הבקשות דרך תפריט השיתוף", new Runnable() {
+            @Override public void run() { shareLog(); }
         });
         row("עדכון גרסה", "בדיקה אם יש גרסה חדשה", new Runnable() {
             @Override public void run() { Updater.manualCheck(SettingsActivity.this, ui); }
@@ -573,17 +720,8 @@ public class SettingsActivity extends Activity {
         toggleRow("לבדוק עדכונים אוטומטית כשיש רשת", Prefs.autoUpdate(this), new Toggle() {
             @Override public void set(boolean v) { Prefs.setAutoUpdate(SettingsActivity.this, v); }
         });
-
-        if (Build.VERSION.SDK_INT >= 35) root.setFitsSystemWindows(true); // אנדרואיד 15+: התצוגה נמתחת מתחת לפסי המערכת
-        setContentView(root);
-        scroller = sv;
-        final View target = focusedIndex >= 0 && focusedIndex < list.getChildCount() ? list.getChildAt(focusedIndex) : firstRow;
-        // אחרי שינוי הגדרה המסך נבנה מחדש: חוזרים לאותו מיקום גלילה ורק אז ממקדים (אחרת המסך "קופץ")
-        sv.post(new Runnable() {
-            @Override public void run() {
-                sv.scrollTo(0, keepY);
-                if (target != null) target.requestFocus();
-            }
+        row("אודות", versionName(), new Runnable() {
+            @Override public void run() { aboutWindow(); }
         });
     }
 
@@ -624,31 +762,46 @@ public class SettingsActivity extends Activity {
         }
     }
 
-    /** חיפוש בכל ההגדרות: רשימה עם שדה סינון; בחירה גוללת לשורה וממקדת אותה. */
+    /** חיפוש בכל ההגדרות: רשימה עם שדה סינון; בחירה פותחת את הנושא ומסמנת את השורה. */
     private void openSearch() {
-        final List<View> rows = new ArrayList<>();
+        final List<int[]> at = new ArrayList<>();
         List<String> labels = new ArrayList<>();
-        String section = "";
-        for (int i = 0; i < list.getChildCount(); i++) {
-            View v = list.getChildAt(i);
-            if (SECTION_TAG.equals(v.getTag())) {
-                section = firstText(v);
-                continue;
+        // השורות של כל הנושאים נבנות בצד, בלי להציג אותן ובלי לסרוק קבצים
+        LinearLayout keep = list, index = seforimIndexRow;
+        View first = firstRow;
+        TextView[] values = {zimValue, seforimDbValue, seforimIndexValue, seforimBooksValue};
+        indexing = true;
+        try {
+            for (int t = 0; t < SettingsTopics.NAMES.length; t++) {
+                list = ui.column();
+                topicRows(t);
+                for (int i = 0; i < list.getChildCount(); i++) {
+                    View v = list.getChildAt(i);
+                    if (SECTION_TAG.equals(v.getTag())) continue;
+                    String title = firstText(v);
+                    if (title == null || title.length() < 2) continue;
+                    StringBuilder all = new StringBuilder();
+                    allText(v, all);
+                    String extra = all.toString().replace('\n', ' ').replaceAll("\\s+", " ").trim();
+                    if (extra.startsWith(title)) extra = extra.substring(title.length()).trim();
+                    if (extra.length() > 60) extra = extra.substring(0, 60) + "…";
+                    String also = searchAlias(title);
+                    labels.add(title + "  ·  " + SettingsTopics.NAMES[t] + (extra.length() > 0 ? "\n" + extra : "") + (also.length() > 0 ? "\n(" + also + ")" : ""));
+                    at.add(new int[]{t, i});
+                }
             }
-            if (v.getVisibility() != View.VISIBLE || !v.isFocusable() && !(v instanceof ViewGroup)) continue;
-            String title = firstText(v);
-            if (title == null || title.length() < 2) continue;
-            StringBuilder all = new StringBuilder();
-            allText(v, all);
-            String extra = all.toString().replace('\n', ' ').replaceAll("\\s+", " ").trim();
-            if (extra.startsWith(title)) extra = extra.substring(title.length()).trim();
-            if (extra.length() > 60) extra = extra.substring(0, 60) + "…";
-            String also = searchAlias(title);
-            labels.add(title + "  ·  " + section + (extra.length() > 0 ? "\n" + extra : "") + (also.length() > 0 ? "\n(" + also + ")" : ""));
-            rows.add(v);
+        } finally {
+            indexing = false;
+            list = keep;
+            firstRow = first;
+            seforimIndexRow = index;
+            zimValue = values[0];
+            seforimDbValue = values[1];
+            seforimIndexValue = values[2];
+            seforimBooksValue = values[3];
         }
         ui.pick("חיפוש בהגדרות", labels.toArray(new String[0]), new Ui.OnChoose() {
-            @Override public void onChoose(int index) { jumpTo(rows.get(index)); }
+            @Override public void onChoose(int i) { show(at.get(i)[0], at.get(i)[1]); }
         }, true);
     }
 
@@ -661,27 +814,11 @@ public class SettingsActivity extends Activity {
         return "";
     }
 
-    /** רשימת הקטגוריות; בחירה קופצת לראש הקטגוריה. */
-    private void openCategories() {
-        final List<View> heads = new ArrayList<>();
-        List<String> names = new ArrayList<>();
-        for (int i = 0; i < list.getChildCount(); i++) {
-            View v = list.getChildAt(i);
-            if (!SECTION_TAG.equals(v.getTag())) continue;
-            names.add(firstText(v));
-            // הקפיצה ממקדת את השורה הראשונה אחרי הכותרת (כותרת לא מקבלת פוקוס)
-            heads.add(i + 1 < list.getChildCount() ? list.getChildAt(i + 1) : v);
-        }
-        ui.choose("קטגוריות", names.toArray(new String[0]), -1, new Ui.OnChoose() {
-            @Override public void onChoose(int index) { jumpTo(heads.get(index)); }
-        });
-    }
-
     private void jumpTo(final View target) {
         if (scroller == null || target == null) return;
         scroller.post(new Runnable() {
             @Override public void run() {
-                int y = target.getTop() - ui.dp(40); // גם כותרת הקטגוריה נראית
+                int y = target.getTop() - ui.dp(40); // גם הכותרת הקטנה שמעל השורה נראית
                 scroller.scrollTo(0, Math.max(0, y));
                 if (!target.requestFocus()) {
                     View f = target instanceof ViewGroup ? ((ViewGroup) target).getFocusables(View.FOCUS_DOWN).isEmpty() ? null
@@ -698,6 +835,11 @@ public class SettingsActivity extends Activity {
         if (keyCode == android.view.KeyEvent.KEYCODE_SEARCH
                 || keyCode == android.view.KeyEvent.KEYCODE_STAR && !(getCurrentFocus() instanceof android.widget.EditText)) {
             openSearch();
+            return true;
+        }
+        int t = SettingsTopics.ofKey(keyCode);
+        if (topic < 0 && t >= 0 && !(getCurrentFocus() instanceof android.widget.EditText)) {
+            show(t, -1);
             return true;
         }
         return super.onKeyUp(keyCode, event);
@@ -806,7 +948,7 @@ public class SettingsActivity extends Activity {
 
     private void scanZims(final Wiki wiki, final boolean rescan) {
         final TextView target = zimValue;
-        if (target == null) return;
+        if (target == null || indexing) return;
         target.setText("מחפש קבצים...");
         new Thread(new Runnable() {
             @Override public void run() {
@@ -838,7 +980,7 @@ public class SettingsActivity extends Activity {
 
     private void seforimStatus() {
         final TextView dbv = seforimDbValue, ixv = seforimIndexValue;
-        if (dbv == null) return;
+        if (dbv == null || indexing) return;
         new Thread(new Runnable() {
             @Override public void run() {
                 final java.io.File f = Seforim.locate(SettingsActivity.this);
@@ -1007,7 +1149,7 @@ public class SettingsActivity extends Activity {
         LinearLayout r = row(Link.NAMES[k], ver == null ? "לא מותקנת · לחיצה להורדה" : "גרסה " + ver + " · בודק חיבור...", new Runnable() {
             @Override public void run() { companionMenu(k); }
         });
-        if (ver == null) return;
+        if (ver == null || indexing) return;
         final TextView value = (TextView) r.getChildAt(1);
         new Thread(new Runnable() {
             @Override public void run() {
@@ -2174,7 +2316,7 @@ public class SettingsActivity extends Activity {
 
     private String keysHelp() {
         return "✱ או לחצן האוזנייה - התחלת דיבור, ולחיצה נוספת - עצירה.\n"
-                + "# או תפריט - הגדרות. במסך ההגדרות: ✱ - חיפוש בהגדרות, # - חזרה.\n"
+                + "# או תפריט - הגדרות. במסך ההגדרות: 1 עד 9 - פתיחת נושא, ✱ - חיפוש, # - חזרה.\n"
                 + "# כשהשדה ריק אחרי \"לא הבנתי\" - עריכת הבקשה בהקלדה.\n"
                 + "אישור (OK) - שליחת מה שהוקלד, או לחיצה על הכפתור המסומן.\n"
                 + "חיוג (המקש הירוק) - אישור חיוג שהעוזר הציע.\n"
@@ -2470,12 +2612,23 @@ public class SettingsActivity extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
-        // # או תפריט סוגרים את ההגדרות - רק אם הלחיצה התחילה כאן (ולא שחרור המקש שפתח אותן)
+        // # או תפריט = חזור (מנושא לתפריט, ומהתפריט החוצה) - רק אם הלחיצה התחילה כאן (ולא שחרור המקש שפתח אותן)
         int c = e.getKeyCode();
         if (c == KeyEvent.KEYCODE_POUND || c == KeyEvent.KEYCODE_MENU) {
             if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) closeKeyDown = true;
-            else if (e.getAction() == KeyEvent.ACTION_UP && closeKeyDown) finish();
+            else if (e.getAction() == KeyEvent.ACTION_UP && closeKeyDown) {
+                closeKeyDown = false;
+                onBackPressed();
+            }
             return true;
+        }
+        // בתפריט: למטה מהנושא האחרון - לראשון, ולמעלה מהראשון - לאחרון
+        if (topic < 0 && e.getAction() == KeyEvent.ACTION_DOWN && (c == KeyEvent.KEYCODE_DPAD_DOWN || c == KeyEvent.KEYCODE_DPAD_UP)) {
+            int at = focusedRowIndex(), last = list.getChildCount() - 1;
+            if (c == KeyEvent.KEYCODE_DPAD_DOWN && at == last || c == KeyEvent.KEYCODE_DPAD_UP && at == 0) {
+                list.getChildAt(at == 0 ? last : 0).requestFocus();
+                return true;
+            }
         }
         return super.dispatchKeyEvent(e);
     }

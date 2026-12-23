@@ -725,7 +725,7 @@ final class Updater {
                         busy = false;
                         try { d.dialog.dismiss(); } catch (Throwable ignored) { }
                         if (cancel.get() || a.isFinishing()) return;
-                        if (apk == null) ui.message("העדכון נכשל", "ההורדה נכשלה.\n" + e + "\nאפשר לנסות שוב מההגדרות > עדכון גרסה.");
+                        if (apk == null) ui.message("העדכון נכשל", "ההורדה נכשלה.\n" + e + "\nאפשר לנסות שוב מההגדרות > עזרה ועדכון > עדכון גרסה.");
                         else install(a, ui, apk);
                     }
                 });

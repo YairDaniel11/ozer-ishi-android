@@ -526,7 +526,7 @@ abstract class AssistantPeople extends AssistantBase {
                         android.Manifest.permission.READ_EXTERNAL_STORAGE);
             }
             Reply r = new Reply("לא מצאתי בטלפון קובצי אנציקלופדיה (ZIM). חיפשתי בכל הזיכרון ובכרטיס, בכל תיקייה (גם \"ויקי\")."
-                    + " אם הקבצים בטלפון, אפשר לחפש שוב בהגדרות > אנציקלופדיה > \"קבצי ZIM\".");
+                    + " אם הקבצים בטלפון, אפשר לחפש שוב בהגדרות > ספרים ומאגרים > \"קבצי ZIM\".");
             r.error = true;
             return r;
         }

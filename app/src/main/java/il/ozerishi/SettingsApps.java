@@ -31,7 +31,7 @@ final class SettingsApps {
                 @Override public void run() { menu(app); }
             });
         }
-        if (!scanned) {
+        if (!scanned && !a.indexing()) {
             scanned = true;
             final String before = signature(apps);
             new Thread(new Runnable() {
