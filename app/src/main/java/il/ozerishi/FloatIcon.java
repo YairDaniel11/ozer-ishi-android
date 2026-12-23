@@ -114,10 +114,7 @@ final class FloatIcon {
 
     private static void hide(Context c) {
         if (view == null) return;
-        try {
-            wm(c).removeView(view);
-        } catch (Throwable ignored) {
-        }
+        Overlay.remove(c, view, lp, "האייקון הצף");
         view = null;
     }
 

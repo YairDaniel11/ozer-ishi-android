@@ -210,6 +210,14 @@ final class Downloads {
         return false;
     }
 
+    /** יורד עכשיו מאגר ZIM (ולא ספרים) - לאיזה מסך לפתוח מההתראה. */
+    static boolean zimRunning() {
+        synchronized (states) {
+            for (State s : states.values()) if (s.state == RUNNING) return s.item.kind == ZIM;
+        }
+        return false;
+    }
+
     /** לשורת ההתראה: "מוריד: תנ״ך · 45%". null = אין הורדה. */
     static String line() {
         synchronized (states) {

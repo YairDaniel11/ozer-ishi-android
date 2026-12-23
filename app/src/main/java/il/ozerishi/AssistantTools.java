@@ -720,7 +720,7 @@ abstract class AssistantTools extends AssistantPhone {
     }
 
     /** כמה זמן לחפש ציטוט שלא התבקש במפורש. */
-    private static final long QUOTE_MS = 3000;
+    private static final long QUOTE_MS = 1500;
 
     /** "מים אחרונים חובה" - בקשה שלא הובנה, 3 מילים ומעלה, שמופיעה ברצף בספרים: התוצאות. null = לא. */
     Reply quote(String t) {

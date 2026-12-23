@@ -14,16 +14,21 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 19, abi: x86, trip: i686-linux-android19, w: 240, h: 320, d: 120, old: '' }
-          - { api: 19, abi: x86, trip: i686-linux-android19, w: 240, h: 320, d: 121, old: '7423366' }
+          - { api: 19, abi: x86, trip: i686-linux-android19, w: 240, h: 320, d: 120, bad: '' }
+          - { api: 19, abi: x86, trip: i686-linux-android19, w: 480, h: 800, d: 240, bad: '' }
+          - { api: 34, abi: x86_64, trip: x86_64-linux-android21, w: 480, h: 800, d: 240, bad: '' }
+          - { api: 29, abi: x86_64, trip: x86_64-linux-android21, w: 480, h: 800, d: 240, bad: 'silent' }
+          - { api: 29, abi: x86_64, trip: x86_64-linux-android21, w: 480, h: 800, d: 240, bad: 'throw' }
     runs-on: ubuntu-22.04
     timeout-minutes: 25
-    env: { IMG: "system-images;android-${{ matrix.api }};default;${{ matrix.abi }}", API: "${{ matrix.api }}", W: "${{ matrix.w }}", H: "${{ matrix.h }}", D: "${{ matrix.d }}" }
+    env: { IMG: "system-images;android-${{ matrix.api }};default;${{ matrix.abi }}", BAD: "${{ matrix.bad }}", API: "${{ matrix.api }}", W: "${{ matrix.w }}", H: "${{ matrix.h }}", D: "${{ matrix.d }}" }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - if: matrix.old
-        run: git checkout ${{ matrix.old }} -- app
+      - if: matrix.bad == 'silent'
+        run: sed -i 's/            wm.removeView(v);/            wm.hashCode();/' app/src/main/java/il/ozerishi/Overlay.java
+      - if: matrix.bad == 'throw'
+        run: sed -i 's/            wm.removeView(v);/            if (wm != null) throw new RuntimeException("test");/' app/src/main/java/il/ozerishi/Overlay.java
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - name: SDK
@@ -44,4 +49,4 @@ jobs:
           sed -i "s/abiFilters .*/abiFilters '${{ matrix.abi }}'/; s/versionCode [0-9]*/versionCode ${{ github.run_number }}/; s/versionName \"[^\"]*\"/versionName \"v1.5\"/" app/build.gradle
           gradle assembleDebug -Plite --no-daemon -q
       - name: Emulator
-        run: bash ci/books.sh
+        run: bash ci/fix.sh
