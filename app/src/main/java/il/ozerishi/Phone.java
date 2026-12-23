@@ -243,15 +243,38 @@ final class Phone {
                     songIndex(c);
                 } catch (Throwable t) {
                     Files.log("בניית אינדקס שירים נכשלה: " + t);
+                } finally {
+                    songsWarming = false;
                 }
             }
         }, "song-index");
         th.setPriority(Thread.MIN_PRIORITY);
+        songsWarming = true;
         th.start();
     }
 
     private static List<Indexed> namesOf;
     private static List<String[]> names;
+
+    /**
+     * בקשה מיד בפתיחה: האינדקס נבנה ברקע, וזמר או שיר עוד לא מוכרים. מחכה לו קצת, לא מהתהליכון הראשי.
+     * true = האינדקס נעשה מוכן בזמן ההמתנה.
+     */
+    static boolean awaitSongs(long ms) {
+        if (songIndex != null || testSongs != null || android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) return false;
+        long end = System.currentTimeMillis() + ms;
+        while (songIndex == null && System.currentTimeMillis() < end) {
+            try {
+                Thread.sleep(40);
+            } catch (InterruptedException e) {
+                return false;
+            }
+            if (songIndex == null && !songsWarming) return false; // אין הרשאה, או שהבנייה נכשלה
+        }
+        return songIndex != null;
+    }
+
+    private static volatile boolean songsWarming;
 
     /** האינדקס כבר בזיכרון (בלי לבנות אותו). */
     static boolean songsReady() {
