@@ -6,7 +6,7 @@ def ed(f, *subs):
     for a, b in subs:
         assert a in s, (f, a); s = s.replace(a, b)
     open(M + f, 'w', encoding='utf-8').write(s)
-ed('BtMic.java', ('        if (!Prefs.btMic(c)) return false;\n', '        if (Prefs.btMic(c)) return true;\n'))
+ed('BtMic.java', ('        if (!Prefs.btMic(c)) return false;\n', '        if (Prefs.btMic(c)) return true;\n'), ('&& !seen[1] &&', '&&'))
 ed('MainActivity.java', ('if (!rec.hasModel()', 'if (false && !rec.hasModel()'),
    ('        recState = s;\n', '        recState = s;\n        Files.log("@TEST " + s);\n'),
    ('            if (dock != null) { // efrul-port: design - המצב', '            Files.log("@TEXT " + st);\n            if (dock != null) { // efrul-port: design - המצב'),
