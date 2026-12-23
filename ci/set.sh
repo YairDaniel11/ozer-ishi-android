@@ -2,6 +2,7 @@
 export PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
 C=~/.android/avd/qin.avd/config.ini
 sed -i '/hw.lcd\|vm.heapSize\|hw.ramSize\|hw.dPad\|hw.mainKeys\|hw.keyboard/d' $C
+[ $API -lt 24 ] && echo "vm.heapSize=48" >> $C
 printf "hw.lcd.width=$W\nhw.lcd.height=$H\nhw.lcd.density=$D\nhw.ramSize=2048\nhw.dPad=yes\nhw.mainKeys=yes\nhw.keyboard=yes\n" >> $C
 [ $W = 240 ] && echo "hw.screen=no-touch" >> $C
 mksdcard 200M /tmp/sd.img
@@ -55,17 +56,11 @@ echo "SONGS: $(adb shell "content query --uri content://media/external/audio/med
 adb shell am start -W -n $A/.MainActivity >/dev/null; sleep 12
 clr(){ [ $API -lt 24 ] && tap "OK"; tap "סגור"; sleep 1; }
 txt(){ adb shell uiautomator dump /sdcard/u.xml >/dev/null; echo "TEXT $1: $(adb shell cat /sdcard/u.xml | grep -o 'text="[^"]*"' | cut -d'"' -f2 | grep . | tr '\n' '~')"; }
-ask "מתי השקיעה"; clr; sleep 8
-ask "השירים של דודי פרנקל תביא לי" "יש לך עוד שירים שלו"; clr; sleep 2; shot more 0; txt more
-ask "איציק מלכיאל"; clr; sleep 2; shot object 0; txt object; foc object
-k 23; sleep 2; shot objectok 0; txt objectok
-ask "תזכירי לי בצהריים לטפל במסמכים"; sleep 1; shot noon 0; txt noon
-ask "תזכיר לי לקנות חלב" "בשש בערב"; sleep 1; shot slot 0; txt slot
-ask "ליוסי לוי תעשה טלפון"; sleep 1; shot call 0; txt call
-ask "תכתוב לרוני אני כבר באוטובוס"; sleep 1; shot sms 0; txt sms
-ask "כשתוכל תגביר קצת את הווליום"; sleep 1; shot vol 0; txt vol
-ask "פתח את הנוסח הישן"; sleep 1; shot sug 0; txt sug
-ask "שלח חבילה לאמא"; sleep 1; shot none 0; txt none
-ask "תנגן משהו של נחמן שטרנברג"; sleep 3; shot play 0; txt play; top play
+adb push ci/lib.tsv /sdcard/Ozer/lib.tsv | tail -1; for d in /sdcard/Ozer; do :; done
+ask "מתי השקיעה" "בואו נדבר על משהו אחר לגמרי" "מתי השקיעה" ; clr; sleep 12
+SONG="$(sed -n 7000p ci/lib.tsv | cut -f2)"; SINGER="$(sed -n 7000p ci/lib.tsv | cut -f1)"
+ask "תשמיע את השיר $SONG" "בואו נדבר על משהו אחר לגמרי" "שירים של $SINGER תביא לי" "ליוסי לוי תעשה טלפון" "כשתוכל תגביר קצת את הווליום"; clr; sleep 15; shot lib 0; txt lib
+ask "איציק מלכיאל" "הציק מלך" "השיר $SONG תשמיע לי בבקשה"; sleep 12; shot lib2 0; txt lib2
+echo "MEM: $(adb shell dumpsys meminfo $A | grep -i "dalvik\|native heap\|TOTAL" | head -4 | tr '\n' '~')"
 echo "@@LOG"; for f in /sdcard/Ozer/log.txt /sdcard/Android/data/$A/files/log.txt; do adb shell cat $f 2>/dev/null; done | grep -v @ | tail -90
 echo "@@LOGCAT"; adb logcat -d | grep -iE "FATAL|AndroidRuntime.*il.ozerishi|WindowLeaked|BadToken" | head -20; echo "@@END"

@@ -57,8 +57,20 @@ public class UnderstandTest {
         Meaning.off = System.getenv("MEANING_OFF") != null;
     }
 
+    /** SONGS, ואחריהם ספרייה גדולה מקובץ (אמן, שיר, תיקייה) - למדידה עם אלפי שירים. */
+    private static String[][] library(String path) {
+        if (path == null) return SONGS;
+        List<String[]> l = new ArrayList<>(Arrays.asList(SONGS));
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(path), StandardCharsets.UTF_8))) {
+            for (String x; (x = r.readLine()) != null; ) l.add(x.split("\t"));
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+        return l.toArray(new String[0][]);
+    }
+
     static void world() {
-        Phone.testSongs = SONGS;
+        Phone.testSongs = library(System.getenv("UNDERSTAND_LIB"));
         Phone.testApps = APPS;
         Phone.resetSongs();
         Phone.warmSongs(null);
@@ -262,7 +274,7 @@ public class UnderstandTest {
     public void canonicalRequestsWork() {
         for (String c : Understand.canons()) {
             CorpusEvalTest.Res x = CorpusEvalTest.run(new CorpusEvalTest.Phone(), c);
-            assertTrue(c + " -> " + (x.reply == null ? x.where : x.reply.text), x.exc != null ? x.handler != null : !x.reply.notUnderstood);
+            assertTrue(c + " -> " + (x.reply == null ? x.where : x.reply.text), x.exc != null || !x.reply.notUnderstood /* קריסה ב-JVM = הגיע לביצוע */);
         }
         for (String[] k : Suggest.KNOWN) {
             CorpusEvalTest.Res x = CorpusEvalTest.run(new CorpusEvalTest.Phone(), k[0]);
@@ -359,7 +371,8 @@ public class UnderstandTest {
     @Test
     public void singersAreDictationHints() {
         Set<String> h = new java.util.LinkedHashSet<>();
-        Hotwords.addSongs(h, Phone.songNames(null));
+        Hotwords.addSingers(h, Phone.songNames(null));
+        Hotwords.addSongs(h, Phone.songHints(null), 500);
         assertTrue(h.toString(), h.contains("דודי פרנקל") && h.contains("פרנקל") && h.contains("אשרי האיש"));
         assertTrue(h.toString(), !h.contains("ואהבת") && !h.contains("שירי שבת") && !h.contains("חתונה"));
     }

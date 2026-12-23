@@ -166,7 +166,7 @@ final class SiddurLink {
             + "|נתפלל)(?: |$)");
     /** "באמרי פי", "בסידור", "באפליקציית אמרי פי", "מהסידור". */
     private static final Pattern SIDDUR = Pattern.compile("(?:^| )(?:ב|מ)(?:ה)?(?:אפליקציית |אפליקציה |אפליקצית )?"
-            + "(?:ה)?(?:סידור(?: אמרי פי| הגיון ליבי)?|אמרי פי|הגיון ליבי)$");
+            + "(?:ה)?(?:סידור(?: אמרי פי| הגיון לי?בי)?|אמרי פי|הגיון לי?בי)$");
     private static final Pattern FILLER = Pattern.compile("^(?:לי|את|הקטע|קטע|בבקשה)(?: |$)");
     private static final Pattern TAIL = Pattern.compile(" (?:בבקשה|עכשיו|של היום|להיום|היום)$");
     private static final String PRAYERS = "(שחרית|מנחה|ערבית|מעריב)";

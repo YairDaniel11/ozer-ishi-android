@@ -34,6 +34,7 @@ final class Phone {
         final long id;
         final String title, artist, path;
         int score;
+        int miss; // מילים מהבקשה שאין בשיר
 
         Song(long id, String title, String artist, String path) {
             this.id = id;
@@ -116,6 +117,8 @@ final class Phone {
         final long id;
         final String title, artist, path, titleKey, album, folder, file;
         final String[] hay;
+        /** מתי נוסף לטלפון (שניות). */
+        int added;
 
         Indexed(long id, String title, String artist, String path, String titleKey, String[] hay, String album) {
             this.id = id;
@@ -190,6 +193,12 @@ final class Phone {
         return new Indexed(id, title, artist, path, Commands.key(title), hay.toArray(new String[0]), album);
     }
 
+    static String mem() {
+        Runtime r = Runtime.getRuntime();
+        System.gc();
+        return (r.totalMemory() - r.freeMemory()) / 1024 + "KB/" + r.maxMemory() / 1048576 + "MB";
+    }
+
     private static List<Indexed> buildIndex(Context c) {
         if (testSongs != null) {
             List<Indexed> list = new ArrayList<>();
@@ -203,9 +212,26 @@ final class Phone {
         {
             long t0 = System.currentTimeMillis();
             List<Indexed> list = new ArrayList<>();
+            java.io.File lib = new java.io.File("/sdcard/Ozer/lib.tsv"); // מדידה זמנית
+            if (lib.exists()) {
+                Files.log("זיכרון לפני: " + mem());
+                try {
+                    int k = 0;
+                    for (String l : Files.readUtf8(lib).split("\n")) {
+                        String[] p = l.split("\t");
+                        Indexed x = indexed(++k, p[1], p[0], p[2], "/sdcard/Music/" + p[2] + "/" + p[1] + ".mp3");
+                        x.added = k;
+                        list.add(x);
+                    }
+                } catch (Exception e) { Files.log("lib " + e); }
+                songIndex = list;
+                Files.log("אינדקס שירים: " + list.size() + " שירים, " + (System.currentTimeMillis() - t0) + "ms, זיכרון " + mem());
+                return list;
+            }
             String[] cols = {android.provider.MediaStore.Audio.Media._ID, android.provider.MediaStore.Audio.Media.TITLE,
                     android.provider.MediaStore.Audio.Media.ARTIST, android.provider.MediaStore.Audio.Media.ALBUM,
-                    android.provider.MediaStore.Audio.Media.DATA};
+                    android.provider.MediaStore.Audio.Media.DATA,
+                    android.provider.MediaStore.Audio.Media.DATE_ADDED};
             Cursor cur = c.getContentResolver().query(android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cols,
                     android.provider.MediaStore.Audio.Media.DURATION + ">20000", null, null);
             if (cur == null) {
@@ -216,7 +242,9 @@ final class Phone {
                 while (cur.moveToNext()) {
                     String title = cur.getString(1), artist = cur.getString(2), album = cur.getString(3), path = cur.getString(4);
                     if (path == null) continue;
-                    list.add(indexed(cur.getLong(0), title, artist, album, path));
+                    Indexed x = indexed(cur.getLong(0), title, artist, album, path);
+                    x.added = (int) cur.getLong(5);
+                    list.add(x);
                 }
             } finally {
                 cur.close();
@@ -312,6 +340,55 @@ final class Phone {
         return names = out;
     }
 
+    /** שמות השירים לרמזים של ההכתבה: מה שהושמע מהעוזר, ואחריו מה שנוסף לאחרונה. */
+    static List<String> songHints(Context c) {
+        List<Indexed> idx = songIndex;
+        List<String> out = new ArrayList<>(played(c));
+        if (idx == null) return out;
+        idx = new ArrayList<>(idx);
+        java.util.Collections.sort(idx, new java.util.Comparator<Indexed>() {
+            @Override public int compare(Indexed a, Indexed b) { return a.added == b.added ? 0 : a.added > b.added ? -1 : 1; }
+        });
+        for (int i = 0; i < idx.size() && i < 6000; i++) {
+            String t = idx.get(i).title;
+            int dash = t.indexOf(" - ");
+            if (dash > 1 && dash < t.length() - 4) t = t.substring(dash + 3);
+            out.add(t.replaceFirst("^\\d{1,3}[\\s.\\-_]+", "").replaceAll("[(\\[][^)\\]]*[)\\]]", " "));
+        }
+        return out;
+    }
+
+    private static final int PLAYED = 200;
+
+    private static synchronized List<String> played(Context c) {
+        List<String> out = new ArrayList<>();
+        if (testSongs != null) return out;
+        java.io.File f = new java.io.File(c.getFilesDir(), "songs-played.txt");
+        if (!f.exists()) return out;
+        try {
+            for (String l : Files.readUtf8(f).split("\n")) if (l.length() > 0) out.add(l);
+        } catch (Exception e) {
+            Files.log("השירים האחרונים: " + Files.why(e));
+        }
+        return out;
+    }
+
+    /** שיר שהושמע מהעוזר עולה לראש הרשימה של הרמזים. */
+    static synchronized void addPlayed(Context c, String title) {
+        if (testSongs != null || title == null) return;
+        String t = title.replace('\n', ' ').trim();
+        List<String> l = played(c);
+        l.remove(t);
+        l.add(0, t);
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < l.size() && i < PLAYED; i++) b.append(l.get(i)).append('\n');
+        try {
+            Files.writeUtf8(new java.io.File(c.getFilesDir(), "songs-played.txt"), b.toString(), false);
+        } catch (Exception e) {
+            Files.log("השירים האחרונים: " + Files.why(e));
+        }
+    }
+
     static List<Song> songs(Context c, String query, int max) {
         return score(songIndex(c), query, max);
     }
@@ -352,6 +429,7 @@ final class Phone {
             if (e.titleKey.equals(qKey)) score += 5; // שם השיר בדיוק
             Song s = new Song(e.id, e.title, e.artist, e.path);
             s.score = score;
+            s.miss = miss;
             out.add(s);
         }
         java.util.Collections.sort(out, new java.util.Comparator<Song>() {
@@ -359,6 +437,28 @@ final class Phone {
         });
         while (out.size() > max) out.remove(out.size() - 1);
         return out;
+    }
+
+    /**
+     * המשפט הוא שם השיר, או הזמר והשיר, ולא יותר: "איתי לוי מתגעגע". בלי זה כל משפט רגיל דומה לשיר כלשהו
+     * כשיש בטלפון אלפי שירים.
+     */
+    static boolean named(Song s, String query) {
+        List<String> q = new ArrayList<>(), title = new ArrayList<>(), by = new ArrayList<>();
+        for (String w : Commands.tokens(query)) if (!w.equals("של") && !w.equals("את")) q.add(Commands.key1(w));
+        for (String w : Commands.tokens(s.title.replaceAll("[(\\[][^)\\]]*[)\\]]", " "))) if (!w.equals("של") && !w.equals("את") && !w.matches("\\d+")) title.add(Commands.key1(w));
+        if (s.artist != null && !s.artist.startsWith("<")) for (String w : Commands.tokens(s.artist)) by.add(Commands.key1(w));
+        if (title.isEmpty() || q.size() > title.size() + by.size()) return false;
+        int ofTitle = 0, ofBy = 0;
+        for (String w : title) if (has(q, w)) ofTitle++;
+        for (String w : by) if (!has(title, w) && has(q, w)) ofBy++;
+        for (String w : q) if (!has(title, w) && !has(by, w)) return false;
+        return ofTitle == title.size() ? title.size() > 1 || ofBy > 0 : ofBy > 0 && ofTitle > 0;
+    }
+
+    private static boolean has(List<String> l, String w) {
+        for (String x : l) if (x.equals(w) || w.length() >= 4 && x.length() >= 4 && Commands.within1(x, w)) return true;
+        return false;
     }
 
     static final class Call {

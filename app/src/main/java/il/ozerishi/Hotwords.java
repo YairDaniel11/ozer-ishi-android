@@ -54,17 +54,45 @@ final class Hotwords {
         if (w.length > 1) for (String x : w) if (x.length() >= 2 && hebrew(x)) out.add(x);
     }
 
-    /** כמה שמות של שירים: הגרף גדל בזיכרון, והפענוח כמעט לא מואט. */
-    static final int MAX_SONGS = 500;
+    /** כמה ביטויים של זמרים (שם מלא, ושם המשפחה לבד), שלא ידחקו את השאר. */
+    static final int MAX_SINGERS = 1200;
 
-    /** הזמרים (גם שם המשפחה לבד), ואחריהם שירים ששמם שתי מילים ומעלה - שם של מילה אחת מושך אליו דיבור רגיל. */
-    static void addSongs(Set<String> out, List<String[]> songs) {
+    /**
+     * כמה שמות של שירים, מעבר לביטויים האחרים: לפי הזיכרון של הטלפון. אלה רק רמזים להכתבה - שיר שלא נכנס נמצא אחר כך
+     * לפי הצליל בכל הספרייה ({@link NameFinder}).
+     */
+    static int maxSongs(long heap) {
+        return heap >= 192L << 20 ? 2000 : heap >= 96L << 20 ? 1000 : 500;
+    }
+
+    /** הזמרים, מי שיש לו הכי הרבה שירים קודם. */
+    static void addSingers(Set<String> out, List<String[]> songs) {
         if (songs == null) return;
-        for (String[] s : songs) for (int i = 1; i < 3 && i < s.length && out.size() < MAX; i++) if (Meaning.singer(s[i])) addName(out, s[i]);
+        final java.util.Map<String, Integer> n = new java.util.HashMap<>();
+        for (String[] s : songs) for (int i = 1; i < 3 && i < s.length; i++) if (s[i] != null && (i == 1 || !s[i].equals(s[1]))) {
+            Integer k = n.get(s[i]);
+            n.put(s[i], k == null ? 1 : k + 1);
+        }
+        List<String> by = new ArrayList<>(n.keySet());
+        java.util.Collections.sort(by, new java.util.Comparator<String>() {
+            @Override public int compare(String a, String b) {
+                int d = n.get(b) - n.get(a);
+                return d != 0 ? d : a.compareTo(b);
+            }
+        });
+        int max = Math.min(MAX, out.size() + MAX_SINGERS);
+        for (String x : by) {
+            if (out.size() >= max) break;
+            if (Meaning.singer(x)) addName(out, x);
+        }
+    }
+
+    /** שירים ששמם שתי מילים ומעלה (שם של מילה אחת מושך אליו דיבור רגיל), לפי הסדר שהתקבל. */
+    static void addSongs(Set<String> out, List<String> titles, int max) {
         int n = 0;
-        for (String[] s : songs) {
-            if (n >= MAX_SONGS || out.size() >= MAX) break;
-            String t = clean(s[0]);
+        for (String s : titles) {
+            if (n >= max) break;
+            String t = clean(s);
             if (t.indexOf(' ') > 0 && t.split(" ").length <= 5 && hebrew(t) && out.add(t)) n++;
         }
     }
@@ -95,11 +123,11 @@ final class Hotwords {
                 if (cur != null) cur.close();
             }
         }
-        // זמרים ושמות שירים, מהאינדקס שכבר בזיכרון (יומן 23.12.2026: שם של זמר שהוכתב ארבע פעמים יצא ארבעה דברים אחרים)
+        // זמרים, מהאינדקס שכבר בזיכרון (יומן 23.12.2026: שם של זמר שהוכתב ארבע פעמים יצא ארבעה דברים אחרים)
         try {
-            addSongs(out, Phone.songNames(c));
+            addSingers(out, Phone.songNames(c));
         } catch (Throwable t) {
-            Files.log("הטיית הזיהוי: רשימת השירים נכשלה: " + Files.why(t));
+            Files.log("הטיית הזיהוי: רשימת הזמרים נכשלה: " + Files.why(t));
         }
         // שמות מהאפליקציות החיצוניות הפעילות (רחובות, עסקים) - מהקובץ ששמר AppSearch, בלי לפנות אליהן
         try {
@@ -120,7 +148,14 @@ final class Hotwords {
             Files.log("הטיית הזיהוי: רשימת האפליקציות נכשלה: " + Files.why(t));
         }
         List<String> l = new ArrayList<>(out);
-        return l.size() > MAX ? new ArrayList<>(l.subList(0, MAX)) : l;
+        if (l.size() > MAX) out = new LinkedHashSet<>(l.subList(0, MAX));
+        // השירים אחרונים, ובנוסף ל-MAX: מה שהושמע בעוזר ומה שנוסף לאחרונה קודם
+        try {
+            addSongs(out, Phone.songHints(c), maxSongs(Runtime.getRuntime().maxMemory()));
+        } catch (Throwable t) {
+            Files.log("הטיית הזיהוי: רשימת השירים נכשלה: " + Files.why(t));
+        }
+        return new ArrayList<>(out);
     }
 
     /** טוקנים לכל ביטוי: {flat, lens}. ביטוי שאי אפשר לקודד במילון - מדולג. dropped[0] = כמה דולגו. */

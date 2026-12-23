@@ -964,7 +964,8 @@ abstract class AssistantPhone extends AssistantPeople {
             r.act(Action.Kind.ASK, "פתח את נגן המוזיקה", "תפעיל מוזיקה");
             return r;
         }
-        if (hits.size() == 1 || hits.get(0).score > hits.get(1).score) return songReply(hits.get(0));
+        // מילה שלא נמצאה בשיר: שואלים, לא משמיעים משהו אחר
+        if (hits.get(0).miss == 0 && (hits.size() == 1 || hits.get(0).score > hits.get(1).score)) return songReply(hits.get(0));
         Reply r = new Reply("מצאתי כמה שירים. איזה להשמיע?");
         r.title = "שירים: " + q;
         // בחירה מהרשימה נפתחת בנגן שבהגדרות, כמו שיר יחיד (עד 22.12.2026 היא התנגנה תמיד בתוך העוזר - צילום 35)
@@ -1042,7 +1043,8 @@ abstract class AssistantPhone extends AssistantPeople {
         List<Phone.Song> hits = Phone.songsQuick(ctx, q, 6);
         if (hits == null && !bare) hits = findSongs(q);
         if (hits == null || hits.isEmpty()) return null;
-        if (bare && hits.get(0).score < 2 * Commands.tokens(q).size()) return null;
+        // "כבה פנסס", "אבא בא, אבא הלך": בלי פועל של נגינה - רק כשזה באמת שם של שיר
+        if ((bare || !m.group(1).matches("תפעיל.?|הפעי?לי?|ת?שמיעי?|השמיעי|השמע|תשמיע")) && !Phone.named(hits.get(0), q)) return null;
         return music("תפעיל את השיר " + q, t);
     }
 
@@ -1058,6 +1060,7 @@ abstract class AssistantPhone extends AssistantPeople {
         android.content.Intent v = viewSong(s);
         trace("play_song", s.title);
         Files.log("משמיע שיר: " + s.title);
+        Phone.addPlayed(ctx, s.title);
         if (s.artist != null && !s.artist.startsWith("<")) {
             lastArtist = s.artist;
             lastArtistAt = System.currentTimeMillis();
