@@ -75,6 +75,7 @@ final class Recognizer {
     private static final class Session {
         final LinkedBlockingQueue<short[]> q = new LinkedBlockingQueue<>();
         volatile boolean micFailed;
+        Thread mic;
         /** דגימות השקט בסוף כשהמיקרופון עצר בגלל שקט; -1 = עצר לפי המודל; 0 = ידני / מגבלת זמן. */
         volatile int trailing;
         /** הטקסט החלקי הוא בקשה שלמה ומוכרת (QUICK). */
@@ -306,7 +307,8 @@ final class Recognizer {
         inSession = true;
         final Session s = new Session();
         listener.onState(State.STARTING); // סימן מיד בלחיצה, עוד לפני שהמיקרופון נפתח
-        micThread(s, beep).start();
+        s.mic = micThread(s, beep);
+        s.mic.start();
         worker.execute(new Runnable() {
             @Override public void run() { listen(s); }
         });
@@ -456,6 +458,8 @@ final class Recognizer {
             process(s.q, null, -1, null, s);
         } finally {
             recording = false; // אם יצאנו בשגיאה - גם המיקרופון נעצר
+            // המיקרופון נסגר לפני שמודיעים שההקשבה נגמרה: אחרת מצב מאוחר שלו נשאר תקוע על המסך
+            try { if (s.mic != null) s.mic.join(1500); } catch (InterruptedException ignored) { }
             dropFocus();
             busy = false;
             inSession = false;
