@@ -23,7 +23,7 @@ final class Understand {
 
     /** מה יש בטלפון. רשימה ריקה = לא ידוע. */
     static final class World {
-        List<Name> people = new ArrayList<>(), artists = new ArrayList<>(), songs = new ArrayList<>(), apps = new ArrayList<>(), prayers = new ArrayList<>();
+        List<Name> people = new ArrayList<>(), artists = new ArrayList<>(), songs = new ArrayList<>(), apps = new ArrayList<>(), players = new ArrayList<>(), prayers = new ArrayList<>();
         /** הזמר מהתשובה הקודמת ("עוד שירים שלו"), או null. */
         String lastArtist;
         /** כל השירים וכל הזמרים שבטלפון: לכל בקשה נבחרים מהם המועמדים (songs, artists). */
@@ -500,6 +500,7 @@ final class Understand {
         times();
         numbers();
         books();
+        files();
         table();
         names(true);
     }
@@ -560,7 +561,9 @@ final class Understand {
             for (int i : new ArrayList<>(u)) around(u, i);
             drop(u, "נגמר נגמרה נגמרו אזל אזלה אזלו חסר חסרה חסרים שתהיה שיהיה שיהיו ביקשה ביקש אשתי שלא צריך צריכים חייב חייבים");
             String item = rest(u, true);
-            if (item.length() > 1 && item.split(" ").length <= 5) out.add(new Guess("shop_add", "תוסיף " + item + " לרשימת הקניות", add >= 0 || at("ADD") >= 0 ? 0.9 : 0.8));
+            boolean thing = false; // "רשימת הקניות תפתח": פועל אינו מצרך
+            for (String x : item.split(" ")) if (!Lexicon.verbForm(x)) thing = true;
+            if (thing && item.length() > 1 && item.split(" ").length <= 5) out.add(new Guess("shop_add", "תוסיף " + item + " לרשימת הקניות", add >= 0 || at("ADD") >= 0 ? 0.9 : 0.8));
         }
         // פתק
         if (note < 0 && has("Q", "WHO", "WHEN", "BLOCK")) return;
@@ -752,6 +755,11 @@ final class Understand {
         boolean ring = ph > 0 && !by && !has("NUMBER", "CALL", "CONNECT") && t.get(ph).f.equals("טלפונ")
                 && (t.get(ph - 1).f.matches("[תלנ]?(?:עשה|עשי|עשות|עשו)") || ph + 1 < t.size() && !t.get(ph + 1).f.equals("של")
                 && !Collections.disjoint(t.get(ph - 1).c, java.util.Arrays.asList("UP", "RAISE", "RETURN", "GET", "PUT")));
+        // "לאבא טלפון תעשה", "אבא בטלפון תעשה"
+        if (ph > 0 && ph + 1 < t.size() && !has("NUMBER", "CALL", "CONNECT") && t.get(ph + 1).f.matches("[תלנ]?(?:עשה|עשי|עשות|עשו)")) {
+            ring = true;
+            by = false;
+        }
         boolean number = !ring && has("NUMBER") || !ring && ph >= 0 && !by && !has("CALL", "CONNECT", "CALLN");
         boolean msg = has("SEND", "MSG", "SMSV", "TELL");
         // "עם מיכל אני רוצה לדבר", "תנסה את אורי בטלפון" - לחיוג יש תמיד אישור
@@ -830,7 +838,22 @@ final class Understand {
         boolean verb = has("PLAY", "HEAR", "ON", "PUT", "ACTIVATE"), soft = has("OPEN", "GET", "RAISE", "SHOW", "OUT", "SEARCH", "MOVE", "SKIP", "ADD");
         boolean song = has("SONG");
         if (has("BLOCK", "RECORD", "DELETE", "BOOK", "SIDDUR", "MSG")) return;
+        // "עוד שירים שלו" - הזמר מהתשובה הקודמת, לפני כל שם שרק נשמע דומה ("עוד" נשמע כמו "אודיה")
+        boolean his = song && (word("שלו") || word("שלה"));
+        if (w.lastArtist != null && (his || song && has("MORE") && find(w.artists, true, 0.85) == null && song() == null) && !has("NEXT", "PREV", "STOP")) {
+            add("play_artist", "נגן את כל השירים של " + w.lastArtist, 0.92, used("PLAY", "HEAR", "ON", "PUT", "ACTIVATE", "GET", "SONG", "MORE"));
+            return;
+        }
         Hit a = find(w.artists, true, 0.72), s = song();
+        if (a != null && a.sim < 0.95) {
+            // שם שכולו מילים של בקשה ("עוד", "תביא") אינו זמר, אלא אם נאמר בדיוק
+            boolean known = true;
+            for (int i = a.from; i < a.to; i++) known &= !t.get(i).c.isEmpty() || t.get(i).filler;
+            if (known) a = null;
+        }
+        Hit player = find(w.players, false, 0.76);
+        if (player != null && (a != null && a.from < player.to && player.from < a.to || s != null && s.from < player.to && player.from < s.to)) player = null;
+        String in = player == null ? "" : " בנגן " + player.name.name;
         // "שים שמוליק אדלשטיין לדרך": שם מלא של זמר קודם לשיר של מילה אחת, של מישהו אחר
         if (s != null && a != null && !a.partial && a.name.words.length > 1 && s.name.words.length == 1
                 && (s.name.by == null || !Lexicon.fold(s.name.by).contains(Lexicon.fold(a.name.name)))) s = null;
@@ -854,7 +877,8 @@ final class Understand {
                 for (int i = 0; i < t.size(); i++) if ((i < s.from || i >= s.to) && !t.get(i).filler) left++;
                 if (s.sim < 0.97 || left > 0 || !s.said.replace(" ", "").equals(s.name.name.replace(" ", ""))) base = s.sim < 0.9 || left > 1 ? 0.3 : 0.5;
             }
-            add("play_song", "תפעיל את השיר " + s.name.name, base, u).about = s.name.name;
+            if (player != null) span(u, player);
+            add("play_song", "תפעיל את השיר " + s.name.name + in, base, u).about = s.name.name;
             if (a == null || of) return;
         }
         if (a != null) {
@@ -863,16 +887,22 @@ final class Understand {
             drop(u, "כל קול ברקע דרך לדרך");
             double sim = a.sim >= 0.9 ? 0 : (0.95 - a.sim) * 0.7;
             double base = song || has("PLAY", "HEAR") ? 0.95 : verb || has("PLAYER") ? 0.88 : soft || wish() ? 0.78 : a.from > 0 && t.get(a.from - 1).f.equals("של") && (word("משהו") || word("קצת") || word("איזה")) ? 0.76 : 0.5;
-            add("play_artist", "נגן את כל השירים של " + a.name.name, base - sim, u).about = a.name.name;
+            // "תראה לי אילו שירים יש של...": להראות את הרשימה, לא לנגן
+            if (song && !verb && (has("LIST", "KNOW") || has("SHOW", "Q") && !has("GET"))) {
+                Set<Integer> l = new HashSet<>(u);
+                for (int i : used("LIST", "KNOW", "Q", "PHONE")) l.add(i);
+                add("songs_show", "הצג את השירים של " + a.name.name, 0.95 - sim, l).about = a.name.name;
+                return;
+            }
+            if (player != null) {
+                span(u, player);
+                base = Math.max(base, has("OPEN", "SEARCH", "SHOW") || verb ? 0.93 : 0.8);
+            }
+            add("play_artist", "נגן את כל השירים של " + a.name.name + in, base - sim, u).about = a.name.name;
             return;
         }
         if (song && a == null && s == null && has("UP", "RAISE") && (word("איזה") || word("לנו") && word("עם")) && !has("SOUND", "NEXT", "PREV")) {
             add("play_any", "תפעיל מוזיקה", 0.92, used("UP", "RAISE", "SONG"));
-        }
-        // "עוד שירים שלו" - הזמר מהתשובה הקודמת
-        if (w.lastArtist != null && song && s == null && (word("שלו") || word("שלה") || has("MORE")) && !has("NEXT", "PREV", "STOP")) {
-            Set<Integer> u = used("PLAY", "HEAR", "ON", "PUT", "ACTIVATE", "GET", "SONG", "MORE");
-            add("play_artist", "נגן את כל השירים של " + w.lastArtist, 0.92, u);
         }
     }
 
@@ -1136,6 +1166,18 @@ final class Understand {
         }
     }
 
+    /** "קובץ בשם חוזה שכירות במכשיר", "תמצא לי מסמך שקוראים לו חשבון חשמל": FileFinder מחפש לפי השם. */
+    private void files() {
+        int f = at("FILE");
+        if (f < 0 || has("BOOK", "BACKUP", "SEND", "MSG", "SONG", "PLAY", "DELETE", "SETTINGS", "REMIND", "WRITE", "NOTE")) return;
+        boolean named = word("בשם") || word("שנקרא") || word("ששמו") || word("שקוראים") || word("שקוראימ");
+        if (!has("SEARCH", "WHERE", "OPEN", "SHOW", "GET", "OUT") && !named) return;
+        Set<Integer> u = used("FILE", "SEARCH", "WHERE", "OPEN", "SHOW", "GET", "OUT", "PHONE", "KNOW");
+        drop(u, "בשם שנקרא ששמו שקוראים לו השם במכשיר בטלפון בזיכרון נמצא שמור יש איזה איזשהו את");
+        String q = rest(u, true);
+        if (q.length() > 1) out.add(new Guess("file_find", (has("OPEN") ? "פתח" : "חפש") + " קובץ " + q, (named ? 0.92 : 0.82) - Math.max(0, q.split(" ").length - 4) * 0.08));
+    }
+
     private void books() {
         if (!has("BOOK")) {
             // "מה כתוב על השבת אבידה", "איפה מוזכרת הכנסת אורחים"
@@ -1231,6 +1273,7 @@ final class Understand {
             {"missed_calls", "שיחות שלא נענו", "0.88", "WHO TRIED", "", "GET CALL"},
             {"missed_calls", "מי התקשר", "0.85", "CALLN LAST|NEW|SHOW|KNOW", "", "Q"},
             {"messages_read", "יש לי הודעות חדשות", "0.92", "MSG READALOUD|READ|SHOW|NEW|LAST|Q|KNOW|HEAR", "SEND DELETE", "WRITE SAY SOUND PLAY WHO"},
+            {"reminder_delete", "מחק תזכורת", "0.9", "DELETE REMINDER", "ADD SHOW Q", "KEEP"},
             {"reminders_list", "מה התזכורות", "0.92", "REMINDER SHOW|Q|KNOW|LIST|READALOUD|READ|OPEN", "ADD DELETE", "SAY"},
             {"reminders_list", "מה התזכורות", "0.85", "Q REMEMBER", "", ""},
             {"settings_backup", "גבה את ההגדרות", "0.88", "KEEP COPYN", "CONTACTS PEOPLE", ""},

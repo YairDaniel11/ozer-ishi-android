@@ -56,6 +56,12 @@ final class Prefs {
     /** חבילת נגן המוזיקה לשירים; "" = השמעה בתוך העוזר. */
     static String musicApp(Context c) { return sp(c).getString("musicApp", ""); }
     static void setMusicApp(Context c, String v) { sp(c).edit().putString("musicApp", v).apply(); }
+    /** נגן שקיבל רשימת שירים ולא השמיע אותה: פותחים בו את השיר הראשון. */
+    /** הגרסה שבה נבדקו לאחרונה הניסוחים שנלמדו. */
+    static int learnedCheck(Context c) { return sp(c).getInt("learned_check", 0); }
+    static void setLearnedCheck(Context c, int v) { sp(c).edit().putInt("learned_check", v).apply(); }
+    static String listsFail(Context c) { return sp(c).getString("lists_fail", ""); }
+    static void setListsFail(Context c, String v) { sp(c).edit().putString("lists_fail", v).apply(); }
     /** אפליקציית הניווט ("" = עוד לא נבחרה: שואלים בפעם הראשונה; "geo" = אנדרואיד שואל בכל פעם). */
     static String navApp(Context c) { return sp(c).getString("navApp", ""); }
     static void setNavApp(Context c, String v) { sp(c).edit().putString("navApp", v).apply(); }

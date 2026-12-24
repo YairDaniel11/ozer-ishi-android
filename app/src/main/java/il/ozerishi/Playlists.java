@@ -174,27 +174,39 @@ final class Playlists {
     }
 
     /**
-     * פתיחת רשימה בנגן שנבחר: מעתיקים לתיקיית העוזר עם נתיבים מלאים, ומחזירים Intent מכוון לנגן.
-     * null אם לא נבחר נגן, או שהנגן לא מקבל רשימות השמעה.
+     * פתיחת רשימה בנגן pkg: מעתיקים לתיקיית העוזר עם נתיבים מלאים, ומחזירים Intent מכוון לנגן.
+     * null אם לא נבחר נגן, או שהנגן לא מצהיר במפורש על רשימות השמעה: נגן שמצהיר רק על "קובץ שמע" כלשהו מקבל את הבקשה
+     * ואז כותב "לא ניתן לנגן את הקובץ" (23.12.2026, מוזיק מקשים).
      */
-    static Intent inPlayer(Context c, String name, List<String> paths) {
-        String pkg = Prefs.musicApp(c);
-        if (pkg.length() == 0 || paths.isEmpty()) return null;
+    static Intent inPlayer(Context c, String pkg, String name, List<String> paths) {
+        if (pkg.length() == 0 || paths.isEmpty() || pkg.equals(Prefs.listsFail(c))) return null;
         try {
-            File f = write(c, name, paths);
-            Uri u = Build.VERSION.SDK_INT >= 24
-                    ? Uri.parse("content://" + AUTHORITY + "/" + Uri.encode(f.getName()))
-                    : Uri.fromFile(f);
-            Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(u, MIME).setPackage(pkg)
+            Intent probe = new Intent(Intent.ACTION_VIEW).setDataAndType(uri(new File("/x.m3u")), MIME).setPackage(pkg);
+            if (!declared(c, probe)) return null;
+            Uri u = uri(write(c, name, paths));
+            return new Intent(Intent.ACTION_VIEW).setDataAndType(u, MIME).setPackage(pkg)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            if (c.getPackageManager().resolveActivity(i, 0) != null) return i;
-            // חלק מהנגנים מצהירים רק על audio/* כללי
-            i.setDataAndType(u, "audio/*");
-            return c.getPackageManager().resolveActivity(i, 0) != null ? i : null;
         } catch (Throwable t) {
             Files.log("רשימת השמעה לנגן: " + t);
             return null;
         }
+    }
+
+    private static Uri uri(File f) {
+        return Build.VERSION.SDK_INT >= 24 ? Uri.parse("content://" + AUTHORITY + "/" + Uri.encode(f.getName())) : Uri.fromFile(f);
+    }
+
+    private static boolean declared(Context c, Intent i) {
+        for (android.content.pm.ResolveInfo r : c.getPackageManager().queryIntentActivities(i, android.content.pm.PackageManager.GET_RESOLVED_FILTER)) {
+            if (r.filter == null) continue;
+            for (int k = 0; k < r.filter.countDataTypes(); k++) if (listType(r.filter.getDataType(k))) return true;
+        }
+        return false;
+    }
+
+    /** סוג שמצהיר על רשימות השמעה, ולא על כל קובץ שמע ("audio", "audio/*"). */
+    static boolean listType(String type) {
+        return type != null && type.toLowerCase(Locale.ROOT).matches(".*(mpegurl|m3u|playlist|scpls).*");
     }
 
     /** מגיש רשימה מתיקיית הרשימות של העוזר לנגן (אנדרואיד 7+ לא מקבל נתיב קובץ). */

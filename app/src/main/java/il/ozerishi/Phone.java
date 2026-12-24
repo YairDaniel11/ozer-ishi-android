@@ -95,6 +95,55 @@ final class Phone {
         return out;
     }
 
+    /** רק שירים שהקובץ שלהם קיים: אחרי העברה או מחיקה מאגר המדיה עוד מחזיק את הישנים. עד 300 נבדקים. */
+    static List<Song> present(List<Song> l) {
+        if (testSongs != null) return l;
+        List<Song> out = new ArrayList<>();
+        int i = 0;
+        for (Song s : l) if (i++ >= 300 || new java.io.File(s.path).isFile()) out.add(s);
+        return out;
+    }
+
+    /** המזהה של השיר במאגר המדיה עכשיו (סריקה מחליפה מזהים, ואז הנגן לא מוצא את הקובץ). */
+    static long freshId(Context c, Song s) {
+        if (testSongs != null) return s.id;
+        android.database.Cursor q = null;
+        try {
+            q = c.getContentResolver().query(android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, new String[]{"_id"}, "_data=?", new String[]{s.path}, null);
+            if (q != null && q.moveToFirst()) return q.getLong(0);
+        } catch (Throwable ignored) {
+        } finally {
+            if (q != null) q.close();
+        }
+        return s.id;
+    }
+
+    private static List<App> players;
+    private static long playersAt;
+
+    /** האפליקציות שפותחות קובץ שמע, בשמות שלהן. */
+    static synchronized List<App> players(Context c) {
+        List<App> out = new ArrayList<>();
+        if (testApps != null) {
+            for (App a : apps(c)) if (a.pkg.contains("player")) out.add(a);
+            return out;
+        }
+        if (players != null && System.currentTimeMillis() - playersAt < 5 * 60 * 1000L) return players;
+        try {
+            PackageManager pm = c.getPackageManager();
+            Intent v = new Intent(Intent.ACTION_VIEW).setDataAndType(android.net.Uri.parse("content://media/external/audio/media/1"), "audio/*");
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            for (ResolveInfo r : pm.queryIntentActivities(v, 0)) {
+                String p = r.activityInfo.packageName;
+                if (!p.equals(c.getPackageName()) && seen.add(p)) out.add(new App(NowPlaying.label(c, p), p, r.activityInfo.name));
+            }
+        } catch (Throwable ignored) {
+        }
+        players = out;
+        playersAt = System.currentTimeMillis();
+        return out;
+    }
+
     /** כל מילות החיפוש (אחרי key1) מופיעות בשדה - בדיוק, בטעות של אות אחת, או כתחילת מילה. */
     private static boolean allWords(List<String> qw, String field) {
         List<String> hay = new ArrayList<>();
@@ -193,12 +242,6 @@ final class Phone {
         return new Indexed(id, title, artist, path, Commands.key(title), hay.toArray(new String[0]), album);
     }
 
-    static String mem() {
-        Runtime r = Runtime.getRuntime();
-        System.gc();
-        return (r.totalMemory() - r.freeMemory()) / 1024 + "KB/" + r.maxMemory() / 1048576 + "MB";
-    }
-
     private static List<Indexed> buildIndex(Context c) {
         if (testSongs != null) {
             List<Indexed> list = new ArrayList<>();
@@ -212,22 +255,6 @@ final class Phone {
         {
             long t0 = System.currentTimeMillis();
             List<Indexed> list = new ArrayList<>();
-            java.io.File lib = new java.io.File("/sdcard/Ozer/lib.tsv"); // מדידה זמנית
-            if (lib.exists()) {
-                Files.log("זיכרון לפני: " + mem());
-                try {
-                    int k = 0;
-                    for (String l : Files.readUtf8(lib).split("\n")) {
-                        String[] p = l.split("\t");
-                        Indexed x = indexed(++k, p[1], p[0], p[2], "/sdcard/Music/" + p[2] + "/" + p[1] + ".mp3");
-                        x.added = k;
-                        list.add(x);
-                    }
-                } catch (Exception e) { Files.log("lib " + e); }
-                songIndex = list;
-                Files.log("אינדקס שירים: " + list.size() + " שירים, " + (System.currentTimeMillis() - t0) + "ms, זיכרון " + mem());
-                return list;
-            }
             String[] cols = {android.provider.MediaStore.Audio.Media._ID, android.provider.MediaStore.Audio.Media.TITLE,
                     android.provider.MediaStore.Audio.Media.ARTIST, android.provider.MediaStore.Audio.Media.ALBUM,
                     android.provider.MediaStore.Audio.Media.DATA,
@@ -315,7 +342,7 @@ final class Phone {
         return songIndex != null;
     }
 
-    private static volatile boolean songsWarming;
+    static volatile boolean songsWarming;
 
     /** האינדקס כבר בזיכרון (בלי לבנות אותו). */
     static boolean songsReady() {

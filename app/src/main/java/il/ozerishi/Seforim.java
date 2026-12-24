@@ -29,7 +29,7 @@ final class Seforim {
     private Seforim() {}
 
     /** רשימת קובצי האינדקס להורדה (נוצרת ע"י build_index.py ומועלית לשחרור ב-GitHub). */
-    static final String INDEX_MANIFEST = "https://github.com/YairDaniel11/ozer-seforim-index/releases/download/idx-v44-20261218123905-z2/index.json";
+    static final String INDEX_MANIFEST = "https://github.com/YairDaniel11/ozer-seforim-index/releases/latest/download/index.json";
 
 
     /** קובץ ספרים פתוח: המאגר המלא או חבילה. */

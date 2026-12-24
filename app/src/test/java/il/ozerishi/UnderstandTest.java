@@ -2,6 +2,7 @@ package il.ozerishi;
 
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
+import static org.junit.Assert.*;
 import org.junit.Test;
 
 import java.io.BufferedReader;
@@ -42,7 +43,7 @@ public class UnderstandTest {
             {"דודי פרנקל", "ואהבת", "דודי פרנקל"}, {"דודי פרנקל", "לחיים לחיים", "חתונה"},
             {"שמוליק אדלשטיין", "מי האיש", "שמוליק אדלשטיין"}, {"שמוליק אדלשטיין", "רק ניגון", "שמוליק אדלשטיין"},
             {"שמוליק אדלשטיין", "לך דודי החדש", "שירי שבת"}};
-    static final String[][] APPS = {{"נגן מקשים", "com.keyplayer.app"}, {"אמרי פי", "com.siduri.app"},
+    static final String[][] APPS = {{"נגן מקשים", "com.keyplayer.app"}, {"מוזיק מקשים", "com.key2.player"}, {"אמרי פי", "com.siduri.app"},
             {"מחשבון", "com.android.calculator2"}, {"מצלמה", "com.android.camera"}, {"גלריה", "com.android.gallery3d"},
             {"הגדרות", "com.android.settings"}, {"אנשי קשר", "com.android.contacts"}, {"הודעות", "com.android.mms"},
             {"מובידוס", "ari.moovidos.com"}, {"שעון", "com.android.deskclock"}, {"רשמקול", "com.android.soundrecorder"},
@@ -368,6 +369,44 @@ public class UnderstandTest {
         assertTrue(Understand.read("שירים של נחמן שטנברג", w).get(0).canon.contains("נחמן שטרנברג"));
     }
 
+    @Test
+    public void openTheListShowsIt() {
+        assertTrue(ask(new CorpusEvalTest.Phone(), "רשימת הקניות תפתח").text.contains("ריקה"));
+        CorpusEvalTest.Phone p = new CorpusEvalTest.Phone();
+        ask(p, "תוסיף חלב לרשימת הקניות");
+        assertTrue(ask(p, "רשימת הקניות תפתח").text.contains("חלב"));
+        assertTrue(ask(p, "תפתח את רשימת הקניות").text.contains("חלב"));
+    }
+
+    /** יומן 23.12.2026: "עוד" נשמע כמו "אודיה", והבקשה הלכה לזמר אחר. */
+    @Test
+    public void theLastSingerStays() {
+        Phone.testSongs = java.util.Arrays.copyOf(SONGS, SONGS.length + 1);
+        Phone.testSongs[SONGS.length] = new String[]{"אודיה", "אחר", "אודיה אלמוג"};
+        Phone.resetSongs();
+        try {
+            CorpusEvalTest.Phone p = new CorpusEvalTest.Phone();
+            assertTrue(ask(p, "תביא לי את השירים של דודי פרנקל").text.contains("דודי פרנקל"));
+            assertTrue(ask(p, "עוד שירים שלו?").text.contains("דודי פרנקל"));
+            assertTrue(ask(p, "עוד שירים שלה").text.contains("דודי פרנקל"));
+            assertTrue(ask(p, "עוד היה אלמוג").text.contains("אודיה אלמוג"));
+        } finally {
+            world();
+        }
+    }
+
+    @Test
+    public void songsAreShownOrPlayed() {
+        CorpusEvalTest.Phone p = new CorpusEvalTest.Phone();
+        Assistant.Reply r = ask(p, "תראה לי אילו שירים יש לי של דודי פרנקל");
+        assertTrue(r.title, r.title.startsWith("השירים של דודי פרנקל"));
+        for (Assistant.Action a : r.actions) assertTrue(a.label != null); // שום דבר לא מתנגן לבד
+        r = ask(p, "פתח את דודי פרנקל במיוזיק מקשים");
+        assertTrue(r.text, r.text.contains("דודי פרנקל"));
+        r = ask(p, "פתח את דודי פרנקל ומיוזיק מקשים");
+        assertTrue(r.text, r.text.contains("דודי פרנקל"));
+    }
+
     /** דיבור על דבר אחר, עם מילה אחת של הטלפון. */
     @Test
     public void foreignWordsStopQuickRules() {
@@ -446,5 +485,27 @@ public class UnderstandTest {
             }
         }
         assertTrue(true);
+    }
+
+    /** מהלוג של 79: סדר מילים הפוך לחיוג, "את" שנצמדה, וקובץ לפי שם. */
+    @Test public void otherOrders() {
+        Understand.World w = new Understand.World();
+        w.people = new java.util.ArrayList<>();
+        w.people.add(new Understand.Name("א אבא", null));
+        for (String t : new String[]{"לאבא טלפון תעשה", "לי אבא בטלפון תעשה", "לאבא תעשה טלפון"}) assertEquals(t, "call", Understand.read(t, w).get(0).intent);
+        assertEquals("contact_number", Understand.read("הטלפון של אבא", w).get(0).intent);
+        assertEquals("מחק תזכורת", Understand.read("תמחקת תזכורת", w).get(0).canon);
+        for (String t : new String[]{"תחפש לי מסמך בשם חוזה שכירות", "קובץ בשם חוזה שכירות במכשיר", "איפה הקובץ חוזה שכירות"}) {
+            assertEquals(t, "חפש קובץ חוזה שכירות", Understand.read(t, w).get(0).canon);
+            assertNotNull(FileFinder.parse(Understand.read(t, w).get(0).canon));
+        }
+    }
+
+    /** מה נמחק מהניסוחים שנלמדו בגרסאות קודמות, ומה נשאר. */
+    @Test public void oldLearnedPairs() {
+        Understand.World w = new Understand.World();
+        assertTrue(Learned.stale("עוד שירים שלו", "נגן שירים של דודי פרנקל", w));
+        assertTrue(Learned.stale("תזכורת לבנק", "תזכיר לי בעוד 3 שעות לבנק", w));
+        assertFalse(Learned.stale("הדבר הקטן שמאיר", "הדלק פנס", w));
     }
 }

@@ -294,7 +294,6 @@ final class Meaning {
     /** בונה את החיפוש לפי צליל מרשימת השירים, כשהיא השתנתה. */
     static void warm(Context c) {
         synchronized (SONGS) {
-            long t0 = System.currentTimeMillis();
             List<String[]> all = Phone.songNames(c);
             if (all != null && all != songsOf) {
                 List<String> s = new ArrayList<>(), of = new ArrayList<>();
@@ -309,7 +308,6 @@ final class Meaning {
                 songs = new NameFinder(s, of);
                 artists = new NameFinder(new ArrayList<>(by), null);
                 songsOf = all;
-                Files.log("NameFinder: " + songs.count() + "+" + artists.count() + ", " + (System.currentTimeMillis() - t0) + "ms, זיכרון " + Phone.mem());
             }
         }
     }
@@ -346,6 +344,7 @@ final class Meaning {
                 appsAt = now;
             }
             w.apps = apps;
+            for (Phone.App x : Phone.players(c)) w.players.add(new Understand.Name(x.label, null));
         } catch (Throwable e) {
             // בלי רשימת אפליקציות
         }

@@ -351,6 +351,49 @@ final class Ui {
         return d;
     }
 
+    /** רשימה ארוכה לבחירה: ListView, כדי שגם מאות שורות ייפתחו מיד בטלפון חלש. חצים גוללים, 1-9 לא בשימוש. */
+    Dialog list(String title, final java.util.List<String> items, final OnChoose cb) {
+        final android.widget.ListView lv = new android.widget.ListView(ctx);
+        lv.setDivider(null);
+        lv.setSelector(ghost(12));
+        lv.setDrawSelectorOnTop(false);
+        lv.setCacheColorHint(Color.TRANSPARENT);
+        lv.setFastScrollEnabled(items.size() > 60);
+        lv.setAdapter(new android.widget.BaseAdapter() {
+            @Override public int getCount() { return items.size(); }
+            @Override public Object getItem(int i) { return items.get(i); }
+            @Override public long getItemId(int i) { return i; }
+            @Override public View getView(int i, View old, ViewGroup parent) {
+                TextView v = (TextView) old;
+                if (v == null) {
+                    v = text("", 16, onSurface, false);
+                    v.setMinHeight(dp(44));
+                    v.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+                    v.setPadding(dp(14), dp(6), dp(14), dp(6));
+                    v.setMaxLines(2);
+                    v.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                }
+                v.setText(items.get(i));
+                return v;
+            }
+        });
+        int h = (int) (ctx.getResources().getDisplayMetrics().heightPixels * 0.62f);
+        FrameLayout box = new FrameLayout(ctx);
+        box.addView(lv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                items.size() * dp(44) < h ? ViewGroup.LayoutParams.WRAP_CONTENT : h));
+        final Dialog d = base(title, box);
+        lv.setOnItemClickListener(new android.widget.AdapterView.OnItemClickListener() {
+            @Override public void onItemClick(android.widget.AdapterView<?> p, View v, int i, long id) {
+                d.dismiss();
+                cb.onChoose(i);
+            }
+        });
+        show(d);
+        lv.requestFocus();
+        lv.setSelection(0);
+        return d;
+    }
+
     /** הודעה עם כפתור סגירה (למשל אודות). */
     Dialog message(String title, CharSequence body) {
         return message(title, body, false);

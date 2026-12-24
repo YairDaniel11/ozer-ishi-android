@@ -1316,7 +1316,8 @@ abstract class AssistantLinks extends AssistantCommands {
         Matcher route = ROUTE.matcher(t);
         boolean isRoute = route.find();
         boolean bus = t.matches(".*(?<![א-ת])(ה)?(אוטובוס|אוטובוסים|תחבורה ציבורית)(?![א-ת]).*");
-        boolean lineQ = line != null && (t.matches(".*(מתי|לאן|איפה|מסלול|כיוון|כיוונים|תחנות|עובר|נוסע|יוצא|מגיע|זמני|זמנים|יציאה|יציאות|לוח).*")
+        String place = stop == null && line != null ? stopName(t) : null;
+        boolean lineQ = line != null && (place != null || t.matches(".*(מתי|לאן|איפה|מסלול|כיוון|כיוונים|תחנות|עובר|נוסע|יוצא|מגיע|זמני|זמנים|יציאה|יציאות|לוח).*")
                 || t.matches("^(ה)?קו( מספר)? \\S+( \\S+)?$"));
         // "תחנה" / "תחנת אוטובוס" לבד - לשאול איזו תחנה (קודם: "לא הבנתי")
         boolean stopWord = t.matches("^(?:ה|ב|ל)?(?:תחנה|תחנת אוטובוס|תחנות|תחנה של אוטובוס)(?: מספר)?$");
@@ -1339,8 +1340,7 @@ abstract class AssistantLinks extends AssistantCommands {
             }
             if (lineQ) {
                 // "קו 9 של חברת דן" - רק הקו של החברה הזו
-                Matcher ag = Pattern.compile("(?:של |ב)?(?:חברת|חברה|מפעיל) (\\S+(?: \\S+)?)$").matcher(t);
-                return moovLine(line, ag.find() ? ag.group(1) : null);
+                return moovLine(line, t);
             }
         } catch (org.json.JSONException e) {
             return fail("משהו השתבש בתשובה של מובידוס.");
@@ -1426,20 +1426,57 @@ abstract class AssistantLinks extends AssistantCommands {
         return r;
     }
 
-    Reply moovLine(String line, String agency) throws org.json.JSONException {
+    /** "קו 17 של דן בתחנה הרצל, יוספטל": שם התחנה, או null. */
+    static String stopName(String t) {
+        Matcher m = Pattern.compile("(?<![א-ת])(?:ב|מ|ל|ה|מה|בה|לה)?תחנ(?:ה|ת)(?: של)? ([א-ת].*)$").matcher(t);
+        if (!m.find()) return null;
+        String s = m.group(1).replaceAll("(?:^| )(?:ה|ב|ל)?קו( מספר)? .*$", "").replaceAll("[,.?!]+$", "").trim();
+        return s.length() < 2 || s.matches("(?:ה)?(?:קרובה|הקרובה|אוטובוס|אוטובוסים|מרכזית|הבאה|שלי|הזו|הזאת)(?: אלי| אליי)?") ? null : s;
+    }
+
+    /** החברה שנאמרה בבקשה, מתוך החברות שמפעילות את הקו. null = לא נאמרה. */
+    static String saidAgency(String t, java.util.Collection<String> agencies) {
+        String best = null;
+        String q = " " + t.replaceAll("[^א-ת0-9 ]", " ").replaceAll("\\s+", " ") + " ";
+        int at = q.indexOf("תחנ");
+        String[] parts = {at > 0 ? q.substring(0, at) + " " : q, at > 0 && q.contains(" קו ") && q.indexOf(" קו ") > at ? q.substring(q.indexOf(" קו ")) : ""};
+        for (String a : agencies) {
+            String n = a == null ? "" : a.replaceAll("[^א-ת0-9 ]", " ").replaceAll("\\s+", " ").trim();
+            if (n.isEmpty()) continue;
+            for (String p : parts) {
+                boolean whole = p.contains(" " + n + " ") || p.contains(" ב" + n + " ") || p.contains(" ל" + n + " ") || p.contains(" ה" + n + " ");
+                if (whole && (best == null || a.length() > best.length())) best = a;
+            }
+        }
+        if (best != null) return best;
+        // "של חברת קווים" כששם החברה ברשימה ארוך יותר
+        Matcher m = Pattern.compile("(?:חברת|חברה|מפעיל|של(?! חבר)) (\\S{2,})").matcher(q);
+        while (m.find()) for (String a : agencies) if (a != null && (" " + a).contains(" " + m.group(1))) return a;
+        return null;
+    }
+
+    /** מעל זה לא מציגים את כל החברות שיש להן קו עם המספר הזה, אלא שואלים איזו. */
+    private static final int AGENCIES = 3;
+
+    Reply moovLine(String line, String t) throws org.json.JSONException {
         Intent open = Moovidos.open("line/" + line);
         Moovidos.Answer a = Moovidos.query(ctx, new JSONObject().put("type", "line").put("line", line), 60000);
         if (!a.ok) return moovFail(a, open);
         org.json.JSONArray routes = a.data.optJSONArray("routes");
         if (routes == null || routes.length() == 0) return moovFail(new Moovidos.Answer(false, null, "not_found"), open);
         StringBuilder sb = new StringBuilder();
-        boolean anyAgency = false;
-        for (int i = 0; agency != null && i < routes.length(); i++) {
-            if (routes.getJSONObject(i).optString("agency").contains(agency)) anyAgency = true;
+        java.util.Set<String> all = new java.util.LinkedHashSet<>();
+        for (int i = 0; i < routes.length(); i++) if (routes.getJSONObject(i).optString("agency").length() > 0) all.add(routes.getJSONObject(i).optString("agency"));
+        String agency = saidAgency(t, all), stop = stopName(t);
+        if (agency == null && all.size() > AGENCIES) {
+            Reply r = new Reply("קו " + line + " יש ב-" + all.size() + " חברות. של איזו חברה?");
+            r.title = "קו " + line;
+            for (String x : all) r.choices.add(new Action(Action.Kind.ASK, x, "קו " + line + " של חברת " + x + (stop == null ? "" : " בתחנת " + stop)));
+            return r;
         }
         for (int i = 0; i < routes.length(); i++) {
             JSONObject ro = routes.getJSONObject(i);
-            if (anyAgency && !ro.optString("agency").contains(agency)) continue;
+            if (agency != null && !ro.optString("agency").equals(agency)) continue;
             List<String> heads = new ArrayList<>();
             org.json.JSONArray dirs = ro.optJSONArray("directions");
             for (int j = 0; dirs != null && j < dirs.length(); j++) {
@@ -1451,7 +1488,9 @@ abstract class AssistantLinks extends AssistantCommands {
             if (ro.optString("agency").length() > 0) sb.append(" (").append(ro.optString("agency")).append(')');
             sb.append(": ").append(android.text.TextUtils.join(", ", heads));
         }
-        Reply r = new Reply(sb.toString() + "\n\nלזמנים בתחנה: \"מתי קו " + line + " בתחנה\" ומספר התחנה.");
+        Reply r = new Reply(sb.toString() + (stop == null ? "\n\nלזמנים בתחנה: \"מתי קו " + line + " בתחנה\" ומספר התחנה."
+                : "\n\nלזמנים בתחנה \"" + stop + "\" צריך את מספר התחנה, שכתוב על השלט. אפשר למצוא אותה במובידוס לפי השם."));
+        if (stop != null) r.act(Action.Kind.INTENT, "חפש את התחנה", uri(Moovidos.open("search?q=" + Moovidos.enc(stop))));
         r.title = "קו " + line;
         r.speech = sb.toString().replace('\n', ' ') + ".";
         r.act(Action.Kind.INTENT, "פתח במובידוס", uri(open));

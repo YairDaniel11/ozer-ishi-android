@@ -29,6 +29,7 @@ abstract class AssistantBase {
             /** arg = נתיב קובץ */ VIEW,
             /** arg = start / stop */ MEMO,
             /** arg = נתיב, או ריק לעצירה */ PLAY,
+            /** arg = SongList.arg: חלון עם כל השירים, לבחירה */ SONGS,
             LOCATE,
             /** arg = אינדקס עיר */ CITY,
             /** "נסה שוב" אחרי שגיאה בהכתבה: מתחיל להקשיב שוב (ואם המודל לא נטען - מנסה לטעון) */ LISTEN,

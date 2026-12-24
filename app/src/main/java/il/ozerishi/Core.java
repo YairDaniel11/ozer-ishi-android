@@ -48,6 +48,12 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         return instance;
     }
 
+    /** העוזר מקריא עכשיו. */
+    static boolean speaking() {
+        Core c = instance;
+        return c != null && c.speaker.isSpeaking();
+    }
+
     static synchronized Core get(Context c) {
         if (instance == null) instance = new Core(c.getApplicationContext());
         return instance;
@@ -74,6 +80,7 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         app = c;
         installCrashHandler(c);
         Diag.init(c); // efrul-port: diag
+        Capture.init(c);
         assistant = new Assistant(c);
         recognizer = new Recognizer(this, c);
         speaker = new Speaker(c);
@@ -90,6 +97,7 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         };
         if (Prefs.openMode(c) == Prefs.OPEN_CONTINUE) whenReady(warm);
         else warm.run();
+        Learned.afterUpdate(this, c, assistant);
         RootKeys.apply(c);
         TypeIme.repairIfStuck(c); // הכתבה לשדה שנקטעה השאירה את המקלדת מוחלפת
         RuleRunner.start(c); // efrul-port: rules - ה-receiver לפי הכללים, והאזנה למטען באנדרואיד 8+
@@ -705,6 +713,8 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         });
     }
 
+    static final String REMINDER = "תזכורת";
+
     /** תשובה שלא נוצרה מבקשה (תזכורת שהגיעה, שגיאה). */
     void deliver(final Assistant.Reply r) {
         Files.log("תשובה: " + (r.title != null ? r.title + " | " : "") + r.text.replace('\n', ' '));
@@ -721,6 +731,11 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
                         history.set(history.size() - 1, new Entry(null, merged));
                     } else {
                         r.append = false;
+                        // תזכורת שנדחתה (או שנפתחה גם מההתראה) היא שורה אחת בשיחה, במקום האחרון
+                        if (REMINDER.equals(r.title)) for (int i = history.size() - 1; i >= 0; i--) {
+                            Assistant.Reply old = history.get(i).reply;
+                            if (old != null && REMINDER.equals(old.title) && old.text.equals(r.text)) history.remove(i);
+                        }
                         history.add(new Entry(null, r));
                     }
                     trim();

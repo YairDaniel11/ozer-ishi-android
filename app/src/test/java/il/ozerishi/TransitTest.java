@@ -55,6 +55,14 @@ public class TransitTest {
         assertEquals("331849", AssistantLinks.leadingNumber(AssistantLinks.joinDigits("3-3, 1, 8, 4, 9")));
         assertEquals("4173", AssistantLinks.leadingNumber(AssistantLinks.joinDigits("4-1 ו-7-3")));
         assertEquals("5031 קו 9", AssistantLinks.joinDigits("5031 קו 9"));
+        java.util.List<String> all = java.util.Arrays.asList("אגד", "דן", "דן בדרום", "קווים", "אלקטרה אפיקים");
+        assertEquals("דן", AssistantLinks.saidAgency("קו 17 של דן בתחנה הרצל, יוספטל", all));
+        assertEquals("דן בדרום", AssistantLinks.saidAgency("מתי קו 17 של דן בדרום", all));
+        assertEquals("אלקטרה אפיקים", AssistantLinks.saidAgency("קו 17 של חברת אפיקים", all));
+        assertNull(AssistantLinks.saidAgency("קו 17 בתחנה דן פגיס", all));
+        assertEquals("הרצל, יוספטל", AssistantLinks.stopName("קו 17 של דן בתחנה הרצל, יוספטל"));
+        assertEquals("הרצל", AssistantLinks.stopName("בתחנת הרצל קו 17 של דן"));
+        assertNull(AssistantLinks.stopName("מתי קו 17 בתחנה 2186"));
     }
 
     @Test public void dialOneLine() {
