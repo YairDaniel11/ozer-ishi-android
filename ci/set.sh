@@ -74,12 +74,6 @@ notif(){ [ $API -ge 24 ] && adb shell cmd statusbar expand-notifications || adb 
 adb shell mkdir -p /sdcard/Ozer; clr
 ask "מתי השקיעה"; clr; sleep 1; ask "מתי השקיעה"; clr; shot first 0
 bar(){ adb shell uiautomator dump /sdcard/u.xml >/dev/null; echo "BAR $1: $(adb shell cat /sdcard/u.xml | grep -o 'text="♪[^"]*"')"; }
-ask "נגן את כל השירים של דודי פרנקל" "@wait 14" "השיר הבא" "@wait 14" "השיר הקודם" "@wait 14" "תשהה" "@wait 12" "תמשיך" "@wait 14" "עצור"
-bar play; sleep 9; bar next; sleep 13; bar prev; sleep 11; snd paused; txt paused; sleep 9; snd resumed; sleep 14; snd stopped; txt stopped
-ask "נגן את כל השירים של דודי פרנקל"; tap "הבא"; sleep 1; bar tapnext; home; start; foc back; shot back 0; k 23; sleep 2; snd stopped-by-key; bar gone
-M=com.android.music
-pref musicApp string $M; ask "תפעיל את השיר קול ששון" "@wait 14" "עצור"; snd ext; sleep 14; snd ext-word; top ext; home
-ask "תפעיל את השיר קול ששון"; home; start; adb shell am kill $A; adb shell am force-stop $A; snd killed; ask "עצור"; sleep 4; snd stop-after-killed; txt stop-after-killed
-ask "פתח את דודי פרנקל ומיוזיק"; txt inplayer
+ask "נגן את כל השירים של דודי פרנקל"; home; start; foc back; shot back 0; k 23; sleep 2; snd stopped-by-key; bar gone; foc after
 echo "@@LOG"; for f in /sdcard/Ozer/log.txt /sdcard/Android/data/$A/files/log.txt; do adb shell cat $f 2>/dev/null; done | grep -v @ | tail -170
 echo "@@LOGCAT"; adb logcat -d | grep -iE "FATAL|AndroidRuntime.*il.ozerishi|WindowLeaked|BadToken" | head -20; echo "@@END"

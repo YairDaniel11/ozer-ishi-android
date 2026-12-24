@@ -138,6 +138,8 @@ public class MainActivity extends Activity implements Core.Screen {
         feed.postDelayed(new Runnable() {
             @Override public void run() { back = false; }
         }, 1500);
+        // שוב אחרי שהמסך התייצב: פתיחה מהמשגר מחזירה את המיקוד לשורת הכתיבה
+        feed.postDelayed(drawPlayer, 500);
         NowPlaying.screen(this, drawPlayer);
         foreground = true;
         Guard.stopRinging(this); // "מצא את הטלפון": פתיחת העוזר עוצרת את הצלצול
@@ -1376,7 +1378,6 @@ public class MainActivity extends Activity implements Core.Screen {
             player.setVisibility(View.VISIBLE);
             // חזרה לעוזר באמצע שיר, במקשים: "עצור" כבר מסומן
             if (back && showKeyUi() && input.length() == 0) playerStop.requestFocus();
-            back = false;
         }
     };
     /** המסך חזר עכשיו לחזית. */
@@ -2213,17 +2214,17 @@ public class MainActivity extends Activity implements Core.Screen {
         File f = new File(dir, "autotest.txt");
         if (!f.isFile()) return;
         try {
-            Files.log("מצב בדיקה אוטומטית"); long wait = 0;
+            Files.log("מצב בדיקה אוטומטית");
             for (String line : Files.readUtf8(f).split("\n")) {
                 final String t = line.trim();
                 if (t.length() == 0 || t.startsWith("//")) continue;
-                if (t.startsWith("@wait")) { wait += 1000L * Integer.parseInt(t.substring(6)); continue; }
                 if (t.equals("@wav")) {
                     core.whenReady(new Runnable() {
                         @Override public void run() { core.recognizer.transcribe(new File(dir, "test.wav")); }
                     });
                 } else {
-                    feed.postDelayed(new Runnable() { @Override public void run() { Diag.source(Diag.TEST); submit(t, false); } }, wait);
+                    Diag.source(Diag.TEST); // efrul-port: diag
+                    submit(t, false);
                 }
             }
         } catch (Throwable t) {
