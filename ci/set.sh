@@ -74,6 +74,6 @@ notif(){ [ $API -ge 24 ] && adb shell cmd statusbar expand-notifications || adb 
 adb shell mkdir -p /sdcard/Ozer; clr
 ask "מתי השקיעה"; clr; sleep 1; ask "מתי השקיעה"; clr; shot first 0
 bar(){ adb shell uiautomator dump /sdcard/u.xml >/dev/null; echo "BAR $1: $(adb shell cat /sdcard/u.xml | grep -o 'text="♪[^"]*"')"; }
-ask "נגן את כל השירים של דודי פרנקל"; home; start; foc back; shot back 0; k 23; sleep 2; snd stopped-by-key; bar gone; foc after
+ask "נגן את כל השירים של דודי פרנקל"; k 4 4; start; foc back0; home; start; foc back; shot back 0; k 23; sleep 2; snd stopped-by-key; bar gone; foc after
 echo "@@LOG"; for f in /sdcard/Ozer/log.txt /sdcard/Android/data/$A/files/log.txt; do adb shell cat $f 2>/dev/null; done | grep -v @ | tail -170
 echo "@@LOGCAT"; adb logcat -d | grep -iE "FATAL|AndroidRuntime.*il.ozerishi|WindowLeaked|BadToken" | head -20; echo "@@END"
