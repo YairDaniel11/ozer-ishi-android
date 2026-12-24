@@ -15,6 +15,7 @@ jobs:
       matrix:
         include:
           - { api: 19, abi: x86, trip: i686-linux-android19, w: 240, h: 320, d: 120, bad: '' }
+          - { api: 34, abi: x86_64, trip: x86_64-linux-android21, w: 480, h: 800, d: 240, bad: '' }
     runs-on: ubuntu-22.04
     timeout-minutes: 25
     env: { IMG: "system-images;android-${{ matrix.api }};default;${{ matrix.abi }}", BAD: "${{ matrix.bad }}", API: "${{ matrix.api }}", W: "${{ matrix.w }}", H: "${{ matrix.h }}", D: "${{ matrix.d }}" }
@@ -44,5 +45,8 @@ jobs:
           "$ANDROID_HOME/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin/${{ matrix.trip }}-clang" -shared -Wl,-soname,libonnxruntime.so -o $D/lib/${{ matrix.abi }}/libonnxruntime.so /tmp/s.c
           sed -i "s/abiFilters .*/abiFilters '${{ matrix.abi }}'/; s/versionCode [0-9]*/versionCode ${{ github.run_number }}/; s/versionName \"[^\"]*\"/versionName \"v1.5\"/" app/build.gradle
           gradle assembleDebug -Plite --no-daemon -q
+          git clone -q --depth 1 --branch next https://github.com/YairDaniel11/shmirat-sedarim-android.git sedarim
+          git -C sedarim log -1 --format='SEDARIM %h %cd'
+          (cd sedarim && gradle assembleDebug --no-daemon -q)
       - name: Emulator
         run: bash ci/set.sh

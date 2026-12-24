@@ -520,4 +520,34 @@ public class UnderstandTest {
         assertTrue(Learned.stale("תזכורת לבנק", "תזכיר לי בעוד 3 שעות לבנק", w));
         assertFalse(Learned.stale("הדבר הקטן שמאיר", "הדלק פנס", w));
     }
+
+    /** רישום בשמירת סדרים מגיע לאפליקציה לפני הפתקים, הקניות והספרים; בלי האפליקציה "סדר ב" לבד אינו רישום. */
+    @Test public void sederGoesToItsApp() {
+        String[][] all = Phone.testApps;
+        try {
+            Phone.testApps = new String[][]{{"שמירת סדרים", Sedarim.PKG}, {"מחשבון", "com.android.calculator2"}};
+            for (String t : new String[]{"סדר ב", "סדר ב'.", "תרשום הגעה לסדר ב", "רשום שהגעתי לסדר א", "תוסיף הגעה לסדר א", "יצאתי מסדר ב", "מה רשום היום בסדרים", "בטל את ההגעה לסדר ב",
+                    "איחרתי לסדר א, זה מאושר", "מתי הגעתי לסדר ב?", "אפשר בבקשה לרשום לי הגעה לסדר ב"}) {
+                CorpusEvalTest.Res x = CorpusEvalTest.run(new CorpusEvalTest.Phone(), t);
+                assertTrue(t + " -> " + x.where + " " + (x.reply == null ? "" + x.exc : x.reply.text), x.reply != null && x.reply.text.contains("צריך לעדכן"));
+            }
+            for (String t : new String[]{"תזכיר לי להגיע לסדר ב בעוד שעה", "תרשום פתק לשאול על סדר ב", "חפש בספרים סדר נשים", "הכל בסדר"}) {
+                CorpusEvalTest.Res x = CorpusEvalTest.run(new CorpusEvalTest.Phone(), t);
+                assertTrue(t, x.reply == null || !x.reply.text.contains("צריך לעדכן"));
+            }
+            Phone.testApps = new String[][]{{"מחשבון", "com.android.calculator2"}};
+            CorpusEvalTest.Res x = CorpusEvalTest.run(new CorpusEvalTest.Phone(), "הגעתי לסדר ב");
+            assertTrue(x.reply.text.contains("לא מותקנת"));
+        } finally {
+            Phone.testApps = all;
+        }
+    }
+
+    /** חזרה למי שהתקשר אחרון (יומן 24.12.2026), ולא לאיש קשר שנשמע דומה. */
+    @Test public void callsBackTheLastCaller() {
+        for (String t : new String[]{"תחזור למספר האחרון שהתקשר אליי", "תתקשר למי שהתקשר אליי", "תחזור למי שהתקשר עכשיו", "תחייג לאחרון שהתקשר", "תחזיר צלצול לשיחה האחרונה שלא נענתה", "תתקשר בחזרה למי שצלצל אליי"})
+            assertTrue(t, AssistantPhone.isCallBack(AssistantBase.normalize(t)));
+        for (String t : new String[]{"תתקשר ליוסי שהתקשר", "מי התקשר", "תתקשר עוד פעם", "תחזור על זה", "שיחות שלא נענו", "תזכיר לי לחזור למי שהתקשר"})
+            assertFalse(t, AssistantPhone.isCallBack(AssistantBase.normalize(t)));
+    }
 }

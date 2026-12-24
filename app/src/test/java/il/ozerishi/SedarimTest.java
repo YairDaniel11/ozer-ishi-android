@@ -1,0 +1,96 @@
+package il.ozerishi;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+import java.util.Arrays;
+import java.util.Calendar;
+import java.util.List;
+
+/** "סדר ב" = רישום הגעה בשמירת סדרים, ומה שרק נשמע דומה לא נרשם. */
+public class SedarimTest {
+    private static Calendar at(int h, int m) {
+        Calendar c = Calendar.getInstance();
+        c.set(2026, Calendar.DECEMBER, 24, h, m, 0);
+        return c;
+    }
+
+    private static String p(String t, int h, int m) {
+        boolean q = t.endsWith("?");
+        Sedarim.Req r = Sedarim.parse(AssistantBase.normalize(t), q, at(h, m));
+        return r == null ? "-" : r.kind + " " + r.index + (r.part != null ? " " + r.part : "") + (r.time != null ? " " + r.time : "") + (r.excused ? " מאושר" : "") + (r.late > 0 ? " איחור " + r.late : "") + (r.period != null ? " " + r.period : "") + (r.kollel != null ? " " + r.kollel : "");
+    }
+
+    @Test public void registers() {
+        String[][] l = {
+                {"סדר ב", "ARRIVE 1"}, {"סדר ב'", "ARRIVE 1"}, {"סדר בית", "ARRIVE 1"}, {"הסדר השני", "ARRIVE 1"}, {"לסדר א", "ARRIVE 0"},
+                {"הגעתי לסדר ב", "ARRIVE 1"}, {"תרשום לי הגעה לסדר ב'", "ARRIVE 1"}, {"רשום שהגעתי לסדר ג", "ARRIVE 2"}, {"לסדר ב הגעתי עכשיו", "ARRIVE 1"},
+                {"תוסיף הגעה לסדר א", "ARRIVE 0"}, {"נכנסתי לסדר א ב-9:10", "ARRIVE 0 09:10"}, {"הגעתי לסדר א בתשע ועשרה", "ARRIVE 0 09:10"},
+                {"הגעתי לסדר א בשעה 9:10", "ARRIVE 0 09:10"}, {"הגעתי לסדר א לפני עשר דקות", "ARRIVE 0 16:10"}, {"הגעתי לסדר ב בארבע", "ARRIVE 1 16:00"},
+                {"איחרתי לסדר א, זה מאושר", "ARRIVE 0 מאושר"}, {"איחור מאושר לסדר א", "ARRIVE 0 מאושר"}, {"איחרתי לסדר א בגלל ההסעה", "ARRIVE 0 מאושר"},
+                {"יצאתי מסדר ב", "LEAVE 1"}, {"תרשום יציאה מסדר ב באחת", "LEAVE 1 13:00"}, {"סיימתי סדר א", "LEAVE 0"}, {"יצאתי מהסדר", "LEAVE -1"}, {"תרשום יציאה מהכולל", "LEAVE -1"}, {"הגעתי לסדר בוקר", "ARRIVE -1 בוקר"},
+        };
+        for (String[] x : l) assertEquals(x[0], x[1], p(x[0], 16, 20));
+        // רק מה שכבר עבר: "בארבע" ב-10 בבוקר אינו 16:00
+        assertEquals("ARRIVE 1 04:00", p("הגעתי לסדר ב בארבע", 10, 0));
+        assertEquals("-", p("הגעתי לסדר א ב-14:00", 10, 0));
+    }
+
+    @Test public void asksAndUndoes() {
+        String[][] l = {
+                {"מתי הגעתי לסדר ב", "TODAY 1"}, {"הגעתי לסדר ב?", "TODAY 1"}, {"סדר ב?", "TODAY 1"}, {"מה רשום היום בסדרים", "TODAY -1"}, {"מה רשום היום בשמירת סדרים", "TODAY -1"},
+                {"בטל את ההגעה לסדר ב", "UNDO 1"}, {"בטל את הרישום האחרון בשמירת סדרים", "UNDO -1"},
+                {"לא הגעתי לסדר ב", "ABSENT 1"}, {"חיסרתי סדר א", "ABSENT 0"},
+        };
+        for (String[] x : l) assertEquals(x[0], x[1], p(x[0], 16, 20));
+    }
+
+    /** הדוגמאות של המשתמש (24.12.2026) וניסוחים דומים. */
+    @Test public void moreRequests() {
+        String[][] l = {
+                {"יציאה סדר א", "LEAVE 0"}, {"איחור רבע שעה סדר ג", "ARRIVE 2 איחור 15"}, {"איחרתי עשר דקות לסדר א", "ARRIVE 0 איחור 10"}, {"איחרתי לסדר א בעשר דקות", "ARRIVE 0 איחור 10"},
+                {"תסמן איחור של חצי שעה בסדר ב", "ARRIVE 1 איחור 30"}, {"איחור 20 דקות מאושר סדר א", "ARRIVE 0 מאושר איחור 20"}, {"איחרתי לסדר א הגעתי בתשע ועשרה", "ARRIVE 0 09:10"},
+                {"חזרתי לסדר ב", "BACK 1"}, {"תרשום חזרה לסדר ב", "BACK 1"}, {"חזרתי לסדר ב בארבע", "BACK 1 16:00"}, {"חזרתי מההפסקה לסדר א", "BACK 0"},
+                {"סכם לי את סך שעות הלימוד היום", "STUDY -1 today"}, {"כמה למדתי היום", "STUDY -1 today"}, {"כמה שעות למדתי השבוע", "STUDY -1 week"}, {"כמה זמן למדתי החודש בסדר ב", "STUDY 1 month"},
+                {"תסכם את שעות הלימוד של אתמול", "STUDY -1 yesterday"}, {"סך שעות הלימוד אתמול", "STUDY -1 yesterday"},
+                {"כמה אני אמור לקבל החודש בכולל", "PAY -1 month"}, {"כמה אני אמור לקבל החודש בכולל \"אור יעקב\"", "PAY -1 month אור יעקב"}, {"כמה אני אמור לקבל בכולל אור יעקב החודש", "PAY -1 month אור יעקב"},
+                {"כמה כסף אקבל החודש מהכולל", "PAY -1 month"}, {"כמה מגיע לי בחודש שעבר בכולל", "PAY -1 last_month"}, {"מה המלגה שלי החודש", "PAY -1 month"}, {"כמה יוצא לי החודש מכל הכוללים", "PAY -1 month"},
+                {"כמה אקבל החודש מכולל נחלת יעקב", "PAY -1 month נחלת יעקב"},
+        };
+        StringBuilder bad = new StringBuilder();
+        for (String[] x : l) if (!x[1].equals(p(x[0], 16, 20))) bad.append(x[0]).append(": ").append(p(x[0], 16, 20)).append(" ולא ").append(x[1]).append('\n');
+        assertEquals("", bad.toString());
+        for (String t : new String[]{"כמה עולה כולל מעמ", "כמה אני אמור לקבל כולל מעמ", "כמה שעות יש ביום", "מה הזמן", "כמה זמן לימוד לוקח ללמוד גמרא", "חזרתי הביתה", "כמה זה חמש ועוד שש כולל הכל",
+                "מתי אקבל את החבילה", "כמה שעות עבדתי היום", "חזרה על סדר ב"}) assertEquals(t, t.startsWith("חזרה על") ? "BACK 1" : "-", p(t, 16, 20));
+        assertEquals("שעתיים ו-5 דקות", Sedarim.hours(125));
+        assertEquals("1,850 ₪", Sedarim.shekels(1850));
+    }
+
+    @Test public void staysOut() {
+        for (String t : new String[]{"בסדר", "הכל בסדר", "אני בסדר", "ליל הסדר", "מתי ליל הסדר", "סדר נשים", "סדר טהרות", "ספר סדר הדורות", "סדר היום", "סדר ליל שבת",
+                "תזכיר לי להגיע לסדר ב", "תזכיר לי מחר סדר א", "חפש בספרים סדר ב", "תתקשר לסדר ב", "אגיע לסדר ב בעוד שעה", "שיר סדר ב", "סדר בראשית", "תשלח הודעה הגעתי לסדר ב לאבא",
+                "יש לי שיעור בסדר ב", "מה הזמנים של סדר ב", "סדר ערב", "תוסיף סדר ב", "בטל את סדר ב", "פתח שמירת סדרים", "תרשום פתק הגעתי לסדר ב"})
+            assertEquals(t, "-", p(t, 16, 20));
+    }
+
+    @Test public void findsTheSeder() {
+        List<String[]> l = Arrays.asList(new String[]{"סדר א'", "09:00"}, new String[]{"סדר ב'", "16:00"}, new String[]{"סדר ג'", "20:00"});
+        List<String[]> own = Arrays.asList(new String[]{"עיון", "09:15"}, new String[]{"בקיאות", "15:30"});
+        Calendar now = at(16, 20);
+        assertEquals(1, Sedarim.pick(Sedarim.parse("סדר ב", false, now), l));
+        assertEquals(1, Sedarim.pick(Sedarim.parse("סדר ב", false, now), own));
+        assertEquals(-1, Sedarim.pick(Sedarim.parse("סדר ג", false, now), own));
+        assertEquals(0, Sedarim.pick(Sedarim.parse("הגעתי לסדר בוקר", false, now), own));
+        assertEquals(2, Sedarim.pick(Sedarim.parse("הגעתי לסדר ערב", false, now), l));
+    }
+
+    @Test public void answers() {
+        assertEquals("נרשמה הגעה ב-16:10. איחור של 10 דקות.", Sedarim.text(Sedarim.Kind.ARRIVE, "16:10", 10, false, false, false, null));
+        assertEquals("כבר רשומה הגעה ב-16:00. לא שיניתי.", Sedarim.text(Sedarim.Kind.ARRIVE, "16:00", 0, false, true, false, null));
+        assertEquals("ההגעה ב-16:10 בוטלה.", Sedarim.text(Sedarim.Kind.UNDO, "16:10", 0, false, false, false, "arrive"));
+    }
+}

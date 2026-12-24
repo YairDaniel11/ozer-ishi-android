@@ -61,6 +61,28 @@ final class BtMic {
 
     /** מעביר את ההקלטה לאוזנייה. true = הצליח (ואז צריך stop בסוף); false = נשאר המיקרופון של הטלפון. */
     static boolean start(Context c, Wanted want) {
+        if (connect(c, want)) return true;
+        AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+        // אפליקציה אחרת השאירה את השמע במצב "שיחה" (3): אנדרואיד מחבר אוזנייה רק במצב רגיל, או למי שקבע את המצב.
+        // קובעים אותו בעצמנו ומנסים שוב (יומן 24.12.2026). בשיחת טלפון (2) לא נוגעים
+        if (!refused || am == null || am.getMode() != AudioManager.MODE_IN_COMMUNICATION || !want.go()) return false;
+        try {
+            am.setMode(AudioManager.MODE_IN_COMMUNICATION);
+            ownMode = true;
+        } catch (Throwable t) {
+            return false;
+        }
+        Files.log("מיקרופון: מנסה שוב את האוזניות, אחרי שהמערכת סירבה");
+        return connect(c, want);
+    }
+
+    /** החיבור האחרון נענה בסירוב מיידי של המערכת. */
+    private static volatile boolean refused;
+    /** מצב השמע נקבע כאן, ויש לשחרר אותו ב-stop. */
+    private static volatile boolean ownMode;
+
+    private static boolean connect(Context c, Wanted want) {
+        refused = false;
         if (!wanted(c)) return false;
         AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
         Context app = c.getApplicationContext();
@@ -97,6 +119,7 @@ final class BtMic {
         } finally {
             if (watching) try { app.unregisterReceiver(watch); } catch (Throwable ignored) { }
         }
+        refused = go && seen[1];
         if (go) {
             failedAt = android.os.SystemClock.elapsedRealtime();
             Files.log("מיקרופון: האוזניות לא התחברו לשמע " + (seen[1] ? "(המערכת סירבה)" : "בזמן") + " אחרי " + (failedAt - t0)
@@ -112,6 +135,10 @@ final class BtMic {
         try {
             am.setBluetoothScoOn(false);
             am.stopBluetoothSco();
+            if (ownMode) {
+                ownMode = false;
+                am.setMode(AudioManager.MODE_NORMAL);
+            }
         } catch (Throwable t) {
             Files.log("סגירת אוזניות בלוטות': " + t);
         }

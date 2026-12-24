@@ -504,6 +504,16 @@ abstract class AssistantPhone extends AssistantPeople {
         return r;
     }
 
+    private static final java.util.Set<String> BACK_WORDS = new java.util.HashSet<>(java.util.Arrays.asList(("תחזור חזור תחזרי תתקשר התקשר תחייג חייג תצלצל צלצל תחזיר תחזירי טלפון צלצול שיחה לשיחה "
+            + "השיחה בחזרה חזרה למספר מספר המספר לטלפון למי מי לזה אל לאחרון האחרון האחרונה אחרון אחרונה שהתקשר שהתקשרו שצלצל שצלצלו שחייג שטלפן שניסה להתקשר להשיג אותי אלי אליי לי עכשיו הרגע קודם "
+            + "שלא נענתה לא נכנסת הנכנסת שנכנסה ביומן את של בבקשה").split(" ")));
+
+    /** "תחזור למספר האחרון שהתקשר אליי" (יומן 24.12.2026): רק כשכל המילים מוכרות, כדי ש"תתקשר ליוסי שהתקשר" יישאר יוסי. */
+    static boolean isCallBack(String t) {
+        return t.matches("^(?:תחזור|חזור|תחזרי|תתקשר|התקשר|תחייג|חייג|תצלצל|צלצל|תחזיר|תחזירי) .*") && t.matches(".* (?:שהתקשרו?|שצלצלו?|שחייג|שטלפן|שניסה|ה?נכנסת|שנכנסה|נענתה)(?: .*|$)")
+                && BACK_WORDS.containsAll(java.util.Arrays.asList(t.split(" ")));
+    }
+
     Reply callBack() {
         if (lastCaller == null) {
             if (!granted(android.Manifest.permission.READ_CALL_LOG)) {

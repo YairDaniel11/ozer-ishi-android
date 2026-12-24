@@ -74,6 +74,26 @@ notif(){ [ $API -ge 24 ] && adb shell cmd statusbar expand-notifications || adb 
 adb shell mkdir -p /sdcard/Ozer; clr
 ask "מתי השקיעה"; clr; sleep 1; ask "מתי השקיעה"; clr; shot first 0
 bar(){ adb shell uiautomator dump /sdcard/u.xml >/dev/null; echo "BAR $1: $(adb shell cat /sdcard/u.xml | grep -o 'text="♪[^"]*"')"; }
-ask "נגן את כל השירים של דודי פרנקל"; k 4 4; start; foc back0; home; start; foc back; shot back 0; k 23; sleep 2; snd stopped-by-key; bar gone; foc after
+S=il.ozerishi.sedarim
+adb install $G -r sedarim/app/build/outputs/apk/debug/shmirat-sedarim.apk | tail -1
+adb shell am start -n $S/.MainActivity >/dev/null; sleep 6; adb shell am force-stop $S
+U=$(adb shell ls -l /data/data | tr -d '\r' | grep "$S\$" | awk '{for(i=1;i<=NF;i++) if ($i ~ /^u0_a/) {print $i; exit}}'); adb push ci/sedarim.json /sdcard/sed.json >/dev/null; adb shell "cat /sdcard/sed.json > /data/data/$S/files/data.json; chown $U:$U /data/data/$S/files/data.json; chmod 660 /data/data/$S/files/data.json"; adb shell ls -l /data/data/$S/files
+clock(){ adb shell settings put global auto_time 0 2>/dev/null; if [ $API -lt 24 ]; then adb shell date -s 20261224.$1; else adb shell date 1224${1:0:4}2026.${1:4:2}; fi; sleep 1; adb shell date; }
+adb shell setprop persist.sys.timezone Asia/Jerusalem; adb shell am broadcast -a android.intent.action.TIMEZONE_CHANGED >/dev/null; sleep 1; clock 161200
+ask "סדר ב"; clr; txt arrive; shot arrive 0
+ask "סדר ב" "מה רשום היום בסדרים"; clr; txt again; shot today 0
+ask "חזרתי לסדר ב"; clr; txt back; shot backask 0
+ask "חזרתי לסדר ב" "@wait 5" "כן"; clr; top backyes; shot backyes 0; txt backyes; home
+clock 163000; ask "יצאתי מסדר ב" "@wait 3" "בטל את הרישום האחרון בשמירת סדרים" "@wait 3" "יציאה סדר ב"; clr; txt leave
+clock 164500; ask "חזרתי לסדר ב"; clr; txt back2
+ask "איחור רבע שעה סדר ג"; clr; txt late1; clock 204000; ask "איחור רבע שעה סדר ג"; clr; txt late2
+ask "סכם לי את סך שעות הלימוד היום"; clr; shot study 0; txt study
+ask "כמה אני אמור לקבל החודש בכולל"; clr; shot pay 0; txt pay
+ask "כמה אני אמור לקבל החודש בכולל בית הלל"; clr; txt pay2
+ask "מתי קו 17 מגיע לתחנה אבו חצירה, הירקון" "@wait 4" "הראשון"; clr; txt bus; shot bus 0
+adb shell content insert --uri content://call_log/calls --bind number:s:0544444444 --bind type:i:1 --bind date:l:$(adb shell date +%s | tr -d '\r')000 --bind duration:i:5 --bind new:i:1
+ask "תחזור למספר האחרון שהתקשר אליי"; clr; txt callback; shot callback 0
+ask "נגן את כל השירים של דודי פרנקל"; clr; tap "סגור"; home; start; foc back; shot back 0; k 23; sleep 2; snd stopped-by-key; bar gone; foc after
+open; tap "טלפון ואפליקציות" 3; sleep 2; for i in 1 2 3; do [ $W = 240 ] && k 20 20 20 20 || adb shell input swipe 240 600 240 300 300; txt set$i; done; shot set 0
 echo "@@LOG"; for f in /sdcard/Ozer/log.txt /sdcard/Android/data/$A/files/log.txt; do adb shell cat $f 2>/dev/null; done | grep -v @ | tail -170
-echo "@@LOGCAT"; adb logcat -d | grep -iE "FATAL|AndroidRuntime.*il.ozerishi|WindowLeaked|BadToken" | head -20; echo "@@END"
+echo "@@LOGCAT"; adb logcat -d | grep -E "FATAL EXCEPTION" -A8 | head -30; adb logcat -d | grep -iE "FATAL|AndroidRuntime.*il.ozerishi|WindowLeaked|BadToken" | head -20; echo "@@END"

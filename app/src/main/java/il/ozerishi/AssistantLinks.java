@@ -1338,6 +1338,10 @@ abstract class AssistantLinks extends AssistantCommands {
                 }
                 return moovRoute(from.trim(), to);
             }
+            if (place != null) {
+                Reply at = lineAtStop(line, place, t);
+                if (at != null) return at;
+            }
             if (lineQ) {
                 // "קו 9 של חברת דן" - רק הקו של החברה הזו
                 return moovLine(line, t);
@@ -1432,6 +1436,66 @@ abstract class AssistantLinks extends AssistantCommands {
         if (!m.find()) return null;
         String s = m.group(1).replaceAll("(?:^| )(?:ה|ב|ל)?קו( מספר)? .*$", "").replaceAll("[,.?!]+$", "").trim();
         return s.length() < 2 || s.matches("(?:ה)?(?:קרובה|הקרובה|אוטובוס|אוטובוסים|מרכזית|הבאה|שלי|הזו|הזאת)(?: אלי| אליי)?") ? null : s;
+    }
+
+    /**
+     * "מתי קו 17 מגיע לתחנה אבו חצירה, הירקון": מובידוס מחפשת "קו ותחנה" יחד, ומחזירה את מספר התחנה. תחנה אחת - הזמנים;
+     * כמה - בחירה. null = לא נמצאה (ואז התשובה על הקו, עם חיפוש במובידוס).
+     */
+    private Reply lineAtStop(String line, String place, String t) throws org.json.JSONException {
+        String name = place.replaceAll("[,/\"'\\-]+", " ").replaceAll("\\s+", " ").trim();
+        String agency = null;
+        if (t.contains(" של ") || t.contains("חברת")) {
+            Moovidos.Answer l = Moovidos.query(ctx, new JSONObject().put("type", "line").put("line", line), 60000);
+            org.json.JSONArray routes = l.ok ? l.data.optJSONArray("routes") : null;
+            java.util.Map<String, String> ids = new java.util.LinkedHashMap<>();
+            for (int i = 0; routes != null && i < routes.length(); i++) ids.put(routes.getJSONObject(i).optString("agency"), routes.getJSONObject(i).optString("agency_id"));
+            agency = ids.get(saidAgency(t, ids.keySet()));
+        }
+        String[] words = name.split(" ");
+        List<String[]> stops = new ArrayList<>();
+        // השם כולו עם הקו; אחר כך בלי הקו; ולבסוף כל חצי לבד ("אבו חצירה", "הירקון") - שם הרחוב כתוב לפעמים אחרת
+        List<String> qs = new ArrayList<>(java.util.Arrays.asList(line + " " + name, name));
+        for (String part : place.split("[,/]| פינת ")) if (part.trim().length() > 2 && !part.trim().equals(name)) qs.add(line + " " + part.trim());
+        if (words.length > 1 && qs.size() == 2) qs.add(line + " " + words[words.length - 1]);
+        for (String q : qs) {
+            Moovidos.Answer a = Moovidos.query(ctx, new JSONObject().put("type", "search").put("q", q).put("limit", 30).put("tab", "lines"), 60000);
+            if (!a.ok) {
+                if ("not_found".equals(a.error)) continue;
+                return moovFail(a, Moovidos.open("search?q=" + Moovidos.enc(name)));
+            }
+            stops = stopsOf(a.data.optJSONArray("stops"), line, agency);
+            if (!stops.isEmpty()) break;
+        }
+        if (stops.isEmpty()) return null;
+        if (stops.size() == 1) return moovStop(stops.get(0)[0], line);
+        Reply r = new Reply("קו " + line + " עוצר בכמה תחנות כאלה. באיזו?");
+        r.title = "קו " + line;
+        for (int i = 0; i < stops.size() && i < 8; i++) {
+            String[] s = stops.get(i);
+            r.choices.add(new Action(Action.Kind.ASK, s[1] + (s[2].length() > 0 ? " · " + s[2] : "") + " (" + s[0] + ")", "מתי קו " + line + " בתחנה " + s[0]));
+        }
+        return r;
+    }
+
+    /** {מספר, שם, כיוון או כתובת} של התחנות שהקו עוצר בהן. agency = agency_id, או null. */
+    static List<String[]> stopsOf(org.json.JSONArray stops, String line, String agency) {
+        List<String[]> out = new ArrayList<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (int i = 0; stops != null && i < stops.length(); i++) {
+            JSONObject s = stops.optJSONObject(i);
+            if (s == null) continue;
+            JSONObject in = s.optJSONObject("line_context");
+            org.json.JSONArray lines = s.optJSONArray("lines");
+            boolean here = in != null && line.equals(in.optString("line"));
+            for (int j = 0; !here && lines != null && j < lines.length(); j++) here = line.equals(lines.optString(j));
+            if (!here || agency != null && in != null && !agency.equals(in.optString("agency_id"))) continue;
+            String code = s.optString("code");
+            if (code.isEmpty() || !seen.add(code)) continue;
+            String head = in == null ? "" : in.optString("headsign");
+            out.add(new String[]{code, s.optString("name"), head.length() > 0 ? "ל" + head : s.optString("address").replace("…", "")});
+        }
+        return out;
     }
 
     /** החברה שנאמרה בבקשה, מתוך החברות שמפעילות את הקו. null = לא נאמרה. */

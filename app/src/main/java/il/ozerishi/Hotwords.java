@@ -123,6 +123,7 @@ final class Hotwords {
                 if (cur != null) cur.close();
             }
         }
+        if (Sedarim.installed(c)) out.addAll(java.util.Arrays.asList("סדר א", "סדר ב", "סדר ג", "הגעתי לסדר", "יצאתי מסדר", "איחרתי לסדר", "שמירת סדרים"));
         // זמרים, מהאינדקס שכבר בזיכרון (יומן 23.12.2026: שם של זמר שהוכתב ארבע פעמים יצא ארבעה דברים אחרים)
         try {
             addSingers(out, Phone.songNames(c));

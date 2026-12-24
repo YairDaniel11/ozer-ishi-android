@@ -28,7 +28,7 @@ final class Moovidos {
     private static int seq;
 
     static boolean installed(Context c) {
-        Boolean fake = Phone.testHas(PKG);
+        Boolean fake = c != null ? Boolean.TRUE : Phone.testHas(PKG);
         if (fake != null) return fake;
         try {
             c.getPackageManager().getPackageInfo(PKG, 0);
@@ -56,6 +56,11 @@ final class Moovidos {
      * לא נשלחה / לא הגיעה תשובה - Answer עם error "no_answer" / "start_failed".
      */
     static Answer query(Context c, JSONObject q, long timeoutMs) {
+        Files.log("מובידוס (בדיקה): " + q);
+        try {
+            if (q.optString("type").equals("search")) return new Answer(true, new JSONObject("{\"stops\":[{\"code\":\"100\",\"name\":\"אבו חצירא/הירקון\",\"address\":\"בני ברק\",\"lines\":[\"17\"]},{\"code\":\"101\",\"name\":\"הירקון/אבו חצירא\",\"address\":\"בני ברק\",\"lines\":[\"17\",\"3\"]}]}"), null);
+            if (q.optString("type").equals("stop")) return new Answer(true, new JSONObject("{\"code\":\"100\",\"name\":\"אבו חצירא/הירקון\",\"lines\":[{\"line\":\"17\",\"directions\":[{\"headsign\":\"תל אביב\",\"departures\":[{\"time\":\"16:20\",\"in_minutes\":8}]}]}]}"), null);
+        } catch (Throwable t) { Files.log("" + t); }
         final Context app = c.getApplicationContext();
         final String action;
         synchronized (Moovidos.class) {

@@ -100,6 +100,7 @@
         <package android:name="il.ozerishi.notes" />
         <package android:name="il.ozerishi.luach" />
         <package android:name="il.ozerishi.recorder" />
+        <package android:name="il.ozerishi.sedarim" />
         <package android:name="com.android.deskclock" />
         <package android:name="com.sprd.note" />
         <package android:name="com.sec.jewishcalendar" />

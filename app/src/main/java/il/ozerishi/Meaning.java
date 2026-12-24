@@ -89,7 +89,7 @@ final class Meaning {
 
     /** כלל הבין את הפעולה אבל נתקע (לא נמצא, חסרה שעה): אם הפירוש הכללי מצליח - הוא. */
     static AssistantBase.Reply better(Assistant a, String raw, String t, AssistantBase.Reply r) {
-        if (depth > 0 || off || r == null || r.notUnderstood || !stuck(r) || t.matches(MACRO) || a.listItems != null) return r;
+        if (depth > 0 || off || r == null || r.sure || r.notUnderstood || !stuck(r) || t.matches(MACRO) || a.listItems != null) return r;
         List<Understand.Guess> g;
         try {
             g = Understand.read(raw, world(a));
