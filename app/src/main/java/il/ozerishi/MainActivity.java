@@ -1373,10 +1373,10 @@ public class MainActivity extends Activity implements Core.Screen {
             }
             playerName.setText("♪ " + NowPlaying.line());
             playerToggle.setText(NowPlaying.paused() ? "המשך" : "השהה");
-            if (player.getVisibility() == View.VISIBLE) return;
             player.setVisibility(View.VISIBLE);
             // חזרה לעוזר באמצע שיר, במקשים: "עצור" כבר מסומן
-            if (showKeyUi() && back && input.length() == 0) playerStop.requestFocus();
+            if (back && showKeyUi() && input.length() == 0) playerStop.requestFocus();
+            back = false;
         }
     };
     /** המסך חזר עכשיו לחזית. */
@@ -2213,17 +2213,17 @@ public class MainActivity extends Activity implements Core.Screen {
         File f = new File(dir, "autotest.txt");
         if (!f.isFile()) return;
         try {
-            Files.log("מצב בדיקה אוטומטית");
+            Files.log("מצב בדיקה אוטומטית"); long wait = 0;
             for (String line : Files.readUtf8(f).split("\n")) {
                 final String t = line.trim();
                 if (t.length() == 0 || t.startsWith("//")) continue;
+                if (t.startsWith("@wait")) { wait += 1000L * Integer.parseInt(t.substring(6)); continue; }
                 if (t.equals("@wav")) {
                     core.whenReady(new Runnable() {
                         @Override public void run() { core.recognizer.transcribe(new File(dir, "test.wav")); }
                     });
                 } else {
-                    Diag.source(Diag.TEST); // efrul-port: diag
-                    submit(t, false);
+                    feed.postDelayed(new Runnable() { @Override public void run() { Diag.source(Diag.TEST); submit(t, false); } }, wait);
                 }
             }
         } catch (Throwable t) {

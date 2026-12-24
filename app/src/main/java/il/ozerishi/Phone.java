@@ -118,6 +118,24 @@ final class Phone {
         return s.id;
     }
 
+    private static String namedPath, named;
+
+    /** "שיר - זמר" לפי הקובץ, כשהאינדקס כבר נבנה. null = לא ידוע (הקלטה, או שיר חדש). */
+    static String songName(String path) {
+        if (path.equals(namedPath)) return named;
+        List<Indexed> l = songIndex;
+        if (l == null) return null;
+        String n = null;
+        for (Indexed x : l) if (path.equals(x.path)) {
+            boolean by = x.artist != null && x.artist.length() > 0 && !x.artist.startsWith("<");
+            n = x.title + (by ? " - " + x.artist : "");
+            break;
+        }
+        named = n;
+        namedPath = path;
+        return n;
+    }
+
     private static List<App> players;
     private static long playersAt;
 

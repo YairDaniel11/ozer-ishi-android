@@ -73,20 +73,13 @@ start(){ adb shell am start -W -n $A/.MainActivity >/dev/null; sleep 3; }
 notif(){ [ $API -ge 24 ] && adb shell cmd statusbar expand-notifications || adb shell service call statusbar 1 >/dev/null; sleep 2; }
 adb shell mkdir -p /sdcard/Ozer; clr
 ask "מתי השקיעה"; clr; sleep 1; ask "מתי השקיעה"; clr; shot first 0
-snd before
-ask "נגן את כל השירים של דודי פרנקל"; shot all 0; txt all; snd playing
-home; snd home; notif; shot notif 0; txt notif; tap "עצור"; snd stopped-by-notif; home
-ask "נגן את כל השירים של דודי פרנקל" "השיר הבא"; txt next; snd next; home; start; shot back 0; foc back; snd back; k 23; snd stopped-by-key; shot bar-after 0
-ask "תראה לי את השירים של דודי פרנקל"; txt list; snd list-silent; shot listcard 0; tap "רשימת שירים"; sleep 2; shot window 0; txt window; foc window; k 20 20; foc window2; k 23; sleep 2; snd picked; shot picked 0; txt picked
-ask "נגן את כל השירים של דודי פרנקל" "תפסיק את המוזיקה"; txt stopword; snd stop-word
-echo "PLAYERS: $(adb shell pm list packages | grep -iE 'music|player')"
-M=com.android.music; if adb shell pm path $M | grep -q package; then
-pref musicApp string $M; ask "תפעיל את השיר קול ששון"; top ext; shot ext 0; snd ext; home; snd ext-home; start; shot ext-back 0; txt ext-back; foc ext-back; tap "עצור"; sleep 3; snd ext-stopped; txt ext-stopped
-ask "נגן את כל השירים של דודי פרנקל"; top extall; shot extall 0; snd extall; home; start; txt extall; ask "עצור"; snd extall-stop; txt extall-stop; adb shell am force-stop $M; fi
-pref reminder_show int 1; ask "תזכיר לי בעוד דקה לקנות חלב"; home
-for i in 1 2; do wait_popup; if [ $W = 240 ]; then k 22; foc pop; k 23; else tap "עוד 10"; fi; sleep 2; T=$(( $(adb shell date +%s | tr -d '\r') + 597 )); TZ=$(adb shell getprop persist.sys.timezone | tr -d '\r'); if [ $API -lt 24 ]; then adb shell date -s $(TZ=$TZ date -d @$T +%Y%m%d.%H%M%S); else adb shell date $(TZ=$TZ date -d @$T +%m%d%H%M%Y.%S); fi; sleep 3; done
-wait_popup; tap "סגירה"; [ $W = 240 ] && k 4; start; sleep 2; txt reminders; shot reminders 0
-open; tap "טלפון ואפליקציות" 3; sleep 2; shot set1 0; txt set1
-for i in 1 2; do [ $W = 240 ] && k 20 20 20 20 20 20 20 || adb shell input swipe 240 600 240 200 300; done; txt set2; shot set2 0
+bar(){ adb shell uiautomator dump /sdcard/u.xml >/dev/null; echo "BAR $1: $(adb shell cat /sdcard/u.xml | grep -o 'text="♪[^"]*"')"; }
+ask "נגן את כל השירים של דודי פרנקל" "@wait 14" "השיר הבא" "@wait 14" "השיר הקודם" "@wait 14" "תשהה" "@wait 12" "תמשיך" "@wait 14" "עצור"
+bar play; sleep 9; bar next; sleep 13; bar prev; sleep 11; snd paused; txt paused; sleep 9; snd resumed; sleep 14; snd stopped; txt stopped
+ask "נגן את כל השירים של דודי פרנקל"; tap "הבא"; sleep 1; bar tapnext; home; start; foc back; shot back 0; k 23; sleep 2; snd stopped-by-key; bar gone
+M=com.android.music
+pref musicApp string $M; ask "תפעיל את השיר קול ששון" "@wait 14" "עצור"; snd ext; sleep 14; snd ext-word; top ext; home
+ask "תפעיל את השיר קול ששון"; home; start; adb shell am kill $A; adb shell am force-stop $A; snd killed; ask "עצור"; sleep 4; snd stop-after-killed; txt stop-after-killed
+ask "פתח את דודי פרנקל ומיוזיק"; txt inplayer
 echo "@@LOG"; for f in /sdcard/Ozer/log.txt /sdcard/Android/data/$A/files/log.txt; do adb shell cat $f 2>/dev/null; done | grep -v @ | tail -170
 echo "@@LOGCAT"; adb logcat -d | grep -iE "FATAL|AndroidRuntime.*il.ozerishi|WindowLeaked|BadToken" | head -20; echo "@@END"

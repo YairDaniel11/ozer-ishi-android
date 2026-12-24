@@ -342,7 +342,9 @@ final class Capture {
     /** שם השיר שמתנגן: שם הקובץ, בלי הסיומת. */
     static String nowTitle() {
         File f = now;
-        return f == null ? "" : f.getName().replaceFirst("\\.[A-Za-z0-9]{2,5}$", "").replace('_', ' ').trim();
+        if (f == null) return "";
+        String known = Phone.songName(f.getAbsolutePath());
+        return known != null ? known : f.getName().replaceFirst("\\.[A-Za-z0-9]{2,5}$", "").replace('_', ' ').trim();
     }
 
     /** שיחה או נגן אחר לוקחים את השמע: משהים, וממשיכים רק מה שהושהה מכאן. הקראה: מנמיכים. */
