@@ -404,13 +404,29 @@ abstract class AssistantTools extends AssistantPhone {
     static final String RESTORE_RX = "^((שחזר|תשחזר|שחזרי|תשחזרי|לשחזר|שחזור|תחזר|תחזור|תחזיר|החזר|להחזיר)( לי)?( את)? (ה)?הגדרות( שלי)?( מ(ה)?קובץ| מ(ה)?גיבוי|[.,]? זו הגדרות)?"
             + "|(שחזר|תשחזר|שחזור) (מ)?(ה)?גיבוי( של)?( ה)?( הגדרות)?)$";
 
+    /** כל אנשי הקשר לקובץ vcf אחד. לשחזור פותחים את הקובץ, ואפליקציית אנשי הקשר מייבאת אותו. */
+    private Reply contactsBackup(String t) {
+        if (android.os.Build.VERSION.SDK_INT >= 23 && !granted(android.Manifest.permission.READ_CONTACTS)) {
+            return needPerm("כדי לגבות את אנשי הקשר צריך הרשאה אליהם.", t, android.Manifest.permission.READ_CONTACTS);
+        }
+        try {
+            int[] n = new int[1];
+            java.io.File f = ContactsFile.save(ctx, n);
+            if (f == null) return fail("אין בטלפון אנשי קשר לגיבוי.");
+            Reply r = new Reply(n[0] + " אנשי קשר נשמרו בקובץ:\n" + f.getAbsolutePath()
+                    + "\n\nלשחזור, גם בטלפון אחר: פותחים את הקובץ, ואפליקציית אנשי הקשר מוסיפה אותם. התמונות לא נשמרות.");
+            r.title = "גיבוי אנשי קשר";
+            r.speech = "גיביתי " + n[0] + " אנשי קשר לקובץ. המקום שלו על המסך.";
+            return r;
+        } catch (Throwable e) {
+            Files.log("גיבוי אנשי קשר נכשל: " + e);
+            return fail("הגיבוי נכשל: " + Files.why(e) + ".");
+        }
+    }
+
     /** גיבוי ההגדרות לקובץ, או שאלת אישור לשחזור (השחזור עצמו - רק אחרי "כן"). null = לא הבקשה הזו. */
     Reply settingsBackup(String t) {
-        if (t.matches("^גיבוי (של )?(ה)?אנשי (ה)?קשר$")) {
-            Reply r = new Reply("גיבוי של אנשי הקשר אין אצלי. באפליקציה \"אנשי קשר\" של הטלפון יש בתפריט \"ייצוא\", והוא שומר אותם לקובץ.");
-            r.title = "גיבוי אנשי קשר";
-            return r.act(Action.Kind.ASK, "פתיחת אנשי הקשר", "פתח את אנשי הקשר");
-        }
+        if (t.matches("^גיבוי (של )?(ה)?אנשי (ה)?קשר$")) return contactsBackup(t);
         if (t.matches(BACKUP_RX)) {
             try {
                 java.io.File f = Backup.save(ctx);
@@ -746,6 +762,20 @@ abstract class AssistantTools extends AssistantPhone {
         if (r == null || !r.notUnderstood || !SeforimAsk.maybeQuote(t) || !Seforim.available(ctx)) return r;
         String q = t.trim();
         Action a = new Action(Action.Kind.ASK, "לחפש בספרים: " + (q.length() > 24 ? q.substring(0, 24) + "…" : q), "חפש בספרים " + q);
+        // "פרשת המן": שתי מילים שמופיעות ברצף בספרים קודמות להצעות שרק נשמעות דומה
+        List<Seforim.Hit> hits = SeforimRef.norm(t).split(" ").length == 2 && !TypoRescue.busy() && !NluHook.busy()
+                ? Seforim.search(ctx, t, null, Seforim.PHRASE, CARD, PER_BOOK, QUOTE_MS, new String[1]) : new ArrayList<Seforim.Hit>();
+        if (!hits.isEmpty()) {
+            Reply b = new Reply("אין לי פקודה כזו, אבל \"" + q + "\" מופיע בספרים.");
+            b.notUnderstood = true;
+            b.speech = "אין לי פקודה כזו, אבל זה מופיע בספרים. לחפש?";
+            b.actions.add(a);
+            for (Action x : r.actions) if (x.kind == Action.Kind.ASK) b.actions.add(x);
+            b.offer = new ArrayList<>();
+            b.offer.add(a);
+            if (r.offer != null) b.offer.addAll(r.offer);
+            return b;
+        }
         int at = 0;
         while (at < r.actions.size() && !"עזרה".equals(r.actions.get(at).label)) at++;
         r.actions.add(at, a);

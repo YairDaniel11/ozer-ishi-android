@@ -164,6 +164,20 @@
 
 ---
 
+**שמירת סדרים (`il.ozerishi.sedarim.link`), 24.12.2026:** שעות תמיד `"HH:mm"`.
+
+| מתודה | extras | תשובה |
+|---|---|---|
+| `info` | | `api`, `version`, `summary` |
+| `sedarim` | | `json`: `[{id, name, start, end}]`, לפי הסדר ביום |
+| `arrive` | `seder` (ה-`id`), `time` (רשות, בלעדיו עכשיו), `late_minutes` (רשות: איחור בדקות מתחילת הסדר), `excused` (איחור מאושר) | `name`, `time`, `late` (דקות), `excused`, `already`. הגעה שכבר רשומה לא נדרסת: `already=true` והשעה הרשומה; עם `excused=true` היא רק מסומנת כמאושרת |
+| `leave` | `seder` (רשות, בלעדיו הסדר הפתוח), `time` | `name`, `time`, `already` |
+| `back` | `seder`, `time` | `name`, `time`, `already`. בלי יציאה מסומנת: `ok=false`, `code=no_leave`, `name`; העוזר מציע לפתוח `il.ozerishi.sedarim.action.EDIT_DAY` עם `seder` |
+| `today` | | `json`: `[{seder, name, arrive, leave, late, excused, absent}]` |
+| `study` | `period` (`today` / `yesterday` / `week` / `month`), `seder` (רשות) | `minutes`, `json`: `[{name, minutes, open}]` |
+| `pay` | `period` (`month` / `last_month`), `kollel` (רשות) | `json`: `[{kollel, amount, lines}]`. שם שלא נמצא: `code=no_kollel` ו-`json` עם השמות |
+| `undo` | `seder` (רשות) | מבטלת את הפעולה האחרונה שנרשמה היום דרך העוזר: `name`, `what` (`arrive` / `leave` / `back` / `excuse`), `time` |
+
 ## 3. שעון (`il.ozerishi.clock`) - נבנה ראשון
 
 **למה ראשון:** זה הצורך הכי חזק. ביטול שעון מעורר בקול, וטיימר, אי אפשר לעשות היום בשום דרך אחרת.

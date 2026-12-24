@@ -510,10 +510,31 @@ public class SettingsActivity extends Activity {
         addSection("מוזיקה וניווט");
         musicRow();
         navRow();
+        connectedRows();
         addSection("אפליקציות נלוות");
         for (int k = 0; k < Link.PKGS.length; k++) companionRow(k);
         addSection("אפליקציות שעונות לעוזר");
         apps.rows();
+    }
+
+    /** כל אפליקציה מותקנת שהעוזר יודע לעבוד איתה, מעצמה. */
+    private void connectedRows() {
+        List<Connected.App> l = Connected.list(this);
+        if (l.isEmpty()) return;
+        addSection("אפליקציות שהעוזר עובד איתן");
+        for (final Connected.App a : l) {
+            row(a.name, (a.version.length() > 0 ? "גרסה " + a.version + " · " : "") + a.what, new Runnable() {
+                @Override public void run() {
+                    Intent i = Connected.launch(SettingsActivity.this, a.pkg);
+                    try {
+                        if (i != null) startActivity(i);
+                        else ui.message(a.name, a.what);
+                    } catch (Throwable t) {
+                        ui.message(a.name, "לא נפתחה: " + Files.why(t));
+                    }
+                }
+            });
+        }
     }
 
     private void commandsRows() {

@@ -373,6 +373,13 @@ final class Assistant extends AssistantLinks {
         // efrul-port: learned - "שכח מה שלמדת", "מה למדת"
         Reply learnedCmd = Learned.command(this, t);
         if (learnedCmd != null) return learnedCmd;
+        // "סדר ב", "הגעתי לסדר א בתשע ועשרה": רישום בשמירת סדרים, לפני הפתקים ("רשום") והקניות ("תוסיף")
+        Reply seder = Sedarim.handle(this, t, raw);
+        if (seder != null) return seder;
+        if (isCallBack(t)) {
+            lastCaller = null; // האחרון עכשיו, לא זה שהוצג קודם
+            return callBack();
+        }
         // efrul-port: whatsapp - לפני הניסוחים והפתקים ("תכתוב בווטסאפ לרחל..." נרשם כפתק, "...לדני בוואטסאפ ש..." נשלח כ-SMS)
         Reply wa = whatsapp(t);
         if (wa != null) return wa;

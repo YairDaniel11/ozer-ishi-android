@@ -123,6 +123,7 @@ public class MainActivity extends Activity implements Core.Screen {
     @Override
     protected void onPause() {
         foreground = false;
+        NowPlaying.screen(this, null);
         poundHeld = false;
         // מסך שלא בחזית לא פותח הקשבה לבד (18.12.2026: ההקשבה נפתחה "בלי שבחרתי")
         listenAfterSpeech = false;
@@ -133,6 +134,13 @@ public class MainActivity extends Activity implements Core.Screen {
     @Override
     protected void onResume() {
         super.onResume();
+        back = true;
+        feed.postDelayed(new Runnable() {
+            @Override public void run() { back = false; }
+        }, 1500);
+        // שוב אחרי שהמסך התייצב: פתיחה מהמשגר מחזירה את המיקוד לשורת הכתיבה
+        feed.postDelayed(drawPlayer, 500);
+        NowPlaying.screen(this, drawPlayer);
         foreground = true;
         Guard.stopRinging(this); // "מצא את הטלפון": פתיחת העוזר עוצרת את הצלצול
         Migrate.offer(this, ui); // הפנקס/הלוח הותקנו ויש בעוזר מה להעביר - הצעה פעם אחת
@@ -259,6 +267,8 @@ public class MainActivity extends Activity implements Core.Screen {
         suggestBox.setVisibility(View.GONE);
         composer.addView(suggestBox, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
+        composer.addView(buildPlayer(), Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
         LinearLayout bar = ui.row();
         mic = ui.icon(R.drawable.ic_mic, "דיבור", ui.primary, ui.onPrimary, compact ? 40 : 56);
         mic.setOnClickListener(new View.OnClickListener() {
@@ -302,7 +312,7 @@ public class MainActivity extends Activity implements Core.Screen {
                             poundKey();
                         } else if (keyCode == KeyEvent.KEYCODE_STAR && micOverSong()) {
                             // ✱ בזמן שיר: השהיה והקשבה (קודם השיר נעצר, ואי אפשר היה לבקש "השיר הבא")
-                        } else if (core.speaker.isSpeaking() || songPlaying()) {
+                        } else if (core.speaker.isSpeaking() || songPlaying() && !Capture.music()) {
                             userStopSpeech();
                             stopPlayback();
                         } else if (keyCode == KeyEvent.KEYCODE_STAR) toggleMic();
@@ -696,6 +706,7 @@ public class MainActivity extends Activity implements Core.Screen {
         View firstAction = fillActions(actions, r);
         if (first == null) first = firstAction;
         card.addView(actions, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        if (Core.REMINDER.equals(r.title)) card.setTag(Core.REMINDER + r.text);
         feed.addView(card, look != null // efrul-port: design - כרטיס ברוחב מלא
                 ? ui.margins(Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), 0, 8, 0, 2)
                 : ui.margins(Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), 0, 10, 24, 2));
@@ -900,6 +911,10 @@ public class MainActivity extends Activity implements Core.Screen {
             } else editRequest(lastAsked, false);
         }
         resumeSongAfterMic(r);
+        if (Core.REMINDER.equals(r.title)) {
+            View old = feed.findViewWithTag(Core.REMINDER + r.text);
+            if (old != null) feed.removeView(old);
+        }
         final View first = r.append ? appendToLast(r) : addReply(r, true);
         offerHearingFix(r);
         updateEmpty();
@@ -1040,14 +1055,16 @@ public class MainActivity extends Activity implements Core.Screen {
                 saveTextFile(a.arg);
                 break;
             case INTENT:
+                Intent it;
                 try {
-                    Intent i = Intent.parseUri(a.arg, Intent.URI_INTENT_SCHEME);
-                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    startActivity(i);
+                    it = Intent.parseUri(a.arg, Intent.URI_INTENT_SCHEME);
                 } catch (Throwable t) {
-                    Files.log("פתיחה נכשלה: " + t);
-                    flash("אין במכשיר אפליקציה שיכולה לעשות את זה");
+                    it = null;
                 }
+                if (it == null || !launch(it)) flash("אין במכשיר אפליקציה שיכולה לעשות את זה");
+                break;
+            case SONGS:
+                SongList.open(this, ui, a.arg);
                 break;
             case PERMIT:
                 permit(a.arg);
@@ -1084,12 +1101,11 @@ public class MainActivity extends Activity implements Core.Screen {
                 } else if (AssistantPhone.PLAY_RESUME.equals(a.arg)) {
                     if (!Capture.resume()) flash("אין שיר מושהה");
                 } else if (a.arg.startsWith(">ext-")) {
-                    mediaKey(a.arg);
-                } else if (a.arg.indexOf('\n') >= 0) {
+                    NowPlaying.ask(this, a.arg);
+                } else if (!Capture.memo(new File(a.arg))) {
                     List<File> files = new ArrayList<>();
                     for (String p : a.arg.split("\n")) files.add(new File(p));
-                    if (Capture.playList(files, 0, ended) < 0) flash("לא הצלחתי להשמיע את השירים");
-                    else stopSpeech.setVisibility(View.VISIBLE);
+                    playFiles(files);
                 } else if (Capture.play(new File(a.arg), ended) < 0) {
                     flash("לא הצלחתי להשמיע את ההקלטה");
                 } else {
@@ -1294,21 +1310,83 @@ public class MainActivity extends Activity implements Core.Screen {
         return la[1] > lb[1];
     }
 
-    /** מקש מדיה לנגן אחר (keyplayer וכו') - "השיר הבא" כשהשיר לא מתנגן אצל העוזר. */
-    private void mediaKey(String what) {
-        int code = AssistantPhone.PLAY_EXT_NEXT.equals(what) ? KeyEvent.KEYCODE_MEDIA_NEXT
-                : AssistantPhone.PLAY_EXT_PREV.equals(what) ? KeyEvent.KEYCODE_MEDIA_PREVIOUS
-                : AssistantPhone.PLAY_EXT_PAUSE.equals(what) ? KeyEvent.KEYCODE_MEDIA_PAUSE : KeyEvent.KEYCODE_MEDIA_PLAY;
+    /** פותח מסך של אפליקציה אחרת. שיר או רשימה בנגן - נרשמים, כדי שאפשר יהיה לעצור מכאן. */
+    boolean launch(Intent i) {
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
-            android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
-            am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, code));
-            am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, code));
-            if (code == KeyEvent.KEYCODE_MEDIA_PAUSE) AssistantPhone.externalMusicAt = 0;
+            startActivity(i);
         } catch (Throwable t) {
-            Files.log("מקש מדיה נכשל: " + t);
-            flash("הנגן לא קיבל את הפקודה");
+            Files.log("פתיחה נכשלה: " + t);
+            return false;
         }
+        String what = i.getStringExtra(NowPlaying.EXTRA_TITLE);
+        if (what != null && i.getPackage() != null) NowPlaying.opened(this, i.getPackage(), what, Playlists.listType(i.getType()));
+        return true;
     }
+
+    /** שיר או רשימה בתוך העוזר, עם הנגן שמעל שורת הכתיבה. */
+    void playFiles(List<File> files) {
+        if (Capture.playList(files, 0, null) < 0) flash(files.size() == 1 ? "לא הצלחתי להשמיע את השיר" : "לא הצלחתי להשמיע את השירים");
+    }
+
+    // ---------- הנגן שמעל שורת הכתיבה ----------
+
+    private LinearLayout player;
+    private TextView playerName, playerToggle, playerStop;
+
+    private View buildPlayer() {
+        player = ui.column();
+        player.setVisibility(View.GONE);
+        playerName = ui.text("", 13, ui.onSurface, true);
+        playerName.setSingleLine(true);
+        playerName.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        playerName.setPadding(ui.dp(8), 0, ui.dp(8), ui.dp(2));
+        player.addView(playerName);
+        LinearLayout row = ui.row();
+        playerStop = playerButton("עצור", NowPlaying.STOP);
+        playerToggle = playerButton("השהה", NowPlaying.TOGGLE);
+        row.addView(playerStop, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        row.addView(playerToggle, ui.margins(Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1), 6, 0, 6, 0));
+        row.addView(playerButton("הבא", NowPlaying.NEXT), Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        player.addView(row);
+        player.setPadding(0, 0, 0, ui.dp(6));
+        return player;
+    }
+
+    private TextView playerButton(String label, final String act) {
+        TextView v = ui.tonal(label);
+        v.setPadding(ui.dp(6), ui.dp(5), ui.dp(6), ui.dp(5));
+        v.setMinHeight(ui.dp(showKeyUi() ? 32 : 44));
+        v.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View x) { NowPlaying.act(MainActivity.this, act); }
+        });
+        return v;
+    }
+
+    private final Runnable drawPlayer = new Runnable() {
+        @Override public void run() {
+            boolean on = NowPlaying.state() != NowPlaying.NONE;
+            if (!on) {
+                if (player.getVisibility() == View.GONE) return;
+                boolean had = player.hasFocus();
+                player.setVisibility(View.GONE);
+                if (had) (showKeyUi() ? input : mic).requestFocus();
+                return;
+            }
+            playerName.setText("♪ " + NowPlaying.line());
+            playerToggle.setText(NowPlaying.paused() ? "המשך" : "השהה");
+            player.setVisibility(View.VISIBLE);
+            // חזרה לעוזר באמצע שיר, במקשים: "עצור" כבר מסומן
+            if (back && showKeyUi() && input.length() == 0 && !playerStop.hasFocus()) {
+                // אחרי נגיעה במסך רק כפתור כזה מקבל מיקוד; מיד אחר כך חוזרים, כדי שנגיעה אחת תלחץ ולא רק תסמן
+                playerStop.setFocusableInTouchMode(true);
+                playerStop.requestFocus();
+                playerStop.setFocusableInTouchMode(false);
+            }
+        }
+    };
+    /** המסך חזר עכשיו לחזית. */
+    private boolean back;
 
     /** ✱ בזמן שיר של העוזר: השיר מושהה בזמן ההקשבה (כדי שאפשר יהיה לבקש "השיר הבא"), ולא נעצר. */
     private boolean songPausedForMic;
@@ -1663,7 +1741,7 @@ public class MainActivity extends Activity implements Core.Screen {
         }, null);
     }
 
-    private void flash(final String msg) {
+    void flash(final String msg) {
         status.setText(msg);
         status.setVisibility(View.VISIBLE);
         status.postDelayed(new Runnable() {
@@ -1870,7 +1948,7 @@ public class MainActivity extends Activity implements Core.Screen {
             resumeSongPending = false;
             Capture.resume();
         }
-        if (!Capture.isPlaying()) stopSpeech.setVisibility(View.GONE);
+        if (!Capture.isPlaying() || Capture.music()) stopSpeech.setVisibility(View.GONE);
         if (listenAfterSpeech) {
             listenAfterSpeech = false;
             // רק אם עדיין מחכים לתשובה (ולא, למשל, המשתמש כבר לחץ אישור).
@@ -1926,8 +2004,9 @@ public class MainActivity extends Activity implements Core.Screen {
             swallowUp = code;
             return true;
         }
-        // כל מקש בזמן הקראה או השמעת הקלטה - עוצר אותה (והלחיצה לא עושה שום דבר אחר)
-        if ((core.speaker.isSpeaking() || songPlaying()) && !volume && e.getRepeatCount() == 0) {
+        // כל מקש בזמן הקראה או השמעת הקלטה - עוצר אותה (והלחיצה לא עושה שום דבר אחר). שיר לא נעצר: יש לו נגן,
+        // והדרך לכפתור "השיר הבא" הייתה עוצרת אותו (23.12.2026: "אין שיר נוסף ברשימה" ברשימה של 44)
+        if ((core.speaker.isSpeaking() || songPlaying() && !Capture.music()) && !volume && e.getRepeatCount() == 0) {
             userStopSpeech(); // עצירה ידנית: לא פותחים אחריה הקשבה לבד
             stopPlayback();
             swallowUp = code;
@@ -2087,7 +2166,7 @@ public class MainActivity extends Activity implements Core.Screen {
         intent.removeExtra(Reminders.EXTRA_TEXT);
         ReminderPopup.dismiss();
         Assistant.Reply r = new Assistant.Reply(text);
-        r.title = "תזכורת";
+        r.title = Core.REMINDER;
         r.speech = "תזכורת: " + text;
         core.deliver(r);
     }

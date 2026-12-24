@@ -2,6 +2,7 @@ package il.ozerishi;
 
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
+import static org.junit.Assert.*;
 import org.junit.Test;
 
 import java.io.BufferedReader;
@@ -42,7 +43,7 @@ public class UnderstandTest {
             {"דודי פרנקל", "ואהבת", "דודי פרנקל"}, {"דודי פרנקל", "לחיים לחיים", "חתונה"},
             {"שמוליק אדלשטיין", "מי האיש", "שמוליק אדלשטיין"}, {"שמוליק אדלשטיין", "רק ניגון", "שמוליק אדלשטיין"},
             {"שמוליק אדלשטיין", "לך דודי החדש", "שירי שבת"}};
-    static final String[][] APPS = {{"נגן מקשים", "com.keyplayer.app"}, {"אמרי פי", "com.siduri.app"},
+    static final String[][] APPS = {{"נגן מקשים", "com.keyplayer.app"}, {"מוזיק מקשים", "com.key2.player"}, {"אמרי פי", "com.siduri.app"},
             {"מחשבון", "com.android.calculator2"}, {"מצלמה", "com.android.camera"}, {"גלריה", "com.android.gallery3d"},
             {"הגדרות", "com.android.settings"}, {"אנשי קשר", "com.android.contacts"}, {"הודעות", "com.android.mms"},
             {"מובידוס", "ari.moovidos.com"}, {"שעון", "com.android.deskclock"}, {"רשמקול", "com.android.soundrecorder"},
@@ -377,6 +378,35 @@ public class UnderstandTest {
         assertTrue(ask(p, "תפתח את רשימת הקניות").text.contains("חלב"));
     }
 
+    /** יומן 23.12.2026: "עוד" נשמע כמו "עודיה", והבקשה הלכה לזמר אחר. */
+    @Test
+    public void theLastSingerStays() {
+        Phone.testSongs = java.util.Arrays.copyOf(SONGS, SONGS.length + 1);
+        Phone.testSongs[SONGS.length] = new String[]{"עודיה", "אחר", "עודיה אלמוג"};
+        Phone.resetSongs();
+        try {
+            CorpusEvalTest.Phone p = new CorpusEvalTest.Phone();
+            assertTrue(ask(p, "תביא לי את השירים של דודי פרנקל").text.contains("דודי פרנקל"));
+            assertTrue(ask(p, "עוד שירים שלו?").text.contains("דודי פרנקל"));
+            assertTrue(ask(p, "עוד שירים שלה").text.contains("דודי פרנקל"));
+            assertTrue(ask(p, "עוד היה אלמוג").text.contains("עודיה אלמוג"));
+        } finally {
+            world();
+        }
+    }
+
+    @Test
+    public void songsAreShownOrPlayed() {
+        CorpusEvalTest.Phone p = new CorpusEvalTest.Phone();
+        Assistant.Reply r = ask(p, "תראה לי אילו שירים יש לי של דודי פרנקל");
+        assertTrue(r.title, r.title.startsWith("השירים של דודי פרנקל"));
+        for (Assistant.Action a : r.actions) assertTrue(a.label != null); // שום דבר לא מתנגן לבד
+        r = ask(p, "פתח את דודי פרנקל במיוזיק מקשים");
+        assertTrue(r.text, r.text.contains("דודי פרנקל"));
+        r = ask(p, "פתח את דודי פרנקל ומיוזיק מקשים");
+        assertTrue(r.text, r.text.contains("דודי פרנקל"));
+    }
+
     /** דיבור על דבר אחר, עם מילה אחת של הטלפון. */
     @Test
     public void foreignWordsStopQuickRules() {
@@ -455,5 +485,69 @@ public class UnderstandTest {
             }
         }
         assertTrue(true);
+    }
+
+    /** מהלוג של 79: סדר מילים הפוך לחיוג, "את" שנצמדה, וקובץ לפי שם. */
+    @Test public void otherOrders() {
+        Understand.World w = new Understand.World();
+        w.people = new java.util.ArrayList<>();
+        w.people.add(new Understand.Name("א אבא", null));
+        for (String t : new String[]{"לאבא טלפון תעשה", "לי אבא בטלפון תעשה", "לאבא תעשה טלפון"}) assertEquals(t, "call", Understand.read(t, w).get(0).intent);
+        assertEquals("contact_number", Understand.read("הטלפון של אבא", w).get(0).intent);
+        assertEquals("מחק תזכורת", Understand.read("תמחקת תזכורת", w).get(0).canon);
+        for (String t : new String[]{"תחפש לי מסמך בשם חוזה שכירות", "קובץ בשם חוזה שכירות במכשיר", "איפה הקובץ חוזה שכירות"}) {
+            assertEquals(t, "חפש קובץ חוזה שכירות", Understand.read(t, w).get(0).canon);
+            assertNotNull(FileFinder.parse(Understand.read(t, w).get(0).canon));
+        }
+    }
+
+    /** שיר ששמו "את": לא חוטף בקשה של זמר (יומן 23.12.2026, 3 שניות על ניסיון שגוי). */
+    @Test public void aSongNamedLikeAFiller() {
+        Understand.World w = new Understand.World();
+        w.songs = new java.util.ArrayList<>();
+        w.artists = new java.util.ArrayList<>();
+        for (String x : new String[]{"את", "שלי"}) w.songs.add(new Understand.Name(x, "דודי פרנקל"));
+        w.artists.add(new Understand.Name("דודי פרנקל", null));
+        assertEquals("play_artist", Understand.read("תביא לי את השירים של דודי פרנקל", w).get(0).intent);
+        assertEquals("play_any", Understand.read("תביא לי את השירים שלי", w).get(0).intent);
+        assertEquals("תפעיל את השיר שלי", Understand.read("תפעיל את השיר שלי", w).get(0).canon);
+    }
+
+    /** מה נמחק מהניסוחים שנלמדו בגרסאות קודמות, ומה נשאר. */
+    @Test public void oldLearnedPairs() {
+        Understand.World w = new Understand.World();
+        assertTrue(Learned.stale("עוד שירים שלו", "נגן שירים של דודי פרנקל", w));
+        assertTrue(Learned.stale("תזכורת לבנק", "תזכיר לי בעוד 3 שעות לבנק", w));
+        assertFalse(Learned.stale("הדבר הקטן שמאיר", "הדלק פנס", w));
+    }
+
+    /** רישום בשמירת סדרים מגיע לאפליקציה לפני הפתקים, הקניות והספרים; בלי האפליקציה "סדר ב" לבד אינו רישום. */
+    @Test public void sederGoesToItsApp() {
+        String[][] all = Phone.testApps;
+        try {
+            Phone.testApps = new String[][]{{"שמירת סדרים", Sedarim.PKG}, {"מחשבון", "com.android.calculator2"}};
+            for (String t : new String[]{"סדר ב", "סדר ב'.", "תרשום הגעה לסדר ב", "רשום שהגעתי לסדר א", "תוסיף הגעה לסדר א", "יצאתי מסדר ב", "מה רשום היום בסדרים", "בטל את ההגעה לסדר ב",
+                    "איחרתי לסדר א, זה מאושר", "מתי הגעתי לסדר ב?", "אפשר בבקשה לרשום לי הגעה לסדר ב"}) {
+                CorpusEvalTest.Res x = CorpusEvalTest.run(new CorpusEvalTest.Phone(), t);
+                assertTrue(t + " -> " + x.where + " " + (x.reply == null ? "" + x.exc : x.reply.text), x.reply != null && x.reply.text.contains("צריך לעדכן"));
+            }
+            for (String t : new String[]{"תזכיר לי להגיע לסדר ב בעוד שעה", "תרשום פתק לשאול על סדר ב", "חפש בספרים סדר נשים", "הכל בסדר"}) {
+                CorpusEvalTest.Res x = CorpusEvalTest.run(new CorpusEvalTest.Phone(), t);
+                assertTrue(t, x.reply == null || !x.reply.text.contains("צריך לעדכן"));
+            }
+            Phone.testApps = new String[][]{{"מחשבון", "com.android.calculator2"}};
+            CorpusEvalTest.Res x = CorpusEvalTest.run(new CorpusEvalTest.Phone(), "הגעתי לסדר ב");
+            assertTrue(x.reply.text.contains("לא מותקנת"));
+        } finally {
+            Phone.testApps = all;
+        }
+    }
+
+    /** חזרה למי שהתקשר אחרון (יומן 24.12.2026), ולא לאיש קשר שנשמע דומה. */
+    @Test public void callsBackTheLastCaller() {
+        for (String t : new String[]{"תחזור למספר האחרון שהתקשר אליי", "תתקשר למי שהתקשר אליי", "תחזור למי שהתקשר עכשיו", "תחייג לאחרון שהתקשר", "תחזיר צלצול לשיחה האחרונה שלא נענתה", "תתקשר בחזרה למי שצלצל אליי"})
+            assertTrue(t, AssistantPhone.isCallBack(AssistantBase.normalize(t)));
+        for (String t : new String[]{"תתקשר ליוסי שהתקשר", "מי התקשר", "תתקשר עוד פעם", "תחזור על זה", "שיחות שלא נענו", "תזכיר לי לחזור למי שהתקשר"})
+            assertFalse(t, AssistantPhone.isCallBack(AssistantBase.normalize(t)));
     }
 }

@@ -201,7 +201,7 @@ final class ReminderPopup {
         final Core core = Core.get(c);
         // נרשמת בשיחה כמו תמיד; ההקראה מכאן, אחרי הצליל
         Assistant.Reply r = new Assistant.Reply(text);
-        r.title = "תזכורת";
+        r.title = Core.REMINDER;
         r.speech = "";
         core.deliver(r);
         if (Prefs.output(c) == Prefs.OUT_SHOW) return;

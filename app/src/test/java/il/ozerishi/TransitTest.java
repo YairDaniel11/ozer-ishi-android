@@ -51,10 +51,26 @@ public class TransitTest {
         assertFalse(AssistantLinks.ROUTE.matcher("איך קוראים לך").find());
     }
 
-    @Test public void splitStopNumbers() {
+    @Test public void splitStopNumbers() throws Exception {
         assertEquals("331849", AssistantLinks.leadingNumber(AssistantLinks.joinDigits("3-3, 1, 8, 4, 9")));
         assertEquals("4173", AssistantLinks.leadingNumber(AssistantLinks.joinDigits("4-1 ו-7-3")));
         assertEquals("5031 קו 9", AssistantLinks.joinDigits("5031 קו 9"));
+        java.util.List<String> all = java.util.Arrays.asList("אגד", "דן", "דן בדרום", "קווים", "אלקטרה אפיקים");
+        assertEquals("דן", AssistantLinks.saidAgency("קו 17 של דן בתחנה הרצל, יוספטל", all));
+        assertEquals("דן בדרום", AssistantLinks.saidAgency("מתי קו 17 של דן בדרום", all));
+        assertEquals("אלקטרה אפיקים", AssistantLinks.saidAgency("קו 17 של חברת אפיקים", all));
+        assertNull(AssistantLinks.saidAgency("קו 17 בתחנה דן פגיס", all));
+        assertEquals("הרצל, יוספטל", AssistantLinks.stopName("קו 17 של דן בתחנה הרצל, יוספטל"));
+        assertEquals("הרצל", AssistantLinks.stopName("בתחנת הרצל קו 17 של דן"));
+        assertNull(AssistantLinks.stopName("מתי קו 17 בתחנה 2186"));
+        assertEquals("הרב לוי, הירקון", AssistantLinks.stopName("מתי קו 17 מגיע לתחנה הרב לוי, הירקון"));
+        org.json.JSONArray stops = new org.json.JSONArray("[{\"code\":\"100\",\"name\":\"הרב לוי/הירקון\",\"lines\":[\"17\",\"3\"],\"address\":\"בני ברק\"},"
+                + "{\"code\":\"101\",\"name\":\"הירקון/הרב לוי\",\"lines\":[\"170\"]},"
+                + "{\"code\":\"102\",\"name\":\"הירקון\",\"line_context\":{\"line\":\"17\",\"agency_id\":\"5\",\"headsign\":\"הים\"}}]");
+        assertEquals(2, AssistantLinks.stopsOf(stops, "17", null).size());
+        assertEquals("100", AssistantLinks.stopsOf(stops, "17", null).get(0)[0]);
+        assertEquals("להים", AssistantLinks.stopsOf(stops, "17", "5").get(1)[2]);
+        assertEquals(1, AssistantLinks.stopsOf(stops, "17", "9").size());
     }
 
     @Test public void dialOneLine() {

@@ -2,6 +2,7 @@ package il.ozerishi;
 
 import android.content.Context;
 import android.graphics.SurfaceTexture;
+import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.media.MediaRecorder;
 import android.media.MediaScannerConnection;
@@ -317,25 +318,105 @@ final class Capture {
     // ---------- השמעה ----------
 
     private static MediaPlayer player;
+    private static Context app;
+    private static File now;
+    private static AudioManager audio;
+    private static boolean focused, focusPaused;
+
+    /** פעם אחת בעליית העוזר: בלי זה אין החזקת מעבד ואין מיקוד שמע (כך גם בבדיקות). */
+    static void init(Context c) {
+        app = c.getApplicationContext();
+        audio = (AudioManager) app.getSystemService(Context.AUDIO_SERVICE);
+    }
+
+    /** מתנגן שיר (ולא הקלטה קולית): יש לו נגן במסך, והמקשים לא עוצרים אותו. */
+    static boolean music() {
+        File f = now;
+        return f != null && !memo(f);
+    }
+
+    static boolean memo(File f) {
+        return f.getName().startsWith("הקלטה") || f.getPath().contains("/Ozer/recordings/");
+    }
+
+    /** שם השיר שמתנגן: שם הקובץ, בלי הסיומת. */
+    static String nowTitle() {
+        File f = now;
+        if (f == null) return "";
+        String known = Phone.songName(f.getAbsolutePath());
+        return known != null ? known : f.getName().replaceFirst("\\.[A-Za-z0-9]{2,5}$", "").replace('_', ' ').trim();
+    }
+
+    /** שיחה או נגן אחר לוקחים את השמע: משהים, וממשיכים רק מה שהושהה מכאן. הקראה: מנמיכים. */
+    private static final AudioManager.OnAudioFocusChangeListener FOCUS = new AudioManager.OnAudioFocusChangeListener() {
+        @Override public void onAudioFocusChange(int change) {
+            synchronized (Capture.class) {
+                if (player == null) return;
+                try {
+                    if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
+                        player.setVolume(0.3f, 0.3f);
+                    } else if (change == AudioManager.AUDIOFOCUS_GAIN) {
+                        player.setVolume(1, 1);
+                        if (focusPaused) resume();
+                    } else {
+                        boolean on = !paused;
+                        pause();
+                        focusPaused = on && change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT;
+                        if (change == AudioManager.AUDIOFOCUS_LOSS) focused = false;
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+    };
+
+    private static void focus(boolean on) {
+        if (audio == null || on == focused) return;
+        try {
+            if (on) focused = audio.requestAudioFocus(FOCUS, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)
+                    == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+            else {
+                focused = false;
+                audio.abandonAudioFocus(FOCUS);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void changed() {
+        if (app != null) NowPlaying.changed();
+    }
 
     /** מחזיר משך בשניות, או -1 בכישלון. */
     static synchronized int play(File f, final Runnable onEnd) {
-        stopPlay();
+        release();
         MediaPlayer p = new MediaPlayer();
         try {
             p.setDataSource(f.getAbsolutePath());
             p.prepare();
             p.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
                 @Override public void onCompletion(MediaPlayer mp) {
-                    stopPlay();
+                    synchronized (Capture.class) {
+                        if (player != mp) return; // כבר הוחלף
+                        release();
+                    }
                     if (onEnd != null) onEnd.run();
+                    synchronized (Capture.class) {
+                        if (player == null) stopPlay();
+                    }
                 }
             });
+            // מסך כבוי: בלי זה המעבר לשיר הבא מחכה עד שהטלפון מתעורר
+            if (app != null) p.setWakeMode(app, android.os.PowerManager.PARTIAL_WAKE_LOCK);
+            if (!memo(f)) focus(true);
             p.start();
             player = p;
+            now = f;
+            changed();
             return p.getDuration() / 1000;
         } catch (Throwable t) {
             p.release();
+            Files.log("קובץ שלא מתנגן: " + f.getName() + " " + t);
             return -1;
         }
     }
@@ -362,10 +443,11 @@ final class Capture {
                 return d;
             }
         }
+        stopPlay();
         return -1;
     }
 
-    /** "השיר הבא". false = אין רשימה מתנגנת או שזה היה האחרון. */
+    /** "השיר הבא". false = אין רשימה מתנגנת או שזה היה האחרון (והוא ממשיך להתנגן). */
     static synchronized boolean next() {
         List<File> l = list;
         if (l == null || player == null || listPos + 1 >= l.size()) return false;
@@ -390,7 +472,7 @@ final class Capture {
         try {
             if (l == null || listPos == 0 || player.getCurrentPosition() > 5000) {
                 player.seekTo(0);
-                if (paused) { player.start(); paused = false; }
+                if (paused) resume();
                 return true;
             }
         } catch (Throwable t) {
@@ -400,10 +482,12 @@ final class Capture {
     }
 
     static synchronized boolean pause() {
+        focusPaused = false;
         if (player == null || paused) return false;
         try {
             player.pause();
             paused = true;
+            changed();
             return true;
         } catch (Throwable t) {
             return false;
@@ -411,10 +495,13 @@ final class Capture {
     }
 
     static synchronized boolean resume() {
+        focusPaused = false;
         if (player == null || !paused) return false;
         try {
+            if (music()) focus(true);
             player.start();
             paused = false;
+            changed();
             return true;
         } catch (Throwable t) {
             return false;
@@ -422,8 +509,18 @@ final class Capture {
     }
 
     static synchronized void stopPlay() {
+        boolean was = player != null || now != null;
+        release();
         list = null;
+        now = null;
+        focus(false);
+        if (was) changed();
+    }
+
+    /** סוגר את הנגן בין שיר לשיר, בלי לוותר על השמע. */
+    private static void release() {
         paused = false;
+        focusPaused = false;
         if (player == null) return;
         try {
             player.stop();

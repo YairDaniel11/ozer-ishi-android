@@ -195,6 +195,67 @@ final class Learned {
         }
     }
 
+    /** אחרי עדכון, ברקע וכשהשירים כבר נטענו: {@link #clean}, ומה שנמחק מוצג בשיחה. */
+    static void afterUpdate(final Core core, final Context c, final Assistant a) {
+        try {
+            final int now = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode;
+            if (Prefs.learnedCheck(c) == now) return;
+            if (parse(Prefs.learned(c)).isEmpty()) {
+                Prefs.setLearnedCheck(c, now);
+                return;
+            }
+            Thread th = new Thread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        for (int i = 0; i < 60 && (i < 5 || Phone.songsWarming); i++) Thread.sleep(1000);
+                        AssistantBase.Reply r = clean(a, Meaning.world(a));
+                        Prefs.setLearnedCheck(c, now);
+                        if (r != null) core.deliver(r);
+                    } catch (Throwable e) {
+                        Files.log("ניקוי ניסוחים: " + e);
+                    }
+                }
+            }, "learned-clean");
+            th.setPriority(Thread.MIN_PRIORITY);
+            th.start();
+        } catch (Throwable e) {
+            Files.log("ניקוי ניסוחים: " + e);
+        }
+    }
+
+    /**
+     * פעם אחת אחרי עדכון: ניסוחים שנלמדו בגרסאות שהציעו גם מה שלא עובד. מה שהעוזר מבין היום אחרת, ומה שהבחירה בו
+     * כבר לא מובנת, נמחק - ומוצג בשיחה. null = אין מה למחוק.
+     */
+    static AssistantBase.Reply clean(Assistant a, Understand.World w) {
+        List<String[]> keep = new ArrayList<>(), gone = new ArrayList<>();
+        for (String[] e : parse(Prefs.learned(a.ctx))) (stale(e[0], e[1], w) ? gone : keep).add(e);
+        if (gone.isEmpty()) return null;
+        Prefs.setLearned(a.ctx, format(keep));
+        StringBuilder b = new StringBuilder("ניסוחים שלמדתי בגרסאות קודמות וכבר לא מתאימים:");
+        for (int i = 0; i < gone.size(); i++) b.append("\n• \"").append(gone.get(i)[0]).append("\" היה \"").append(gone.get(i)[1]).append('"');
+        AssistantBase.Reply r = new AssistantBase.Reply(b.append("\n\nמעכשיו אבין אותם מחדש, ואשאל כשלא בטוח.").toString());
+        r.title = "מחקתי " + (gone.size() == 1 ? "ניסוח אחד" : gone.size() + " ניסוחים");
+        r.speech = "";
+        return r;
+    }
+
+    /** ההבנה של היום בטוחה במשהו אחר, או שאין לה מושג מה הבחירה, או שיש בבחירה מספר שלא נאמר. */
+    static boolean stale(String said, String choice, Understand.World w) {
+        List<Understand.Guess> now = Understand.read(said, w), then = Understand.read(choice, w);
+        if (!now.isEmpty() && now.get(0).conf >= 0.85 && now.get(0).canon != null) {
+            return then.isEmpty() || !now.get(0).intent.equals(then.get(0).intent) || !same(now.get(0).canon, then.get(0).canon);
+        }
+        // "עוד שירים שלו" תלוי במי שנוגן קודם, ולא תמיד באותו זמר
+        String of = ".*(?:^| )(?:שלו|שלה|שלהם|שלהן)(?: .*|$)|^עוד(?: שיר| שירים)?$";
+        if (key(said).matches(of) && !key(choice).matches(of)) return true;
+        return choice.matches(".*\\d.*") && !said.matches(".*\\d.*");
+    }
+
+    private static boolean same(String a, String b) {
+        return b != null && key(a).equals(key(b));
+    }
+
     /** "שכח מה שלמדת" (באישור), "מה למדת". null = לא הבקשה הזו. */
     static AssistantBase.Reply command(final Assistant a, String t) {
         if (t.matches("^(תשכח|שכח|תמחק|מחק|נקה|תנקה)( את)?( כל)?( מה)? (ש)?(למדת|לימדתי אותך|למדת ממני)$|^(תשכח|שכח|תמחק|מחק)( את)?( כל)? (ה)?ניסוחים (ש)?(למדת|נלמדו)$")) {

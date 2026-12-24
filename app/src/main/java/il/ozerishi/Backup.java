@@ -119,6 +119,8 @@ final class Backup {
             "crash_at", "crash_shown", "night_saved", "shabbat_saved", "alarm_saved", "shabbat_until",
             "shabbat_reminded", "recent_calls", "asked_perm", "asr_load_ms", "asr_flags", "update_check",
             "update_later_tag", "update_later_at", "tts_help_count", "books_help_count", "pound_help_count", "root_key", "migrate_offered_", "seforim_db", "seforim_dir",
+            "learned_check", // הגרסה שבה נוקו הניסוחים במכשיר הזה
+            "lists_fail", // איך הנגן שבמכשיר הזה מקבל רשימה
             "float_icon_pos", // מקום האייקון הצף במסך הזה
             "macros_due", "macros_wait", "macro_wifi", // מאקרו: מה שמחכה עכשיו במכשיר הזה
             "rules_due", // efrul-port: rules - שעונים ממתינים של כללים במכשיר הזה

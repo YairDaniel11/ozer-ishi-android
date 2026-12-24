@@ -29,6 +29,7 @@ abstract class AssistantBase {
             /** arg = נתיב קובץ */ VIEW,
             /** arg = start / stop */ MEMO,
             /** arg = נתיב, או ריק לעצירה */ PLAY,
+            /** arg = SongList.arg: חלון עם כל השירים, לבחירה */ SONGS,
             LOCATE,
             /** arg = אינדקס עיר */ CITY,
             /** "נסה שוב" אחרי שגיאה בהכתבה: מתחיל להקשיב שוב (ואם המודל לא נטען - מנסה לטעון) */ LISTEN,
@@ -56,6 +57,8 @@ abstract class AssistantBase {
         /** רשימת בחירה (למשל כמה אנשי קשר דומים). */
         final List<Action> choices = new ArrayList<>();
         boolean error;
+        /** הבקשה הובנה בוודאות, גם אם נכשלה: לא מחפשים לה פירוש אחר (סירוב של "שמירת סדרים" נרשם כפתק). */
+        boolean sure;
         /** המשך של התשובה הקודמת (ערך באנציקלופדיה) - מצורף לאותו כרטיס. */
         boolean append;
         /** בצירוף לכרטיס: שורה חדשה בלבד, בלי שורה ריקה (מצב רשימה). */

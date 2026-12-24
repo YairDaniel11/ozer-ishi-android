@@ -28,7 +28,7 @@ final class SiddurLink {
     static final String APP = "אמרי פי";
 
     /** {חבילה, שם}: הסידור יוצא מחדש בשם "הגיון ליבי" ובחבילה אחרת, עם אותו חוזה. החדש קודם. */
-    private static final String[][] APPS = {{"il.hegyonlibi", "הגיון ליבי"}, {PKG, APP}};
+    static final String[][] APPS = {{"il.hegyonlibi", "הגיון ליבי"}, {PKG, APP}};
 
     static boolean installed(Context c) {
         return find(c) != null;
