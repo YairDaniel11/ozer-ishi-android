@@ -838,7 +838,7 @@ final class Understand {
         boolean verb = has("PLAY", "HEAR", "ON", "PUT", "ACTIVATE"), soft = has("OPEN", "GET", "RAISE", "SHOW", "OUT", "SEARCH", "MOVE", "SKIP", "ADD");
         boolean song = has("SONG");
         if (has("BLOCK", "RECORD", "DELETE", "BOOK", "SIDDUR", "MSG")) return;
-        // "עוד שירים שלו" - הזמר מהתשובה הקודמת, לפני כל שם שרק נשמע דומה ("עוד" נשמע כמו "אודיה")
+        // "עוד שירים שלו" - הזמר מהתשובה הקודמת, לפני כל שם שרק נשמע דומה ("עוד" נשמע כמו "עודיה")
         boolean his = song && (word("שלו") || word("שלה"));
         if (w.lastArtist != null && (his || song && has("MORE") && find(w.artists, true, 0.85) == null && song() == null) && !has("NEXT", "PREV", "STOP")) {
             add("play_artist", "נגן את כל השירים של " + w.lastArtist, 0.92, used("PLAY", "HEAR", "ON", "PUT", "ACTIVATE", "GET", "SONG", "MORE"));

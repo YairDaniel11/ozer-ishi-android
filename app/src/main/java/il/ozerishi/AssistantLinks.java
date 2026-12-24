@@ -1439,7 +1439,7 @@ abstract class AssistantLinks extends AssistantCommands {
     }
 
     /**
-     * "מתי קו 17 מגיע לתחנה אבו חצירה, הירקון": מובידוס מחפשת "קו ותחנה" יחד, ומחזירה את מספר התחנה. תחנה אחת - הזמנים;
+     * "מתי קו 17 מגיע לתחנה הרב לוי, הירקון": מובידוס מחפשת "קו ותחנה" יחד, ומחזירה את מספר התחנה. תחנה אחת - הזמנים;
      * כמה - בחירה. null = לא נמצאה (ואז התשובה על הקו, עם חיפוש במובידוס).
      */
     private Reply lineAtStop(String line, String place, String t) throws org.json.JSONException {
@@ -1454,7 +1454,7 @@ abstract class AssistantLinks extends AssistantCommands {
         }
         String[] words = name.split(" ");
         List<String[]> stops = new ArrayList<>();
-        // השם כולו עם הקו; אחר כך בלי הקו; ולבסוף כל חצי לבד ("אבו חצירה", "הירקון") - שם הרחוב כתוב לפעמים אחרת
+        // השם כולו עם הקו; אחר כך בלי הקו; ולבסוף כל חצי לבד ("הרב לוי", "הירקון") - שם הרחוב כתוב לפעמים אחרת
         List<String> qs = new ArrayList<>(java.util.Arrays.asList(line + " " + name, name));
         for (String part : place.split("[,/]| פינת ")) if (part.trim().length() > 2 && !part.trim().equals(name)) qs.add(line + " " + part.trim());
         if (words.length > 1 && qs.size() == 2) qs.add(line + " " + words[words.length - 1]);

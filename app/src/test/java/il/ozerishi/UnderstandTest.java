@@ -378,18 +378,18 @@ public class UnderstandTest {
         assertTrue(ask(p, "תפתח את רשימת הקניות").text.contains("חלב"));
     }
 
-    /** יומן 23.12.2026: "עוד" נשמע כמו "אודיה", והבקשה הלכה לזמר אחר. */
+    /** יומן 23.12.2026: "עוד" נשמע כמו "עודיה", והבקשה הלכה לזמר אחר. */
     @Test
     public void theLastSingerStays() {
         Phone.testSongs = java.util.Arrays.copyOf(SONGS, SONGS.length + 1);
-        Phone.testSongs[SONGS.length] = new String[]{"אודיה", "אחר", "אודיה אלמוג"};
+        Phone.testSongs[SONGS.length] = new String[]{"עודיה", "אחר", "עודיה אלמוג"};
         Phone.resetSongs();
         try {
             CorpusEvalTest.Phone p = new CorpusEvalTest.Phone();
             assertTrue(ask(p, "תביא לי את השירים של דודי פרנקל").text.contains("דודי פרנקל"));
             assertTrue(ask(p, "עוד שירים שלו?").text.contains("דודי פרנקל"));
             assertTrue(ask(p, "עוד שירים שלה").text.contains("דודי פרנקל"));
-            assertTrue(ask(p, "עוד היה אלמוג").text.contains("אודיה אלמוג"));
+            assertTrue(ask(p, "עוד היה אלמוג").text.contains("עודיה אלמוג"));
         } finally {
             world();
         }

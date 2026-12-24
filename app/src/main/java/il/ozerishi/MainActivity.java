@@ -1377,7 +1377,11 @@ public class MainActivity extends Activity implements Core.Screen {
             playerToggle.setText(NowPlaying.paused() ? "המשך" : "השהה");
             player.setVisibility(View.VISIBLE);
             // חזרה לעוזר באמצע שיר, במקשים: "עצור" כבר מסומן
-            if (back && showKeyUi() && input.length() == 0) playerStop.requestFocus();
+            if (back && showKeyUi() && input.length() == 0 && !playerStop.hasFocus()) {
+                playerStop.setFocusableInTouchMode(true);
+                playerStop.requestFocus();
+                playerStop.setFocusableInTouchMode(false);
+            }
         }
     };
     /** המסך חזר עכשיו לחזית. */
