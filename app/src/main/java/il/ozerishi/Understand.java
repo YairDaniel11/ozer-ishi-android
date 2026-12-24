@@ -851,6 +851,9 @@ final class Understand {
             for (int i = a.from; i < a.to; i++) known &= !t.get(i).c.isEmpty() || t.get(i).filler;
             if (known) a = null;
         }
+        // שיר ששמו "את" או "שלי": לא כשהמילה הזו היא רק חלק מהבקשה ("תביא לי את השירים של דודי")
+        if (s != null && s.to - s.from == 1 && t.get(s.from).filler && s.from > 0 && !t.get(s.from - 1).f.matches("[הבל]?שיר")
+                && (a != null || t.get(s.from - 1).c.contains("SONG"))) s = null;
         Hit player = find(w.players, false, 0.76);
         if (player != null && (a != null && a.from < player.to && player.from < a.to || s != null && s.from < player.to && player.from < s.to)) player = null;
         String in = player == null ? "" : " בנגן " + player.name.name;

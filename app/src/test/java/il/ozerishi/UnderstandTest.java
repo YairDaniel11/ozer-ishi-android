@@ -501,6 +501,18 @@ public class UnderstandTest {
         }
     }
 
+    /** שיר ששמו "את": לא חוטף בקשה של זמר (יומן 23.12.2026, 3 שניות על ניסיון שגוי). */
+    @Test public void aSongNamedLikeAFiller() {
+        Understand.World w = new Understand.World();
+        w.songs = new java.util.ArrayList<>();
+        w.artists = new java.util.ArrayList<>();
+        for (String x : new String[]{"את", "שלי"}) w.songs.add(new Understand.Name(x, "דודי פרנקל"));
+        w.artists.add(new Understand.Name("דודי פרנקל", null));
+        assertEquals("play_artist", Understand.read("תביא לי את השירים של דודי פרנקל", w).get(0).intent);
+        assertEquals("play_any", Understand.read("תביא לי את השירים שלי", w).get(0).intent);
+        assertEquals("תפעיל את השיר שלי", Understand.read("תפעיל את השיר שלי", w).get(0).canon);
+    }
+
     /** מה נמחק מהניסוחים שנלמדו בגרסאות קודמות, ומה נשאר. */
     @Test public void oldLearnedPairs() {
         Understand.World w = new Understand.World();
