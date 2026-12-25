@@ -682,7 +682,7 @@ abstract class AssistantTools extends AssistantPhone {
         boolean app = SeforimApp.on(ctx);
         String verb = aloud ? "קרא" : app ? "הצג" : "פתח";
         if (p.next >= 0) r.act(Action.Kind.ASK, "המשך", verb + " בספרים " + p.book + " שורה " + (p.next + 1));
-        r.act(Action.Kind.INTENT, app ? "פתיחה בספרים" : "פתיחה במסך הספרים", uri(app ? SeforimApp.at(p.bookId, p.book, p.from) : BooksActivity.at(ctx, p.bookId, p.from)));
+        r.act(Action.Kind.INTENT, app ? "פתיחה בנר לרגלי" : "פתיחה במסך הספרים", uri(app ? SeforimApp.at(p.bookId, p.book, p.from) : BooksActivity.at(ctx, p.bookId, p.from)));
         return r;
     }
 
@@ -706,7 +706,7 @@ abstract class AssistantTools extends AssistantPhone {
     private Reply booksList(String filter) {
         trace("books_list", filter);
         if (filter.length() == 0 && !Seforim.available(ctx) && SeforimApp.on(ctx)) {
-            Reply r = new Reply("פותח את רשימת הספרים באפליקציית ספרים.");
+            Reply r = new Reply("פותח את רשימת הספרים בנר לרגלי.");
             return r.act(Action.Kind.INTENT, null, uri(SeforimApp.screen("library")));
         }
         String[] err = new String[1];
@@ -884,7 +884,7 @@ abstract class AssistantTools extends AssistantPhone {
             return ask;
         }
         if (!Seforim.available(ctx) && SeforimApp.on(ctx)) {
-            Reply r = new Reply("מחפש \"" + q + "\" באפליקציית ספרים.");
+            Reply r = new Reply("מחפש \"" + q + "\" בנר לרגלי.");
             return r.act(Action.Kind.INTENT, null, uri(SeforimApp.screen("search", "q", q)));
         }
         String[] err = new String[1];
@@ -952,7 +952,7 @@ abstract class AssistantTools extends AssistantPhone {
             a.markFrom = head.length();
             r.choices.add(a);
         }
-        r.act(Action.Kind.INTENT, SeforimApp.on(ctx) ? "כל התוצאות בספרים" : "פתיחה במסך הספרים",
+        r.act(Action.Kind.INTENT, SeforimApp.on(ctx) ? "כל התוצאות בנר לרגלי" : "פתיחה במסך הספרים",
                 uri(SeforimApp.on(ctx) ? SeforimApp.screen("search", "q", q) : BooksActivity.search(ctx, q)));
         return r;
     }
