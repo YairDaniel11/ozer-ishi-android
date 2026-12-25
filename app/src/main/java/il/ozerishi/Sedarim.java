@@ -359,7 +359,7 @@ final class Sedarim {
                 : r.kind == Kind.BACK ? call(c, "back", "seder", id, "time", r.time, "date", date)
                 : r.kind == Kind.LEAVE ? call(c, "leave", "seder", id, "time", r.time, "date", date)
                 : call(c, "arrive", "seder", id, "time", r.time, "date", date, "late_minutes", r.late > 0 ? r.late : null, "excused", r.excused);
-        if (!x.ok && r.kind == Kind.BACK && "no_leave".equals(x.str("code"))) return noLeave(a, id, x.str("name"));
+        if (!x.ok && r.kind == Kind.BACK && "no_leave".equals(x.str("code"))) return noLeave(a, id, x.str("name"), date);
         if (!x.ok) return open(c, AssistantBase.fail(x.error));
         AssistantBase.Reply out = new AssistantBase.Reply(text(r.kind, x.str("time"), (int) x.num("late"), x.data.getBoolean("excused"), x.data.getBoolean("already"), r.excused, x.str("what")));
         out.title = x.str("name") + (r.back > 0 ? " · " + ago(r.back) : "");
@@ -370,8 +370,9 @@ final class Sedarim {
     }
 
     /** חזרה בלי יציאה: השאלה בנוסח שהמשתמש כתב (24.12.2026), ו"כן" פותח את היום הזה באפליקציה. */
-    private static AssistantBase.Reply noLeave(final Assistant a, String id, String name) {
+    private static AssistantBase.Reply noLeave(final Assistant a, String id, String name, String date) {
         final Intent edit = new Intent(PKG + ".action.EDIT_DAY").setPackage(PKG).putExtra("seder", id).putExtra("add", "mid");
+        if (date != null) edit.putExtra("date", date);
         final Intent i = edit.resolveActivity(a.ctx.getPackageManager()) != null ? edit : Link.launch(a.ctx, PKG);
         AssistantBase.Reply r = new AssistantBase.Reply("לא זוהתה יציאה באמצע " + (name == null || name.isEmpty() ? "הסדר" : name)
                 + ". האם תרצה לעבור לאפליקציית שמירת סדרים ולסמן מתי יצאת ומתי חזרת?");
