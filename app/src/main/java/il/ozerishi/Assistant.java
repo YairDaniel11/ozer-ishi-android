@@ -376,6 +376,13 @@ final class Assistant extends AssistantLinks {
         // "סדר ב", "הגעתי לסדר א בתשע ועשרה": רישום בשמירת סדרים, לפני הפתקים ("רשום") והקניות ("תוסיף")
         Reply seder = Sedarim.handle(this, t, raw);
         if (seder != null) return seder;
+        // "המשך" / "תמשיך לקרוא" אחרי קטע מספר שהוצג בשיחה: הקטע הבא
+        if (article == null && t.matches("^(המשך|תמשיך|הלאה|המשך לקרוא|תמשיך לקרוא)$") && lastReply != null && offering()) {
+            for (Action x : lastReply.actions) if (x.kind == Action.Kind.ASK && "המשך".equals(x.label)) return handleInner(x.arg, normalize(x.arg));
+        }
+        // "תמשיך לקרוא", "איפה עצרתי", "פירוש רש"י על שמות יג", "הסימניות שלי": אפליקציית ספרים. באמצע ערך "תמשיך לקרוא" ממשיך אותו
+        Reply sefer = article != null && articlePos < article.paragraphs.size() && t.matches("^(המשך לקרוא|תמשיך לקרוא)$") ? null : SeforimApp.handle(this, t);
+        if (sefer != null) return sefer;
         if (isCallBack(t)) {
             lastCaller = null; // האחרון עכשיו, לא זה שהוצג קודם
             return callBack();

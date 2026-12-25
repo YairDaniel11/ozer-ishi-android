@@ -614,8 +614,18 @@ abstract class AssistantTools extends AssistantPhone {
         String rest = m.group(4);
         boolean marked = BOOKS_WHERE.matcher(" " + rest + " ").find()
                 || rest.matches("^(ה)?(ספר|מסכת|גמרא)(?![א-ת]).*");
+        boolean app = SeforimApp.on(ctx), aloud = m.group(1).matches("קרא|תקרא|תקראי|הקרא|תקריא|תקריאי");
+        // "הצג" משאיר בשיחה (כפתור "המשך" של כרטיס קטע)
+        boolean here = aloud || m.group(1).equals("הצג");
         // בלי מילה מפורשת - רק אם כבר יש מאגר, ורק בשם ספר מדויק
-        if (!marked && !Seforim.available(ctx)) return null;
+        if (!Seforim.available(ctx)) {
+            String where = BOOKS_WHERE.matcher(" " + rest + " ").replaceAll(" ").trim();
+            if (app && (marked || SeforimApp.base(where) != null)) {
+                Reply r = SeforimApp.find(ctx, where);
+                if (r != null || !marked) return r;
+            }
+            if (!marked) return null;
+        }
         if (rest.matches("^(ה)?(פתק|פתקים|הודעה|הודעות|מייל|קובץ|קבצים|מסמך|אפליקציה|אפליקציית|הגדרות|יומן|תזכורות|רשימת)(?![א-ת]).*")) return null;
         // "פתח את הכרזת מתקשר" - שם מדויק של אפליקציה: בלי לפתוח את קובצי הספרים (יומן 22.12.2026: 3.5 שניות)
         if (!marked && appExact(rest)) return null;
@@ -623,7 +633,6 @@ abstract class AssistantTools extends AssistantPhone {
         // "פתח בספרים שמות יג" כשבטלפון יש רק את המפרשים על שמות
         Reply missing = missingBook(rest, marked);
         if (missing != null) return missing;
-        boolean aloud = m.group(1).matches("קרא|תקרא|תקראי|הקרא|תקריא|תקריאי");
         trace("books_search", rest);
         String[] err = new String[1];
         Seforim.Passage p = Seforim.read(ctx, rest, marked, err);
@@ -637,18 +646,19 @@ abstract class AssistantTools extends AssistantPhone {
             }
             return marked ? fail("לא מצאתי ספר בשם \"" + rest + "\" במאגר הספרים.") : null;
         }
-        return passage(p, aloud);
+        return app && !here ? SeforimApp.opened(p.bookId, p.book, p.where, p.from) : passage(p, aloud);
     }
 
     /** קטע מספר ככרטיס בשיחה: המשך, ופתיחה במסך הספרים (הפרק הקודם והבא). */
-    private Reply passage(Seforim.Passage p, boolean aloud) {
+    Reply passage(Seforim.Passage p, boolean aloud) {
         String head = p.book + (p.where.length() > 0 ? " · " + p.where : "");
         Reply r = new Reply(p.text.length() > 0 ? p.text : "(אין טקסט בקטע הזה)");
         r.title = head;
         r.speech = aloud && p.text.length() > 0 ? head + ". " + cut(p.text, 3000) : head;
-        String verb = aloud ? "קרא" : "פתח";
+        boolean app = SeforimApp.on(ctx);
+        String verb = aloud ? "קרא" : app ? "הצג" : "פתח";
         if (p.next >= 0) r.act(Action.Kind.ASK, "המשך", verb + " בספרים " + p.book + " שורה " + (p.next + 1));
-        r.act(Action.Kind.INTENT, "פתיחה במסך הספרים", uri(BooksActivity.at(ctx, p.bookId, p.from)));
+        r.act(Action.Kind.INTENT, app ? "פתיחה בספרים" : "פתיחה במסך הספרים", uri(app ? SeforimApp.at(p.bookId, p.book, p.from) : BooksActivity.at(ctx, p.bookId, p.from)));
         return r;
     }
 
@@ -671,6 +681,10 @@ abstract class AssistantTools extends AssistantPhone {
     /** "תציג לי את רשימת הספרים": כמה ספרים יש בכל נושא, והמסך עם הרשימה נפתח. filter - רק ספרים בשם הזה. */
     private Reply booksList(String filter) {
         trace("books_list", filter);
+        if (filter.length() == 0 && !Seforim.available(ctx) && SeforimApp.on(ctx)) {
+            Reply r = new Reply("פותח את רשימת הספרים באפליקציית ספרים.");
+            return r.act(Action.Kind.INTENT, null, uri(SeforimApp.screen("library")));
+        }
         String[] err = new String[1];
         List<SeforimRef.Book> all = Seforim.allBooks(ctx, err);
         if (all.isEmpty()) return noBooks(err[0] != null ? err[0] : "אין ספרים בקבצים שבטלפון. אפשר להוריד ספרים בהגדרות של העוזר.");
@@ -681,7 +695,8 @@ abstract class AssistantTools extends AssistantPhone {
         Reply r = new Reply(b.toString());
         r.title = "הספרים בטלפון";
         r.speech = "יש " + all.size() + " ספרים. פותח את הרשימה.";
-        String u = uri(BooksActivity.list(ctx, filter));
+        // רשימה מסוננת - במסך של העוזר; הספרייה כולה - באפליקציה, אם היא מותקנת
+        String u = uri(filter.length() == 0 && SeforimApp.on(ctx) ? SeforimApp.screen("library") : BooksActivity.list(ctx, filter));
         r.act(Action.Kind.INTENT, null, u);
         r.act(Action.Kind.INTENT, "רשימת הספרים", u);
         r.act(Action.Kind.ASK, "איך מחפשים", "איך לחפש בספרים");
@@ -821,10 +836,14 @@ abstract class AssistantTools extends AssistantPhone {
         q = q == null ? "" : q.trim();
         trace("books_search", q);
         if (q.length() == 0) {
-            if (Seforim.available(ctx)) booksAskAt = System.currentTimeMillis();
+            if (Seforim.available(ctx) || SeforimApp.on(ctx)) booksAskAt = System.currentTimeMillis();
             Reply ask = new Reply("מה לחפש בספרים? אפשר לומר רק את המילים, או למשל: \"חפש בספרים שמע ישראל\".");
             ask.speech = "מה לחפש בספרים?";
             return ask;
+        }
+        if (!Seforim.available(ctx) && SeforimApp.on(ctx)) {
+            Reply r = new Reply("מחפש \"" + q + "\" באפליקציית ספרים.");
+            return r.act(Action.Kind.INTENT, null, uri(SeforimApp.screen("search", "q", q)));
         }
         String[] err = new String[1];
         // "מה זה שמיטה": קודם המשפט עצמו ברצף (אולי הוא ציטוט), ואם אין - רק המילה
@@ -888,7 +907,8 @@ abstract class AssistantTools extends AssistantPhone {
             r.choices.add(new Action(Action.Kind.ASK, h.book + (h.where.length() > 0 ? " · " + h.where : "") + ": " + h.snippet,
                     "פתח בספרים " + h.ref));
         }
-        r.act(Action.Kind.INTENT, "פתיחה במסך הספרים", uri(BooksActivity.search(ctx, q)));
+        r.act(Action.Kind.INTENT, SeforimApp.on(ctx) ? "כל התוצאות בספרים" : "פתיחה במסך הספרים",
+                uri(SeforimApp.on(ctx) ? SeforimApp.screen("search", "q", q) : BooksActivity.search(ctx, q)));
         return r;
     }
 

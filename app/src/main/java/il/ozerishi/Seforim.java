@@ -465,7 +465,6 @@ final class Seforim {
         if (books != null) return;
         List<SeforimRef.Book> all = new ArrayList<>();
         Map<String, List<SeforimRef.Book>> by = new HashMap<>();
-        Map<Long, SeforimRef.Book> ids = new HashMap<>();
         for (Src s : srcs) {
             Map<Long, String[]> cats = s.v2 ? null : categories(s.db);
             boolean byCat = cats != null && !cats.isEmpty();
@@ -486,7 +485,6 @@ final class Seforim {
                     SeforimRef.Book b = new SeforimRef.Book(id, cur.getString(1), SeforimRef.norm(cur.getString(1)),
                             path != null ? path : new String[]{"שונות"});
                     all.add(b);
-                    ids.put(id, b);
                     bookSrc.put(id, s);
                     titles.put(b.id, b.title);
                     put(by, b.norm, b);
@@ -503,6 +501,20 @@ final class Seforim {
                 }
             }
         }
+        books = all;
+        byNorm = by;
+        acronyms = false;
+    }
+
+    private static boolean acronyms;
+
+    /** ראשי התיבות (עשרות אלפים) נטענים רק כשמחפשים ספר לפי שם, ולא לרשימה ולחיפוש בתוכן. */
+    private static void loadAcronyms() {
+        if (acronyms) return;
+        acronyms = true;
+        Map<String, List<SeforimRef.Book>> by = byNorm;
+        Map<Long, SeforimRef.Book> ids = new HashMap<>();
+        for (SeforimRef.Book b : books) ids.put(b.id, b);
         for (Src s : srcs) {
             String at = s.v2 ? "acronym" : "book_acronym";
             if (!tables(s.db).contains(at)) continue;
@@ -518,8 +530,6 @@ final class Seforim {
                 a.close();
             }
         }
-        books = all;
-        byNorm = by;
     }
 
     /** "תנ״ך - מפרשים ושאר הספרים" -> {"תנ״ך", "מפרשים ושאר הספרים"}. */
@@ -591,6 +601,7 @@ final class Seforim {
         }
         try {
             loadBooks();
+            loadAcronyms();
             SeforimRef.Found f = SeforimRef.findBook(request, byNorm, books, loose);
             if (f == null) return null;
             Passage p = new Passage();
@@ -693,6 +704,7 @@ final class Seforim {
         if (open(c) != null) return null;
         try {
             loadBooks();
+            loadAcronyms();
             String[] m = SeforimCat.missingBase(request, byNorm);
             if (m != null) on.addAll(SeforimCat.on(m[0], books));
             return m;
@@ -707,6 +719,7 @@ final class Seforim {
         if (open(c) != null) return null;
         try {
             loadBooks();
+            loadAcronyms();
             SeforimRef.Found f = SeforimRef.findBook(request, byNorm, books, false);
             if (f == null || !SeforimAsk.isPlace(f.rest)) return null;
             String[] err = new String[1];
@@ -1219,7 +1232,8 @@ final class Seforim {
             try {
                 Cursor cur = s.db.rawQuery("SELECT value FROM meta WHERE key = 'max_line_id'", null);
                 try {
-                    if (cur.moveToFirst()) return Long.parseLong(cur.getString(0));
+                    // בחבילות של Otzarya-Unofficial-Books אין מהדורה (-1)
+                    if (cur.moveToFirst() && Long.parseLong(cur.getString(0)) >= 0) return Long.parseLong(cur.getString(0));
                 } finally {
                     cur.close();
                 }

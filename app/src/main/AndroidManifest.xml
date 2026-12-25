@@ -101,6 +101,8 @@
         <package android:name="il.ozerishi.luach" />
         <package android:name="il.ozerishi.recorder" />
         <package android:name="il.ozerishi.sedarim" />
+        <!-- "תמשיך לקרוא", "פתח תהילים קיט" - אפליקציית "ספרים" (אם מותקנת) -->
+        <package android:name="il.ozerishi.seforim" />
         <package android:name="com.android.deskclock" />
         <package android:name="com.sprd.note" />
         <package android:name="com.sec.jewishcalendar" />

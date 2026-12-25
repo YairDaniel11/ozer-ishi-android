@@ -74,18 +74,15 @@ notif(){ [ $API -ge 24 ] && adb shell cmd statusbar expand-notifications || adb 
 adb shell mkdir -p /sdcard/Ozer; clr
 ask "מתי השקיעה"; clr; sleep 1; ask "מתי השקיעה"; clr; shot first 0
 bar(){ adb shell uiautomator dump /sdcard/u.xml >/dev/null; echo "BAR $1: $(adb shell cat /sdcard/u.xml | grep -o 'text="♪[^"]*"')"; }
-S=il.ozerishi.sedarim
-adb install $G -r sedarim/app/build/outputs/apk/debug/shmirat-sedarim.apk | tail -1
-adb shell am start -n $S/.MainActivity >/dev/null; sleep 6; adb shell am force-stop $S
-U=$(adb shell ls -l /data/data | tr -d '\r' | grep "$S\$" | awk '{for(i=1;i<=NF;i++) if ($i ~ /^u0_a/) {print $i; exit}}'); adb push ci/sedarim.json /sdcard/sed.json >/dev/null; adb shell "cat /sdcard/sed.json > /data/data/$S/files/data.json; chown $U:$U /data/data/$S/files/data.json; chmod 660 /data/data/$S/files/data.json"; adb shell ls -l /data/data/$S/files
-clock(){ adb shell settings put global auto_time 0 2>/dev/null; if [ $API -lt 24 ]; then adb shell date -s 20261224.$1; else adb shell date 1224${1:0:4}2026.${1:4:2}; fi; sleep 1; adb shell date; }
-snd before
-for r in 1 2; do ask "נגן את כל השירים של דודי פרנקל"; clr; tap "סגור"; snd play$r; home; start; foc back$r; shot back$r 0; k 23; sleep 2; snd stopped-by-key$r; bar gone$r; foc after$r; done
-ask "נגן את כל השירים של דודי פרנקל"; clr; tap "סגור"; k 4; k 4; start; foc backkey; k 23; sleep 2; snd stopped-by-key3
-curl -sL https://github.com/YairDaniel11/ozer-seforim-index/releases/latest/download/index.json | python3 -c "import json,sys;d=json.load(sys.stdin);print([(f['name'],f.get('title'),f.get('size')) for f in d['files']][:12])"
-U=$(curl -sL https://api.github.com/repos/YairDaniel11/ozer-seforim-index/releases/latest | python3 -c "import json,sys;a=json.load(sys.stdin).get('assets',[]);print(next((x['browser_download_url'] for x in a if x['name'].startswith('seforim-pack-1.')),''))"); echo "PACK $U"
-curl -sL "$U" | zstd -dq --long=31 > /tmp/seforim-pack-1.db; ls -l /tmp/seforim-pack-1.db; adb push /tmp/seforim-pack-1.db /sdcard/Ozer/seforim-pack-1.db 2>&1 | tail -1
-ask "מתי השקיעה"; sleep 10; ask "פרשת המן"; sleep 8; clr; txt haman; shot haman 0; ask "חפש בספרים פרשת המן"; sleep 8; clr; txt haman2
-open; tap "טלפון ואפליקציות" 3; sleep 2; for i in 1 2 3; do [ $W = 240 ] && k 20 20 20 20 || adb shell input swipe 240 600 240 300 300; txt set$i; done; shot set 0
+cat > /tmp/q.sh <<'Q'
+one(){ ask "$2" "${@:3}"; sleep ${W8:-4}; clr >/dev/null; top $1; txt $1; }
+Q
+. /tmp/q.sh
+mkdir -p /tmp/bk; curl -sL https://github.com/YairDaniel11/ozer-seforim-index/releases/latest/download/index.json > /tmp/bk/i.json; for n in 1-b 5-b 12-b 1; do u=$(jq -r --arg n "seforim-pack-$n.db" '.files[]|select(.name==$n)|.url' /tmp/bk/i.json); curl -sL "$u" | zstd -dq --long=31 > /tmp/bk/seforim-pack-$n.db; done
+curl -sL https://github.com/YairDaniel11/ozer-seforim-index/releases/download/unofficial/index.json > /tmp/bk/u.json; jq -c ".files[0:3]" /tmp/bk/u.json; u=$(jq -r '[.files[]|select(.name|test("tefila|tosefta"))][0].url' /tmp/bk/u.json); echo "UNOFF $u"; curl -sL "$u" | zstd -dq --long=31 > /tmp/bk/seforim-pack-u-x.db; ls -l /tmp/bk
+one nobooks "פירוש רש״י על שמות יג"; one nolast "תמשיך לקרוא"; one nomarks "הסימניות שלי בספרים"; one dl "הורדת ספרים"; home
+for f in /tmp/bk/*.db; do adb push $f /sdcard/Ozer/ 2>&1 | tail -1; done; adb shell ls -l /sdcard/Ozer
+W8=12 one warm "רשימת הספרים"; home
+one open "פתח בספרים תהילים קיט"; shot open 0; one rashi "פירוש רש״י על שמות יג"; one says "מה אומר רמב״ן על בראשית א"; one list "אילו פירושים יש על שמות"; shot list 0; one pick "אילו פירושים יש על שמות" "@wait 6" "הראשון"; one cont "ברכות דף ב" "@wait 6" "המשך"; W8=12 one find "חפש בספרים מים אחרונים"; one unoff "רשימת ספרים"
 echo "@@LOG"; for f in /sdcard/Ozer/log.txt /sdcard/Android/data/$A/files/log.txt; do adb shell cat $f 2>/dev/null; done | grep -v @ | tail -170
 echo "@@LOGCAT"; adb logcat -d | grep -E "FATAL EXCEPTION" -A8 | head -30; adb logcat -d | grep -iE "FATAL|AndroidRuntime.*il.ozerishi|WindowLeaked|BadToken" | head -20; echo "@@END"

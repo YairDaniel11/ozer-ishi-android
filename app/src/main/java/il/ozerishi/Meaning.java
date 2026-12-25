@@ -357,6 +357,7 @@ final class Meaning {
             w.prayers = prayers;
             w.siddurApp = SiddurLink.app(c);
         }
+        w.seforimApp = SeforimApp.on(c);
         if (System.currentTimeMillis() - a.lastArtistAt < 15 * 60 * 1000L) w.lastArtist = a.lastArtist;
         return w;
     }
