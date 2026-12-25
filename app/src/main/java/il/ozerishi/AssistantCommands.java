@@ -115,6 +115,18 @@ abstract class AssistantCommands extends AssistantTools {
         return new Intent(ctx, SettingsActivity.class).putExtra(SettingsActivity.EXTRA_OPEN, SettingsActivity.OPEN_HEARING);
     }
 
+    /** "תבדוק אם יש עדכון", "עדכן את העוזר": אותה בדיקה כמו בהגדרות. ההתקנה עצמה רק אחרי אישור שם. */
+    static final String UPDATE_RX = "^(?:(?:תבדוק|בדוק|תבדקי|בדקי|לבדוק)(?: לי)? (?:אם )?(?:(?:יש|קיים|יצא|יצאה) )?(?:עדכון|עדכונים|גרסה חדשה|עדכון גרסה)(?: חדש| חדשים)?(?: (?:לעוזר|לאפליקציה|של העוזר|בעוזר)(?: האישי| אישי)?)?"
+            + "|(?:יש|יצא|יצאה)(?: לך)? (?:עדכון|עדכונים|גרסה חדשה)(?: חדש| חדשים)?(?: (?:לעוזר|של העוזר)(?: האישי| אישי)?)?"
+            + "|(?:עדכן|תעדכן|לעדכן|תעדכני) (?:את העוזר(?: האישי)?|את עצמך|את עוזר אישי|גרסה)|עדכון גרסה|עדכון העוזר)$";
+
+    Reply updateAsk(String t) {
+        if (!t.replaceAll("[?.!,]+", "").trim().matches(UPDATE_RX)) return null;
+        Reply r = new Reply("בודק אם יש גרסה חדשה.");
+        r.title = "עדכון גרסה";
+        return r.act(Action.Kind.INTENT, null, uri(new Intent(ctx, SettingsActivity.class).putExtra(SettingsActivity.EXTRA_OPEN, SettingsActivity.OPEN_UPDATE)));
+    }
+
     Intent settingsIntent() {
         return new Intent(ctx, SettingsActivity.class).putExtra(SettingsActivity.EXTRA_OPEN, SettingsActivity.OPEN_COMMANDS);
     }

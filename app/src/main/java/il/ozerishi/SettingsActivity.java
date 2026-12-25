@@ -26,6 +26,7 @@ public class SettingsActivity extends Activity {
     static final String OPEN_COMMANDS = "commands";
     static final String OPEN_MACROS = "macros";
     static final String OPEN_HEARING = "hearing";
+    static final String OPEN_UPDATE = "update";
     private static final int REQ_SHORTCUT = 21;
     static final int REQ_HEARING_FILE = 22;
     private static final int REQ_BACKUP_FILE = 23;
@@ -68,7 +69,7 @@ public class SettingsActivity extends Activity {
             nextFocus = b.getInt("row", -1);
             direct = b.getBoolean("direct");
         } else if (target != null) {
-            topic = OPEN_HEARING.equals(target) ? SettingsTopics.DICTATION : SettingsTopics.COMMANDS;
+            topic = OPEN_HEARING.equals(target) ? SettingsTopics.DICTATION : OPEN_UPDATE.equals(target) ? SettingsTopics.HELP : SettingsTopics.COMMANDS;
             direct = true;
         }
         render();
@@ -79,6 +80,10 @@ public class SettingsActivity extends Activity {
         } else if (b == null && OPEN_MACROS.equals(getIntent().getStringExtra(EXTRA_OPEN))) {
             list.post(new Runnable() {
                 @Override public void run() { if (!isFinishing()) macros.manage(); }
+            });
+        } else if (b == null && OPEN_UPDATE.equals(getIntent().getStringExtra(EXTRA_OPEN))) {
+            list.post(new Runnable() {
+                @Override public void run() { if (!isFinishing()) Updater.manualCheck(SettingsActivity.this, ui); }
             });
         } else if (b == null && OPEN_HEARING.equals(getIntent().getStringExtra(EXTRA_OPEN))) {
             list.post(new Runnable() {

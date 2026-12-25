@@ -175,4 +175,10 @@ public class Shots25Test {
         assertEquals(8000, Understand.songsWait("תשמיע שיר יפה"));
         assertEquals(3000, Understand.songsWait("אדון עולם אשר מלך"));
     }
+
+    @Test
+    public void updateCheck() {
+        for (String x : new String[]{"תבדוק אם יש עדכון", "יש עדכון חדש", "תעדכן את העוזר", "בדוק עדכונים", "יש גרסה חדשה", "עדכון גרסה"}) assertTrue(x, x.matches(AssistantCommands.UPDATE_RX));
+        for (String x : new String[]{"תבדוק אם יש עדכון במזג האוויר", "תעדכן את התזכורת", "עדכן את אמא שאני בדרך", "יש עדכון על האוטובוס"}) assertTrue(x, !x.matches(AssistantCommands.UPDATE_RX));
+    }
 }
