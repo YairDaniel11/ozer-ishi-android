@@ -28,8 +28,6 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.net.ssl.HttpsURLConnection;
-import javax.net.ssl.SSLContext;
-import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
 
 /**
@@ -173,45 +171,14 @@ final class Updater {
         return false;
     }
 
-    /** ההצפנה של הטלפון עצמו: אנדרואיד 4.4 תומך ב-TLS 1.2 אבל לא מפעיל אותו כברירת מחדל. ראו גם ModernTls. */
-    private static final class Tls12 extends SSLSocketFactory {
-        private final SSLSocketFactory base;
-
-        Tls12() throws Exception {
-            SSLContext ctx = SSLContext.getInstance("TLSv1.2");
-            ctx.init(null, null, null);
-            base = ctx.getSocketFactory();
-        }
-
-        private Socket fix(Socket s) {
-            if (s instanceof SSLSocket) {
-                SSLSocket ss = (SSLSocket) s;
-                List<String> p = new ArrayList<>();
-                for (String x : ss.getSupportedProtocols()) if (x.startsWith("TLS")) p.add(x);
-                ss.setEnabledProtocols(p.toArray(new String[0]));
-            }
-            return s;
-        }
-
-        @Override public String[] getDefaultCipherSuites() { return base.getDefaultCipherSuites(); }
-        @Override public String[] getSupportedCipherSuites() { return base.getSupportedCipherSuites(); }
-        @Override public Socket createSocket(Socket s, String host, int port, boolean auto) throws IOException { return fix(base.createSocket(s, host, port, auto)); }
-        @Override public Socket createSocket(String host, int port) throws IOException { return fix(base.createSocket(host, port)); }
-        @Override public Socket createSocket(String host, int port, InetAddress la, int lp) throws IOException { return fix(base.createSocket(host, port, la, lp)); }
-        @Override public Socket createSocket(InetAddress host, int port) throws IOException { return fix(base.createSocket(host, port)); }
-        @Override public Socket createSocket(InetAddress a, int port, InetAddress la, int lp) throws IOException { return fix(base.createSocket(a, port, la, lp)); }
-    }
-
-    private static SSLSocketFactory tls;
-
-    /** פתיחת חיבור עם מעקב ידני אחרי הפניות (כדי שכל קפיצה תקבל TLS 1.2). */
+    /** פתיחת חיבור עם מעקב ידני אחרי הפניות (כדי שכל קפיצה תעבור דרך Tls). */
     static HttpURLConnection open(String url, String accept) throws IOException {
         return open(url, accept, 0);
     }
 
     /**
      * חיבור אחד, אחרי שהתשובה הגיעה. עד אנדרואיד 5 - קודם ההצפנה המעודכנת (ModernTls), ואם היא נכשלת
-     * גם ההצפנה של הטלפון עצמו (Tls12): יש רשתות שרק איתה עובדות.
+     * גם ההצפנה של הטלפון עצמו (Tls): יש רשתות שרק איתה עובדות.
      */
     private static HttpURLConnection connect(URL u, String accept, long from) throws IOException {
         SSLSocketFactory modern = "https".equals(u.getProtocol()) ? ModernTls.get() : null;
@@ -222,7 +189,7 @@ final class Updater {
             try {
                 return connect(u, accept, from, null);
             } catch (IOException e2) {
-                android.util.Log.w("ozerishi", "Tls12", e2);
+                android.util.Log.w("ozerishi", "Tls", e2);
                 throw e;
             }
         } catch (RuntimeException e) {
@@ -233,12 +200,9 @@ final class Updater {
 
     private static HttpURLConnection connect(URL u, String accept, long from, SSLSocketFactory with) throws IOException {
         HttpURLConnection c = (HttpURLConnection) u.openConnection();
-        if (c instanceof HttpsURLConnection && Build.VERSION.SDK_INT < 21) {
-            try {
-                if (with == null && tls == null) tls = new Tls12();
-                ((HttpsURLConnection) c).setSSLSocketFactory(with != null ? with : tls);
-            } catch (Exception ignored) {
-            }
+        if (c instanceof HttpsURLConnection) {
+            if (with != null) ((HttpsURLConnection) c).setSSLSocketFactory(with);
+            else Tls.prepare((HttpsURLConnection) c);
         }
         c.setInstanceFollowRedirects(false);
         c.setConnectTimeout(10000);

@@ -39,6 +39,9 @@ abstract class AssistantBase {
         final Kind kind;
         final String label;
         final String arg;
+        /** המילים שחיפשו, להדגשה בצהוב בתוך label מהתו markFrom (הציטוט, בלי שם הספר). null = בלי. */
+        String mark;
+        int markFrom;
 
         Action(Kind k, String label, String arg) {
             kind = k;
@@ -128,6 +131,9 @@ abstract class AssistantBase {
     String pendingWhatsApp; // efrul-port: whatsapp - החבילה של וואטסאפ כשההודעה הממתינה היא לוואטסאפ
     boolean pendingClearReminders;
     Contacts.Person lastPerson;
+    long lastPersonAt;
+    /** התשובה הקודמת הייתה על שירים של {@link #lastArtist}. */
+    boolean afterMusic;
     Phone.Call lastCaller;
     Phone.Sms lastSms;
     long stopwatchStart;

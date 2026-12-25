@@ -296,7 +296,12 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
             }
             // אישור/ביטול של שאלה ישנה לא שווים כלום אחרי פתיחה מחדש
             if (k == Assistant.Action.Kind.CONFIRM || k == Assistant.Action.Kind.CANCEL) continue;
-            out.add(new Assistant.Action(k, o.getString("label"), o.has("arg") ? o.getString("arg") : null));
+            Assistant.Action x = new Assistant.Action(k, o.getString("label"), o.has("arg") ? o.getString("arg") : null);
+            if (o.has("mark")) {
+                x.mark = o.getString("mark");
+                x.markFrom = o.optInt("markFrom", 0);
+            }
+            out.add(x);
         }
     }
 
@@ -308,6 +313,7 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
             o.put("kind", x.kind.name());
             o.put("label", x.label);
             if (x.arg != null) o.put("arg", x.arg);
+            if (x.mark != null) o.put("mark", x.mark).put("markFrom", x.markFrom);
             a.put(o);
         }
         return a;

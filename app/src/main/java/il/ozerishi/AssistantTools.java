@@ -404,6 +404,11 @@ abstract class AssistantTools extends AssistantPhone {
     static final String RESTORE_RX = "^((שחזר|תשחזר|שחזרי|תשחזרי|לשחזר|שחזור|תחזר|תחזור|תחזיר|החזר|להחזיר)( לי)?( את)? (ה)?הגדרות( שלי)?( מ(ה)?קובץ| מ(ה)?גיבוי|[.,]? זו הגדרות)?"
             + "|(שחזר|תשחזר|שחזור) (מ)?(ה)?גיבוי( של)?( ה)?( הגדרות)?)$";
 
+    /** "גיבוי אנשי הקשר", "תגבה את הטלפונים שלי", "שמור את כל אנשי הקשר לקובץ", "ייצא אנשי קשר". */
+    static final String CONTACTS_RX = "^(?:(?:אני רוצה|אפשר|תוכל|צריך) )?(?:(?:גבה|תגבה|גבי|תגבי|לגבות|גיבוי|(?:תעשה|עשה|תעשי|לעשות)(?: לי)? גיבוי|ייצא|תייצא|יצא|תיצא|לייצא|ייצוא|יצוא)(?: לי)?"
+            + "(?: את| של| ל| עבור)?(?: כל)? ?(?:ל)?(?:ה)?(?:אנשי (?:ה)?קשר|טלפונים|מספרים|(?:מספרי|ספר) (?:ה)?טלפונ?(?:ים)?|מספרי (?:ה)?טלפון)(?: שלי| שבטלפון| בטלפון)?(?: (?:ל|ב)קובץ)?"
+            + "|(?:שמור|תשמור|תשמרי|שמרי|לשמור)(?: לי)? את (?:כל )?(?:ה)?(?:אנשי (?:ה)?קשר|טלפונים|מספרים)(?: שלי)? (?:ל|ב)קובץ)$";
+
     /** כל אנשי הקשר לקובץ vcf אחד. לשחזור פותחים את הקובץ, ואפליקציית אנשי הקשר מייבאת אותו. */
     private Reply contactsBackup(String t) {
         if (android.os.Build.VERSION.SDK_INT >= 23 && !granted(android.Manifest.permission.READ_CONTACTS)) {
@@ -426,7 +431,7 @@ abstract class AssistantTools extends AssistantPhone {
 
     /** גיבוי ההגדרות לקובץ, או שאלת אישור לשחזור (השחזור עצמו - רק אחרי "כן"). null = לא הבקשה הזו. */
     Reply settingsBackup(String t) {
-        if (t.matches("^גיבוי (של )?(ה)?אנשי (ה)?קשר$")) return contactsBackup(t);
+        if (t.matches(CONTACTS_RX)) return contactsBackup(t);
         if (t.matches(BACKUP_RX)) {
             try {
                 java.io.File f = Backup.save(ctx);
@@ -747,6 +752,20 @@ abstract class AssistantTools extends AssistantPhone {
         return r;
     }
 
+    /** "פרשת המן", "תפתח לי את עשרת הדיברות": קטע ידוע בתנ"ך לפי שמו. null = לא. */
+    Reply namedPlace(String t) {
+        String at = SeforimRef.named(t);
+        if (at == null) return null;
+        boolean own = Seforim.available(ctx);
+        if (!own && !SeforimApp.on(ctx)) return noBooks("זה כתוב ב" + at + ", ואין בטלפון קובצי ספרים לקרוא מהם.");
+        if (SeforimApp.on(ctx) && (!own || t.matches("^(?:תפתח|פתח|תפתחי|פתחי)(?: .*)?$"))) {
+            Reply r = seforim("פתח בספרים " + at, "פתח בספרים " + at);
+            if (r != null && !r.error) return r;
+        }
+        Seforim.Passage p = Seforim.place(ctx, at);
+        return p == null ? null : passage(p, t.matches("^(?:תקרא|קרא|תקריא|הקרא|הקרא|תקראי)(?: .*)?$"));
+    }
+
     /** "שמות יג", "רש"י על שמות יג", "ברכות דף ב" - שם ספר והפניה בלי פועל. null = לא. */
     Reply barePlace(String t) {
         String[] w = SeforimRef.norm(t).split(" ");
@@ -904,8 +923,11 @@ abstract class AssistantTools extends AssistantPhone {
         r.title = "חיפוש בספרים";
         r.speech = "מצאתי ב" + hits.get(0).book + (hits.size() == 2 ? " ובעוד מקום אחד" : hits.size() > 2 ? " ובעוד " + (hits.size() - 1) + " מקומות" : "") + ".";
         for (Seforim.Hit h : hits) {
-            r.choices.add(new Action(Action.Kind.ASK, h.book + (h.where.length() > 0 ? " · " + h.where : "") + ": " + h.snippet,
-                    "פתח בספרים " + h.ref));
+            String head = h.book + (h.where.length() > 0 ? " · " + h.where : "") + ": ";
+            Action a = new Action(Action.Kind.ASK, head + h.snippet, "פתח בספרים " + h.ref);
+            a.mark = q;
+            a.markFrom = head.length();
+            r.choices.add(a);
         }
         r.act(Action.Kind.INTENT, SeforimApp.on(ctx) ? "כל התוצאות בספרים" : "פתיחה במסך הספרים",
                 uri(SeforimApp.on(ctx) ? SeforimApp.screen("search", "q", q) : BooksActivity.search(ctx, q)));

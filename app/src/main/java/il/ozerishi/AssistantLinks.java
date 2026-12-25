@@ -1313,6 +1313,8 @@ abstract class AssistantLinks extends AssistantCommands {
         String stop = null, line = null;
         if ((m = Pattern.compile("(?<![א-ת])(ו)?(ב|מ|ל|ה|מה|בה|לה)?תחנה( מספר)? (.+)$").matcher(t)).find()) stop = leadingNumber(joinDigits(m.group(4)));
         if ((m = Pattern.compile("(?<![א-ת])(ה|ב|ל)?קו( מספר)? (.+)$").matcher(t)).find()) line = leadingNumber(m.group(3));
+        // "מתי האוטובוס 17 בתחנה הרצל"
+        if (line == null && (m = Pattern.compile("(?<![א-ת])(?:ה|ב|ל)?אוטובוס( מספר| קו)? (.+)$").matcher(t)).find()) line = leadingNumber(m.group(2));
         Matcher route = ROUTE.matcher(t);
         boolean isRoute = route.find();
         boolean bus = t.matches(".*(?<![א-ת])(ה)?(אוטובוס|אוטובוסים|תחבורה ציבורית)(?![א-ת]).*");

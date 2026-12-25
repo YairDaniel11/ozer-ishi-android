@@ -217,27 +217,41 @@ final class HebNum {
         return 0;
     }
 
+    /** "שעה ועשרים דקות מעכשיו תעיר אותי" -> "בעוד שעה ועשרים דקות תעיר אותי". */
+    static String fromNow(String text) {
+        if (!text.contains(" מעכשיו")) return text;
+        String[] w = text.trim().split("\\s+");
+        for (int i = 1; i < w.length; i++) if (w[i].equals("מעכשיו")) for (int j = Math.max(0, i - 7); j < i; j++) {
+            int[] used = {0};
+            if (seconds(w, j, used) <= 0 || j + used[0] != i) continue;
+            if (j > 0 && w[j - 1].matches("ב?עוד")) return join(w, i, i + 1);
+            w[i] = null;
+            StringBuilder b = new StringBuilder();
+            for (int k = 0; k < w.length; k++) if (w[k] != null) b.append(b.length() > 0 ? " " : "").append(k == j ? "בעוד " : "").append(w[k]);
+            return b.toString();
+        }
+        return text;
+    }
+
     /** glued = לקבל "בשש" גם בלי "מחר"/חלק יום (בשעון מעורר ברור שזו שעה). */
     static When parseWhen(String text, Calendar now, boolean glued) {
-        text = less(text);
+        text = less(fromNow(text));
         // המזהה כותב "ב-12" / "ב-8:30": מפרידים את הב' כמו "ב 12"
         text = text.replaceAll("(^|\\s)ב-(?=\\d)", "$1ב ");
         String[] w = text.trim().split("\\s+");
         for (int i = 0; i < w.length; i++) {
-            if (w[i].equals("בעוד") || w[i].equals("עוד")) {
+            if (w[i].equals("בעוד") || w[i].equals("עוד") || w[i].equals("תוך") || w[i].equals("בתוך")) {
                 int[] used = {0};
-                int minutes = duration(w, i + 1, used);
-                if (minutes > 0) {
+                int secs = seconds(w, i + 1, used);
+                if (secs >= 60) {
                     Calendar c = (Calendar) now.clone();
-                    c.add(Calendar.MINUTE, minutes);
+                    c.add(Calendar.SECOND, secs);
                     return new When(c, join(w, i, i + 1 + used[0]));
                 }
-                Num n = i + 1 < w.length ? parse(w, i + 1) : null;
-                int u = n == null ? w.length : i + 1 + n.words;
-                if (u < w.length && n.value > 0 && w[u].matches("שני(?:ות|י?ה)")) {
+                if (secs > 0) {
                     Calendar c = (Calendar) now.clone();
-                    c.add(Calendar.SECOND, n.value);
-                    return new When(c, join(w, i, u + 1), n.value);
+                    c.add(Calendar.SECOND, secs);
+                    return new When(c, join(w, i, i + 1 + used[0]), secs);
                 }
             }
         }
@@ -371,22 +385,78 @@ final class HebNum {
         return 0;
     }
 
-    /** משך בדקות מהמילה i: "10 דקות", "שעתיים", "רבע שעה", "שעה וחצי", "דקה". 0 אם לא זוהה. */
+    /**
+     * משך בדקות מהמילה i: "10 דקות", "שעתיים", "רבע שעה", "שעה וחצי", "שעה ועשרים דקות", "שעתיים פחות רבע",
+     * "יום ושלוש שעות". 0 אם לא זוהה. used[0] = כמה מילים.
+     */
     static int duration(String[] w, int i, int[] used) {
+        int total = part(w, i, used);
+        if (total == 0) return 0;
+        // "שעה ועשרים דקות" (המשתמש, 25.12.2026: נקבע לשעה, ו"ועשרים דקות" הפך לתיאור)
+        for (int guard = 0; guard < 3; guard++) {
+            int[] u = {0};
+            int more = tail(w, i + used[0], total, u);
+            if (u[0] == 0 || total + more <= 0) break;
+            total += more;
+            used[0] += u[0];
+        }
+        return total;
+    }
+
+    /** משך בשניות: כמו duration, וגם "עשרים שניות", "דקה וחצי", "חצי דקה", "שתי דקות ועשר שניות". 0 אם לא זוהה. */
+    static int seconds(String[] w, int i, int[] used) {
+        if (i + 1 < w.length && w[i].equals("חצי") && w[i + 1].equals("דקה")) {
+            used[0] = 2;
+            return 30;
+        }
+        int m = duration(w, i, used);
+        if (m == 0) return bareSeconds(w, i, used);
+        int at = i + used[0];
+        if (at >= w.length || !w[at - 1].startsWith("דק")) return m * 60;
+        if (w[at].equals("וחצי")) {
+            used[0]++;
+            return m * 60 + 30;
+        }
+        String[] x = w.clone();
+        int skip = w[at].equals("ועוד") || w[at].equals("ו") ? 1 : 0;
+        if (skip == 0 && w[at].length() > 2 && w[at].startsWith("ו")) x[at] = w[at].substring(1).replaceFirst("^-", "");
+        int[] u = {0};
+        int more = bareSeconds(x, at + skip, u);
+        if (more == 0 || more >= 60) return m * 60;
+        used[0] += skip + u[0];
+        return m * 60 + more;
+    }
+
+    /** "דקה אחת", "20 דקות", "שעה", "שעה ו-20 דקות", "3 שעות", "דקה אחת ו-30 שניות". */
+    static String lengthText(int secs) {
+        int h = secs / 3600, m = secs / 60 % 60, s = secs % 60;
+        StringBuilder b = new StringBuilder(h == 0 ? "" : h == 1 ? "שעה" : h == 2 ? "שעתיים" : h + " שעות");
+        if (m > 0) b.append(b.length() > 0 ? " ו-" : "").append(m == 1 ? b.length() > 0 ? "דקה" : "דקה אחת" : m + " דקות");
+        if (s > 0) b.append(b.length() > 0 ? " ו-" : "").append(s == 1 ? "שנייה" : s + " שניות");
+        return b.toString().replace("ו-דקה", "ודקה").replace("ו-שנייה", "ושנייה");
+    }
+
+    private static int bareSeconds(String[] w, int i, int[] used) {
+        Num n = i < w.length ? parse(w, i) : null;
+        if (n == null || n.value <= 0 || i + n.words >= w.length || !w[i + n.words].matches("שני(?:ות|י?ה)")) return 0;
+        used[0] = n.words + 1;
+        return n.value;
+    }
+
+    /** יחידה אחת: "שעה", "3 שעות", "חצי שעה", "20 דקות", "יומיים". */
+    private static int part(String[] w, int i, int[] used) {
         if (i >= w.length) return 0;
-        String a = w[i];
+        String a = w[i], b = i + 1 < w.length ? w[i + 1] : "", c = i + 2 < w.length ? w[i + 2] : "";
+        int one = b.equals("אחת") || b.equals("אחד") ? 2 : 1;
         switch (a) {
-            case "דקה": used[0] = 1; return 1;
+            case "דקה": used[0] = one; return 1;
             case "שעתיים": used[0] = 1; return 120;
-            case "רבע": if (i + 1 < w.length && w[i + 1].equals("שעה")) { used[0] = 2; return 15; } return 0;
-            case "חצי": if (i + 1 < w.length && w[i + 1].equals("שעה")) { used[0] = 2; return 30; } return 0;
-            case "שעה": {
-                if (i + 1 < w.length && w[i + 1].equals("וחצי")) { used[0] = 2; return 90; }
-                if (i + 1 < w.length && w[i + 1].equals("ורבע")) { used[0] = 2; return 75; }
-                used[0] = 1;
-                return 60;
-            }
-            case "יום": used[0] = 1; return 24 * 60;
+            case "רבע": if (b.equals("שעה")) { used[0] = 2; return 15; } return 0;
+            case "חצי": if (b.equals("שעה")) { used[0] = 2; return 30; } return 0;
+            case "שליש": if (b.equals("שעה")) { used[0] = 2; return 20; } return 0;
+            case "שלושת": case "שלשת": case "שלושה": case "שלוש": case "3": if (b.equals("רבעי") && c.equals("שעה")) { used[0] = 3; return 45; } break;
+            case "שעה": used[0] = one; return 60;
+            case "יום": used[0] = one; return 24 * 60;
             case "יומיים": used[0] = 1; return 48 * 60;
             default: break;
         }
@@ -397,16 +467,61 @@ final class HebNum {
         if (unit.startsWith("דק")) mult = 1;
         else if (unit.startsWith("שע")) mult = 60;
         else if (unit.equals("ימים") || unit.equals("יום")) mult = 24 * 60;
-        else if (unit.startsWith("שני")) mult = 0; // שניות - ב-parseWhen
-        else return 0;
+        else return 0; // שניות - ב-parseWhen
         used[0] = n.words + 1;
-        int total = n.value * mult;
-        // "שעתיים וחצי", "3 שעות וחצי"
-        if (mult == 60 && i + used[0] < w.length && w[i + used[0]].equals("וחצי")) {
-            total += 30;
-            used[0]++;
+        return n.value * mult;
+    }
+
+    /** מה שמצטרף למשך: "וחצי", "ורבע", "ועשרים דקות", "ו-20 דקות", "ועוד חמש דקות", "עשרים דקות", "פחות עשר דקות", "ועשרים". */
+    private static int tail(String[] w, int i, int total, int[] used) {
+        if (i >= w.length || total % 60 != 0) return 0;
+        boolean days = total % (24 * 60) == 0;
+        String a = w[i];
+        int skip = 0;
+        boolean and = false, less = false;
+        if (a.equals("פחות")) {
+            less = true;
+            skip = 1;
+        } else if (a.equals("ועוד") || a.equals("ו") || a.equals("פלוס") || a.equals("ו-")) {
+            and = true;
+            skip = 1;
+        } else if (a.startsWith("ו") && a.length() > 1) {
+            and = true;
         }
-        return total;
+        int at = i + skip;
+        if (at >= w.length) return 0;
+        String[] x = w;
+        if (and && skip == 0) {
+            x = w.clone();
+            x[at] = a.substring(1).replaceFirst("^-", "");
+            if (x[at].isEmpty()) return 0;
+        }
+        String next = at + 1 < x.length ? x[at + 1] : "";
+        if (and && x[at].equals("חצי") && !next.equals("שעה")) {
+            used[0] = skip + 1;
+            return days ? 12 * 60 : 30;
+        }
+        if ((and || less) && !days && x[at].equals("רבע") && !next.equals("שעה")) {
+            used[0] = skip + 1;
+            return less ? -15 : 15;
+        }
+        int[] u = {0};
+        int m = part(x, at, u);
+        // רק יחידה קטנה יותר: "שעה ועשרים דקות", "יום ושלוש שעות", ולא "שעה שעתיים"
+        if (m > 0 && m < (days ? 24 * 60 : 60) && (and || less || x[at + u[0] - 1].startsWith("דק"))) {
+            used[0] = skip + u[0];
+            return less ? -m : m;
+        }
+        // "בעוד שעה ועשרים", בלי "דקות": רק מספר עגול, ואחריו סוף הבקשה או מה לעשות
+        if (and && !days) {
+            Num n = parse(x, at);
+            String after = n == null || at + n.words >= x.length ? "" : x[at + n.words];
+            if (n != null && n.value >= 5 && n.value < 60 && n.value % 5 == 0 && (after.isEmpty() || after.matches("[לש]\\S{2,}|את"))) {
+                used[0] = skip + n.words;
+                return n.value;
+            }
+        }
+        return 0;
     }
 
     private static String join(String[] w, int cutFrom, int cutTo) {

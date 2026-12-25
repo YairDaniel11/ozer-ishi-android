@@ -9,8 +9,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.Socket;
-import java.security.KeyStore;
-import java.security.cert.CertificateException;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
@@ -20,8 +18,6 @@ import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
 import javax.net.ssl.TrustManager;
-import javax.net.ssl.TrustManagerFactory;
-import javax.net.ssl.X509TrustManager;
 
 /**
  * חיבור מאובטח באנדרואיד ישן (לפני 5.0). ההצפנה המובנית בו לא מכירה את הצפנים ש-GitHub ואתרים אחרים
@@ -39,7 +35,7 @@ final class ModernTls extends SSLSocketFactory {
 
     private ModernTls() throws Exception {
         SSLContext c = SSLContext.getInstance("TLS", Conscrypt.newProvider());
-        c.init(null, new TrustManager[]{new Trust(manager(null), manager(extraRoots()))}, null);
+        c.init(null, new TrustManager[]{new Tls.Trust(Tls.manager(null), Tls.manager(Tls.roots()))}, null);
         base = c.getSocketFactory();
     }
 
@@ -55,21 +51,6 @@ final class ModernTls extends SSLSocketFactory {
             }
         }
         return one;
-    }
-
-    private static X509TrustManager manager(KeyStore ks) throws Exception {
-        TrustManagerFactory f = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
-        f.init(ks);
-        for (TrustManager t : f.getTrustManagers()) if (t instanceof X509TrustManager) return (X509TrustManager) t;
-        throw new CertificateException("אין מנהל תעודות");
-    }
-
-    private static KeyStore extraRoots() throws Exception {
-        KeyStore ks = KeyStore.getInstance(KeyStore.getDefaultType());
-        ks.load(null, null);
-        int n = 0;
-        for (X509Certificate c : roots()) ks.setCertificateEntry("root" + n++, c);
-        return ks;
     }
 
     /** התעודות שבקובץ; שורות שמתחילות ב-# הן הערות (הקורא של 4.4 לא מקבל טקסט בין התעודות). */
@@ -92,35 +73,6 @@ final class ModernTls extends SSLSocketFactory {
         return out;
     }
 
-    private static final class Trust implements X509TrustManager {
-        private final X509TrustManager phone;
-        private final X509TrustManager extra;
-
-        Trust(X509TrustManager phone, X509TrustManager extra) {
-            this.phone = phone;
-            this.extra = extra;
-        }
-
-        @Override public void checkClientTrusted(X509Certificate[] chain, String type) throws CertificateException {
-            phone.checkClientTrusted(chain, type);
-        }
-
-        @Override public void checkServerTrusted(X509Certificate[] chain, String type) throws CertificateException {
-            try {
-                phone.checkServerTrusted(chain, type);
-            } catch (CertificateException e) {
-                try {
-                    extra.checkServerTrusted(chain, type);
-                } catch (CertificateException e2) {
-                    throw e;
-                }
-            }
-        }
-
-        @Override public X509Certificate[] getAcceptedIssuers() {
-            return phone.getAcceptedIssuers();
-        }
-    }
 
     /**
      * SNI: בלי שם השרת אתרים משותפים מחזירים תעודה לא נכונה. ב-4.4 Conscrypt עוטפת את החיבור במחלקה של

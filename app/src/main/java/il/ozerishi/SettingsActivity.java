@@ -647,6 +647,9 @@ public class SettingsActivity extends Activity {
             @Override public void run() { startActivity(BooksActivity.list(SettingsActivity.this, "").putExtra(BooksActivity.SETTINGS, true)); }
         });
         seforimBooksValue = (TextView) booksRow.getChildAt(1);
+        toggleRow("איחוד תוצאות לפי ספר", Prefs.groupBooks(this), new Toggle() {
+            @Override public void set(boolean v) { Prefs.setGroupBooks(SettingsActivity.this, v); }
+        });
         seforimIndexRow = row("הורדת ספרים", "...", new Runnable() {
             @Override public void run() { openDownloads(false); }
         });

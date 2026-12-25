@@ -91,7 +91,7 @@ one rashi "פירוש רש״י על שמות יג"; sleep 4; txt rashi2; shot ra
 one list "אילו פירושים יש על שמות"; one pick "אילו פירושים יש על שמות" "@wait 6" "הראשון"; sleep 3; txt pick2; home
 W8=14 one find "חפש בספרים מים אחרונים"; shot find 0; tap "כל התוצאות בספרים" 9; sleep 12; top results; shot results 0; home
 one cont "תוכן העניינים של משנה ברכות"; sleep 3; shot cont 0; home; one lib "רשימת הספרים"; sleep 6; top lib2; shot lib 0; home; one recent "מה קראתי לאחרונה"; shot recent 0; one rpick "מה קראתי לאחרונה" "@wait 5" "השני"; sleep 3; txt rpick2; home
-one unoff "פתח בספרים תפילה"; one music "תמשיך לנגן"; one nofind "פתח בספרים שמות פרק תתק"
+one man "תפתח לי את פרשת המן"; sleep 3; txt man2; shot man 0; home; one manq "פרשת המן"; home; one music "תמשיך לנגן"; one nofind "פתח בספרים שמות פרק תתק"
 open; tap "טלפון ואפליקציות" 3; sleep 2; for i in 1 2 3; do [ $W = 240 ] && k 20 20 20 20 || adb shell input swipe 240 600 240 300 300; txt set$i; done; shot set 0
 echo "@@SEFLOG"; adb shell cat /sdcard/Ozer/seforim-log.txt | tail -40
 echo "@@LOG"; for f in /sdcard/Ozer/log.txt /sdcard/Android/data/$A/files/log.txt; do adb shell cat $f 2>/dev/null; done | grep -v @ | tail -170
