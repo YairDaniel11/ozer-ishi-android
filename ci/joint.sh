@@ -5,9 +5,11 @@ sed -i '/hw.lcd\|vm.heapSize\|hw.ramSize\|hw.dPad\|hw.mainKeys\|hw.keyboard/d' $
 printf "hw.lcd.width=$W\nhw.lcd.height=$H\nhw.lcd.density=$D\nhw.ramSize=2048\nhw.dPad=yes\nhw.mainKeys=yes\nhw.keyboard=yes\n" >> $C
 [ $W = 240 ] && echo "hw.screen=no-touch" >> $C
 mksdcard 1200M /tmp/sd.img
+df -h / | tail -1; free -m | head -2; [ $API -ge 30 ] && { sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/.ghcup /opt/hostedtoolcache/CodeQL $ANDROID_HOME/ndk; rm -rf ort-src; df -h / | tail -1; }; ls -l /dev/kvm
 emulator -avd qin -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048 -sdcard /tmp/sd.img > /tmp/emu.log 2>&1 &
 boot(){ for i in $(seq 90); do [ "$(timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done; sleep 8; }
 timeout 150 adb wait-for-device; boot
+adb get-state 2>&1 | grep -q device || { echo "NO EMULATOR"; tail -30 /tmp/emu.log; exit 1; }
 adb root; sleep 3; timeout 30 adb wait-for-device; adb shell getprop ro.build.version.release; adb shell wm size
 [ $W = 240 ] && { adb shell "stop; setprop dalvik.vm.heapgrowthlimit 48m; setprop dalvik.vm.heapsize 128m; start"; sleep 25; adb shell getprop dalvik.vm.heapgrowthlimit; }
 A=il.ozerishi; N=0
