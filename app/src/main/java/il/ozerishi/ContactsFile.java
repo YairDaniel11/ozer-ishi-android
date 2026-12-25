@@ -24,7 +24,7 @@ final class ContactsFile {
     private static final int CHUNK = 50;
 
     /** n[0] = כמה נשמרו. null = אין אנשי קשר. */
-    static File save(Context c, int[] n) throws IOException {
+    static File save(Context c, int[] n, Updater.Progress progress) throws IOException {
         List<String> keys = new ArrayList<>();
         Cursor q = c.getContentResolver().query(ContactsContract.Contacts.CONTENT_URI, new String[]{ContactsContract.Contacts.LOOKUP_KEY}, null, null, null);
         if (q != null) {
@@ -41,6 +41,7 @@ final class ContactsFile {
         OutputStream out = new FileOutputStream(tmp);
         try {
             for (int i = 0; i < keys.size(); i += CHUNK) {
+                if (progress != null) progress.onProgress((int) (100L * i / keys.size()));
                 StringBuilder b = new StringBuilder();
                 for (int k = i; k < keys.size() && k < i + CHUNK; k++) b.append(k > i ? ":" : "").append(keys.get(k));
                 Uri u = Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_MULTI_VCARD_URI, Uri.encode(b.toString())).buildUpon()

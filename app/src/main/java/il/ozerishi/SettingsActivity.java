@@ -2296,7 +2296,7 @@ public class SettingsActivity extends Activity {
             }
         } catch (Throwable ignored) {
         }
-        text = DiagText.hide(Diag.recentText(a, 20000) + text); // efrul-port: diag (הבקשות האחרונות לפני היומן)
+        text = DiagText.hide(Diag.recentText(a, 20000) + text, Diag.own(a)); // efrul-port: diag (הבקשות האחרונות לפני היומן)
         Intent send = new Intent(Intent.ACTION_SEND);
         send.setType("text/plain");
         send.putExtra(Intent.EXTRA_SUBJECT, "יומן עוזר אישי " + versionName(a));

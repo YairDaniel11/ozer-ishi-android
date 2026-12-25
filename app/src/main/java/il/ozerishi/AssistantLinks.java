@@ -1321,6 +1321,13 @@ abstract class AssistantLinks extends AssistantCommands {
         String place = stop == null && line != null ? stopName(t) : null;
         boolean lineQ = line != null && (place != null || t.matches(".*(מתי|לאן|איפה|מסלול|כיוון|כיוונים|תחנות|עובר|נוסע|יוצא|מגיע|זמני|זמנים|יציאה|יציאות|לוח).*")
                 || t.matches("^(ה)?קו( מספר)? \\S+( \\S+)?$|^(ה)?קו( מספר)? .+ (של|חברת) \\S.*$"));
+        String[] unclear = unclearLine(t);
+        if (unclear != null && Moovidos.installed(ctx)) {
+            Reply r = new Reply("קו " + unclear[1] + " או קו " + unclear[0] + "?");
+            r.title = "איזה קו?";
+            for (int i = 1; i >= 0; i--) r.choices.add(new Action(Action.Kind.ASK, "קו " + unclear[i], unclear[i + 2]));
+            return r;
+        }
         // "תחנה" / "תחנת אוטובוס" לבד - לשאול איזו תחנה (קודם: "לא הבנתי")
         boolean stopWord = t.matches("^(?:ה|ב|ל)?(?:תחנה|תחנת אוטובוס|תחנות|תחנה של אוטובוס)(?: מספר)?$");
         if (stop == null && !lineQ && !isRoute && !bus && !stopWord) return null;
@@ -1363,9 +1370,47 @@ abstract class AssistantLinks extends AssistantCommands {
         return r;
     }
 
-    private static String busIn(int m) {
-        return m <= 0 ? "עכשיו" : inMinutes(m);
+    /** ביום אחר - היום, ולא "בעוד 27 שעות ו-10 דקות" (25.12.2026). השעה עצמה כתובה לידו. */
+    static String busIn(int m, Calendar now) {
+        if (m <= 0) return "עכשיו";
+        Calendar at = (Calendar) now.clone();
+        at.add(Calendar.MINUTE, m);
+        if (m < 180 || at.get(Calendar.DAY_OF_YEAR) == now.get(Calendar.DAY_OF_YEAR)) return inMinutes(m);
+        int h = at.get(Calendar.HOUR_OF_DAY), d = at.get(Calendar.DAY_OF_WEEK);
+        if (h < 4) { // אחרי חצות: הלילה שלפניו
+            d = d == Calendar.SUNDAY ? Calendar.SATURDAY : d - 1;
+            Calendar eve = (Calendar) at.clone();
+            eve.add(Calendar.DAY_OF_MONTH, -1);
+            if (eve.get(Calendar.DAY_OF_YEAR) == now.get(Calendar.DAY_OF_YEAR)) return "הלילה";
+        }
+        if (d == Calendar.SATURDAY && (h >= 17 || h < 4)) return "במוצאי שבת";
+        Calendar next = (Calendar) now.clone();
+        next.add(Calendar.DAY_OF_MONTH, 1);
+        if (h >= 4 && at.get(Calendar.DAY_OF_YEAR) == next.get(Calendar.DAY_OF_YEAR)) return "מחר";
+        return d == Calendar.SATURDAY ? "בשבת" : "ביום " + AssistantPeople.WEEK_DAYS[d - 1];
     }
+
+    private static String busIn(int m) {
+        return busIn(m, Calendar.getInstance());
+    }
+
+    /** בקול גם השעה, כשהיציאה ביום אחר. */
+    private static String sayIn(int m, String time) {
+        String in = busIn(m);
+        return m <= 0 || in.startsWith("בעוד") ? in : in + " בשעה " + time;
+    }
+
+    /** "קו השבעה ישראל": המספר בעשרות נשמע לא ברור (אמרו 17). {השלם, העשרוני}; null = ברור. */
+    static String[] unclearLine(String t) {
+        Matcher m = Pattern.compile("(?<![א-ת])((?:ה|ב|ל)?קו(?: מספר)? )ה?(אחד|אחת|שניים|שתיים|שתים|שלוש|שלושה|ארבע|ארבעה|חמש|חמישה|שש|שישה|שבע|שבעה|שמונה|תשע|תשעה|[1-9]) " + HEARD_TEEN + "(?![א-ת])").matcher(t);
+        if (!m.find()) return null;
+        String n = leadingNumber(m.group(2));
+        if (n == null || n.length() != 1) return null;
+        String a = t.substring(0, m.start()) + m.group(1), b = t.substring(m.end());
+        return new String[]{n, "1" + n, (a + n + b).trim(), (a + "1" + n + b).trim()};
+    }
+
+    private static final String HEARD_TEEN = "(?:ישראל|אשרה|עסרה|עשרי|עשירה|עשירי|אסרה|הסרה|עצרה|אסר|ישר|עשור|עשה|יסרה|שרה|סרה|עשרת|אסרי|אישרה)";
 
     Reply moovStop(String code, String line) throws org.json.JSONException {
         JSONObject q = new JSONObject().put("type", "stop").put("code", code).put("departures", 3);
@@ -1406,7 +1451,7 @@ abstract class AssistantLinks extends AssistantCommands {
             if (sb.length() > 0) sb.append('\n');
             String head = ((String) x[1]).length() > 0 ? " ל" + x[1] : "";
             sb.append("קו ").append(x[0]).append(head).append(" · ").append(x[2]).append(" · ").append(busIn((Integer) x[3]));
-            if (i < 3) say.append(say.length() > 0 ? ". " : "").append("קו ").append(x[0]).append(head).append(", ").append(busIn((Integer) x[3]));
+            if (i < 3) say.append(say.length() > 0 ? ". " : "").append("קו ").append(x[0]).append(head).append(", ").append(sayIn((Integer) x[3], (String) x[2]));
         }
         Reply r = new Reply(sb.toString());
         // efrul-port: design - במראה החדש: שורה לכל יציאה (תג הקו, הכיוון, השעה ובעוד כמה זמן)

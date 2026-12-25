@@ -379,6 +379,12 @@ final class Assistant extends AssistantLinks {
         // efrul-port: learned - "שכח מה שלמדת", "מה למדת"
         Reply learnedCmd = Learned.command(this, t);
         if (learnedCmd != null) return learnedCmd;
+        // "תפתח את נר לרגלי", "תחפש בנר לרגלי מים אחרונים": אפליקציית הספרים בשמה
+        String books = SeforimApp.byName(raw);
+        if (books != null) {
+            Reply none = books.equals("פתח את אפליקציית ספרים") ? SeforimApp.missing(ctx) : null;
+            return none != null ? none : handleInner(books, normalize(books));
+        }
         // "סדר ב", "הגעתי לסדר א בתשע ועשרה": רישום בשמירת סדרים, לפני הפתקים ("רשום") והקניות ("תוסיף")
         Reply seder = Sedarim.handle(this, t, raw);
         if (seder != null) return seder;
@@ -386,7 +392,7 @@ final class Assistant extends AssistantLinks {
         if (article == null && t.matches("^(המשך|תמשיך|הלאה|המשך לקרוא|תמשיך לקרוא)$") && lastReply != null && !paused()) {
             for (Action x : lastReply.actions) if (x.kind == Action.Kind.ASK && "המשך".equals(x.label)) return handleInner(x.arg, normalize(x.arg));
         }
-        // "תמשיך לקרוא", "איפה עצרתי", "פירוש רש"י על שמות יג", "הסימניות שלי": אפליקציית ספרים. באמצע ערך "תמשיך לקרוא" ממשיך אותו
+        // "תמשיך לקרוא", "איפה עצרתי", "פירוש רש"י על שמות יג", "הסימניות שלי": נר לרגלי. באמצע ערך "תמשיך לקרוא" ממשיך אותו
         Reply sefer = article != null && articlePos < article.paragraphs.size() && t.matches("^(המשך לקרוא|תמשיך לקרוא)$") ? null : SeforimApp.handle(this, t);
         if (sefer != null) return sefer;
         Reply named = namedPlace(t);

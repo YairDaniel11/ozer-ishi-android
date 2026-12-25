@@ -436,7 +436,15 @@ abstract class AssistantTools extends AssistantPhone {
         }
         try {
             int[] n = new int[1];
-            java.io.File f = ContactsFile.save(ctx, n);
+            final Core core = Core.get(ctx.getApplicationContext());
+            java.io.File f;
+            try {
+                f = ContactsFile.save(ctx, n, new Updater.Progress() { // 800 אנשי קשר: כ-13 שניות במכשיר מקשים
+                    @Override public void onProgress(int pct) { core.setStatus("מגבה את אנשי הקשר... " + pct + "%"); }
+                });
+            } finally {
+                core.setStatus("");
+            }
             if (f == null) return fail("אין בטלפון אנשי קשר לגיבוי.");
             Reply r = new Reply(n[0] + " אנשי קשר נשמרו בקובץ:\n" + f.getAbsolutePath()
                     + "\n\nלשחזור, גם בטלפון אחר: פותחים את הקובץ, ואפליקציית אנשי הקשר מוסיפה אותם. התמונות לא נשמרות.");
@@ -634,6 +642,8 @@ abstract class AssistantTools extends AssistantPhone {
             if (!Seforim.available(ctx)) return null;
             return seforimSearch(m.group(4));
         }
+        String comment = SeforimApp.commentary(t);
+        if (comment != null && (Seforim.available(ctx) || SeforimApp.on(ctx))) t = comment;
         if (!(m = READ.matcher(t)).find()) return null;
         String rest = m.group(4);
         boolean marked = BOOKS_WHERE.matcher(" " + rest + " ").find()
@@ -682,7 +692,7 @@ abstract class AssistantTools extends AssistantPhone {
         boolean app = SeforimApp.on(ctx);
         String verb = aloud ? "קרא" : app ? "הצג" : "פתח";
         if (p.next >= 0) r.act(Action.Kind.ASK, "המשך", verb + " בספרים " + p.book + " שורה " + (p.next + 1));
-        r.act(Action.Kind.INTENT, app ? "פתיחה בספרים" : "פתיחה במסך הספרים", uri(app ? SeforimApp.at(p.bookId, p.book, p.from) : BooksActivity.at(ctx, p.bookId, p.from)));
+        r.act(Action.Kind.INTENT, app ? "פתיחה בנר לרגלי" : "פתיחה במסך הספרים", uri(app ? SeforimApp.at(p.bookId, p.book, p.from) : BooksActivity.at(ctx, p.bookId, p.from)));
         return r;
     }
 
@@ -706,7 +716,7 @@ abstract class AssistantTools extends AssistantPhone {
     private Reply booksList(String filter) {
         trace("books_list", filter);
         if (filter.length() == 0 && !Seforim.available(ctx) && SeforimApp.on(ctx)) {
-            Reply r = new Reply("פותח את רשימת הספרים באפליקציית ספרים.");
+            Reply r = new Reply("פותח את רשימת הספרים בנר לרגלי.");
             return r.act(Action.Kind.INTENT, null, uri(SeforimApp.screen("library")));
         }
         String[] err = new String[1];
@@ -758,9 +768,14 @@ abstract class AssistantTools extends AssistantPhone {
         if (m == null) return null;
         boolean place = SeforimAsk.isPlace(m[1]);
         if (!place && !(always && m[1].length() == 0)) return null;
-        if (on.isEmpty()) return noBooks("הספר \"" + m[0] + "\" לא נמצא בקובצי הספרים שבטלפון.");
+        if (on.isEmpty()) {
+            String need = SeforimCat.packOf(m[0]);
+            return noBooks("הספר \"" + m[0] + "\" לא נמצא בקובצי הספרים שבטלפון." + (need == null ? "" : " הוא נמצא בחבילה \"" + need + "\"."));
+        }
         Reply r = new Reply("הספר \"" + m[0] + "\" עצמו לא נמצא בקובצי הספרים שבטלפון. יש עליו " + on.size()
                 + (on.size() == 1 ? " פירוש" : " פירושים") + ". מה לפתוח?");
+        String pack = SeforimCat.packOf(m[0]);
+        if (pack != null) r.text += "\n\nהספר עצמו נמצא בחבילה \"" + pack + "\", במסך הורדת הספרים.";
         r.title = m[0] + (place ? " " + m[1] : "");
         r.speech = "הספר " + m[0] + " עצמו לא נמצא בטלפון, אבל יש עליו פירושים. בחר איזה לפתוח.";
         for (SeforimRef.Book b : on) {
@@ -884,7 +899,7 @@ abstract class AssistantTools extends AssistantPhone {
             return ask;
         }
         if (!Seforim.available(ctx) && SeforimApp.on(ctx)) {
-            Reply r = new Reply("מחפש \"" + q + "\" באפליקציית ספרים.");
+            Reply r = new Reply("מחפש \"" + q + "\" בנר לרגלי.");
             return r.act(Action.Kind.INTENT, null, uri(SeforimApp.screen("search", "q", q)));
         }
         String[] err = new String[1];
@@ -952,7 +967,7 @@ abstract class AssistantTools extends AssistantPhone {
             a.markFrom = head.length();
             r.choices.add(a);
         }
-        r.act(Action.Kind.INTENT, SeforimApp.on(ctx) ? "כל התוצאות בספרים" : "פתיחה במסך הספרים",
+        r.act(Action.Kind.INTENT, SeforimApp.on(ctx) ? "כל התוצאות בנר לרגלי" : "פתיחה במסך הספרים",
                 uri(SeforimApp.on(ctx) ? SeforimApp.screen("search", "q", q) : BooksActivity.search(ctx, q)));
         return r;
     }

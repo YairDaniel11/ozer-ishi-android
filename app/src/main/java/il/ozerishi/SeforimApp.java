@@ -15,7 +15,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * "ספרים" (il.ozerishi.seforim), אפליקציית הקריאה: פתיחה במקום, המשך קריאה, פירושים, סימניות ותוכן.
+ * "נר לרגלי" (il.ozerishi.seforim; עד 25.12.2026 "ספרים"), אפליקציית הקריאה: פתיחה במקום, המשך קריאה, פירושים, סימניות ותוכן.
  * החוזה - docs/ecosystem.md, פרק 2. כשהיא לא מותקנת, או ישנה ובלי ממשק חיבור, נשארים הספרים שבתוך העוזר
  * (AssistantTools.seforim, BooksActivity). {@link #parse} טהור ונבדק ב-SeforimAppTest.
  */
@@ -23,7 +23,7 @@ final class SeforimApp {
     private SeforimApp() {
     }
 
-    static final String PKG = "il.ozerishi.seforim", NAME = "ספרים";
+    static final String PKG = "il.ozerishi.seforim", NAME = "נר לרגלי";
 
     enum Kind { LAST, WHERE, RECENT, MARKS, COMMENT, COMMENTS, CONTENTS, DOWNLOADS, LIBRARY }
 
@@ -85,6 +85,26 @@ final class SeforimApp {
     static String[] base(String q) {
         String[] m = SeforimCat.missingBase(q, new HashMap<String, List<SeforimRef.Book>>());
         return m == null || m[1].length() > 0 && !SeforimAsk.isPlace(m[1]) ? null : m;
+    }
+
+    private static final Pattern VERB = Pattern.compile("^(?:אני רוצה |רוצה |בוא |אפשר |תן לי |תני לי )*(?:(?:פתח|תפתח|תפתחי|לפתוח|נפתח|קח|תיקח|תקח|לקחת|ניקח|תביא|הבא|תביאי|להביא|תן|תני|תוציא|הוצא)(?: לי)? )?(?:את )?(?:ה?ספר )?(.+)$");
+
+    /**
+     * מפרש וספר, בכל פועל ומילת חיבור: "קח את רש"י בראשית", "רש"י אל בראשית", "פתח את רש"י על חומש בראשית" ->
+     * "פתח רש"י על בראשית" (25.12.2026). null = לא זו הבקשה.
+     */
+    static String commentary(String t) {
+        Matcher m = VERB.matcher(t.replaceAll("[?!.,]+(?= |$)", "").replaceAll("\\s+", " ").trim());
+        if (!m.matches()) return null;
+        String[] w = m.group(1).split(" ");
+        for (int n = Math.min(3, w.length - 1); n >= 1; n--) {
+            String a = author(join(w, 0, n));
+            if (a == null) continue;
+            String on = join(w, n, w.length).replaceAll("^(?:על|אל|של|ל|עם) ", "").replaceAll("^(?:ה?(?:ספר|חומש|מסכת|גמרא) )+", "");
+            if (base(on) == null && on.matches("[לב]\\S{3,}.*")) on = on.substring(1); // "רש"י לבראשית"
+            return base(on) == null ? null : "פתח " + a + " על " + on;
+        }
+        return null;
     }
 
     /** ספר תנ"ך או מסכת עם פרק או דף. */
@@ -177,6 +197,41 @@ final class SeforimApp {
         return r;
     }
 
+    // ---------- השם של האפליקציה ----------
+
+    /** "נר לרגלי" כמו שאומרים, וכמו שההכתבה עלולה לשמוע. */
+    private static final String HEARD_NAME = "(?:ה)?(?:נר|ניר|נייר|נהר|מר|גר|נל|נער|נרות)(?:[ -]?(?:ל[ -]?|לי[ -]|אל[ -])רגל(?:י|יי|ים|יו|ך|ה|)|[ -]רגלי?י)(?![א-ת])";
+    /** "נר לרגלי דברך" הוא פסוק, ולא שם של אפליקציה. */
+    private static final String NOT_VERSE = "(?! דבר[א-ת]*| ו?אור )";
+    private static final Pattern NAME_ALONE = Pattern.compile("^(?:(?:אני רוצה |רוצה |בא לי |אפשר )?(?:פתח|תפתח|תפתחי|פתחי|לפתוח|הפעל|תפעיל|להפעיל|היכנס|כנס|תיכנס|תכנס|להיכנס|עבור|תעבור)(?: לי)?(?: את| אל)? )?"
+            + "(?:[בל](?:ה)?)?(?:ה?אפליקצי(?:ית|ה)(?: של)? |ה?תוכנ(?:ת|ה)(?: של)? )?(?:ה)?" + HEARD_NAME + "(?: בבקשה)?$");
+    private static final Pattern NAME_IN = Pattern.compile("(?:^| )(?:(?:ש?[בלמ]|מה ?|מתוך |של )(?:ה)?(?:אפליקציית |תוכנת )?|אפליקציית |תוכנת )" + HEARD_NAME + NOT_VERSE);
+    private static final Pattern READS = Pattern.compile("^(?:אני רוצה |רוצה |בא לי |אפשר |איך אני |איך |בוא |תן לי |בבקשה )*(?:תחפש|חפש|חפשי|תחפשי|מחפש|מחפשים|לחפש|חיפוש|תמצא|מצא|למצוא|פתח|תפתח|תפתחי|פתחי|לפתוח"
+            + "|קרא|תקרא|תקראי|הקרא|תקריא|לקרוא|הצג|תציג|תראה|הראה|תביא|הבא|תן|תמשיך|תמשיכי|המשך|להמשיך|נמשיך|תחזור|חזור|איפה|היכן|איזה|אילו|אלו|מה|כמה|ה?סימניות|ה?סימנייה|ה?פירוש|ה?פירושים|ה?מפרשים|תוכן"
+            + "|תוריד|הורד|תורידי|להוריד|מורידים|רשימת|ה?ספרים)(?![א-ת]).*$");
+
+    /**
+     * הבקשה בנוסח שהכללים מכירים: "תחפש בנר לרגלי מים אחרונים" -> "תחפש בספרים מים אחרונים". null = השם לא נאמר בה,
+     * או שהוא התוכן עצמו ("חפש בספרים נר לרגלי דברך", "תשמיע נר לרגלי", "תזכיר לי לפתוח את נר לרגלי").
+     */
+    static String byName(String raw) {
+        String s = raw.replaceAll("[?!.,]+(?= |$)", "").replaceAll("\\s+", " ").trim();
+        if (NAME_ALONE.matcher(s).matches()) return "פתח את אפליקציית ספרים";
+        Matcher m = NAME_IN.matcher(s);
+        if (!m.find()) return null;
+        String before = s.substring(0, m.start()).trim(), after = s.substring(m.end()).trim();
+        // "בנר לרגלי תפתח תהילים קיט"
+        if (before.isEmpty()) return READS.matcher(after).matches() ? after + " בספרים" : null;
+        if (!READS.matcher(before).matches()) return null;
+        boolean said = (before + " " + after).matches("(?:.* )?[הבל]?ספר(?:ים)?(?: .*)?");
+        return (before + (said ? "" : " בספרים") + " " + after).trim();
+    }
+
+    /** השם נאמר, והאפליקציה לא מותקנת. */
+    static AssistantBase.Reply missing(Context c) {
+        return installed(c) ? null : AssistantBase.fail("האפליקציה \"" + NAME + "\" לא מותקנת בטלפון.");
+    }
+
     // ---------- האפליקציה ----------
 
     static boolean installed(Context c) {
@@ -221,7 +276,7 @@ final class SeforimApp {
 
     /** "פתח תהילים קיט": הספר נפתח באפליקציה. */
     static AssistantBase.Reply opened(long id, String title, String where, int line) {
-        return open(title + (where.length() > 0 ? " · " + where : ""), "פותח באפליקציית ספרים.", at(id, title, line));
+        return open(title + (where.length() > 0 ? " · " + where : ""), "פותח בנר לרגלי.", at(id, title, line));
     }
 
     /** מקום שהעוזר עצמו לא מצא (אין לו קבצים, או אין לו גישה אליהם). null = גם האפליקציה לא. */
@@ -244,7 +299,7 @@ final class SeforimApp {
             case LAST:
             case WHERE: {
                 Link.Result x = call(c, "last");
-                if (!x.ok) return button(AssistantBase.fail(x.error), "פתיחת ספרים", screen("library"));
+                if (!x.ok) return button(AssistantBase.fail(x.error), "פתיחת נר לרגלי", screen("library"));
                 String at = x.str("title") + (x.str("where") == null || x.str("where").isEmpty() ? "" : " · " + x.str("where"));
                 if (r.kind == Kind.LAST) return open(at, "ממשיך מהמקום שעצרת בו.", screen("last"));
                 AssistantBase.Reply o = new AssistantBase.Reply(x.str("text") == null || x.str("text").isEmpty() ? "זה המקום האחרון שקראת בו." : x.str("text"));
@@ -257,11 +312,11 @@ final class SeforimApp {
                 boolean marks = r.kind == Kind.MARKS;
                 Link.Result x = call(c, marks ? "bookmarks" : "recent", "limit", 25);
                 Intent all = screen(marks ? "bookmarks" : "library");
-                if (!x.ok) return button(AssistantBase.fail(x.error), "פתיחת ספרים", all);
+                if (!x.ok) return button(AssistantBase.fail(x.error), "פתיחת נר לרגלי", all);
                 List<JSONObject> l = x.list();
-                if (l.isEmpty()) return button(new AssistantBase.Reply(marks ? "עוד אין סימניות בספרים. שמים סימנייה בזמן הקריאה, באפליקציית ספרים." : "עוד לא פתחת ספר לקריאה."), "פתיחת ספרים", all);
+                if (l.isEmpty()) return button(new AssistantBase.Reply(marks ? "עוד אין סימניות בנר לרגלי. שמים אותן שם, בזמן הקריאה." : "עוד לא פתחת ספר לקריאה."), "פתיחת נר לרגלי", all);
                 AssistantBase.Reply o = new AssistantBase.Reply((l.size() == 1 ? marks ? "יש סימנייה אחת" : "יש ספר אחד" : "יש " + l.size() + (marks ? " סימניות" : " ספרים")) + ". בחר כדי לפתוח:");
-                o.title = marks ? "הסימניות בספרים" : "הספרים האחרונים";
+                o.title = marks ? "הסימניות בנר לרגלי" : "הספרים האחרונים";
                 o.speech = o.text.replace(". בחר כדי לפתוח:", ".");
                 for (JSONObject m : l) {
                     String where = m.optString("where"), text = m.optString("text");
@@ -282,14 +337,14 @@ final class SeforimApp {
                 String of = p == null ? r.q : p.book + (p.where.length() > 0 ? " · " + p.where : "");
                 Intent i = p == null ? screen("commentary", "q", r.q, "author", r.author)
                         : screen("commentary", "id", p.bookId, "title", p.book, "line", p.from, "author", r.author);
-                return open(of, r.author == null ? "פותח את הפירוש באפליקציית ספרים." : "פותח את הפירוש של " + r.author + " באפליקציית ספרים.", i);
+                return open(of, r.author == null ? "פותח את הפירוש בנר לרגלי." : "פותח את הפירוש של " + r.author + " בנר לרגלי.", i);
             }
             case CONTENTS:
-                return open(r.q, "פותח את תוכן העניינים באפליקציית ספרים.", screen("contents", "q", r.q));
+                return open(r.q, "פותח את תוכן העניינים בנר לרגלי.", screen("contents", "q", r.q));
             case DOWNLOADS:
                 return open(null, "פותח את הורדת הספרים.", screen("downloads"));
             default:
-                return open(null, "פותח את ספרים.", screen("library"));
+                return open(null, "פותח את נר לרגלי.", screen("library"));
         }
     }
 
@@ -334,7 +389,7 @@ final class SeforimApp {
         }
         if (names.isEmpty() && app) {
             Link.Result x = call(a.ctx, "commentaries", "q", of, "limit", 25);
-            if (!x.ok) return button(AssistantBase.fail(x.error), "פתיחת ספרים", screen("library"));
+            if (!x.ok) return button(AssistantBase.fail(x.error), "פתיחת נר לרגלי", screen("library"));
             for (JSONObject o : x.list()) names.add(o.optString("title"));
             count = (int) x.num("count");
         }
@@ -361,5 +416,5 @@ final class SeforimApp {
     }
 
     /** הרמזים להכתבה. */
-    static final List<String> HINTS = Arrays.asList("ספרים", "תמשיך לקרוא", "איפה עצרתי", "סימניות", "פירושים", "מפרשים", "תוכן העניינים", "רש\"י", "רמב\"ן", "ברטנורא");
+    static final List<String> HINTS = Arrays.asList("נר לרגלי", "ספרים", "תמשיך לקרוא", "איפה עצרתי", "סימניות", "פירושים", "מפרשים", "תוכן העניינים", "רש\"י", "רמב\"ן", "ברטנורא");
 }

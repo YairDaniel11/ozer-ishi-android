@@ -50,4 +50,4 @@ jobs:
           git -C sedarim log -1 --format='SEDARIM %h %cd'
           (cd sedarim && gradle assembleDebug --no-daemon -q)
       - name: Emulator
-        run: bash ci/sed.sh
+        run: bash ci/set.sh

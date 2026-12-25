@@ -181,4 +181,22 @@ public class Shots25Test {
         for (String x : new String[]{"תבדוק אם יש עדכון", "יש עדכון חדש", "תעדכן את העוזר", "בדוק עדכונים", "יש גרסה חדשה", "עדכון גרסה"}) assertTrue(x, x.matches(AssistantCommands.UPDATE_RX));
         for (String x : new String[]{"תבדוק אם יש עדכון במזג האוויר", "תעדכן את התזכורת", "עדכן את אמא שאני בדרך", "יש עדכון על האוטובוס"}) assertTrue(x, !x.matches(AssistantCommands.UPDATE_RX));
     }
+
+    /** הניסיון של 98 בטלפון (25.12.2026): מספר קו לא ברור, זמן ביום אחר, ושעה בלי נקודתיים. */
+    @Test
+    public void triedOn98() {
+        String[] u = AssistantLinks.unclearLine("מתי קו השבעה ישראל בתחנת השקד");
+        assertEquals("17", u[1]);
+        assertEquals("מתי קו 17 בתחנת השקד", u[3]);
+        assertEquals("מתי קו 7 בתחנת השקד", u[2]);
+        for (String x : new String[]{"קו שבע עשרה", "קו 7 בתחנת השקד", "קו 7 של חברת דן", "קו שבע"}) org.junit.Assert.assertNull(x, AssistantLinks.unclearLine(x));
+        java.util.Calendar fri = new java.util.GregorianCalendar(2026, 11, 25, 14, 50);
+        assertEquals("במוצאי שבת", AssistantLinks.busIn(27 * 60 + 10, fri));
+        assertEquals("מחר", AssistantLinks.busIn(20 * 60, fri));
+        assertEquals("ביום ראשון", AssistantLinks.busIn(40 * 60, fri));
+        assertEquals("הלילה", AssistantLinks.busIn(10 * 60, fri));
+        assertEquals("בעוד שעתיים", AssistantLinks.busIn(120, fri));
+        java.util.Calendar at = HebNum.parseWhen("תזכיר לי בשעה 946 לצאת", fri).at;
+        assertEquals(46, at.get(java.util.Calendar.MINUTE));
+    }
 }
