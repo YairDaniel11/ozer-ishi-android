@@ -384,7 +384,7 @@ public class CorpusEvalTest {
         if (t.startsWith("מקליט") || has(r, AssistantBase.Action.Kind.MEMO)) return "record";
         if (has(r, AssistantBase.Action.Kind.LOCATE)) return "where_am_i";
         if (t.equals("הפקודות שלי") || t.equals("פקודה חדשה") || t.startsWith("הפקודה")) return "my_commands";
-        if (s.startsWith("כדי לדעת זמני אוטובוסים") || s.startsWith("באיזו תחנה") || t.startsWith("מובידוס")) return "transit";
+        if (s.startsWith("כדי לדעת זמני אוטובוסים") || s.startsWith("באיזו תחנה") || t.startsWith("מובידוס") || s.startsWith("פותח במובידוס")) return "transit";
         if (s.startsWith("פותח את") || s.startsWith("לא מצאתי אפליקציה") || has(r, AssistantBase.Action.Kind.OPEN)) return "app_open";
         return "other";
     }
