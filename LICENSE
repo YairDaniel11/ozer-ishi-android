@@ -5,16 +5,17 @@
 זכויות היוצרים וכל הזכויות בתוכנה, בקוד המקור, בקבצים הבנויים, בעיצוב ובתיעוד ("התוכנה")
 שייכות ליאיר דניאל ("בעל הזכויות") ונשארות שלו.
 
-2. חובת אישור בכתב
-אין להשתמש בתוכנה או בחלק ממנה, להתקין, להעתיק, לשנות, להפיץ, לפרסם, למכור, לשלב
-בתוכנה אחרת או ליצור ממנה יצירה נגזרת, בלי אישור מראש ובכתב מבעל הזכויות.
-שתיקה או היעדר תשובה אינם אישור.
+2. שימוש אישי - מותר בלי אישור
+כל אדם רשאי להוריד את הגרסאות הרשמיות שפרסם בעל הזכויות, להתקין אותן ולהשתמש בהן לשימושו
+האישי, בחינם ובלי אישור.
 
-3. גם לאחר אישור
-אישור חל רק על מי שקיבל אותו ורק על השימוש שפורט בו, אינו ניתן להעברה, ובעל הזכויות
-רשאי לבטלו בכתב. האישור אינו מעביר בעלות או זכויות יוצרים.
-בכל שימוש, העתק או יצירה נגזרת חובה לציין בגלוי קרדיט ליאיר דניאל, קישור למאגר המקורי,
-ולשמור על הודעת זכויות היוצרים ועל רישיון זה.
+3. מפתחים ומפיצים - חובת אישור בכתב
+אין להעתיק את קוד המקור, לשנות אותו, לשלב אותו בתוכנה אחרת, ליצור ממנו יצירה נגזרת, להפיץ,
+לפרסם, למכור או להתקין עבור לקוחות את התוכנה או חלק ממנה, בלי אישור מראש ובכתב מבעל
+הזכויות. שתיקה או היעדר תשובה אינם אישור.
+אישור חל רק על מי שקיבל אותו ורק על השימוש שפורט בו, אינו ניתן להעברה, ובעל הזכויות רשאי
+לבטלו בכתב. גם לאחר אישור, זכויות היוצרים והבעלות נשארות של בעל הזכויות, וחובה לציין בגלוי
+קרדיט ליאיר דניאל, קישור למאגר המקורי, ולשמור על הודעת זכויות היוצרים ועל רישיון זה.
 
 4. חריגים
 - רכיבי צד שלישי (ובהם המודל ivrit-ai, ONNX Runtime, zstd-jni, aircompressor ו-XZ for Java)
@@ -34,11 +35,14 @@
 License - Ozer Ishi (ozer-ishi-android)
 Copyright (c) 2026 Yair Daniel. All rights reserved.
 
-No part of this software may be used, installed, copied, modified, distributed, sold, combined
-with other software, or used to create derivative works without the prior written permission of
-the copyright holder. Permission is personal, limited to the use it describes, non-transferable and
-revocable, and transfers no ownership or copyright. Every permitted use must visibly credit
-Yair Daniel, link to the original repository and keep this notice.
+Anyone may download, install and use the official releases published by the copyright holder for
+personal use, free of charge, without permission.
+
+Developers and distributors need the prior written permission of the copyright holder to copy or
+modify the source code, combine it with other software, create derivative works, distribute,
+publish, sell, or install the software for customers. Permission is personal, limited to the use it
+describes, non-transferable and revocable, and transfers no ownership or copyright. Every permitted
+use must visibly credit Yair Daniel, link to the original repository and keep this notice.
 
 Third-party components remain under their own licenses. Contributions by others remain the
 property of their authors. Nothing here limits rights granted by the GitHub Terms of Service
