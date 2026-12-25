@@ -377,7 +377,7 @@ final class Assistant extends AssistantLinks {
         Reply seder = Sedarim.handle(this, t, raw);
         if (seder != null) return seder;
         // "המשך" / "תמשיך לקרוא" אחרי קטע מספר שהוצג בשיחה: הקטע הבא
-        if (article == null && t.matches("^(המשך|תמשיך|הלאה|המשך לקרוא|תמשיך לקרוא)$") && lastReply != null && offering()) {
+        if (article == null && t.matches("^(המשך|תמשיך|הלאה|המשך לקרוא|תמשיך לקרוא)$") && lastReply != null && !paused()) {
             for (Action x : lastReply.actions) if (x.kind == Action.Kind.ASK && "המשך".equals(x.label)) return handleInner(x.arg, normalize(x.arg));
         }
         // "תמשיך לקרוא", "איפה עצרתי", "פירוש רש"י על שמות יג", "הסימניות שלי": אפליקציית ספרים. באמצע ערך "תמשיך לקרוא" ממשיך אותו
