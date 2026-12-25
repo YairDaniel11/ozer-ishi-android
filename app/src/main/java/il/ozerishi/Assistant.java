@@ -679,6 +679,8 @@ final class Assistant extends AssistantLinks {
         Matcher m;
         Reply clear = clearChat(t);
         if (clear != null) return clear;
+        Reply update = updateAsk(t);
+        if (update != null) return update;
         // גיבוי/שחזור הגדרות - לפני ה"שומר" (אחרת "תשמור את ההגדרות" נרשם כפתק)
         Reply backup = settingsBackup(t);
         if (backup != null) return backup;

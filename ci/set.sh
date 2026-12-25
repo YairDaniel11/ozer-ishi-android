@@ -84,7 +84,7 @@ books(){ adb shell am force-stop $A; adb shell am start -W -n $A/.BooksActivity 
 W8=9 one dl "הורדת ספרים"; shot dl 0; W8=12 one upd "תבדוק אם יש עדכון"; shot upd 0; home
 one wake "תארו אותי עוד שעה ועשרים דקות"
 one bak "תגבה את הטלפונים שלי"; adb shell ls -l /sdcard/Ozer; one him "מה המספר של רוני" "@wait 5" "תשלח לו הודעה אני בדרך"; shot him 0
-W8=16 one nxt "שירים של דודי פרנקל" "@wait 6" "עצור" "@wait 3" "השיר הבא"; bar nxt; W8=14 one more "שירים של איציק" "@wait 6" "עוד משלו"
+W8=16 one nxt "שירים של דודי פרנקל" "@wait 9" "עצור" "@wait 3" "השיר הבא"; bar nxt; shot nxt 0; ask "שירים של דודי פרנקל"; txt play; shot play 0; snd play; adb logcat -d | grep -iE "MediaPlayer|mediaserver|AudioFlinger|stagefright" | tail -25; W8=14 one more "שירים של איציק" "@wait 6" "עוד משלו"
 for f in /tmp/bk/*.db; do adb push $f /sdcard/Ozer/ 2>&1 | tail -1; done
 W8=12 one warm "רשימת הספרים"; home
 one man "פרשת המן"; shot man 0; one dib "תפתח לי את עשרת הדיברות"; W8=12 one find "חפש בספרים מים אחרונים"; shot find 0; k 20 20 20; shot find2 0; home
@@ -96,5 +96,5 @@ if [ $W = 240 ]; then k 20 20; shot grp2 0; k 23; sleep 3; txt in; shot in 0; k 
 else tap "אדרת אליהו" 0; sleep 3; txt in; shot in 0; tap "אחרונים" 1; sleep 3; shot read 0; k 4; sleep 2; shot backin 0; k 4; sleep 2; shot backgrp 0; tap "הכתב והקבלה" 0; sleep 3; shot one 0; fi
 for q in "משה" "ויאמר משה" "אמר רבי" "ויאמר אל" "על כן" "קשקשתא"; do t0=$(date +%s); books "$q"; echo "TIME $q $(( $(date +%s) - t0 ))"; txt g; done; shot none 0
 books "משה"; [ $W = 240 ] && k 23 || tap "בראשית" 0; sleep 4; txt in50; shot in50 0; [ $W = 240 ] && { k 4; }; 
-echo "@@LOG"; for f in /sdcard/Ozer/log.txt /sdcard/Android/data/$A/files/log.txt; do adb shell cat $f 2>/dev/null; done | grep -v @ | tail -170
+echo "@@LOG"; for f in /sdcard/Ozer/log.txt /sdcard/Android/data/$A/files/log.txt; do adb shell cat $f 2>/dev/null; done | grep -v "@wait" | tail -170
 echo "@@LOGCAT"; adb logcat -d | grep -E "FATAL EXCEPTION" -A8 | head -30; adb logcat -d | grep -iE "FATAL|AndroidRuntime.*il.ozerishi|WindowLeaked|BadToken" | head -20; echo "@@END"

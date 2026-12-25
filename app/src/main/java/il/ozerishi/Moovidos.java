@@ -58,8 +58,8 @@ final class Moovidos {
     static Answer query(Context c, JSONObject q, long timeoutMs) {
         Files.log("מובידוס (בדיקה): " + q);
         try {
-            if (q.optString("type").equals("search")) return new Answer(true, new JSONObject("{\"stops\":[{\"code\":\"100\",\"name\":\"אבו חצירא/הירקון\",\"address\":\"בני ברק\",\"lines\":[\"17\"]},{\"code\":\"101\",\"name\":\"הירקון/אבו חצירא\",\"address\":\"בני ברק\",\"lines\":[\"17\",\"3\"]}]}"), null);
-            if (q.optString("type").equals("stop")) return new Answer(true, new JSONObject("{\"code\":\"100\",\"name\":\"אבו חצירא/הירקון\",\"lines\":[{\"line\":\"17\",\"directions\":[{\"headsign\":\"תל אביב\",\"departures\":[{\"time\":\"16:20\",\"in_minutes\":8}]}]}]}"), null);
+            if (q.optString("type").equals("search")) return new Answer(true, new JSONObject("{\"stops\":[{\"code\":\"100\",\"name\":\"אבו לביא/השקד\",\"address\":\"בני ברק\",\"lines\":[\"17\"]},{\"code\":\"101\",\"name\":\"השקד/אבו לביא\",\"address\":\"בני ברק\",\"lines\":[\"17\",\"3\"]}]}"), null);
+            if (q.optString("type").equals("stop")) return new Answer(true, new JSONObject("{\"code\":\"100\",\"name\":\"אבו לביא/השקד\",\"lines\":[{\"line\":\"17\",\"directions\":[{\"headsign\":\"תל אביב\",\"departures\":[{\"time\":\"16:20\",\"in_minutes\":8}]}]}]}"), null);
         } catch (Throwable t) { Files.log("" + t); }
         final Context app = c.getApplicationContext();
         final String action;

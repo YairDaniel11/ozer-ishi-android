@@ -779,6 +779,10 @@ abstract class AssistantTools extends AssistantPhone {
         if (!own && !SeforimApp.on(ctx)) return noBooks("זה כתוב ב" + at + ", ואין בטלפון קובצי ספרים לקרוא מהם.");
         if (SeforimApp.on(ctx) && (!own || t.matches("^(?:תפתח|פתח|תפתחי|פתחי)(?: .*)?$"))) {
             Reply r = seforim("פתח בספרים " + at, "פתח בספרים " + at);
+            if ((r == null || r.error) && at.split(" ").length > 2) { // לספרים בלי פסוקים ברשימת הפרקים: לפחות הפרק
+                String ch = "פתח בספרים " + at.substring(0, at.lastIndexOf(' '));
+                r = seforim(ch, ch);
+            }
             if (r != null && !r.error) return r;
         }
         Seforim.Passage p = Seforim.place(ctx, at);
