@@ -195,6 +195,8 @@ final class TypoFix {
                 + "חשבון תשלם לשלם מכינים להכין טלפן תטלפן לטלפן").split(" ")) {
             REAL.add(HebText.fold(w));
         }
+        // שמות ערים: "לבאר שבע" הפך ל"לבהר שבע"
+        for (Zmanim.City c : Zmanim.CITIES) for (String w : c.name.split("[^א-ת]+")) if (w.length() > 2) REAL.add(HebText.fold(w));
     }
 
     /** האם המילה מוכרת: באוצר המילים, בשמות, ברשימה הנוספת, או אחרי הורדת אות שימוש אחת או שתיים. */
