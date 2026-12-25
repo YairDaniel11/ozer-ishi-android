@@ -1,0 +1,48 @@
+רישיון שימוש - עוזר אישי (ozer-ishi-android)
+כל הזכויות שמורות (c) 2026 יאיר דניאל
+
+1. בעלות
+זכויות היוצרים וכל הזכויות בתוכנה, בקוד המקור, בקבצים הבנויים, בעיצוב ובתיעוד ("התוכנה")
+שייכות ליאיר דניאל ("בעל הזכויות") ונשארות שלו.
+
+2. חובת אישור בכתב
+אין להשתמש בתוכנה או בחלק ממנה, להתקין, להעתיק, לשנות, להפיץ, לפרסם, למכור, לשלב
+בתוכנה אחרת או ליצור ממנה יצירה נגזרת, בלי אישור מראש ובכתב מבעל הזכויות.
+שתיקה או היעדר תשובה אינם אישור.
+
+3. גם לאחר אישור
+אישור חל רק על מי שקיבל אותו ורק על השימוש שפורט בו, אינו ניתן להעברה, ובעל הזכויות
+רשאי לבטלו בכתב. האישור אינו מעביר בעלות או זכויות יוצרים.
+בכל שימוש, העתק או יצירה נגזרת חובה לציין בגלוי קרדיט ליאיר דניאל, קישור למאגר המקורי,
+ולשמור על הודעת זכויות היוצרים ועל רישיון זה.
+
+4. חריגים
+- רכיבי צד שלישי (ובהם המודל ivrit-ai, ONNX Runtime, zstd-jni, aircompressor ו-XZ for Java)
+  כפופים לרישיונות שלהם בלבד, ורישיון זה אינו מגביל אותם.
+- חלקים שתרמו אחרים נשארים בזכויות התורמים.
+- אין ברישיון זה כדי לגרוע מזכויות שניתנות לפי תנאי השימוש של GitHub (צפייה ויצירת fork
+  בתוך GitHub) או לפי דין.
+
+5. ללא אחריות
+התוכנה ניתנת כמות שהיא, בלי אחריות מכל סוג. בעל הזכויות לא יישא באחריות לכל נזק
+הנובע מהשימוש בה.
+
+לבקשת אישור: פנייה לבעל הזכויות דרך https://github.com/YairDaniel11
+
+---
+
+License - Ozer Ishi (ozer-ishi-android)
+Copyright (c) 2026 Yair Daniel. All rights reserved.
+
+No part of this software may be used, installed, copied, modified, distributed, sold, combined
+with other software, or used to create derivative works without the prior written permission of
+the copyright holder. Permission is personal, limited to the use it describes, non-transferable and
+revocable, and transfers no ownership or copyright. Every permitted use must visibly credit
+Yair Daniel, link to the original repository and keep this notice.
+
+Third-party components remain under their own licenses. Contributions by others remain the
+property of their authors. Nothing here limits rights granted by the GitHub Terms of Service
+(viewing and forking on GitHub) or by law. The software is provided "as is", without warranty
+of any kind, and the copyright holder is not liable for any damage arising from its use.
+
+The Hebrew text prevails.
