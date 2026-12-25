@@ -168,4 +168,27 @@ public class SeforimRefTest {
         assertEquals("קכג", SeforimRef.letters(123));
         for (int n = 1; n < 177; n++) assertEquals(n, SeforimRef.num(SeforimRef.letters(n)));
     }
+
+    /** 25.12.2026: "רש"י על חומש בראשית" נפתח ברש"י על נחמיה, ו"קח את רש"י בראשית" לא הובן. */
+    @Test public void commentaryOnTheRightBook() {
+        List<SeforimRef.Book> all = new ArrayList<>();
+        String[] titles = {"רש\"י על נחמיה", "רש\"י על בראשית", "רש\"י על שמות", "שמות"};
+        Map<String, List<SeforimRef.Book>> by = new HashMap<>();
+        for (int i = 0; i < titles.length; i++) {
+            SeforimRef.Book b = new SeforimRef.Book(i, titles[i], SeforimRef.norm(titles[i]));
+            all.add(b);
+            by.put(b.norm, new ArrayList<>(java.util.Collections.singletonList(b)));
+        }
+        assertEquals(1, SeforimRef.findBook("רש\"י על חומש בראשית", by, all, true).book.id);
+        assertEquals(1, SeforimRef.findBook("רש\"י על ספר בראשית פרק ב", by, all, false).book.id);
+        assertEquals("יג", SeforimRef.findBook("חומש שמות יג", by, all, false).rest);
+        assertNull(SeforimRef.findBook("רש\"י על ויקרא", by, all, true)); // אין כזה בטלפון: לא ספר אחר
+        String[][] l = {{"קח את רש\"י בראשית", "פתח רש\"י על בראשית"}, {"רשי אל בראשית", "פתח רשי על בראשית"}, {"פתח את רש\"י על חומש בראשית", "פתח רש\"י על בראשית"},
+                {"תביא לי את רמב\"ן על שמות יג", "פתח רמב\"ן על שמות יג"}, {"רש\"י לשמות יג", "פתח רש\"י על שמות יג"}, {"אור החיים על ספר ויקרא", "פתח אור החיים על ויקרא"}};
+        for (String[] x : l) assertEquals(x[1], SeforimApp.commentary(x[0]));
+        for (String x : new String[]{"קח את זה", "תביא לי תרגום של שלום", "פתח את בראשית", "תרגום לאנגלית", "קח אותי לברכות", "רש\"י"}) assertNull(x, SeforimApp.commentary(x));
+        assertEquals("תנ״ך - ספרי יסוד", SeforimCat.packOf("שמות"));
+        assertEquals("תלמוד בבלי - ספרי יסוד", SeforimCat.packOf("ברכות"));
+        assertEquals("משנה - ספרי יסוד", SeforimCat.packOf("משנה ברכות"));
+    }
 }

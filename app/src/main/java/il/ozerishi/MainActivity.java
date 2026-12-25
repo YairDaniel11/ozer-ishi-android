@@ -254,7 +254,7 @@ public class MainActivity extends Activity implements Core.Screen {
             composer.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(12));
         }
 
-        TextView h = ui.text("✱ דיבור   ·   # ספרים   ·   ## הגדרות", 12, ui.onSurfaceVariant, false);
+        TextView h = keysHint = ui.text(editOffer != null ? "✱ דיבור   ·   # תיקון ההכתבה" : KEYS, 12, ui.onSurfaceVariant, false);
         h.setGravity(Gravity.CENTER);
         h.setPadding(0, 0, 0, ui.dp(8));
         hint = h;
@@ -823,7 +823,7 @@ public class MainActivity extends Activity implements Core.Screen {
         listenWhenIdle = false;
         core.speaker.stop();
         voiceInput = byVoice;
-        editOffer = null;
+        offerEdit(null);
         // "לא הבנתי" לבקשה בקול, ועכשיו הבקשה הנכונה בהקלדה או מכפתור: אולי זה מה שהעוזר שמע לא נכון
         pendingFix = null;
         if (!byVoice && missHeard != null) {
@@ -908,8 +908,15 @@ public class MainActivity extends Activity implements Core.Screen {
         if (r.notUnderstood && !r.append && lastAsked != null && lastAsked.length() > 0) {
             if (voiceInput) {
                 r.act(Assistant.Action.Kind.EDIT, showKeyUi() ? "ערוך בהקלדה (#)" : "ערוך בהקלדה", lastAsked);
-                editOffer = lastAsked;
+                offerEdit(lastAsked);
             } else editRequest(lastAsked, false);
+        } else if (voiceInput && !r.append && !Core.REMINDER.equals(r.title) && lastAsked != null && lastAsked.length() > 0) {
+            // גם כשהתשובה נראית מובנת, מה שנשמע יכול להיות לא נכון: "קו 17" נשמע "קו השבעה ישראל", והעוזר שאל על קו 7
+            // (25.12.2026: "בבקשת קו - אין אפשרות ללחוץ על סולמית לתיקון ההכתבה"). כפתור - רק בשאלה או בשגיאה, כדי לא להעמיס
+            boolean asks = r.error || !r.choices.isEmpty();
+            for (Assistant.Action a : r.actions) asks |= a.kind == Assistant.Action.Kind.CONFIRM;
+            if (asks) r.act(Assistant.Action.Kind.EDIT, showKeyUi() ? "תיקון ההכתבה (#)" : "תיקון ההכתבה", lastAsked);
+            offerEdit(lastAsked);
         }
         resumeSongAfterMic(r);
         if (Core.REMINDER.equals(r.title)) {
@@ -1006,7 +1013,8 @@ public class MainActivity extends Activity implements Core.Screen {
                 break;
             case EDIT:
                 core.speaker.stop();
-                editOffer = null;
+                offerEdit(null);
+                missHeard = a.arg;
                 editRequest(a.arg, true);
                 break;
             case LISTEN:
@@ -1681,8 +1689,23 @@ public class MainActivity extends Activity implements Core.Screen {
         }
     }
 
-    /** בקשה בקול שלא הובנה: # (בשדה ריק) מחזיר אותה לשדה לתיקון, במקום לפתוח את הספרים. מתאפס בבקשה הבאה. */
+    /** מה שנשמע בבקשה האחרונה בקול: # (בשדה ריק) מחזיר אותו לשדה לתיקון, במקום לפתוח את הספרים. מתאפס בבקשה הבאה, ואחרי EDIT_MS. */
     private String editOffer;
+    private static final long EDIT_MS = 2 * 60 * 1000L;
+    private TextView keysHint;
+    private final Runnable editOver = new Runnable() {
+        @Override public void run() { offerEdit(null); }
+    };
+
+    /** null = # חוזר לפתוח את הספרים. שורת המקשים אומרת תמיד מה # עושה עכשיו. */
+    private void offerEdit(String heard) {
+        editOffer = heard;
+        feed.removeCallbacks(editOver);
+        if (heard != null) feed.postDelayed(editOver, EDIT_MS);
+        if (keysHint != null) keysHint.setText(heard != null ? "✱ דיבור   ·   # תיקון ההכתבה" : KEYS);
+    }
+
+    private static final String KEYS = "✱ דיבור   ·   # ספרים   ·   ## הגדרות";
 
     /**
      * # לחוץ, ועוד לא ידוע אם זו לחיצה קצרה (הספרים) או ארוכה (ההגדרות).
@@ -1716,7 +1739,9 @@ public class MainActivity extends Activity implements Core.Screen {
     private void poundKey() {
         if (editOffer != null) {
             String t = editOffer;
-            editOffer = null;
+            offerEdit(null);
+            Files.log("# לתיקון ההכתבה");
+            missHeard = t; // אם התיקון יובן - להציע לזכור אותו
             editRequest(t, true);
         } else {
             startActivity(BooksActivity.list(this, "").putExtra(BooksActivity.POUND, true));
@@ -2101,7 +2126,7 @@ public class MainActivity extends Activity implements Core.Screen {
                 if (feed.getChildCount() > 1) {
                     userStopSpeech();
                     core.clearScreen();
-                    editOffer = null; // # לא פותח עריכה של בקשה שכבר לא על המסך
+                    offerEdit(null); // # לא פותח עריכה של בקשה שכבר לא על המסך
                     rebuildFeed();
                     backAt = 0;
                     swallowUp = code;

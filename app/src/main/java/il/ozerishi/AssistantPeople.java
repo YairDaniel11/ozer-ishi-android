@@ -71,6 +71,8 @@ abstract class AssistantPeople extends AssistantBase {
         String[] left = {rest};
         List<Integer> days = alarmDays(rest, left);
         rest = left[0].replaceAll("\\s*,\\s*|\\s*:(?!\\d\\d)\\s*", " ").trim();
+        // ההכתבה כותבת "946" כשאומרים תשע ארבעים ושש
+        rest = rest.replaceAll("(?<![\\d:.])([01]?\\d|2[0-3])([0-5]\\d)(?![\\d:.])(?! (?:דקות|שניות|שעות))", "$1:$2");
         HebNum.When w = HebNum.parseWhen(rest, now, true);
         if (w == null) w = HebNum.parseWhen("ב " + rest, now, true);
         // "שבע ועשרה בבוקר": השעה נשארה בטקסט, ונקבעה שעת ברירת מחדל - מפרשים שוב, ואם עדיין לא - שואלים

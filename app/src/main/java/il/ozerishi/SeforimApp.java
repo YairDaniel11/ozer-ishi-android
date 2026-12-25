@@ -87,6 +87,26 @@ final class SeforimApp {
         return m == null || m[1].length() > 0 && !SeforimAsk.isPlace(m[1]) ? null : m;
     }
 
+    private static final Pattern VERB = Pattern.compile("^(?:אני רוצה |רוצה |בוא |אפשר |תן לי |תני לי )*(?:(?:פתח|תפתח|תפתחי|לפתוח|נפתח|קח|תיקח|תקח|לקחת|ניקח|תביא|הבא|תביאי|להביא|תן|תני|תוציא|הוצא)(?: לי)? )?(?:את )?(?:ה?ספר )?(.+)$");
+
+    /**
+     * מפרש וספר, בכל פועל ומילת חיבור: "קח את רש"י בראשית", "רש"י אל בראשית", "פתח את רש"י על חומש בראשית" ->
+     * "פתח רש"י על בראשית" (25.12.2026). null = לא זו הבקשה.
+     */
+    static String commentary(String t) {
+        Matcher m = VERB.matcher(t.replaceAll("[?!.,]+(?= |$)", "").replaceAll("\\s+", " ").trim());
+        if (!m.matches()) return null;
+        String[] w = m.group(1).split(" ");
+        for (int n = Math.min(3, w.length - 1); n >= 1; n--) {
+            String a = author(join(w, 0, n));
+            if (a == null) continue;
+            String on = join(w, n, w.length).replaceAll("^(?:על|אל|של|ל|עם) ", "").replaceAll("^(?:ה?(?:ספר|חומש|מסכת|גמרא) )+", "");
+            if (base(on) == null && on.matches("[לב]\\S{3,}.*")) on = on.substring(1); // "רש"י לבראשית"
+            return base(on) == null ? null : "פתח " + a + " על " + on;
+        }
+        return null;
+    }
+
     /** ספר תנ"ך או מסכת עם פרק או דף. */
     private static boolean placed(String q) {
         String[] m = base(q);

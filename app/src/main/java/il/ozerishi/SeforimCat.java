@@ -218,6 +218,14 @@ final class SeforimCat {
         return p == null ? 10000 : p;
     }
 
+    /** החבילה שהספר עצמו בתוכה, בשם שכתוב במסך ההורדות. null = לא ידוע. */
+    static String packOf(String base) {
+        String n = SeforimRef.norm(base);
+        if (n.startsWith("משנה ")) return "משנה - ספרי יסוד";
+        Integer p = PLACE.get(n);
+        return p == null ? null : p < TANACH.length ? "תנ״ך - ספרי יסוד" : p < TANACH.length + 37 ? "תלמוד בבלי - ספרי יסוד" : null;
+    }
+
     /** שם של ספר בתנ"ך או של מסכת. */
     static boolean isBase(String name) {
         return BASE.contains(SeforimRef.norm(name));

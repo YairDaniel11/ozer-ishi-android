@@ -331,7 +331,7 @@ final class Sedarim {
             return AssistantBase.fail("בשביל זה צריך את האפליקציה \"" + NAME + "\", והיא לא מותקנת.");
         }
         if ((r.kind == Kind.ABSENT || r.back > 0) && !past(c)) {
-            return open(c, new AssistantBase.Reply((r.kind == Kind.ABSENT ? "הגרסה של " + NAME + " שמותקנת עוד לא מקבלת חיסור מהעוזר." : "הגרסה של " + NAME + " שמותקנת מקבלת מהעוזר רק את היום.")
+            return open(c, new AssistantBase.Reply((r.kind == Kind.ABSENT ? "הגרסה של " + NAME + " שמותקנת לא מקבלת חיסור מהעוזר, וצריך לעדכן אותה לגרסה 1.2." : "הגרסה של " + NAME + " שמותקנת מקבלת מהעוזר רק את היום, וצריך לעדכן אותה לגרסה 1.2.")
                     + " לא רשמתי כלום. אפשר לרשום בתוכה."));
         }
         String date = r.back > 0 ? date(r.back) : null;

@@ -118,7 +118,7 @@ final class DiagText {
     /** האם מפתח הגדרה נראה סודי (קוד "איפה הטלפון", PIN, סיסמה, טוקן). */
     static boolean secretKey(String key) {
         String k = key == null ? "" : key.toLowerCase(Locale.ROOT);
-        return k.contains("code") || k.contains("pin") || k.contains("pass") || k.contains("token") || k.contains("secret");
+        return k.equals("homeaddress") || k.contains("code") || k.contains("pin") || k.contains("pass") || k.contains("token") || k.contains("secret");
     }
 
     /** ערך הגדרה לייצוא: ערך של מפתח סודי מוחלף בציון אורכו בלבד. */
@@ -128,26 +128,71 @@ final class DiagText {
         return "(מוסתר, " + s.length() + " תווים)";
     }
 
-    /** הגדרות שהמשתמש שומר בהן מספרים וקודים: פקודות, כינויים, חירום, מאקרו וכללים. כל מספר בהן מוסתר. */
+    /** הגדרות שהמשתמש שומר בהן מספרים וקודים: פקודות, כינויים, חירום, מאקרו וכללים, ושיחות אחרונות. כל מספר בהן מוסתר. */
     static boolean numbersIn(String key) {
-        return key.matches("commands|nicknames|emergency|macros|rules|learned|macros_wait|find_code");
+        return key.matches("commands|nicknames|emergency|macros|rules|learned|macros_wait|find_code|recent_calls|hearingFixes");
     }
 
+    private static final String DIGIT = "(?:אפס|אחת|אחד|שתיים|שתים|שניים|שלוש|שלושה|ארבע|ארבעה|חמש|חמישה|שש|שישה|שבע|שבעה|שמונה|תשע|תשעה|עשר|עשרה|(?:אחת|שתים|שלוש|ארבע|חמש|שש|שבע|שמונה|תשע) עשרה|עשרים|שלושים|ארבעים|חמישים|שישים|שבעים|שמונים|תשעים|מאה|מאתיים|מאות|אלף|אלפיים)";
+    /** מה שמקישים: ספרות או מספרים במילים, כוכבית וסולמית, ומה שמחבר ביניהם. */
+    private static final String PRESS = "(?:[*#]?\\d[\\d*#]*|ו?" + DIGIT + "(?![א-ת])|ו?ה?(?:כוכבית|סולמית)(?![א-ת]))",
+            PRESSES = PRESS + "(?:(?:[\\s,;.\\-]|ואז|אז|ואחר כך|אחר כך|פעמיים|ו-?(?=[\\d*#])|(?:ו?תקיש|ו?הקש|ו?לחץ|ו?תלחץ)(?![א-ת]))*" + PRESS + ")*";
     private static final Pattern DIAL = Pattern.compile("(?<![\\d.:])[+*#]?\\d{3,}[\\d\\-]*[*#]?(?:[,;pw]+[*#]?\\d[\\d*#]*)+(?![\\d.:])|[*#]\\d{2,}[\\d*#]*#?"),
-            TEL = Pattern.compile("(?<![\\d.:/=-])(?:\\+?972[- ]?\\d|0\\d|1[- ]?[5789]00)(?:[- ]?\\d){5,9}(?![\\d.:/])"),
-            CODE = Pattern.compile("((?:קוד|סיסמ[אהת]|סיסמתי|פין|PIN|pin|password)[^\\d\\n]{0,20})\\d{3,}");
+            TEL = Pattern.compile("(?<![\\d.:/=-])(?:(?:\\+?972[- ]?\\d|0\\d|1[- ]?[5789]00)(?:[- ]?\\d){5,9}|5\\d{8})(?![\\d.:/])"),
+            // "ואז תקיש 1 2 3 4 סולמית", "אחרי שעונים: כוכבית 1 2 34", "שלוחה 5": כל מה שמקישים
+            TONES = Pattern.compile("((?<![א-ת])(?:[ושה]{0,2}(?:תקיש|תקישי|תקי|מקיש|להקיש|הקש|הקישי|תלחץ|תלחצי|לחץ|לחצי|ללחוץ|שלוחה|הקשה|הקשות)|אחרי שעונים|כשעונים|אחרי המענה)(?![א-ת])(?:[\\s:,.\\-]|על|את|ואז|אז|ה?מספר|ה?מקש|ה?קוד|ה?שלוחה)*)" + PRESSES),
+            // "1234 סולמית", "כוכבית 1234"
+            STAR = Pattern.compile("(?:\\d[\\d\\s,\\-]*)(?=ו?ה?(?:סולמית|כוכבית)(?![א-ת]))|((?<![א-ת])ו?ה?(?:סולמית|כוכבית)(?![א-ת])[\\s:,\\-]*)" + PRESSES),
+            CODE = Pattern.compile("((?<![א-ת])[ושהבלמכ]{0,2}(?:קוד|סיסמ[אהת]|סיסמתי|פין)(?![א-ת])[^\\d\\n\"]{0,24}?|(?:PIN|pin|password)[^\\d\\n]{0,20})(?:\\d(?:[\\s,\\-]?\\d){2,}|" + DIGIT + "(?:[\\s,]+ו?" + DIGIT + "){2,})(?![\\d.:])");
 
     /**
-     * לפני שליחת היומן: מספרי טלפון, מחרוזות חיוג עם הקשות (תא קולי) וקודים מוסתרים (25.12.2026). שעות, תאריכים, גדלים
-     * וזמנים נשארים. מהמספר נשארות שתי הספרות האחרונות, כדי שאפשר יהיה להבחין בין מספרים.
+     * לפני שליחת היומן: מספרי טלפון, מחרוזות חיוג עם הקשות (תא קולי), מה שמקישים אחרי שעונים, וקודים - מוסתרים
+     * (25.12.2026). שעות, תאריכים, גדלים וזמנים נשארים. מהמספר נשארות שתי הספרות האחרונות, כדי שאפשר יהיה להבחין
+     * בין מספרים. own - ביטויים פרטיים של הטלפון הזה ({@link #own}).
      */
-    static String hide(String s) {
+    static String hide(String s, List<Pattern> own) {
         if (s == null || s.isEmpty()) return s;
-        s = CODE.matcher(DIAL.matcher(s).replaceAll("(חיוג מוסתר)")).replaceAll("$1(מוסתר)");
+        s = DIAL.matcher(s).replaceAll("(חיוג מוסתר)");
+        s = TONES.matcher(s).replaceAll("$1(מוסתר)");
+        Matcher t = STAR.matcher(s);
+        StringBuffer x = new StringBuffer();
+        while (t.find()) t.appendReplacement(x, Matcher.quoteReplacement((t.group(1) == null ? "" : t.group(1)) + "(מוסתר) "));
+        s = CODE.matcher(t.appendTail(x).toString()).replaceAll("$1(מוסתר)");
         Matcher m = TEL.matcher(s);
         StringBuffer b = new StringBuffer();
         while (m.find()) m.appendReplacement(b, "(מספר ..." + m.group().substring(m.group().length() - 2) + ")");
-        return m.appendTail(b).toString();
+        s = m.appendTail(b).toString();
+        if (own != null) for (Pattern p : own) s = p.matcher(s).replaceAll("(מוסתר)");
+        return s;
+    }
+
+    static String hide(String s) {
+        return hide(s, null);
+    }
+
+    /**
+     * מה שפרטי בטלפון הזה, ומוסתר בכל מקום ביומן, גם כשאין לידו מילה שמסבירה מה זה: ההקשות והקודים שבפקודות ובכינויים,
+     * קוד מציאת הטלפון, וכתובת הבית.
+     */
+    static List<Pattern> own(Iterable<String> saved, String code, String address) {
+        List<Pattern> out = new ArrayList<>();
+        java.util.Set<String> digits = new java.util.LinkedHashSet<>();
+        for (String v : saved) {
+            if (v == null) continue;
+            for (Pattern p : new Pattern[]{DIAL, TONES, STAR, CODE}) {
+                Matcher m = p.matcher(v);
+                while (m.find()) {
+                    // "031234567,1234#": כל חלק לבד; "כוכבית 1 2 34": כל הספרות יחד
+                    if (p == DIAL) for (String part : m.group().split("[^\\d]+")) digits.add(part);
+                    else digits.add(m.group().replaceAll("[^\\d]+", ""));
+                }
+            }
+        }
+        if (code != null) digits.add(code.replaceAll("[^\\d]+", ""));
+        for (String d : digits) if (d.length() >= 3) out.add(Pattern.compile("(?<![\\d.:])" + d.replaceAll("(?<=\\d)(?=\\d)", "[\\\\s,\\\\-]*") + "(?![\\d.:])"));
+        if (code != null && code.trim().length() > 2 && !code.trim().matches("\\d+")) out.add(Pattern.compile(Pattern.quote(code.trim())));
+        if (address != null && address.trim().length() > 3) out.add(Pattern.compile(Pattern.quote(address.trim())));
+        return out;
     }
 
     /** כל המספרים (3 ספרות ומעלה) בהגדרה כמו "הפקודות שלי". */

@@ -283,13 +283,24 @@ final class Diag {
         }
     }
 
+    /** מה שפרטי בטלפון הזה ({@link DiagText#own}), מההגדרות של עכשיו. */
+    static List<java.util.regex.Pattern> own(Context c) {
+        List<String> saved = new ArrayList<>();
+        for (Map.Entry<String, ?> e : c.getSharedPreferences("ozer", Context.MODE_PRIVATE).getAll().entrySet())
+            if (DiagText.numbersIn(e.getKey())) saved.add(String.valueOf(e.getValue()));
+        String code = Prefs.findCode(c);
+        return DiagText.own(saved, "איפה אתה".equals(code) ? null : code, Prefs.homeAddress(c));
+    }
+
     /** כל שורה עוברת {@link DiagText#hide} לפני שהיא נכתבת. */
     private static final class Hidden extends Writer {
         private final Writer to;
+        private final List<java.util.regex.Pattern> own;
         private final StringBuilder line = new StringBuilder();
 
-        Hidden(Writer to) {
+        Hidden(Writer to, List<java.util.regex.Pattern> own) {
             this.to = to;
+            this.own = own;
         }
 
         @Override public void write(char[] c, int off, int len) throws IOException {
@@ -300,7 +311,7 @@ final class Diag {
         }
 
         private void put() throws IOException {
-            to.write(DiagText.hide(line.toString()));
+            to.write(DiagText.hide(line.toString(), own));
             line.setLength(0);
         }
 
@@ -330,7 +341,7 @@ final class Diag {
 
     /** הקובץ המצורף לשליחה: מכשיר, הגדרות (קודים מוסתרים), כל פירוט הבקשות, קריסות והיומן הפנימי. */
     static void writeExport(final Context c, File out, final File log) throws IOException {
-        Writer w = new Hidden(new BufferedWriter(new OutputStreamWriter(new FileOutputStream(out), "UTF-8")));
+        Writer w = new Hidden(new BufferedWriter(new OutputStreamWriter(new FileOutputStream(out), "UTF-8")), own(c));
         try {
             w.write("יומן עוזר אישי - נוצר " + stamp(System.currentTimeMillis()) + "\n");
             w.write("כולל תוכן אישי: בקשות, תשובות והגדרות. לשתף רק עם מי שסומכים עליו. מספרי טלפון וקודים מוסתרים.\n");

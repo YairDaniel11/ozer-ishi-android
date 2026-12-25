@@ -335,7 +335,8 @@ final class SeforimRef {
         String s = " " + n + " ";
         s = s.replaceAll(" (?:בריישיס|בראשיס|ברישיס|בריישית|ברישית) ", " בראשית ").replaceAll(" (?:שמויס|שמוס) ", " שמות ")
                 .replaceAll(" דוורים ", " דברים ").replaceAll(" (?:ברוכוס|ברוכויס|בראכוס) ", " ברכות ");
-        return s.trim();
+        // "רש"י על חומש בראשית", "חומש שמות יג", "רש"י על ספר שמות" (25.12.2026: נפתח רש"י על נחמיה)
+        return s.replaceAll(" (?:ספר )?ה?חומש (?:ספר )?(?=(?:בראשית|שמות|ויקרא|במדבר|דברים) )", " ").replaceAll(" על (?:ספר|מסכת) ", " על ").trim();
     }
 
     /** תוצאה: הספר ומה שנשאר מהבקשה (ההפניה). */
@@ -373,6 +374,12 @@ final class SeforimRef {
             String pad = " " + cand + " ";
             for (Book b : all) {
                 if ((" " + b.norm + " ").contains(pad) && (best == null || b.norm.length() < best.norm.length())) best = b;
+            }
+            // "רש"י על" ואחריו שם של ספר אחר: לא פותחים את רש"י על נחמיה כשביקשו בראשית
+            String on = best == null ? null : SeforimCat.target(best.title);
+            if (on != null && !SeforimCat.isBase(cand)) for (int i = start + k; i < w.length; i++) for (int n = 1; n <= 2 && i + n <= w.length; n++) {
+                String said = join(w, i, i + n);
+                if (SeforimCat.isBase(said) && !(" " + norm(on) + " ").contains(" " + said + " ")) return null;
             }
             if (best != null) return new Found(best, join(w, start + k, w.length));
         }
