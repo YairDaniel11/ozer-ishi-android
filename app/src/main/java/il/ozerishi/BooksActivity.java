@@ -7,10 +7,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.Editable;
-import android.text.Spannable;
-import android.text.SpannableString;
 import android.text.TextWatcher;
-import android.text.style.BackgroundColorSpan;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -73,6 +70,8 @@ public class BooksActivity extends Activity {
     private static final class Item {
         final String text, sub;
         final Runnable go;
+        /** המילים להדגשה בצהוב ב-sub; null = בלי. */
+        String mark;
         /** שורת פעולה (חיפוש, מיון) - נשארת גם בסינון. */
         final boolean action;
 
@@ -161,6 +160,7 @@ public class BooksActivity extends Activity {
     @Override
     protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
+        if (counting) Seforim.stop = true;
         io.shutdownNow();
         super.onDestroy();
     }
@@ -276,7 +276,7 @@ public class BooksActivity extends Activity {
             TextView t = (TextView) l.getChildAt(0), s = (TextView) l.getChildAt(1);
             t.setText(it.text);
             t.setTextColor(it.action ? ui.primary : ui.onSurface);
-            s.setText(it.sub == null ? "" : it.sub);
+            s.setText(it.sub == null ? "" : Marks.words(it.sub, it.mark, 0));
             s.setVisibility(it.sub == null || it.sub.length() == 0 ? View.GONE : View.VISIBLE);
             return l;
         }
@@ -333,10 +333,12 @@ public class BooksActivity extends Activity {
         field.setText(p.filter);
         filling = false;
         final int mine = ++job;
+        if (counting) Seforim.stop = true;
         if (p instanceof Results) searching("מחפש \"" + ((Results) p).q + "\" בתוך הספרים...", mine);
         else note("טוען...", true);
         io.execute(new Runnable() {
             @Override public void run() {
+                if (mine != job) return; // יצאו מהמסך הזה עוד לפני שהתור הגיע אליו
                 List<Item> l = new ArrayList<>();
                 List<Item> d = null;
                 String err = null;
@@ -607,6 +609,7 @@ public class BooksActivity extends Activity {
         @Override
         List<Item> items() {
             String[] err = new String[1];
+            if (grouped()) return byBook(err);
             List<Seforim.Hit> hits = Seforim.search(BooksActivity.this, q, only, Seforim.FORMS, 100, err);
             List<Item> out = new ArrayList<>();
             if (hits.isEmpty()) {
@@ -614,15 +617,92 @@ public class BooksActivity extends Activity {
                 return out;
             }
             title = "חיפוש: " + q + " · " + (hits.size() >= 100 ? "100 הראשונים" : hits.size() == 1 ? "מקום אחד" : hits.size() + " מקומות");
-            for (final Seforim.Hit h : hits) {
-                out.add(new Item(h.book + (h.where.length() > 0 ? " · " + h.where : ""), h.snippet, false, new Runnable() {
+            for (final Seforim.Hit h : hits) out.add(place(h, h.book + (h.where.length() > 0 ? " · " + h.where : ""), q));
+            return out;
+        }
+
+        /** "איחוד תוצאות לפי ספר" בהגדרות. בתוך ספר אחד אין מה לאחד. */
+        private boolean grouped() {
+            return Prefs.groupBooks(BooksActivity.this) && (scope == null || scope.size() > 1);
+        }
+
+        /** נספרו פעם אחת: חזרה מספר לרשימה היא מיידית, ולאותה שורה. */
+        private SeforimGroup group;
+
+        /** שורה לכל ספר. */
+        private List<Item> byBook(String[] err) {
+            SeforimGroup g = group;
+            if (g == null) {
+                counting = true;
+                try {
+                    g = Seforim.groups(BooksActivity.this, q, only, err);
+                } finally {
+                    counting = false;
+                }
+                if (!Seforim.stop) group = g; // ספירה שנעצרה כי יצאו מהמסך לא נשמרת
+            }
+            List<Item> out = new ArrayList<>();
+            if (g.isEmpty()) {
+                out.add(new Item(err[0] != null ? err[0] : "לא מצאתי \"" + q + "\"." + (g.partial ? " החיפוש נעצר באמצע כי המילים נפוצות מדי." : ""), null, false, null));
+                return out;
+            }
+            title = "חיפוש: " + q + " · " + g.summary();
+            if (g.partial) out.add(new Item("הספירה חלקית", "החיפוש נעצר לפני הסוף, וייתכן שיש עוד ספרים ומקומות. אפשר להוסיף מילה לחיפוש", true, null));
+            for (final SeforimGroup.One o : g.list()) {
+                out.add(new Item(o.title, o.count(), false, new Runnable() {
                     @Override public void run() {
-                        Text t = new Text(h.bookId, h.book, h.line, null);
-                        t.mark = q;
-                        push(t);
+                        if (o.places == 1) push(marked(o.book, o.title, o.line(0), q));
+                        else push(new InBook(q, o, 0));
                     }
                 }));
             }
+            return out;
+        }
+    }
+
+    /** סופרים עכשיו את כל המקומות (עד 25 שניות): מעבר למסך אחר עוצר את הספירה. */
+    private volatile boolean counting;
+
+    private Text marked(long book, String name, int line, String q) {
+        Text t = new Text(book, name, line, null);
+        t.mark = q;
+        return t;
+    }
+
+    private Item place(final Seforim.Hit h, String name, final String q) {
+        Item it = new Item(name, h.snippet, false, new Runnable() {
+            @Override public void run() { push(marked(h.bookId, h.book, h.line, q)); }
+        });
+        it.mark = q;
+        return it;
+    }
+
+    /** המקומות בספר אחד, 50 בכל מסך. */
+    private final class InBook extends Page {
+        private static final int STEP = 50;
+        private final String q;
+        private final SeforimGroup.One o;
+        private final int from;
+
+        InBook(String q, SeforimGroup.One o, int from) {
+            this.q = q;
+            this.o = o;
+            this.from = from;
+            scope = new ArrayList<>();
+            scope.add(new SeforimRef.Book(o.book, o.title, SeforimRef.norm(o.title)));
+            title = o.title + " · " + o.count() + (from > 0 ? " · מ-" + (from + 1) : "");
+        }
+
+        @Override
+        List<Item> items() {
+            List<Item> out = new ArrayList<>();
+            for (Seforim.Hit h : Seforim.hits(BooksActivity.this, q, o, from, STEP)) out.add(place(h, h.where.length() > 0 ? h.where : h.book, q));
+            final int next = from + STEP;
+            if (next < o.kept()) {
+                out.add(new Item("עוד מקומות", (o.places - next) + " נשארו", true, new Runnable() {
+                    @Override public void run() { push(new InBook(q, o, next)); }
+                }));
+            } else if (o.places > o.kept()) out.add(new Item("נפתחים רק " + o.kept() + " המקומות הראשונים", "אפשר להוסיף מילה לחיפוש", true, null));
             return out;
         }
     }
@@ -698,7 +778,7 @@ public class BooksActivity extends Activity {
     /** atEnd: הגענו בדפדוף אחורה - מתחילים מסוף הקטע. */
     private void showText(final Text t, final boolean atEnd) {
         String s = t.p.text.length() > 0 ? t.p.text : "(אין טקסט בקטע הזה)";
-        body.setText(t.mark == null ? s : marked(s, t.mark));
+        body.setText(Marks.words(s, t.mark, 0));
         note("", false);
         scroll.setVisibility(View.VISIBLE);
         scroll.requestFocus();
@@ -782,24 +862,6 @@ public class BooksActivity extends Activity {
             return;
         }
         scroll.smoothScrollTo(0, down ? Math.min(max, y + step) : Math.max(0, y - step));
-    }
-
-    /** המילים שחיפשו - מודגשות בטקסט. */
-    private CharSequence marked(String s, String q) {
-        Set<String> want = new HashSet<>();
-        for (String w : SeforimRef.norm(q).split(" ")) if (w.length() > 0) want.addAll(SeforimRef.forms(w));
-        SpannableString out = new SpannableString(s);
-        int i = 0, n = s.length();
-        while (i < n) {
-            while (i < n && Character.isWhitespace(s.charAt(i))) i++;
-            int e = i;
-            while (e < n && !Character.isWhitespace(s.charAt(e))) e++;
-            if (e > i && want.contains(SeforimRef.norm(s.substring(i, e)))) {
-                out.setSpan(new BackgroundColorSpan(ui.primaryContainer), i, e, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-            }
-            i = e;
-        }
-        return out;
     }
 
     private void find(String q) {

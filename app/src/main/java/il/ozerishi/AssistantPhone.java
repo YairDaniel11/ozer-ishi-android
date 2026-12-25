@@ -304,7 +304,7 @@ abstract class AssistantPhone extends AssistantPeople {
         }
         if (t.matches("^(ה)?(שיר|שירה) (ה)?(הבא|הבאה)$|^(תדלג|דלג|תעביר|העבר|תעבור|עבור)( על| את)?( ה)? ?(שיר|לשיר הבא|הבא|השיר הבא)$|^(הבא|הבאה|תדלג|דלג)$")) {
             if (other) return new Reply("השיר הבא").act(Action.Kind.PLAY, null, PLAY_EXT_NEXT);
-            if (!playing()) return t.contains("שיר") ? notPlaying("הבא") : null; // efrul-port: skills
+            if (!playing() && !hasList()) return t.contains("שיר") ? notPlaying("הבא") : null; // efrul-port: skills
             return new Reply("השיר הבא").act(Action.Kind.PLAY, null, PLAY_NEXT);
         }
         Reply pl = playlist(t, raw);
@@ -508,9 +508,34 @@ abstract class AssistantPhone extends AssistantPeople {
             + "השיחה בחזרה חזרה למספר מספר המספר לטלפון למי מי לזה אל לאחרון האחרון האחרונה אחרון אחרונה שהתקשר שהתקשרו שצלצל שצלצלו שחייג שטלפן שניסה להתקשר להשיג אותי אלי אליי לי עכשיו הרגע קודם "
             + "שלא נענתה לא נכנסת הנכנסת שנכנסה ביומן את של בבקשה").split(" ")));
 
+    private static final Pattern MORE_OF = Pattern.compile("^(?:(?:אז|תשמיע|תשמיעי|השמע|תנגן|נגן|תנגני|תן|תביא|שים|תשים|תראה|אני|רוצה|לשמוע|בוא|נשמע|יש|מה|אפשר|לי|לך|לנו|את|כל|אולי) )*"
+            + "(?:עוד|נוספים|משהו|שיר|שירים|השירים|הכל|הכול)(?: (?:עוד|יש|שיר|שירים|משהו|דברים|אחר|אחרים|נוסף|נוספים|לך|לי|אחד|כמה))* (?:של[והןם]|שלה[םן]|משל[וה]|משלהם|ממנ[וה]|מהם|ל[וה])(?: בבקשה)?$");
+
+    /** "עוד משלה", "יש לך עוד ממנו?", "משהו אחר שלו": הזמר מהתשובה הקודמת, כשהיא הייתה על שירים או שנאמר פועל השמעה. */
+    boolean moreOfArtist(String t) {
+        if (lastArtist == null || System.currentTimeMillis() - lastArtistAt > 15 * 60 * 1000L || !MORE_OF.matcher(t.replaceAll("[?!.,]+$", "")).matches()) return false;
+        return afterMusic || t.matches(".*(?:תשמיע|השמע|תנגן|נגן|לשמוע|נשמע|שיר).*");
+    }
+
+    private static final Pattern HIM_TO = Pattern.compile("^((?:תשלח|שלח|תשלחי|שלחי|תכתוב|כתוב|תכתבי|תגיד|תגידי|תמסור|תודיע|תודיעי|תתקשר|התקשר|תחייג|חייג|תצלצל|צלצל)(?: הודעה| סמס| בווטסאפ| מייל)?) (?:לו|לה|אליו|אליה)(?= |$)(.*)$"),
+            HIM_OF = Pattern.compile("^(.*(?<![א-ת])(?:מספר|המספר|מספר הטלפון|הטלפון|טלפון|הכתובת|כתובת|המייל|מייל|הפרטים|יום ההולדת|יום הולדת)) של[והןם](?= |$)(.*)$");
+
+    /** "תשלח לו הודעה...", "מה המספר שלה": האדם מהתשובה הקודמת, בשמו. "" = לא דובר על אדם בחצי השעה האחרונה, null = לא בקשה כזו. */
+    String him(String t) {
+        boolean known = lastPerson != null && lastPerson.name != null && System.currentTimeMillis() - lastPersonAt < 30 * 60 * 1000L;
+        Matcher m = HIM_TO.matcher(t);
+        // "תתקשר אליו" בלי אדם = השיחה האחרונה; "תגיד לו" בלי אדם - לכללים האחרים
+        if (m.matches()) return known ? m.group(1) + " ל" + lastPerson.name + m.group(2) : m.group(1).matches("(?:ת?שלחי?).*") ? "" : null;
+        m = HIM_OF.matcher(t);
+        if (!m.matches() || m.group(1).matches("^(?:תזכיר|תרשום|רשום|פתק|תכתוב|כתוב|שלח|תשלח).*")) return null;
+        return known ? m.group(1) + " של " + lastPerson.name + m.group(2) : m.group(2).isEmpty() && m.group(1).matches("(?:מה |תן לי |תביא לי )?(?:את )?ה?(?:מספר|טלפון)(?: הטלפון)?") ? "" : null;
+    }
+
     /** "תחזור למספר האחרון שהתקשר אליי" (יומן 24.12.2026): רק כשכל המילים מוכרות, כדי ש"תתקשר ליוסי שהתקשר" יישאר יוסי. */
     static boolean isCallBack(String t) {
-        return t.matches("^(?:תחזור|חזור|תחזרי|תתקשר|התקשר|תחייג|חייג|תצלצל|צלצל|תחזיר|תחזירי) .*") && t.matches(".* (?:שהתקשרו?|שצלצלו?|שחייג|שטלפן|שניסה|ה?נכנסת|שנכנסה|נענתה)(?: .*|$)")
+        return t.matches("^(?:תחזור|חזור|תחזרי|תתקשר|התקשר|תחייג|חייג|תצלצל|צלצל|תחזיר|תחזירי) .*")
+                && (t.matches(".* (?:שהתקשרו?|שצלצלו?|שחייג|שטלפן|שניסה|ה?נכנסת|שנכנסה|נענתה)(?: .*|$)")
+                || t.matches(".*(?:תחזור|חזור|תחזרי|תחזיר|תחזירי|חזרה|בחזרה) .*") && t.matches(".* (?:ל|ה)אחרו(?:ן|נה)(?: .*|$)"))
                 && BACK_WORDS.containsAll(java.util.Arrays.asList(t.split(" ")));
     }
 
@@ -813,7 +838,14 @@ abstract class AssistantPhone extends AssistantPeople {
             if (list.size() == 1 && one != null) return songReply(list.get(0));
             note = one != null ? app + " פותח רק שיר אחד בכל פעם, ולכן הרשימה מתנגנת כאן." : "הנגן שנבחר בהגדרות לא מותקן, ולכן הרשימה מתנגנת כאן.";
         }
+        if (more && lastSong != null) for (int i = 0; i < list.size(); i++) if (lastSong.equals(list.get(i).path)) {
+            list = new ArrayList<>(list);
+            java.util.Collections.rotate(list, -i - 1);
+            break;
+        }
         if (list.size() > 300) list = list.subList(0, 300);
+        listOf = by == Phone.BY_ARTIST && list.size() > 1 ? who : null;
+        lastSong = null;
         StringBuilder paths = new StringBuilder();
         for (int i = 0; i < list.size(); i++) paths.append(i > 0 ? "\n" : "").append(list.get(i).path);
         Reply r = new Reply(what + (by == Phone.BY_ALL ? ", בסדר אקראי" : "") + (note.length() > 0 ? "\n" + note : ""));
@@ -962,6 +994,33 @@ abstract class AssistantPhone extends AssistantPeople {
     static boolean externalMusic() {
         long at = externalMusicAt;
         return at > 0 && System.currentTimeMillis() - at < 10 * 60 * 1000L;
+    }
+
+    /** רשימת שירים שהושמעה כאן, גם אם נעצרה. */
+    static boolean hasList() {
+        try {
+            return Capture.hasList();
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    /** "עוד שירים שלו": כשהשירים שלו כבר מתנגנים - השיר הבא; אחרת - השירים שלו, אחרי זה שכבר הושמע. */
+    Reply moreSongs() {
+        if (lastArtist.equals(listOf) && hasList()) {
+            lastArtistAt = System.currentTimeMillis();
+            Reply r = new Reply("השיר הבא של " + lastArtist);
+            r.speech = "";
+            return r.act(Action.Kind.PLAY, null, PLAY_NEXT).act(Action.Kind.PLAY, "עצור", "").act(Action.Kind.PLAY, "השיר הבא", PLAY_NEXT)
+                    .act(Action.Kind.SONGS, "רשימת שירים", SongList.arg(Phone.BY_ARTIST, lastArtist));
+        }
+        more = true;
+        try {
+            String s = "נגן את כל השירים של " + lastArtist;
+            return ((Assistant) this).handleInner(s, normalize(s));
+        } finally {
+            more = false;
+        }
     }
 
     /** האם העוזר משמיע עכשיו שיר/הקלטה (false גם כשאין נגן, למשל בבדיקות). */
@@ -1137,6 +1196,8 @@ abstract class AssistantPhone extends AssistantPeople {
         trace("play_song", s.title);
         Files.log("משמיע שיר: " + s.title);
         Phone.addPlayed(ctx, s.title);
+        lastSong = s.path;
+        listOf = null;
         if (s.artist != null && !s.artist.startsWith("<")) {
             lastArtist = s.artist;
             lastArtistAt = System.currentTimeMillis();

@@ -427,6 +427,9 @@ final class Prefs {
     static void addTtsHelpCount(Context c) { sp(c).edit().putInt("tts_help_count", ttsHelpCount(c) + 1).apply(); }
     /** כמה פעמים הוצג במסך הספרים ההסבר איך עוברים קטע (מוצג בשתי הפתיחות הראשונות). */
     static int booksHelpCount(Context c) { return sp(c).getInt("books_help_count", 0); }
+    /** תוצאות החיפוש במסך הספרים: שורה לכל ספר עם מספר המקומות. */
+    static boolean groupBooks(Context c) { return sp(c).getBoolean("group_books", false); }
+    static void setGroupBooks(Context c, boolean v) { sp(c).edit().putBoolean("group_books", v).apply(); }
     /** כמה פעמים נאמר ש-# נוספת במסך הספרים פותחת את ההגדרות. */
     static int poundHelpCount(Context c) { return sp(c).getInt("pound_help_count", 0); }
     static void addPoundHelpCount(Context c) { sp(c).edit().putInt("pound_help_count", poundHelpCount(c) + 1).apply(); }

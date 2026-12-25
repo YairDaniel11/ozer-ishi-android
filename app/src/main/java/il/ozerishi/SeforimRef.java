@@ -22,6 +22,21 @@ final class SeforimRef {
     /** תגיות עיצוב שלא מפרידות בין מילים. (אותו ביטוי ב-build_index.py) */
     static final String INLINE = "(?i)</?(?:b|i|u|big|small|span|font|em|strong)(?:\\s[^>]*)?>";
 
+    private static final Set<String> INLINE_TAGS = new HashSet<>(Arrays.asList("b", "i", "u", "big", "small", "span", "font", "em", "strong"));
+
+    /** שם של תגית מ-INLINE, באותיות קטנות. */
+    static boolean inlineTag(String name) {
+        return INLINE_TAGS.contains(name);
+    }
+
+    private static final Pattern VERSE = Pattern.compile("^\\s*(?:<[^>]*>\\s*)*[({\\[]([א-ת\"״']{1,5})[)}\\]]");
+
+    /** מספר הפסוק (או ההלכה) שבתחילת השורה, "(ד) ויאמר"; -1 = אין. */
+    static int verse(String line) {
+        java.util.regex.Matcher m = VERSE.matcher(line);
+        return m.find() ? num(norm(m.group(1))) : -1;
+    }
+
     /** HTML -> טקסט רגיל: בלי תגיות וישויות, רווחים מכווצים. */
     static String clean(String html) {
         if (html == null) return "";
@@ -74,17 +89,25 @@ final class SeforimRef {
      */
     static String norm(String s) {
         if (s == null) return "";
-        s = clean(s);
-        StringBuilder b = new StringBuilder(s.length());
-        for (int i = 0; i < s.length(); i++) {
+        // מעבר אחד: נקרא לכל מילה בכל תוצאה של חיפוש
+        if (s.indexOf('<') >= 0 || s.indexOf('&') >= 0) s = clean(s);
+        int n = s.length();
+        StringBuilder b = new StringBuilder(n);
+        boolean gap = false;
+        for (int i = 0; i < n; i++) {
             char c = s.charAt(i);
             if (c >= '\u0591' && c <= '\u05C7' && c != '\u05BE') continue; // ניקוד וטעמים (בלי מקף)
             if (c == '"' || c == '\'' || c == '\u05F3' || c == '\u05F4' || c == '\u2019' || c == '\u201D' || c == '\u201C') continue;
-            if ((c >= '\u05D0' && c <= '\u05EA') || (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z')) b.append(c);
-            else if (c >= 'A' && c <= 'Z') b.append((char) (c + 32));
-            else b.append(' ');
+            if (c >= 'A' && c <= 'Z') c += 32;
+            else if (!((c >= '\u05D0' && c <= '\u05EA') || (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z'))) {
+                gap = b.length() > 0;
+                continue;
+            }
+            if (gap) b.append(' ');
+            gap = false;
+            b.append(c);
         }
-        return squeeze(b.toString());
+        return b.toString();
     }
 
     // ---------- מספרים ----------
@@ -95,6 +118,21 @@ final class SeforimRef {
         int[] v = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 200, 300, 400};
         // בלי אותיות סופיות: "עם", "בן" הן מילים, לא מספרים
         for (int i = 0; i < l.length(); i++) LETTER.put(l.charAt(i), v[i]);
+    }
+
+    /** 15 -> "טו", 123 -> "קכג" (עד 499). */
+    static String letters(int n) {
+        String l = "אבגדהוזחטיכלמנסעפצקרשת";
+        StringBuilder b = new StringBuilder();
+        for (int i = l.length() - 1; i >= 0; i--) {
+            int v = LETTER.get(l.charAt(i));
+            if (n == 15 || n == 16) return b.append(n == 15 ? "טו" : "טז").toString();
+            if (n >= v) {
+                b.append(l.charAt(i));
+                n -= v;
+            }
+        }
+        return b.toString();
     }
 
     private static final String[] ORDINAL = {"ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שביעי", "שמיני", "תשיעי", "עשירי"};
@@ -487,5 +525,26 @@ final class SeforimRef {
         int from = at < 0 ? 0 : Math.max(0, at - max / 3);
         int to = Math.min(t.length(), from + max);
         return (from > 0 ? "…" : "") + t.substring(from, to).trim() + (to < t.length() ? "…" : "");
+    }
+
+    /** קטעים בתנ"ך שמבקשים בשמם. שם אחר לאותו קטע - אחרי |. */
+    private static final String[][] NAMED = {
+            {"פרשת המן|פרשת המן שלמה", "שמות טז ד"}, {"עשרת הדיברות|עשרת הדברות|עשרת הדיברות בפרשת יתרו", "שמות כ ב"}, {"עשרת הדיברות בפרשת ואתחנן|עשרת הדברות בפרשת ואתחנן", "דברים ה ו"},
+            {"שירת הים|אז ישיר", "שמות טו א"}, {"שירת האזינו", "דברים לב א"}, {"שירת דבורה", "שופטים ה א"}, {"שירת דוד", "שמואל ב כב א"}, {"תפילת חנה|שירת חנה", "שמואל א ב א"},
+            {"עקידת יצחק|עקדת יצחק|פרשת העקידה|פרשת העקדה", "בראשית כב א"}, {"ברית בין הבתרים", "בראשית טו א"}, {"חלום יעקב|סולם יעקב", "בראשית כח י"}, {"ברכת יעקב|ברכות יעקב", "בראשית מט א"},
+            {"קריעת ים סוף", "שמות יד א"}, {"מעמד הר סיני", "שמות יט א"}, {"חטא העגל", "שמות לב א"}, {"פרשת שקלים", "שמות ל יא"}, {"פרשת זכור", "דברים כה יז"}, {"פרשת פרה", "במדבר יט א"},
+            {"פרשת החודש", "שמות יב א"}, {"אשת חיל", "משלי לא י"}, {"תפילת יונה", "יונה ב א"}, {"חזון העצמות היבשות", "יחזקאל לז א"}, {"מעשה המרכבה|מעשה מרכבה", "יחזקאל א א"},
+            {"דור המבול", "בראשית ו ט"}, {"מגדל בבל|דור הפלגה", "בראשית יא א"},
+    };
+    private static final Map<String, String> NAMED_AT = new HashMap<>();
+    static {
+        for (String[] x : NAMED) for (String n : x[0].split("\\|")) NAMED_AT.put(norm(n), x[1]);
+    }
+
+    /** "תפתח לי את פרשת המן" -> "שמות טז ד"; null = לא קטע מוכר, או שנאמר עוד משהו. */
+    static String named(String t) {
+        String s = norm(t).replaceFirst("^(?:(?:תפתח|פתח|תפתחי|פתחי|תראה|תראי|הראה|תציג|הצג|תביא|תביאי|תן|תני|תקרא|קרא|תקריא|הקרא|תקראי|אני רוצה|לקרוא|לומר|להגיד|לראות|איפה|היכן|לי|את|כתובה|כתוב|מופיעה|מופיע|אמירת|קריאת|נוסח|הנוסח של) )+", "")
+                .replaceFirst(" (?:בתורה|בתנך|בספרים|בחומש|בבקשה|מהתורה|עכשיו)$", "");
+        return NAMED_AT.get(s);
     }
 }

@@ -68,7 +68,7 @@ final class Backup {
             new Key("palette", T_INT, 0, 99), // Ui מגביל לבד למספר ערכות הצבע
             i("mode", Prefs.MODE_NAMES.length),
             i("size", Prefs.SIZES.length),
-            b("hide_keys"), b("compact_bar"), b("keep_screen"), b("new_look"), // new_look - efrul-port: design
+            b("hide_keys"), b("group_books"), b("compact_bar"), b("keep_screen"), b("new_look"), // new_look - efrul-port: design
             // פעולה ברקע
             b("background"), i("shortcut_key", Prefs.KEY_CODES.length), b("fieldDictation"), b("float_mic"), i("float_icon", Prefs.FLOAT_ICON_NAMES.length),
             // תשובות וקול
@@ -138,6 +138,7 @@ final class Backup {
             {"כינויים ואיש קשר לחירום", "nicknames", "emergency"},
             {"פקודות שלי, מאקרו, כללים ומה שנלמד", "commands", "macros", "rules", "learned"},
             {"זמנים, לוח ותזכורות", "city", "candles", "adar_rule", "day30_rule", "reminder_show"},
+            {"ספרים", "group_books"},
             {"מציאת הטלפון", "find_calls", "find_sms", "find_code", "find_loc"},
             {"מצב לילה ומצב שבת", "night", "night_from_m", "night_to_m", "shabbat", "shabbat_before", "shabbat_mode", "shabbat_remind"},
             {"עדכונים", "auto_update"},

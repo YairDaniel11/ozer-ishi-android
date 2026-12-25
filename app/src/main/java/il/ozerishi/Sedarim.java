@@ -29,7 +29,7 @@ final class Sedarim {
 
     static final String PKG = "il.ozerishi.sedarim", NAME = "שמירת סדרים";
 
-    enum Kind { ARRIVE, LEAVE, BACK, TODAY, UNDO, ABSENT, STUDY, PAY }
+    enum Kind { ARRIVE, LEAVE, BACK, TODAY, UNDO, ABSENT, STUDY, PAY, WHICH }
 
     static final class Req {
         Kind kind;
@@ -46,6 +46,8 @@ final class Sedarim {
         String period;
         /** PAY: שם הכולל כפי שנאמר, או null = כל הכוללים. */
         String kollel;
+        /** כמה ימים אחורה: 0 = היום, 1 = אתמול. */
+        int back;
         /** רק "סדר ב", בלי פועל. */
         boolean bare;
     }
@@ -58,7 +60,7 @@ final class Sedarim {
     private static final Set<String> BACK = set("חזרתי חזרה חזרנו שחזרתי מההפסקה");
     private static final Set<String> LATE = set("איחרתי איחור באיחור שאיחרתי מאחר");
     private static final Set<String> EXCUSED = set("מאושר מאושרת באישור מוצדק מוצדקת אושר ההסעה הסעה בהסעה מההסעה");
-    private static final Set<String> ABSENT = set("חיסרתי חיסור נעדרתי החסרתי הפסדתי");
+    private static final Set<String> ABSENT = set("חיסרתי חיסור נעדרתי החסרתי הפסדתי פספסתי פיספסתי היעדרות העדרות חסר חסרתי");
     private static final Set<String> FILL = set("לי את תרשום רשום תרשמי תכתוב כתוב תסמן סמן תדווח דווח תוסיף תכניס לדווח בבקשה עכשיו כעת זה הוא היה היום של על עם בגלל אני כבר רק הרגע ממש שוב");
 
     private static final Set<String> STUDY = set("סכם תסכם סיכום תעשה חשב תחשב תגיד תראה הצג תציג כמה מה מהו מהן לי את סך הסך סכום כל הכל הכול הכולל בסך כולל שעות השעות שעה זמן הזמן לימוד הלימוד לימודים "
@@ -72,11 +74,49 @@ final class Sedarim {
         return new HashSet<>(Arrays.asList(s.split(" ")));
     }
 
+    private static final String[] DAYS = {"ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"};
+    private static final Pattern DAY = Pattern.compile("(?:^| )(?:(?:של |ב)?(אתמול|שלשום|אמש)|לפני (יומיים|יום|שלושה ימים|ארבעה ימים|חמישה ימים|שישה ימים|שבוע)|ביום (" + "ראשון|שני|שלישי|רביעי|חמישי|שישי" + ")(?: (?:שעבר|האחרון))?)(?= |$)");
+
+    /** {הבקשה בלי היום, כמה ימים אחורה}. "ביום שני" = יום שני האחרון שעבר. */
+    static Object[] day(String t, Calendar now) {
+        Matcher m = DAY.matcher(t);
+        if (!m.find()) return new Object[]{t, 0};
+        int n;
+        if (m.group(1) != null) n = m.group(1).equals("שלשום") ? 2 : 1;
+        else if (m.group(2) != null) n = m.group(2).equals("יום") ? 1 : m.group(2).equals("יומיים") ? 2 : m.group(2).equals("שבוע") ? 7 : 3 + Arrays.asList("שלושה", "ארבעה", "חמישה", "שישה").indexOf(m.group(2).split(" ")[0]);
+        else {
+            n = (now.get(Calendar.DAY_OF_WEEK) - 1 - Arrays.asList(DAYS).indexOf(m.group(3)) + 7) % 7;
+            if (n == 0) n = 7;
+        }
+        return new Object[]{(t.substring(0, m.start()) + " " + t.substring(m.end())).replaceAll("\\s+", " ").trim(), n};
+    }
+
+    /** מה שנשמע במקום אות הסדר: "סדר מת" הוא "סדר ב" (ניסיון 25.12.2026). שואלים איזה, ולא מנחשים. */
+    private static final Pattern UNCLEAR = Pattern.compile("^(?:ה)?סדר(?: (?:מת|בת|בד|בר|בה|בא|וו|ו|פה|פ|מה|מ|את|אה|עלה|לה|על|גם|גימ|גמל|דה|דל|נו|ניה|טוב לי|הזה|של היום))?$");
+
     /** t = אחרי normalize. question = הבקשה נגמרה בסימן שאלה. null = לא על שמירת סדרים. */
     static Req parse(String t, boolean question, Calendar now) {
         t = t.replaceAll("['\"]", "").replaceAll("[,.]+(?= |$)", "").replaceAll("\\s+", " ").trim();
         boolean app = t.matches(".*(?:שמירת (?:ה)?סדרים|(?<![א-ת])[בלמ]?(?:ה)?סדרים(?![א-ת])).*");
         Req r = new Req();
+        if (UNCLEAR.matcher(t).matches() && !question) {
+            r.kind = Kind.WHICH;
+            r.bare = true;
+            return r;
+        }
+        // "לא הייתי אתמול סדר ג": היום יוצא מהמשפט. בסיכומים "אתמול" הוא תקופה, ונשאר
+        if (!t.matches("^(?:סכם|תסכם|סיכום|תעשה|חשב|תחשב|כמה|סך) .*")) {
+            Object[] d = day(t, now);
+            if ((Integer) d[1] > 0 && (app || SEDER.matcher((String) d[0]).find() || ((String) d[0]).matches(".*(?:^| )(?:ב|ל|מ)?(?:ה)?כולל$"))) {
+                t = (String) d[0];
+                r.back = (Integer) d[1];
+            }
+        }
+        // "לא הייתי היום בכולל", "חיסרתי אתמול": בלי איזה סדר - שואלים
+        if (!SEDER.matcher(t).find() && t.matches("^(?:לא (?:הייתי|הגעתי|באתי)|חיסרתי|נעדרתי|החסרתי|פספסתי|תרשום חיסור|רשום חיסור|חיסור)(?: היום)? (?:ב|ל|את )?(?:ה)?(?:כולל|סדר|סדרים)(?: היום)?$") && !question) {
+            r.kind = Kind.ABSENT;
+            return r;
+        }
         if (t.matches("^(?:תבטל|בטל|ביטול|תמחק|מחק)(?: את)?(?: כל)? .*")) {
             Matcher m = SEDER.matcher(t);
             boolean named = m.find();
@@ -85,7 +125,7 @@ final class Sedarim {
             if (named) where(r, m.group(1));
             return r;
         }
-        if (app && t.matches("^(?:מה|מתי|תראה|תציג|הצג|הראה|האם|איזה|אילו).*(?:רשום|נרשם|רשמתי|רשומים|הגעתי|יצאתי|היום).*")) {
+        if (app && t.matches("^(?:מה|מתי|תראה|תציג|הצג|הראה|האם|איזה|אילו).*(?:רשום|נרשם|רשמתי|רשומים|הגעתי|יצאתי|היום|היה).*")) {
             r.kind = Kind.TODAY;
             return r;
         }
@@ -134,7 +174,12 @@ final class Sedarim {
         if (kind == null && !late) return null;
         if (kind == null) kind = Kind.ARRIVE;
         if (late && left.length() > 0) r.late = minutes(left.toString());
-        if (left.length() > 0 && r.late == 0 && (r.time = time(left.toString(), now)) == null) return null;
+        if (left.length() > 0 && r.late == 0 && (r.time = time(left.toString(), r.back > 0 ? night(now) : now)) == null) return null;
+        // ביום שעבר אין "השעה האחרונה שעברה": סדר א הוא בבוקר, והאחרים אחרי הצהריים
+        if (r.back > 0 && r.time != null && !left.toString().matches(".*(?:בוקר|צהריי?ם|ערב|לילה|לפני|\\b1[3-9]:|\\b2\\d:|\\b0\\d:).*")) {
+            int h = Integer.parseInt(r.time.substring(0, 2)) % 12;
+            r.time = String.format(Locale.ROOT, "%02d", r.index == 0 && h >= 6 ? h : h + 12) + r.time.substring(2);
+        }
         if (question) kind = Kind.TODAY;
         else if (no) {
             if (late || kind != Kind.ARRIVE) return null;
@@ -142,6 +187,14 @@ final class Sedarim {
         }
         r.kind = kind;
         return r;
+    }
+
+    /** ביום שעבר כל השעות כבר עברו. */
+    private static Calendar night(Calendar now) {
+        Calendar c = (Calendar) now.clone();
+        c.set(Calendar.HOUR_OF_DAY, 23);
+        c.set(Calendar.MINUTE, 59);
+        return c;
     }
 
     /** "כמה אני אמור לקבל החודש בכולל", "מה המלגה שלי מכולל אור יעקב". null = לא על הכולל. */
@@ -274,15 +327,20 @@ final class Sedarim {
         Req r = parse(t, raw.trim().endsWith("?"), Calendar.getInstance());
         if (r == null) return null;
         if (!installed(c)) {
-            if (r.bare) return null;
+            if (r.bare || r.kind == Kind.ABSENT && r.index < 0 && r.part == null) return null;
             return AssistantBase.fail("בשביל זה צריך את האפליקציה \"" + NAME + "\", והיא לא מותקנת.");
         }
-        if (r.kind == Kind.ABSENT) return open(c, new AssistantBase.Reply("חיסור רושמים בתוך " + NAME + "."));
-        if (r.kind == Kind.TODAY) return today(c);
+        if ((r.kind == Kind.ABSENT || r.back > 0) && !past(c)) {
+            return open(c, new AssistantBase.Reply((r.kind == Kind.ABSENT ? "הגרסה של " + NAME + " שמותקנת עוד לא מקבלת חיסור מהעוזר." : "הגרסה של " + NAME + " שמותקנת מקבלת מהעוזר רק את היום.")
+                    + " לא רשמתי כלום. אפשר לרשום בתוכה."));
+        }
+        String date = r.back > 0 ? date(r.back) : null;
+        if (r.kind == Kind.TODAY) return today(c, date, r.back);
+        if (r.kind == Kind.WHICH || r.kind == Kind.ABSENT && r.index < 0 && r.part == null) return which(c, r, date);
         if (r.kind == Kind.PAY) return pay(c, r);
         String id = null;
         if (r.index >= 0 || r.part != null) {
-            Link.Result all = call(c, "sedarim");
+            Link.Result all = call(c, "sedarim", "date", date);
             if (!all.ok) return open(c, AssistantBase.fail(all.error));
             List<JSONObject> l = all.list();
             List<String[]> names = new ArrayList<>();
@@ -297,13 +355,14 @@ final class Sedarim {
         }
         if (r.kind == Kind.STUDY) return study(c, id, r.period);
         Link.Result x = r.kind == Kind.UNDO ? call(c, "undo", "seder", id)
-                : r.kind == Kind.BACK ? call(c, "back", "seder", id, "time", r.time)
-                : r.kind == Kind.LEAVE ? call(c, "leave", "seder", id, "time", r.time)
-                : call(c, "arrive", "seder", id, "time", r.time, "late_minutes", r.late > 0 ? r.late : null, "excused", r.excused);
+                : r.kind == Kind.ABSENT ? call(c, "absent", "seder", id, "date", date)
+                : r.kind == Kind.BACK ? call(c, "back", "seder", id, "time", r.time, "date", date)
+                : r.kind == Kind.LEAVE ? call(c, "leave", "seder", id, "time", r.time, "date", date)
+                : call(c, "arrive", "seder", id, "time", r.time, "date", date, "late_minutes", r.late > 0 ? r.late : null, "excused", r.excused);
         if (!x.ok && r.kind == Kind.BACK && "no_leave".equals(x.str("code"))) return noLeave(a, id, x.str("name"));
         if (!x.ok) return open(c, AssistantBase.fail(x.error));
         AssistantBase.Reply out = new AssistantBase.Reply(text(r.kind, x.str("time"), (int) x.num("late"), x.data.getBoolean("excused"), x.data.getBoolean("already"), r.excused, x.str("what")));
-        out.title = x.str("name");
+        out.title = x.str("name") + (r.back > 0 ? " · " + ago(r.back) : "");
         String closed = x.str("closed");
         if (closed != null && closed.length() > 0) out.text += "\n" + closed + " עוד היה פתוח, ונסגר.";
         if (r.kind != Kind.UNDO && (!x.data.getBoolean("already") || r.excused)) out.act(AssistantBase.Action.Kind.ASK, "ביטול הרישום", "בטל את הרישום האחרון בשמירת סדרים");
@@ -323,6 +382,39 @@ final class Sedarim {
             }
         };
         return r.act(AssistantBase.Action.Kind.CONFIRM, "כן, לעבור", null).act(AssistantBase.Action.Kind.CANCEL, "לא", null);
+    }
+
+    /** שמירת סדרים שמכירה חיסור וימים שעברו. גרסה ישנה הייתה מתעלמת מהתאריך, ורושמת על היום. */
+    private static boolean past(Context c) {
+        Link.Result x = call(c, "info");
+        return x.ok && x.num("api") >= 2;
+    }
+
+    static String date(int back) {
+        Calendar d = Calendar.getInstance();
+        d.add(Calendar.DAY_OF_MONTH, -back);
+        return String.format(Locale.ROOT, "%04d-%02d-%02d", d.get(Calendar.YEAR), d.get(Calendar.MONTH) + 1, d.get(Calendar.DAY_OF_MONTH));
+    }
+
+    static String ago(int back) {
+        return back == 0 ? "היום" : back == 1 ? "אתמול" : back == 2 ? "שלשום" : back == 7 ? "לפני שבוע" : "לפני " + back + " ימים";
+    }
+
+    /** "סדר" בלי איזה: בחירה מהסדרים שהוגדרו. */
+    private static AssistantBase.Reply which(Context c, Req r, String date) {
+        Link.Result all = call(c, "sedarim", "date", date);
+        List<JSONObject> l = all.list();
+        if (!all.ok || l.isEmpty()) return open(c, AssistantBase.fail(all.ok ? "עוד לא הוגדרו סדרים ב" + NAME + "." : all.error));
+        boolean absent = r.kind == Kind.ABSENT;
+        AssistantBase.Reply q = new AssistantBase.Reply(absent ? "באיזה סדר לא היית " + ago(r.back) + "?" : "הגעה לאיזה סדר?");
+        q.title = NAME;
+        String day = r.back == 0 ? "" : r.back == 1 ? " אתמול" : r.back == 2 ? " שלשום" : r.back == 7 ? " לפני שבוע" : null;
+        if (day == null) return open(c, AssistantBase.fail("באיזה סדר? אפשר לומר למשל \"לא הייתי אתמול בסדר א\"."));
+        for (int i = 0; i < l.size() && i < LETTERS.length; i++) {
+            String n = l.get(i).optString("name"), letter = LETTERS[i].split("\\|")[0];
+            q.choices.add(new AssistantBase.Action(AssistantBase.Action.Kind.ASK, n, absent ? "לא הייתי" + day + " בסדר " + letter : "הגעתי לסדר " + letter));
+        }
+        return q;
     }
 
     static String hours(int min) {
@@ -378,7 +470,8 @@ final class Sedarim {
 
     static String text(Kind k, String time, int late, boolean excused, boolean already, boolean asked, String what) {
         String at = time == null || time.isEmpty() ? "" : " ב-" + time;
-        if (k == Kind.UNDO) return ("leave".equals(what) ? "היציאה" + at + " בוטלה." : "back".equals(what) ? "החזרה" + at + " בוטלה." : "excuse".equals(what) ? "הסימון \"מאושר\" בוטל." : "ההגעה" + at + " בוטלה.");
+        if (k == Kind.UNDO) return ("leave".equals(what) ? "היציאה" + at + " בוטלה." : "back".equals(what) ? "החזרה" + at + " בוטלה." : "absent".equals(what) ? "החיסור בוטל." : "excuse".equals(what) ? "הסימון \"מאושר\" בוטל." : "ההגעה" + at + " בוטלה.");
+        if (k == Kind.ABSENT) return already ? "כבר רשום חיסור. לא שיניתי." : "נרשם חיסור.";
         if (k == Kind.LEAVE) return already ? "כבר רשומה יציאה" + at + ". לא שיניתי." : "נרשמה יציאה" + at + ".";
         if (k == Kind.BACK) return already ? "כבר רשומה חזרה" + at + ". לא שיניתי." : "נרשמה חזרה" + at + ".";
         String lateText = late <= 0 ? "" : " איחור של " + (late == 1 ? "דקה" : late + " דקות") + (excused ? ", מאושר." : ".");
@@ -386,8 +479,8 @@ final class Sedarim {
         return "נרשמה הגעה" + at + "." + lateText;
     }
 
-    private static AssistantBase.Reply today(Context c) {
-        Link.Result x = call(c, "today");
+    private static AssistantBase.Reply today(Context c, String date, int back) {
+        Link.Result x = call(c, "today", "date", date);
         if (!x.ok) return open(c, AssistantBase.fail(x.error));
         StringBuilder b = new StringBuilder();
         for (JSONObject o : x.list()) {
@@ -397,8 +490,8 @@ final class Sedarim {
                     .append(in.isEmpty() ? o.optBoolean("absent") ? "חיסור" : "לא רשומה הגעה" : "הגעה " + in + (late > 0 ? ", איחור " + late + " דק'" + (o.optBoolean("excused") ? " (מאושר)" : "") : ""))
                     .append(out.isEmpty() ? "" : ", יציאה " + out);
         }
-        AssistantBase.Reply r = new AssistantBase.Reply(b.length() > 0 ? b.toString() : "עוד לא נרשם כלום היום.");
-        r.title = NAME + " · היום";
+        AssistantBase.Reply r = new AssistantBase.Reply(b.length() > 0 ? b.toString() : back > 0 ? "לא נרשם כלום " + ago(back) + "." : "עוד לא נרשם כלום היום.");
+        r.title = NAME + " · " + ago(back);
         return open(c, r);
     }
 

@@ -55,7 +55,15 @@ final class Moovidos {
      * שולח שאילתה וממתין לתשובה. timeoutMs - כולל את חלון האישור בפעם הראשונה.
      * לא נשלחה / לא הגיעה תשובה - Answer עם error "no_answer" / "start_failed".
      */
+    /** לבדיקות: התשובות של מובידוס, בלי האפליקציה. */
+    interface Fake {
+        Answer answer(JSONObject q);
+    }
+
+    static Fake test;
+
     static Answer query(Context c, JSONObject q, long timeoutMs) {
+        if (test != null) return test.answer(q);
         final Context app = c.getApplicationContext();
         final String action;
         synchronized (Moovidos.class) {

@@ -29,6 +29,8 @@ final class Understand {
         /** כל השירים וכל הזמרים שבטלפון: לכל בקשה נבחרים מהם המועמדים (songs, artists). */
         NameFinder songFinder, artistFinder;
         String siddurApp = SiddurLink.APP;
+        /** אפליקציית "ספרים" מותקנת ומחוברת. */
+        boolean seforimApp;
         Calendar now = Calendar.getInstance();
     }
 
@@ -144,6 +146,16 @@ final class Understand {
             if (c.contains("PLAY") || c.contains("HEAR") || c.contains("SONG")) return true;
         }
         return false;
+    }
+
+    /** כמה לחכות לרשימת השירים כשהבקשה לא הובנה בלעדיה: מעט, כשהיא מתחילה במילה מוכרת של פקודה אחרת ("גבה את אנשי הקשר"). */
+    static long songsWait(String s) {
+        if (musical(s)) return 8000;
+        for (String x : s.split("[\\s,.;:!?]+")) {
+            String f = Lexicon.fold(x);
+            if (f.length() > 0 && !Lexicon.filler(f)) return Lexicon.exact(f).isEmpty() ? 3000 : 800;
+        }
+        return 3000;
     }
 
     // ---------- מילים ----------
@@ -1181,7 +1193,30 @@ final class Understand {
         if (q.length() > 1) out.add(new Guess("file_find", (has("OPEN") ? "פתח" : "חפש") + " קובץ " + q, (named ? 0.92 : 0.82) - Math.max(0, q.split(" ").length - 4) * 0.08));
     }
 
+    /** אפליקציית "ספרים": המשך קריאה, "איפה עצרתי" והסימניות, בכל סדר. */
+    private boolean reading() {
+        if (!w.seforimApp || has("SONG", "PLAY", "DELETE", "BACKUP", "FILE", "REMIND", "NEG")) return false;
+        boolean marks = false, book = has("BOOK");
+        for (Tok k : t) {
+            marks |= k.f.matches("[בהלמש]{0,2}סימניות");
+            book |= k.f.equals("לספר") && (word("שהייתי") || word("שקראתי") || word("שעצרתי"));
+        }
+        if (marks && !has("RECORD")) {
+            out.add(new Guess("books_marks", "הסימניות בספרים", book ? 0.95 : 0.8));
+            return true;
+        }
+        boolean stopped = word("עצרתי") || word("שעצרתי") || word("שהפסקתי") || word("הפסקתי") || word("אחזתי") || word("אוחז") || word("אוחזת");
+        boolean read = word("קראתי") || word("לקרוא") || word("קורא") || word("קריאה") || word("בקריאה") || word("הקריאה") || word("למדתי");
+        boolean go = word("תמשיך") || word("להמשיך") || word("המשך") || word("נמשיך") || word("ממשיך") || word("ממשיכים") || word("תחזור") || word("לחזור") || word("נחזור") || word("חזור");
+        if (!book && !(stopped && read)) return false;
+        if (!stopped && !(word("קראתי") || word("שקראתי") || word("האחרון") || word("אחרון") || word("קורא") && (word("אני") || word("שאני")) || word("שהייתי")) && !go) return false;
+        boolean ask = has("WHERE", "Q") && !has("OPEN", "RETURN", "SHOW");
+        out.add(new Guess(ask ? "books_where" : "books_last", ask ? "איפה עצרתי בספר" : "תמשיך לקרוא בספר", stopped || word("קראתי") || word("שקראתי") ? 0.85 : 0.72));
+        return true;
+    }
+
     private void books() {
+        if (reading()) return;
         if (!has("BOOK")) {
             // "מה כתוב על השבת אבידה", "איפה מוזכרת הכנסת אורחים"
             for (int i = 1; i + 1 < t.size() && has("Q", "WHERE"); i++) {

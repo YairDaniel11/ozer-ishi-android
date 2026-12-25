@@ -8,6 +8,8 @@ import java.io.UnsupportedEncodingException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * החלק ה"טהור" של יומן האבחון ({@link Diag}): בניית שורת JSON לכל בקשה (בלי org.json - כדי שהבדיקות ירוצו
@@ -124,6 +126,33 @@ final class DiagText {
         String s = String.valueOf(value);
         if (!secretKey(key) || value == null || s.isEmpty()) return s;
         return "(מוסתר, " + s.length() + " תווים)";
+    }
+
+    /** הגדרות שהמשתמש שומר בהן מספרים וקודים: פקודות, כינויים, חירום, מאקרו וכללים. כל מספר בהן מוסתר. */
+    static boolean numbersIn(String key) {
+        return key.matches("commands|nicknames|emergency|macros|rules|learned|macros_wait|find_code");
+    }
+
+    private static final Pattern DIAL = Pattern.compile("(?<![\\d.:])[+*#]?\\d{3,}[\\d\\-]*[*#]?(?:[,;pw]+[*#]?\\d[\\d*#]*)+(?![\\d.:])|[*#]\\d{2,}[\\d*#]*#?"),
+            TEL = Pattern.compile("(?<![\\d.:/=-])(?:\\+?972[- ]?\\d|0\\d|1[- ]?[5789]00)(?:[- ]?\\d){5,9}(?![\\d.:/])"),
+            CODE = Pattern.compile("((?:קוד|סיסמ[אהת]|סיסמתי|פין|PIN|pin|password)[^\\d\\n]{0,20})\\d{3,}");
+
+    /**
+     * לפני שליחת היומן: מספרי טלפון, מחרוזות חיוג עם הקשות (תא קולי) וקודים מוסתרים (25.12.2026). שעות, תאריכים, גדלים
+     * וזמנים נשארים. מהמספר נשארות שתי הספרות האחרונות, כדי שאפשר יהיה להבחין בין מספרים.
+     */
+    static String hide(String s) {
+        if (s == null || s.isEmpty()) return s;
+        s = CODE.matcher(DIAL.matcher(s).replaceAll("(חיוג מוסתר)")).replaceAll("$1(מוסתר)");
+        Matcher m = TEL.matcher(s);
+        StringBuffer b = new StringBuffer();
+        while (m.find()) m.appendReplacement(b, "(מספר ..." + m.group().substring(m.group().length() - 2) + ")");
+        return m.appendTail(b).toString();
+    }
+
+    /** כל המספרים (3 ספרות ומעלה) בהגדרה כמו "הפקודות שלי". */
+    static String hideAll(String s) {
+        return hide(s).replaceAll("[*#]?\\d[\\d\\-]{2,}[*#]?", "(מוסתר)");
     }
 
     // ---------- קבצים ----------

@@ -38,4 +38,19 @@ public class PackCodecTest {
         assertEquals(1, PackCodec.owner(f, 10));
         assertEquals(2, PackCodec.owner(f, 1000));
     }
+
+    /** הבדיקה המהירה על הבתים צריכה לתת בדיוק את מה ש-SeforimRef.norm נותן. */
+    @Test public void phraseInBytes() throws Exception {
+        String[] lines = {"", "(ד) וַיֹּ֤אמֶר <b>יְהֹוָה֙</b> אֶל־מֹשֶׁ֔ה", "<big>בְּ</big>רֵאשִׁית ברא", "רש\"י ע\"א, וכו'", "א<br/>ב<br>ג",
+                "<h2>פרק טז</h2>", "לכל&thinsp;דבר&nbsp;ועניין &quot;כך&quot; &amp; עוד", "ABC def 12", "a < b", "<span class=\"x\">מים</span> אחרונים",
+                "‏“מים” – אחרונים’", "😀 שלום", "<bold>א</bold>ב"};
+        PackCodec.Phrase p = new PackCodec.Phrase("מים אחרונים");
+        for (String l : lines) {
+            byte[] b = ("קודם\0" + l + "\0אחרי").getBytes("UTF-8");
+            int[] at = PackCodec.segment(b, 1);
+            if (p.normalize(b, at[0], at[1])) assertEquals(l, SeforimRef.norm(l), p.text());
+            assertEquals(l, PackCodec.hasPhrase(SeforimRef.norm(l), "מים אחרונים"), p.in(b, at[0], at[1]));
+        }
+        assertEquals(null, PackCodec.segment("א\0ב".getBytes("UTF-8"), 2));
+    }
 }

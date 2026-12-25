@@ -423,6 +423,8 @@ final class Capture {
 
     // ----- רשימת השמעה (אמן / תיקייה / כל השירים) -----
     private static List<File> list;
+    /** הרשימה האחרונה, גם אחרי עצירה: "השיר הבא" ממשיך אותה (ניסיון 25.12.2026: "אין שיר נוסף" ברשימה של 45). */
+    private static List<File> lastList;
     private static int listPos;
     private static Runnable listEnd;
 
@@ -437,7 +439,7 @@ final class Capture {
                 }
             });
             if (d >= 0) {
-                list = files;
+                list = lastList = files;
                 listPos = i;
                 listEnd = onEnd;
                 return d;
@@ -447,11 +449,16 @@ final class Capture {
         return -1;
     }
 
-    /** "השיר הבא". false = אין רשימה מתנגנת או שזה היה האחרון (והוא ממשיך להתנגן). */
+    /** "השיר הבא": גם אחרי עצירה, ואחרי האחרון - הראשון. false = לא הייתה רשימה, או שיש בה שיר אחד (והוא ממשיך להתנגן). */
     static synchronized boolean next() {
-        List<File> l = list;
-        if (l == null || player == null || listPos + 1 >= l.size()) return false;
-        return playList(l, listPos + 1, listEnd) >= 0;
+        List<File> l = lastList;
+        if (l == null || l.size() < 2) return false;
+        return playList(l, listPos + 1 < l.size() ? listPos + 1 : 0, listEnd) >= 0 || playList(l, 0, listEnd) >= 0;
+    }
+
+    /** יש רשימה של כמה שירים להמשיך בה. */
+    static synchronized boolean hasList() {
+        return lastList != null && lastList.size() > 1;
     }
 
     static boolean isPlaying() {
@@ -467,8 +474,10 @@ final class Capture {
 
     /** "השיר הקודם": אחרי 5 שניות של שיר (או בשיר הראשון) - מתחילת השיר. false = אין מה להשמיע. */
     static synchronized boolean prev() {
-        List<File> l = list;
-        if (player == null) return false;
+        List<File> l = lastList;
+        if (player == null) {
+            return l != null && l.size() > 1 && playList(l, Math.max(0, listPos - 1), listEnd) >= 0;
+        }
         try {
             if (l == null || listPos == 0 || player.getCurrentPosition() > 5000) {
                 player.seekTo(0);

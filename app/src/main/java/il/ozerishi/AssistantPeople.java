@@ -105,19 +105,17 @@ abstract class AssistantPeople extends AssistantBase {
         if (w.length > 0 && w[0].length() > 1 && w[0].startsWith("ל") && !w[0].equals("למשך")) w[0] = w[0].substring(1);
         if (w.length > 0 && w[0].equals("למשך")) w = java.util.Arrays.copyOfRange(w, 1, w.length);
         int[] used = {0};
-        int minutes = w.length > 0 ? HebNum.duration(w, 0, used) : 0;
-        if (minutes <= 0) {
+        int secs = w.length > 0 ? HebNum.seconds(w, 0, used) : 0;
+        if (secs <= 0) {
             Reply r = new Reply("לכמה זמן? למשל: \"טיימר לעשר דקות\" או \"טיימר לרבע שעה\".");
             r.error = true;
             return r;
         }
-        String len = minutes < 60 ? minutes + " דקות" : minutes % 60 == 0 ? (minutes / 60) + " שעות" : (minutes / 60) + " שעות ו-" + (minutes % 60) + " דקות";
-        if (minutes == 1) len = "דקה אחת";
-        if (minutes == 60) len = "שעה";
+        String len = HebNum.lengthText(secs);
         Reply r = new Reply("הטיימר הופעל ל" + len + ". כשהזמן ייגמר תופיע התראה, והעוזר יגיד שהטיימר הסתיים.");
         r.title = "טיימר: " + len;
         r.speech = "הפעלתי טיימר ל" + len + ".";
-        r.act(Action.Kind.TIMER, null, (minutes * 60) + "|");
+        r.act(Action.Kind.TIMER, null, secs + "|");
         r.act(Action.Kind.ASK, "התזכורות והטיימרים", "מה התזכורות");
         return r;
     }
@@ -327,6 +325,7 @@ abstract class AssistantPeople extends AssistantBase {
         if (l.size() > 1 && l.get(1).score == l.get(0).score) return choose(l, "למי להתקשר?", "תתקשר ל");
         Contacts.Person p = l.get(0);
         lastPerson = p;
+        lastPersonAt = System.currentTimeMillis();
         return askType(p, type);
     }
 
@@ -367,6 +366,7 @@ abstract class AssistantPeople extends AssistantBase {
         if (list.size() > 1 && list.get(0).score == list.get(1).score) return choose(list, "למי התכוונת?", "מספר של ");
         Contacts.Person p = list.get(0);
         lastPerson = p;
+        lastPersonAt = System.currentTimeMillis();
         lastCaller = null;
         lastSms = null;
         Reply r = new Reply(join(p.numbers, "\n"));
@@ -475,6 +475,7 @@ abstract class AssistantPeople extends AssistantBase {
         }
         Contacts.Person p = list.get(0);
         lastPerson = p;
+        lastPersonAt = System.currentTimeMillis();
         lastCaller = null;
         lastSms = null;
         String num = type == 0 ? p.numbers.get(0) : Contacts.numberOf(p, type);

@@ -22,7 +22,7 @@ public class SedarimTest {
     private static String p(String t, int h, int m) {
         boolean q = t.endsWith("?");
         Sedarim.Req r = Sedarim.parse(AssistantBase.normalize(t), q, at(h, m));
-        return r == null ? "-" : r.kind + " " + r.index + (r.part != null ? " " + r.part : "") + (r.time != null ? " " + r.time : "") + (r.excused ? " מאושר" : "") + (r.late > 0 ? " איחור " + r.late : "") + (r.period != null ? " " + r.period : "") + (r.kollel != null ? " " + r.kollel : "");
+        return r == null ? "-" : r.kind + " " + r.index + (r.part != null ? " " + r.part : "") + (r.time != null ? " " + r.time : "") + (r.excused ? " מאושר" : "") + (r.late > 0 ? " איחור " + r.late : "") + (r.period != null ? " " + r.period : "") + (r.kollel != null ? " " + r.kollel : "") + (r.back > 0 ? " -" + r.back : "");
     }
 
     @Test public void registers() {
@@ -45,6 +45,19 @@ public class SedarimTest {
                 {"מתי הגעתי לסדר ב", "TODAY 1"}, {"הגעתי לסדר ב?", "TODAY 1"}, {"סדר ב?", "TODAY 1"}, {"מה רשום היום בסדרים", "TODAY -1"}, {"מה רשום היום בשמירת סדרים", "TODAY -1"},
                 {"בטל את ההגעה לסדר ב", "UNDO 1"}, {"בטל את הרישום האחרון בשמירת סדרים", "UNDO -1"},
                 {"לא הגעתי לסדר ב", "ABSENT 1"}, {"חיסרתי סדר א", "ABSENT 0"},
+        };
+        for (String[] x : l) assertEquals(x[0], x[1], p(x[0], 16, 20));
+    }
+
+    /** ניסיון 25.12.2026: היעדרות, ימים שעברו, ו"סדר" בלי איזה. 24.12.2026 הוא יום חמישי. */
+    @Test public void absenceAndPastDays() {
+        String[][] l = {
+                {"לא הייתי אתמול סדר ג'", "ABSENT 2 -1"}, {"לא הייתי אתמול בסדר ג", "ABSENT 2 -1"}, {"אתמול לא הייתי בסדר ב", "ABSENT 1 -1"}, {"לא הגעתי שלשום לסדר א", "ABSENT 0 -2"},
+                {"חיסרתי סדר ב ביום שני", "ABSENT 1 -3"}, {"נעדרתי מסדר א לפני שלושה ימים", "ABSENT 0 -3"}, {"פספסתי את סדר ב היום", "ABSENT 1"}, {"תרשום חיסור לסדר א", "ABSENT 0"},
+                {"לא הייתי ביום חמישי בסדר א", "ABSENT 0 -7"}, {"הגעתי אתמול לסדר א בתשע ועשרה", "ARRIVE 0 09:10 -1"}, {"יצאתי אתמול מסדר ב בשבע בערב", "LEAVE 1 19:00 -1"},
+                {"מה רשום אתמול בסדרים", "TODAY -1 -1"}, {"לא הייתי אתמול בכולל", "ABSENT -1 -1"}, {"לא הייתי היום בכולל", "ABSENT -1"},
+                {"סדר", "WHICH -1"}, {"סדר מת", "WHICH -1"}, {"תסכם את שעות הלימוד של אתמול", "STUDY -1 yesterday"}, {"הסדר השני", "ARRIVE 1"},
+                {"סדר פסח", "-"}, {"הכל בסדר", "-"}, {"לא הייתי אתמול בבית", "-"}, {"סדר נשים", "-"}, {"סדר יום", "-"}, {"מחר סדר א", "-"},
         };
         for (String[] x : l) assertEquals(x[0], x[1], p(x[0], 16, 20));
     }

@@ -16,6 +16,9 @@ import java.util.regex.Pattern;
  * לא נוגע בממשק - MainActivity מציג ומבצע.
  */
 final class Assistant extends AssistantLinks {
+    /** "תעיר אותי" כפי שההכתבה שומעת אותו. */
+    private static final String HEARD_WAKE = "^(?:תאר|תארו|תארי|תאיר|תאירו|תעירו|תעור|תהיר|תעיד|תעידו|טעיר|תאהר|תיאר|תיארו|תעבירו)";
+
 
     Assistant(Context c) {
         super(c);
@@ -60,6 +63,7 @@ final class Assistant extends AssistantLinks {
         if (!offering() || commandDepth > 0) return null;
         List<Action> opts = offered;
         int i = pickIndex(t, opts.size());
+        if (i == PICK_NONE && offerListen) i = pickLabel(t, opts);
         if (i == PICK_NONE) return null;
         offered = null;
         if (i == PICK_CANCEL) return new Reply("בוטל.");
@@ -218,10 +222,12 @@ final class Assistant extends AssistantLinks {
         }
         Learned.before(this, t); // efrul-port: learned - בחירה בהצעה של "לא הבנתי" הקודם נלמדת
         // efrul-port: understanding - "תוסיפו"/"אפשר להוסיף" גם בטקסט המקורי (חלק מהכללים קוראים ממנו), לא בתוך רשימה/הכתבה
+        long artistAt = lastArtistAt;
         Reply r = handleInner(listItems == null ? polite(raw.trim()) : raw, t);
         r = Meaning.better(this, raw.trim(), t, r);
         Meaning.asked(this, t, r);
         Learned.after(this, t, r); // efrul-port: learned
+        if (!r.notUnderstood) afterMusic = lastArtistAt != artistAt;
         if (closed != null) r.text = closed + "\n\n" + r.text;
         // הצעות/בחירות בתשובה: המשפט הבא (עד דקה) יכול לבחור בקול ("השני", "כן", "ביטול")
         offerListen = !r.choices.isEmpty();
@@ -376,6 +382,32 @@ final class Assistant extends AssistantLinks {
         // "סדר ב", "הגעתי לסדר א בתשע ועשרה": רישום בשמירת סדרים, לפני הפתקים ("רשום") והקניות ("תוסיף")
         Reply seder = Sedarim.handle(this, t, raw);
         if (seder != null) return seder;
+        // "המשך" / "תמשיך לקרוא" אחרי קטע מספר שהוצג בשיחה: הקטע הבא
+        if (article == null && t.matches("^(המשך|תמשיך|הלאה|המשך לקרוא|תמשיך לקרוא)$") && lastReply != null && !paused()) {
+            for (Action x : lastReply.actions) if (x.kind == Action.Kind.ASK && "המשך".equals(x.label)) return handleInner(x.arg, normalize(x.arg));
+        }
+        // "תמשיך לקרוא", "איפה עצרתי", "פירוש רש"י על שמות יג", "הסימניות שלי": אפליקציית ספרים. באמצע ערך "תמשיך לקרוא" ממשיך אותו
+        Reply sefer = article != null && articlePos < article.paragraphs.size() && t.matches("^(המשך לקרוא|תמשיך לקרוא)$") ? null : SeforimApp.handle(this, t);
+        if (sefer != null) return sefer;
+        Reply named = namedPlace(t);
+        if (named != null) return named;
+        if (!HebNum.fromNow(t).equals(t)) return handleInner(HebNum.fromNow(raw), HebNum.fromNow(t));
+        if (t.matches("^(?:תחזור|חזור|תחזיר|תשמיע שוב|השמע שוב)(?: את)? (?:ל|אל ה|ה)שיר ה?(?:אחרון|קודם)$")) return handleInner("השיר הקודם", "השיר הקודם");
+        String him = him(t);
+        if (him != null) {
+            if (him.isEmpty()) return fail("על מי מדובר? אפשר לומר את השם, למשל: \"מה המספר של אמא\".");
+            return handleInner(him, normalize(him));
+        }
+        // "תארו אותי עוד שעה ועשרים": כך נשמע "תעיר אותי" (יומן 25.12.2026). רק כשאחריו באה שעה
+        if ((m = Pattern.compile(HEARD_WAKE + " (?:אותי|לי) (.+)$").matcher(t)).matches() && HebNum.parseWhen(m.group(1), Calendar.getInstance(), true) != null) {
+            return handleInner("תעיר אותי " + m.group(1), "תעיר אותי " + m.group(1));
+        }
+        Reply contacts = contactsAll(t);
+        if (contacts != null) {
+            contacts.sure = true;
+            return contacts;
+        }
+        if (moreOfArtist(t)) return moreSongs();
         if (isCallBack(t)) {
             lastCaller = null; // האחרון עכשיו, לא זה שהוצג קודם
             return callBack();
@@ -485,7 +517,7 @@ final class Assistant extends AssistantLinks {
                 return onSpeaker(r);
             }
         }
-        if (t.matches("^(תתקשר|התקשר|חייג|תחייג)( אליו| אליה)? (שוב|עוד פעם|פעם נוספת|בשנית)$|^(חיוג חוזר|חייג שוב)$")) {
+        if (t.matches("^(תתקשר|התקשר|חייג|תחייג)( אליו| אליה)? (שוב|עוד פעם|פעם נוספת|בשנית)$|^(חיוג חוזר|חייג שוב)$|^(תתקשר|התקשר|חייג|תחייג)( שוב)? (ל|אל ה)(מספר|מישהו|אחד) (ה)?אחרון( שחייגתי| שהתקשרתי)?( אליו)?$")) {
             return redial();
         }
         if (t.matches("^(תתקשר|התקשר|חייג) אליו$") && lastPerson != null && !lastPerson.numbers.isEmpty()) {

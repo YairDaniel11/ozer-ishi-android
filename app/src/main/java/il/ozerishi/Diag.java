@@ -283,6 +283,37 @@ final class Diag {
         }
     }
 
+    /** כל שורה עוברת {@link DiagText#hide} לפני שהיא נכתבת. */
+    private static final class Hidden extends Writer {
+        private final Writer to;
+        private final StringBuilder line = new StringBuilder();
+
+        Hidden(Writer to) {
+            this.to = to;
+        }
+
+        @Override public void write(char[] c, int off, int len) throws IOException {
+            for (int i = off; i < off + len; i++) {
+                line.append(c[i]);
+                if (c[i] == '\n' || line.length() > 8192 && c[i] == ' ') put();
+            }
+        }
+
+        private void put() throws IOException {
+            to.write(DiagText.hide(line.toString()));
+            line.setLength(0);
+        }
+
+        @Override public void flush() throws IOException {
+            to.flush();
+        }
+
+        @Override public void close() throws IOException {
+            put();
+            to.close();
+        }
+    }
+
     private interface Part {
         void write(Writer w) throws Exception;
     }
@@ -299,10 +330,10 @@ final class Diag {
 
     /** הקובץ המצורף לשליחה: מכשיר, הגדרות (קודים מוסתרים), כל פירוט הבקשות, קריסות והיומן הפנימי. */
     static void writeExport(final Context c, File out, final File log) throws IOException {
-        Writer w = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(out), "UTF-8"));
+        Writer w = new Hidden(new BufferedWriter(new OutputStreamWriter(new FileOutputStream(out), "UTF-8")));
         try {
             w.write("יומן עוזר אישי - נוצר " + stamp(System.currentTimeMillis()) + "\n");
-            w.write("כולל תוכן אישי: בקשות, תשובות והגדרות. לשתף רק עם מי שסומכים עליו.\n");
+            w.write("כולל תוכן אישי: בקשות, תשובות והגדרות. לשתף רק עם מי שסומכים עליו. מספרי טלפון וקודים מוסתרים.\n");
             section(w, "אפליקציה ומכשיר", new Part() {
                 @Override public void write(Writer w) throws Exception { device(c, w); }
             });
@@ -348,7 +379,7 @@ final class Diag {
     private static void settings(Context c, Writer w) throws Exception {
         Map<String, ?> all = c.getSharedPreferences("ozer", Context.MODE_PRIVATE).getAll();
         for (Map.Entry<String, ?> e : new TreeMap<String, Object>(all).entrySet()) {
-            w.write(e.getKey() + ": " + DiagText.mask(e.getKey(), e.getValue()) + "\n");
+            w.write(e.getKey() + ": " + (DiagText.numbersIn(e.getKey()) ? DiagText.hideAll(String.valueOf(e.getValue())) : DiagText.mask(e.getKey(), e.getValue())) + "\n");
         }
     }
 

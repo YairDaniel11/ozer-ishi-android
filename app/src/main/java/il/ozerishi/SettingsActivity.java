@@ -647,6 +647,9 @@ public class SettingsActivity extends Activity {
             @Override public void run() { startActivity(BooksActivity.list(SettingsActivity.this, "").putExtra(BooksActivity.SETTINGS, true)); }
         });
         seforimBooksValue = (TextView) booksRow.getChildAt(1);
+        toggleRow("איחוד תוצאות לפי ספר", Prefs.groupBooks(this), new Toggle() {
+            @Override public void set(boolean v) { Prefs.setGroupBooks(SettingsActivity.this, v); }
+        });
         seforimIndexRow = row("הורדת ספרים", "...", new Runnable() {
             @Override public void run() { openDownloads(false); }
         });
@@ -2288,7 +2291,7 @@ public class SettingsActivity extends Activity {
             }
         } catch (Throwable ignored) {
         }
-        text = Diag.recentText(a, 20000) + text; // efrul-port: diag (הבקשות האחרונות לפני היומן)
+        text = DiagText.hide(Diag.recentText(a, 20000) + text); // efrul-port: diag (הבקשות האחרונות לפני היומן)
         Intent send = new Intent(Intent.ACTION_SEND);
         send.setType("text/plain");
         send.putExtra(Intent.EXTRA_SUBJECT, "יומן עוזר אישי " + versionName(a));

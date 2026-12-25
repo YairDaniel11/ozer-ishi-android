@@ -679,7 +679,8 @@ public class MainActivity extends Activity implements Core.Screen {
             LinearLayout list = ui.column();
             list.setPadding(0, ui.dp(8), 0, 0);
             for (final Assistant.Action a : r.choices) {
-                TextView row = look != null ? look.choice(a.label) : ui.text(a.label, 17, ui.onSurface, false); // efrul-port: design
+                CharSequence label = Marks.words(a.label, a.mark, a.markFrom);
+                TextView row = look != null ? look.choice(label) : ui.text(label, 17, ui.onSurface, false); // efrul-port: design
                 if (look == null) {
                     row.setFocusable(true);
                     row.setClickable(true);
@@ -1093,7 +1094,7 @@ public class MainActivity extends Activity implements Core.Screen {
                 if (a.arg == null || a.arg.length() == 0) {
                     stopPlayback();
                 } else if (AssistantPhone.PLAY_NEXT.equals(a.arg)) {
-                    if (!Capture.next()) flash("אין שיר נוסף ברשימה");
+                    if (!Capture.next()) flash("זה השיר היחיד ברשימה");
                 } else if (AssistantPhone.PLAY_PREV.equals(a.arg)) { // efrul-port: skills
                     if (!Capture.prev()) flash("אין שיר קודם");
                 } else if (AssistantPhone.PLAY_PAUSE.equals(a.arg)) {
