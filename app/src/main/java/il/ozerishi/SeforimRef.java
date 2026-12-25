@@ -22,6 +22,21 @@ final class SeforimRef {
     /** תגיות עיצוב שלא מפרידות בין מילים. (אותו ביטוי ב-build_index.py) */
     static final String INLINE = "(?i)</?(?:b|i|u|big|small|span|font|em|strong)(?:\\s[^>]*)?>";
 
+    private static final Set<String> INLINE_TAGS = new HashSet<>(Arrays.asList("b", "i", "u", "big", "small", "span", "font", "em", "strong"));
+
+    /** שם של תגית מ-INLINE, באותיות קטנות. */
+    static boolean inlineTag(String name) {
+        return INLINE_TAGS.contains(name);
+    }
+
+    private static final Pattern VERSE = Pattern.compile("^\\s*(?:<[^>]*>\\s*)*[({\\[]([א-ת\"״']{1,5})[)}\\]]");
+
+    /** מספר הפסוק (או ההלכה) שבתחילת השורה, "(ד) ויאמר"; -1 = אין. */
+    static int verse(String line) {
+        java.util.regex.Matcher m = VERSE.matcher(line);
+        return m.find() ? num(norm(m.group(1))) : -1;
+    }
+
     /** HTML -> טקסט רגיל: בלי תגיות וישויות, רווחים מכווצים. */
     static String clean(String html) {
         if (html == null) return "";
@@ -74,17 +89,25 @@ final class SeforimRef {
      */
     static String norm(String s) {
         if (s == null) return "";
-        s = clean(s);
-        StringBuilder b = new StringBuilder(s.length());
-        for (int i = 0; i < s.length(); i++) {
+        // מעבר אחד: נקרא לכל מילה בכל תוצאה של חיפוש
+        if (s.indexOf('<') >= 0 || s.indexOf('&') >= 0) s = clean(s);
+        int n = s.length();
+        StringBuilder b = new StringBuilder(n);
+        boolean gap = false;
+        for (int i = 0; i < n; i++) {
             char c = s.charAt(i);
             if (c >= '\u0591' && c <= '\u05C7' && c != '\u05BE') continue; // ניקוד וטעמים (בלי מקף)
             if (c == '"' || c == '\'' || c == '\u05F3' || c == '\u05F4' || c == '\u2019' || c == '\u201D' || c == '\u201C') continue;
-            if ((c >= '\u05D0' && c <= '\u05EA') || (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z')) b.append(c);
-            else if (c >= 'A' && c <= 'Z') b.append((char) (c + 32));
-            else b.append(' ');
+            if (c >= 'A' && c <= 'Z') c += 32;
+            else if (!((c >= '\u05D0' && c <= '\u05EA') || (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z'))) {
+                gap = b.length() > 0;
+                continue;
+            }
+            if (gap) b.append(' ');
+            gap = false;
+            b.append(c);
         }
-        return squeeze(b.toString());
+        return b.toString();
     }
 
     // ---------- מספרים ----------
@@ -95,6 +118,21 @@ final class SeforimRef {
         int[] v = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 200, 300, 400};
         // בלי אותיות סופיות: "עם", "בן" הן מילים, לא מספרים
         for (int i = 0; i < l.length(); i++) LETTER.put(l.charAt(i), v[i]);
+    }
+
+    /** 15 -> "טו", 123 -> "קכג" (עד 499). */
+    static String letters(int n) {
+        String l = "אבגדהוזחטיכלמנסעפצקרשת";
+        StringBuilder b = new StringBuilder();
+        for (int i = l.length() - 1; i >= 0; i--) {
+            int v = LETTER.get(l.charAt(i));
+            if (n == 15 || n == 16) return b.append(n == 15 ? "טו" : "טז").toString();
+            if (n >= v) {
+                b.append(l.charAt(i));
+                n -= v;
+            }
+        }
+        return b.toString();
     }
 
     private static final String[] ORDINAL = {"ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שביעי", "שמיני", "תשיעי", "עשירי"};

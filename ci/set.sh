@@ -80,11 +80,11 @@ Q
 . /tmp/q.sh
 mkdir -p /tmp/bk; curl -sL https://github.com/YairDaniel11/ozer-seforim-index/releases/latest/download/index.json > /tmp/bk/i.json; for n in 1-b 5-b 12-b 1; do u=$(jq -r --arg n "seforim-pack-$n.db" '.files[]|select(.name==$n)|.url' /tmp/bk/i.json); curl -sL "$u" | zstd -dq --long=31 > /tmp/bk/seforim-pack-$n.db; done
 curl -sL https://github.com/YairDaniel11/ozer-seforim-index/releases/download/unofficial/index.json > /tmp/bk/u.json; jq -c ".files[0:3]" /tmp/bk/u.json; u=$(jq -r '[.files[]|select(.name|test("tefila|tosefta"))][0].url' /tmp/bk/u.json); echo "UNOFF $u"; curl -sL "$u" | zstd -dq --long=31 > /tmp/bk/seforim-pack-u-x.db; ls -l /tmp/bk
-books(){ adb shell am force-stop $A; adb shell am start -W -n $A/.BooksActivity --es query "'$1'" >/dev/null; for i in $(seq 40); do sleep 1; adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb shell cat /sdcard/u.xml | grep -q "מחפש" || break; done; echo "WAITED $i"; }
+books(){ adb shell am force-stop $A; adb shell am start -W -n $A/.BooksActivity --es query "'$1'" >/dev/null; for i in $(seq 40); do sleep 1; adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb shell cat /sdcard/u.xml | grep "חיפוש: $1" | grep -vq "מחפש" && break; done; echo "WAITED $i"; }
 W8=9 one dl "הורדת ספרים"; shot dl 0; W8=12 one upd "תבדוק אם יש עדכון"; shot upd 0; home
-one wake "תעיר אותי עוד שעה ועשרים דקות"; one rem "תזכיר לי שעה ועשרים דקות מעכשיו להוציא את העוגה"; one tim "טיימר לשעה ועשרים דקות"
+one wake "תארו אותי עוד שעה ועשרים דקות"
 one bak "תגבה את הטלפונים שלי"; adb shell ls -l /sdcard/Ozer; one him "מה המספר של רוני" "@wait 5" "תשלח לו הודעה אני בדרך"; shot him 0
-one more "שירים של איציק" "@wait 6" "עוד משלו"; one manno "פרשת המן"
+W8=16 one nxt "שירים של דודי פרנקל" "@wait 6" "עצור" "@wait 3" "השיר הבא"; bar nxt; W8=14 one more "שירים של איציק" "@wait 6" "עוד משלו"
 for f in /tmp/bk/*.db; do adb push $f /sdcard/Ozer/ 2>&1 | tail -1; done
 W8=12 one warm "רשימת הספרים"; home
 one man "פרשת המן"; shot man 0; one dib "תפתח לי את עשרת הדיברות"; W8=12 one find "חפש בספרים מים אחרונים"; shot find 0; k 20 20 20; shot find2 0; home
@@ -93,8 +93,8 @@ open; tap "ספרים" 3; sleep 2; txt sset; shot sset 0; tap "איחוד תוצ
 pref group_books boolean true
 books "מים אחרונים"; txt grp; shot grp 0
 if [ $W = 240 ]; then k 20 20; shot grp2 0; k 23; sleep 3; txt in; shot in 0; k 20 23; sleep 3; shot read 0; k 4; sleep 2; shot backin 0; k 4; sleep 2; shot backgrp 0
-else tap "מקומות" 0; sleep 3; txt in; shot in 0; tap "…" 0; sleep 3; shot read 0; k 4; sleep 2; shot backin 0; k 4; sleep 2; shot backgrp 0; tap "מקום אחד" 3; sleep 3; shot one 0; fi
+else tap "אדרת אליהו" 0; sleep 3; txt in; shot in 0; tap "אחרונים" 1; sleep 3; shot read 0; k 4; sleep 2; shot backin 0; k 4; sleep 2; shot backgrp 0; tap "הכתב והקבלה" 0; sleep 3; shot one 0; fi
 for q in "משה" "ויאמר משה" "אמר רבי" "ויאמר אל" "על כן" "קשקשתא"; do t0=$(date +%s); books "$q"; echo "TIME $q $(( $(date +%s) - t0 ))"; txt g; done; shot none 0
-books "משה"; [ $W = 240 ] && k 23 || tap "מקומות" 0; sleep 4; txt in50; [ $W = 240 ] && { k 4; }; 
+books "משה"; [ $W = 240 ] && k 23 || tap "בראשית" 0; sleep 4; txt in50; shot in50 0; [ $W = 240 ] && { k 4; }; 
 echo "@@LOG"; for f in /sdcard/Ozer/log.txt /sdcard/Android/data/$A/files/log.txt; do adb shell cat $f 2>/dev/null; done | grep -v @ | tail -170
 echo "@@LOGCAT"; adb logcat -d | grep -E "FATAL EXCEPTION" -A8 | head -30; adb logcat -d | grep -iE "FATAL|AndroidRuntime.*il.ozerishi|WindowLeaked|BadToken" | head -20; echo "@@END"

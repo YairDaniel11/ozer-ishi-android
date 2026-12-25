@@ -148,6 +148,16 @@ final class Understand {
         return false;
     }
 
+    /** כמה לחכות לרשימת השירים כשהבקשה לא הובנה בלעדיה: מעט, כשהיא מתחילה במילה מוכרת של פקודה אחרת ("גבה את אנשי הקשר"). */
+    static long songsWait(String s) {
+        if (musical(s)) return 8000;
+        for (String x : s.split("[\\s,.;:!?]+")) {
+            String f = Lexicon.fold(x);
+            if (f.length() > 0 && !Lexicon.filler(f)) return Lexicon.exact(f).isEmpty() ? 3000 : 800;
+        }
+        return 3000;
+    }
+
     // ---------- מילים ----------
 
     private void tokens(String raw) {

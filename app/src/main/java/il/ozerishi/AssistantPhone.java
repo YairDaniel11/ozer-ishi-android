@@ -304,7 +304,7 @@ abstract class AssistantPhone extends AssistantPeople {
         }
         if (t.matches("^(ה)?(שיר|שירה) (ה)?(הבא|הבאה)$|^(תדלג|דלג|תעביר|העבר|תעבור|עבור)( על| את)?( ה)? ?(שיר|לשיר הבא|הבא|השיר הבא)$|^(הבא|הבאה|תדלג|דלג)$")) {
             if (other) return new Reply("השיר הבא").act(Action.Kind.PLAY, null, PLAY_EXT_NEXT);
-            if (!playing()) return t.contains("שיר") ? notPlaying("הבא") : null; // efrul-port: skills
+            if (!playing() && !hasList()) return t.contains("שיר") ? notPlaying("הבא") : null; // efrul-port: skills
             return new Reply("השיר הבא").act(Action.Kind.PLAY, null, PLAY_NEXT);
         }
         Reply pl = playlist(t, raw);
@@ -838,7 +838,14 @@ abstract class AssistantPhone extends AssistantPeople {
             if (list.size() == 1 && one != null) return songReply(list.get(0));
             note = one != null ? app + " פותח רק שיר אחד בכל פעם, ולכן הרשימה מתנגנת כאן." : "הנגן שנבחר בהגדרות לא מותקן, ולכן הרשימה מתנגנת כאן.";
         }
+        if (more && lastSong != null) for (int i = 0; i < list.size(); i++) if (lastSong.equals(list.get(i).path)) {
+            list = new ArrayList<>(list);
+            java.util.Collections.rotate(list, -i - 1);
+            break;
+        }
         if (list.size() > 300) list = list.subList(0, 300);
+        listOf = by == Phone.BY_ARTIST && list.size() > 1 ? who : null;
+        lastSong = null;
         StringBuilder paths = new StringBuilder();
         for (int i = 0; i < list.size(); i++) paths.append(i > 0 ? "\n" : "").append(list.get(i).path);
         Reply r = new Reply(what + (by == Phone.BY_ALL ? ", בסדר אקראי" : "") + (note.length() > 0 ? "\n" + note : ""));
@@ -987,6 +994,33 @@ abstract class AssistantPhone extends AssistantPeople {
     static boolean externalMusic() {
         long at = externalMusicAt;
         return at > 0 && System.currentTimeMillis() - at < 10 * 60 * 1000L;
+    }
+
+    /** רשימת שירים שהושמעה כאן, גם אם נעצרה. */
+    static boolean hasList() {
+        try {
+            return Capture.hasList();
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    /** "עוד שירים שלו": כשהשירים שלו כבר מתנגנים - השיר הבא; אחרת - השירים שלו, אחרי זה שכבר הושמע. */
+    Reply moreSongs() {
+        if (lastArtist.equals(listOf) && hasList()) {
+            lastArtistAt = System.currentTimeMillis();
+            Reply r = new Reply("השיר הבא של " + lastArtist);
+            r.speech = "";
+            return r.act(Action.Kind.PLAY, null, PLAY_NEXT).act(Action.Kind.PLAY, "עצור", "").act(Action.Kind.PLAY, "השיר הבא", PLAY_NEXT)
+                    .act(Action.Kind.SONGS, "רשימת שירים", SongList.arg(Phone.BY_ARTIST, lastArtist));
+        }
+        more = true;
+        try {
+            String s = "נגן את כל השירים של " + lastArtist;
+            return ((Assistant) this).handleInner(s, normalize(s));
+        } finally {
+            more = false;
+        }
     }
 
     /** האם העוזר משמיע עכשיו שיר/הקלטה (false גם כשאין נגן, למשל בבדיקות). */
@@ -1162,6 +1196,8 @@ abstract class AssistantPhone extends AssistantPeople {
         trace("play_song", s.title);
         Files.log("משמיע שיר: " + s.title);
         Phone.addPlayed(ctx, s.title);
+        lastSong = s.path;
+        listOf = null;
         if (s.artist != null && !s.artist.startsWith("<")) {
             lastArtist = s.artist;
             lastArtistAt = System.currentTimeMillis();

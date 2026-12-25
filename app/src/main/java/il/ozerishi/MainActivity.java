@@ -1094,7 +1094,7 @@ public class MainActivity extends Activity implements Core.Screen {
                 if (a.arg == null || a.arg.length() == 0) {
                     stopPlayback();
                 } else if (AssistantPhone.PLAY_NEXT.equals(a.arg)) {
-                    if (!Capture.next()) flash("אין שיר נוסף ברשימה");
+                    if (!Capture.next()) flash("זה השיר היחיד ברשימה");
                 } else if (AssistantPhone.PLAY_PREV.equals(a.arg)) { // efrul-port: skills
                     if (!Capture.prev()) flash("אין שיר קודם");
                 } else if (AssistantPhone.PLAY_PAUSE.equals(a.arg)) {

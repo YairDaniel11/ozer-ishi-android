@@ -1320,7 +1320,7 @@ abstract class AssistantLinks extends AssistantCommands {
         boolean bus = t.matches(".*(?<![א-ת])(ה)?(אוטובוס|אוטובוסים|תחבורה ציבורית)(?![א-ת]).*");
         String place = stop == null && line != null ? stopName(t) : null;
         boolean lineQ = line != null && (place != null || t.matches(".*(מתי|לאן|איפה|מסלול|כיוון|כיוונים|תחנות|עובר|נוסע|יוצא|מגיע|זמני|זמנים|יציאה|יציאות|לוח).*")
-                || t.matches("^(ה)?קו( מספר)? \\S+( \\S+)?$"));
+                || t.matches("^(ה)?קו( מספר)? \\S+( \\S+)?$|^(ה)?קו( מספר)? .+ (של|חברת) \\S.*$"));
         // "תחנה" / "תחנת אוטובוס" לבד - לשאול איזו תחנה (קודם: "לא הבנתי")
         boolean stopWord = t.matches("^(?:ה|ב|ל)?(?:תחנה|תחנת אוטובוס|תחנות|תחנה של אוטובוס)(?: מספר)?$");
         if (stop == null && !lineQ && !isRoute && !bus && !stopWord) return null;
@@ -1456,21 +1456,27 @@ abstract class AssistantLinks extends AssistantCommands {
         }
         String[] words = name.split(" ");
         List<String[]> stops = new ArrayList<>();
+        java.util.Set<String> had = new java.util.HashSet<>();
+        final String home = Zmanim.city(Prefs.city(ctx)).name + " " + Prefs.homeAddress(ctx);
         // השם כולו עם הקו; אחר כך בלי הקו; ולבסוף כל חצי לבד ("הרב לוי", "הירקון") - שם הרחוב כתוב לפעמים אחרת
         List<String> qs = new ArrayList<>(java.util.Arrays.asList(line + " " + name, name));
         for (String part : place.split("[,/]| פינת ")) if (part.trim().length() > 2 && !part.trim().equals(name)) qs.add(line + " " + part.trim());
-        if (words.length > 1 && qs.size() == 2) qs.add(line + " " + words[words.length - 1]);
+        for (int i = words.length - 1; words.length > 1 && i >= 0; i--) if (words[i].length() > 2 && !qs.contains(line + " " + words[i])) qs.add(line + " " + words[i]);
         for (String q : qs) {
             Moovidos.Answer a = Moovidos.query(ctx, new JSONObject().put("type", "search").put("q", q).put("limit", 30).put("tab", "lines"), 60000);
             if (!a.ok) {
                 if ("not_found".equals(a.error)) continue;
+                if (!stops.isEmpty()) break;
                 return moovFail(a, Moovidos.open("search?q=" + Moovidos.enc(name)));
             }
-            stops = stopsOf(a.data.optJSONArray("stops"), line, agency);
-            if (!stops.isEmpty()) break;
+            for (String[] s : stopsOf(a.data.optJSONArray("stops"), line, agency)) if (had.add(s[0])) stops.add(s);
+            // "אבולביא השקד": חיפוש אחד מחזיר תחנות של מילה אחת בלבד - ממשיכים עד שיש תחנה שכל המילים בה
+            rankStops(stops, name, home);
+            if (!stops.isEmpty() && stopScore(name, stops.get(0)[1]) >= ALL_WORDS) break;
         }
         if (stops.isEmpty()) return null;
-        if (stops.size() == 1) return moovStop(stops.get(0)[0], line);
+        // רק תחנה אחת, או רק אחת שכל מה שנאמר נמצא בשמה
+        if (stops.size() == 1 || stopScore(name, stops.get(0)[1]) >= ALL_WORDS && stopScore(name, stops.get(1)[1]) < 0.7) return moovStop(stops.get(0)[0], line);
         Reply r = new Reply("קו " + line + " עוצר בכמה תחנות כאלה. באיזו?");
         r.title = "קו " + line;
         for (int i = 0; i < stops.size() && i < 8; i++) {
@@ -1480,7 +1486,51 @@ abstract class AssistantLinks extends AssistantCommands {
         return r;
     }
 
-    /** {מספר, שם, כיוון או כתובת} של התחנות שהקו עוצר בהן. agency = agency_id, או null. */
+    private static final double ALL_WORDS = 0.8;
+
+    /** כמה מהמילים שנאמרו נמצאות בשם התחנה (0 עד 1), גם בכתיב אחר ובחיבור מילים: "אבולביא" - "אבו לביא". */
+    static double stopScore(String said, String name) {
+        List<String> n = new ArrayList<>(), s = new ArrayList<>();
+        for (String w : name.split("[^א-ת0-9]+")) if (w.length() > 0) n.add(w);
+        for (String w : said.split("[^א-ת0-9]+")) if (w.length() > 0 && !w.matches("רחוב|פינת|ליד|של|תחנת|תחנה")) s.add(w);
+        if (n.isEmpty() || s.isEmpty()) return 0;
+        for (int i = 0, k = n.size(); i + 1 < k; i++) n.add(n.get(i) + n.get(i + 1));
+        double[] best = new double[s.size()];
+        for (int i = 0; i < s.size(); i++) for (String x : n) {
+            best[i] = Math.max(best[i], wordSim(s.get(i), x));
+            if (i + 1 < s.size()) {
+                double two = wordSim(s.get(i) + s.get(i + 1), x);
+                best[i] = Math.max(best[i], two);
+                best[i + 1] = Math.max(best[i + 1], two);
+            }
+        }
+        double sum = 0;
+        for (double b : best) sum += b;
+        return sum / best.length;
+    }
+
+    private static double wordSim(String a, String b) {
+        if (a.equals(b)) return 1;
+        String x = a.startsWith("ה") && a.length() > 3 ? a.substring(1) : a, y = b.startsWith("ה") && b.length() > 3 ? b.substring(1) : b;
+        if (x.equals(y)) return 0.98;
+        if (a.length() < 3 || b.length() < 3) return 0;
+        return HebSound.same(a, b) || HebSound.same(x, y) ? 0.92 : a.length() > 3 && b.length() > 3 && HebSound.near(a, b) ? 0.8 : 0;
+    }
+
+    /** קודם מה שמתאים ליותר מילים, ובין שווים - התחנה בעיר שבהגדרות או בכתובת הבית. */
+    static void rankStops(List<String[]> stops, final String said, final String home) {
+        Collections.sort(stops, new Comparator<String[]>() {
+            private double of(String[] s) {
+                double v = stopScore(said, s[1]);
+                for (String c : s[3].split("[,·]")) if (c.trim().length() > 2 && home.contains(c.trim())) return v + 0.15;
+                return v;
+            }
+
+            @Override public int compare(String[] x, String[] y) { return Double.compare(of(y), of(x)); }
+        });
+    }
+
+    /** {מספר, שם, כיוון או כתובת, כתובת} של התחנות שהקו עוצר בהן. agency = agency_id, או null. */
     static List<String[]> stopsOf(org.json.JSONArray stops, String line, String agency) {
         List<String[]> out = new ArrayList<>();
         java.util.Set<String> seen = new java.util.HashSet<>();
@@ -1495,7 +1545,7 @@ abstract class AssistantLinks extends AssistantCommands {
             String code = s.optString("code");
             if (code.isEmpty() || !seen.add(code)) continue;
             String head = in == null ? "" : in.optString("headsign");
-            out.add(new String[]{code, s.optString("name"), head.length() > 0 ? "ל" + head : s.optString("address").replace("…", "")});
+            out.add(new String[]{code, s.optString("name"), head.length() > 0 ? "ל" + head : s.optString("address").replace("…", ""), s.optString("address").replace("…", "")});
         }
         return out;
     }

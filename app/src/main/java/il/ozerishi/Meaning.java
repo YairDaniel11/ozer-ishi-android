@@ -47,8 +47,12 @@ final class Meaning {
         try {
             boolean songs = Phone.songsReady();
             w = world(a);
+            long tw = System.currentTimeMillis();
             g = Understand.read(raw, w);
-            if (!songs && (g.isEmpty() || g.get(0).conf < Understand.RUN) && Phone.awaitSongs(Understand.musical(raw) ? 8000 : 3000)) g = Understand.read(raw, w = world(a));
+            long tr = System.currentTimeMillis();
+            if (!songs && (g.isEmpty() || g.get(0).conf < Understand.RUN) && Phone.awaitSongs(Understand.songsWait(raw))) g = Understand.read(raw, w = world(a));
+            long t1 = System.currentTimeMillis();
+            if (t1 - t0 > 1500) Files.log("הבנה איטית: " + (tw - t0) + "ms לשמות, " + (tr - tw) + "ms להבנה, " + (t1 - tr) + "ms לשירים"); // הבקשה עצמה כבר ביומן
         } catch (Throwable e) {
             Files.log("ההבנה הכללית נכשלה: " + e);
             return null;

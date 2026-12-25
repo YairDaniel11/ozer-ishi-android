@@ -117,6 +117,7 @@ public class VocabTest {
             String src = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8);
             boolean lex = LEXICON.contains(f.getName());
             for (String[] l : literals(src)) {
+                if (l[1].contains("String HEARD_")) continue; // מה שההכתבה שומעת לא נכון ("תהיר אותי") - לא מילים לתקן אליהן
                 if (lex || regexLike(l[0]) || CALL.matcher(l[1]).find()) {
                     words(l[0], out);
                     continue;

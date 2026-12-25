@@ -164,7 +164,7 @@ final class NowPlaying {
         if (s == INSIDE) {
             if (STOP.equals(what)) Capture.stopPlay();
             else if (NEXT.equals(what)) {
-                if (!Capture.next()) toast("אין שיר נוסף ברשימה");
+                if (!Capture.next()) toast("זה השיר היחיד ברשימה");
             } else if (Capture.isPaused()) Capture.resume();
             else Capture.pause();
             changed();

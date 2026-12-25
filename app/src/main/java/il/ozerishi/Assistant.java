@@ -16,6 +16,9 @@ import java.util.regex.Pattern;
  * לא נוגע בממשק - MainActivity מציג ומבצע.
  */
 final class Assistant extends AssistantLinks {
+    /** "תעיר אותי" כפי שההכתבה שומעת אותו. */
+    private static final String HEARD_WAKE = "^(?:תאר|תארו|תארי|תאיר|תאירו|תעירו|תעור|תהיר|תעיד|תעידו|טעיר|תאהר|תיאר|תיארו|תעבירו)";
+
 
     Assistant(Context c) {
         super(c);
@@ -60,6 +63,7 @@ final class Assistant extends AssistantLinks {
         if (!offering() || commandDepth > 0) return null;
         List<Action> opts = offered;
         int i = pickIndex(t, opts.size());
+        if (i == PICK_NONE && offerListen) i = pickLabel(t, opts);
         if (i == PICK_NONE) return null;
         offered = null;
         if (i == PICK_CANCEL) return new Reply("בוטל.");
@@ -394,9 +398,16 @@ final class Assistant extends AssistantLinks {
             if (him.isEmpty()) return fail("על מי מדובר? אפשר לומר את השם, למשל: \"מה המספר של אמא\".");
             return handleInner(him, normalize(him));
         }
-        Reply contacts = t.matches(CONTACTS_RX) ? settingsBackup(t) : null;
-        if (contacts != null) return contacts;
-        if (moreOfArtist(t)) return handleInner("נגן את כל השירים של " + lastArtist, normalize("נגן את כל השירים של " + lastArtist));
+        // "תארו אותי עוד שעה ועשרים": כך נשמע "תעיר אותי" (יומן 25.12.2026). רק כשאחריו באה שעה
+        if ((m = Pattern.compile(HEARD_WAKE + " (?:אותי|לי) (.+)$").matcher(t)).matches() && HebNum.parseWhen(m.group(1), Calendar.getInstance(), true) != null) {
+            return handleInner("תעיר אותי " + m.group(1), "תעיר אותי " + m.group(1));
+        }
+        Reply contacts = contactsAll(t);
+        if (contacts != null) {
+            contacts.sure = true;
+            return contacts;
+        }
+        if (moreOfArtist(t)) return moreSongs();
         if (isCallBack(t)) {
             lastCaller = null; // האחרון עכשיו, לא זה שהוצג קודם
             return callBack();

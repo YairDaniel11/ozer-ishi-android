@@ -157,4 +157,15 @@ public class SeforimRefTest {
         assertTrue(SeforimRef.ftsForms("מים אחרונים").contains("מים OR ומים"));
         assertTrue(SeforimRef.ftsForms("מים אחרונים").contains(" אחרונים OR "));
     }
+
+    @Test public void verseInsideChapter() {
+        assertEquals(4, SeforimRef.verse("(ד) וַיֹּ֤אמֶר"));
+        assertEquals(15, SeforimRef.verse("<b>(טו)</b> ויאמר"));
+        assertEquals(-1, SeforimRef.verse("<h2>פרק טז</h2>"));
+        assertEquals("ד", SeforimRef.letters(4));
+        assertEquals("טו", SeforimRef.letters(15));
+        assertEquals("קטז", SeforimRef.letters(116));
+        assertEquals("קכג", SeforimRef.letters(123));
+        for (int n = 1; n < 177; n++) assertEquals(n, SeforimRef.num(SeforimRef.letters(n)));
+    }
 }

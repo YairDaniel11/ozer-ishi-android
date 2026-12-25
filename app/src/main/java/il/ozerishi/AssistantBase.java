@@ -134,6 +134,10 @@ abstract class AssistantBase {
     long lastPersonAt;
     /** התשובה הקודמת הייתה על שירים של {@link #lastArtist}. */
     boolean afterMusic;
+    /** הזמר של רשימת השירים האחרונה שהושמעה בתוך העוזר, והשיר הבודד האחרון (הנתיב). */
+    String listOf, lastSong;
+    /** "עוד שירים שלו": הרשימה מתחילה אחרי השיר שכבר הושמע. */
+    boolean more;
     Phone.Call lastCaller;
     Phone.Sms lastSms;
     long stopwatchStart;
@@ -361,6 +365,23 @@ abstract class AssistantBase {
      * תשובה קולית לרשימת הצעות (n אפשרויות): "כן"/"בסדר" = הראשונה, "השני" = 1, "האחרון" = n-1,
      * "לא"/"ביטול"/"עזוב" = PICK_CANCEL. אחרת PICK_NONE. אינדקס יכול לצאת מחוץ לטווח ("הרביעי" מתוך 2) - הקורא בודק.
      */
+    /** "דן", "של חברת דן", "אבו לביא": בחירה מהרשימה לפי מה שכתוב בה. רק כשזה מתאים לשורה אחת. */
+    static int pickLabel(String t, java.util.List<Action> opts) {
+        String q = SeforimRef.norm(t).replaceFirst("^(?:אני רוצה |תבחר |בחר |תבחרי )?(?:את )?(?:של )?(?:חברת |החברה |תחנת )?", "");
+        if (q.length() < 2 || q.split(" ").length > 5 || q.matches("עוד|עזרה|תודה|עצור|די")) return PICK_NONE;
+        int whole = PICK_NONE, part = PICK_NONE;
+        for (int i = 0; i < opts.size(); i++) {
+            Action a = opts.get(i);
+            if (a.kind != Action.Kind.ASK || a.label == null) continue;
+            String head = SeforimRef.norm(a.label.split(" · | \\(|: ")[0]);
+            if (head.equals(q)) {
+                if (whole != PICK_NONE) return PICK_NONE;
+                whole = i;
+            } else if (q.length() > 3 && (" " + head + " ").contains(" " + q + " ")) part = part == PICK_NONE ? i : -100;
+        }
+        return whole != PICK_NONE ? whole : part >= 0 ? part : PICK_NONE;
+    }
+
     static int pickIndex(String t, int n) {
         String s = t.trim();
         if (s.matches("^(כן|בסדר|נכון|סבבה|אוקיי|אוקי|בטח|יאללה)( בבקשה| תודה)?$")) return 0;

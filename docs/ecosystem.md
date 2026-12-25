@@ -164,6 +164,37 @@
 
 ---
 
+**שמירת סדרים (`il.ozerishi.sedarim.link`), 24.12.2026:** שעות תמיד `"HH:mm"`.
+
+| מתודה | extras | תשובה |
+|---|---|---|
+| `info` | | `api`, `version`, `summary` |
+| `sedarim` | | `json`: `[{id, name, start, end}]`, לפי הסדר ביום |
+| `arrive` | `seder` (ה-`id`), `time` (רשות, בלעדיו עכשיו), `late_minutes` (רשות: איחור בדקות מתחילת הסדר), `excused` (איחור מאושר) | `name`, `time`, `late` (דקות), `excused`, `already`. הגעה שכבר רשומה לא נדרסת: `already=true` והשעה הרשומה; עם `excused=true` היא רק מסומנת כמאושרת |
+| `leave` | `seder` (רשות, בלעדיו הסדר הפתוח), `time` | `name`, `time`, `already` |
+| `back` | `seder`, `time` | `name`, `time`, `already`. בלי יציאה מסומנת: `ok=false`, `code=no_leave`, `name`; העוזר מציע לפתוח `il.ozerishi.sedarim.action.EDIT_DAY` עם `seder` |
+| `today` | | `json`: `[{seder, name, arrive, leave, late, excused, absent}]` |
+| `study` | `period` (`today` / `yesterday` / `week` / `month`), `seder` (רשות) | `minutes`, `json`: `[{name, minutes, open}]` |
+| `pay` | `period` (`month` / `last_month`), `kollel` (רשות) | `json`: `[{kollel, amount, lines}]`. שם שלא נמצא: `code=no_kollel` ו-`json` עם השמות |
+| `undo` | `seder` (רשות) | מבטלת את הפעולה האחרונה שנרשמה היום דרך העוזר: `name`, `what` (`arrive` / `leave` / `back` / `excuse`), `time` |
+
+`api` 2 (העוזר שולח את אלה רק כש-`info` מחזיר `api` 2 ומעלה; אחרת הוא אומר שצריך לעדכן את שמירת סדרים): `date` (`"yyyy-MM-dd"`, רשות, בלעדיו היום)
+ב-`arrive`, `leave`, `back`, `today` ו-`sedarim`; ומתודה `absent` (`seder`, `date`): `name`, `already`. `undo` מבטלת גם אותה (`what` = `absent`), ו-`EDIT_DAY` מקבל גם `date`.
+
+**ספרים (`il.ozerishi.seforim.link`), 25.12.2026:** לקריאה בלבד. מזהה ספר הוא `long`, וזהה בשתי האפליקציות: הן קוראות את אותם קבצים.
+
+| מתודה | extras | תשובה |
+|---|---|---|
+| `info` | | `api`, `version`, `count`, `summary` |
+| `last` | | `id`, `title`, `where`, `text`, `line`, `percent`, `time` |
+| `recent` / `bookmarks` | `limit` | `json`: `[{id, title, where, text, line, percent, time}]` |
+| `find` | `q` | `id`, `title`, `where`, `line` |
+| `books` / `folders` | `q`, `limit` | `json`: `[{id, title, folder}]` / `[{title, count}]` |
+| `commentaries` | `q`, או `id` ו-`title` | `title`, `count`, `json`: `[{id, title, folder}]` |
+
+מסכים: `il.ozerishi.seforim.OpenPlace`, ה-extra `do`: `read`, `last`, `search`, `commentary` (עם `author`), `contents`, `bookmarks`, `library`, `downloads`.
+בעוזר (`SeforimApp`): "פתח" פותח באפליקציה, "קרא" ו"הצג" נשארים בשיחה. בלי האפליקציה, או בגרסה בלי Provider: מסך הספרים של העוזר.
+
 ## 3. שעון (`il.ozerishi.clock`) - נבנה ראשון
 
 **למה ראשון:** זה הצורך הכי חזק. ביטול שעון מעורר בקול, וטיימר, אי אפשר לעשות היום בשום דרך אחרת.

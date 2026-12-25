@@ -45,8 +45,8 @@ final class Seforim {
         long[] firsts = new long[0];  // ord של השורה הראשונה בכל ספר, ממוין
         long[] firstBook = new long[0];
         final Map<Long, long[]> bookPos = new HashMap<>(); // bookId -> {first, n}
-        final Map<Long, String[]> cache = new java.util.LinkedHashMap<Long, String[]>(16, 0.75f, true) {
-            @Override protected boolean removeEldestEntry(Map.Entry<Long, String[]> e) {
+        final Map<Long, byte[]> cache = new java.util.LinkedHashMap<Long, byte[]>(16, 0.75f, true) {
+            @Override protected boolean removeEldestEntry(Map.Entry<Long, byte[]> e) {
                 return size() > 12;
             }
         };
@@ -615,15 +615,30 @@ final class Seforim {
                 p.where = "שורה " + (li + 1);
             } else if (f.rest.length() > 0) {
                 List<SeforimRef.Entry> toc = toc(f.book.id);
-                int i = SeforimRef.match(toc, f.rest);
+                int i = SeforimRef.match(toc, f.rest), verse = -1;
+                if (i < 0) {
+                    // "שמות טז ד": הכותרות הן הפרקים, והפסוקים כתובים בתוך השורות
+                    int cut = f.rest.lastIndexOf(' ');
+                    if (cut > 0) verse = SeforimRef.num(SeforimRef.norm(f.rest.substring(cut + 1)));
+                    if (verse > 0) i = SeforimRef.match(toc, f.rest.substring(0, cut).replaceAll("\\s+(?:פסוק|פס)$", ""));
+                }
                 if (i < 0) {
                     err[0] = "לא מצאתי \"" + f.rest + "\" ב" + f.book.title + ".";
                     return null;
                 }
                 start = toc.get(i).line;
                 end = SeforimRef.sectionEnd(toc, i);
+                int at = verse > 0 ? verseLine(f.book.id, start, end, verse) : -1;
+                if (verse > 0 && at < 0) {
+                    err[0] = "לא מצאתי \"" + f.rest + "\" ב" + f.book.title + ".";
+                    return null;
+                }
                 p.where = SeforimRef.pathOf(toc, i);
                 if (p.where.length() == 0) p.where = SeforimRef.clean(toc.get(i).text);
+                if (at >= 0) {
+                    start = at;
+                    p.where += " · פסוק " + SeforimRef.letters(verse);
+                }
             }
             readLines(f.book.id, start, end, p);
             return p;
@@ -770,6 +785,31 @@ final class Seforim {
         return fixed;
     }
 
+    /** השורה שמתחילה בפסוק הזה, "(ד) ויאמר"; -1 = אין. */
+    private static int verseLine(long bookId, int from, int end, int verse) {
+        Src src = bookSrc.get(bookId);
+        if (src.v2) {
+            long[] bp = src.bookPos.get(bookId);
+            int stop = Math.min(end >= 0 ? end : (int) bp[1], from + 400);
+            for (int li = from; li < stop; li++) if (SeforimRef.verse(line(src, bp[0] + li)) == verse) return li;
+            return -1;
+        }
+        Cursor cur = src.db.rawQuery((src.split
+                ? "SELECT l.lineIndex, lc.content FROM line l LEFT JOIN line_content lc ON lc.id = l.id"
+                : "SELECT l.lineIndex, l.content FROM line l")
+                + " WHERE l.bookId = ? AND l.lineIndex >= ? AND l.lineIndex < ? ORDER BY l.lineIndex LIMIT 400",
+                new String[]{String.valueOf(bookId), String.valueOf(from), String.valueOf(end >= 0 ? end : from + 400)});
+        try {
+            while (cur.moveToNext()) {
+                String t = content(cur, 1);
+                if (t != null && SeforimRef.verse(t) == verse) return cur.getInt(0);
+            }
+        } finally {
+            cur.close();
+        }
+        return -1;
+    }
+
     private static void readLines(long bookId, int from, int end, Passage p) {
         Src src = bookSrc.get(bookId);
         if (src.v2) {
@@ -843,11 +883,11 @@ final class Seforim {
         }
     }
 
-    /** שורה לפי המספר הרץ שלה בחבילה. "" אם אין. */
-    private static String line(Src s, long ord) {
+    /** הבלוק שבו השורה, פתוח (UTF-8). לא מפענחים לטקסט שורות שלא צריך. */
+    private static byte[] block(Src s, long ord) {
         long k = ord / s.block;
-        String[] b = s.cache.get(k);
-        if (b == null) {
+        byte[] raw = s.cache.get(k);
+        if (raw == null) {
             byte[] data = null;
             Cursor cur = s.db.rawQuery("SELECT data FROM block WHERE k = ?", new String[]{String.valueOf(k)});
             try {
@@ -855,16 +895,29 @@ final class Seforim {
             } finally {
                 cur.close();
             }
-            byte[] raw = data == null ? null : Native.zstdDecompress(s.dict, data);
-            try {
-                b = raw == null ? new String[0] : new String(raw, "UTF-8").split("\u0000", -1);
-            } catch (java.io.UnsupportedEncodingException e) {
-                b = new String[0];
-            }
-            s.cache.put(k, b);
+            raw = data == null ? null : Native.zstdDecompress(s.dict, data);
+            if (raw == null) raw = new byte[0];
+            s.cache.put(k, raw);
         }
-        int i = (int) (ord % s.block);
-        return i < b.length ? b[i] : "";
+        return raw;
+    }
+
+    /** שורה לפי המספר הרץ שלה בחבילה. "" אם אין. */
+    private static String line(Src s, long ord) {
+        byte[] raw = block(s, ord);
+        int[] at = PackCodec.segment(raw, (int) (ord % s.block));
+        if (at == null) return "";
+        try {
+            return new String(raw, at[0], at[1] - at[0], "UTF-8");
+        } catch (java.io.UnsupportedEncodingException e) {
+            return "";
+        }
+    }
+
+    private static boolean hasPhrase(Src s, long ord, PackCodec.Phrase p) {
+        byte[] raw = block(s, ord);
+        int[] at = PackCodec.segment(raw, (int) (ord % s.block));
+        return at != null && p.in(raw, at[0], at[1]);
     }
 
     /** מוסיף ל-into את השורות (ord) שבהן המילה מופיעה. false = אין מילה כזאת. */
@@ -939,6 +992,7 @@ final class Seforim {
         java.util.BitSet cand = candidates(s, words, pass);
         if (cand == null) return;
         boolean check = phrase && words.length > 1;
+        PackCodec.Phrase find = check ? new PackCodec.Phrase(n) : null;
         int checked = 0, lastBook = -1, inBook = 0;
         for (int ord = cand.nextSetBit(0); ord >= 0; ord = cand.nextSetBit(ord + 1)) {
             if (out.size() >= max) break;
@@ -953,15 +1007,15 @@ final class Seforim {
                 ord = (int) s.firsts[i + 1] - 1;
                 continue;
             }
-            String text = line(s, ord);
             linesRead++;
             if (check) {
                 if (++checked > 5000 || over()) {
                     cutShort = true;
                     break;
                 }
-                if (!PackCodec.hasPhrase(SeforimRef.norm(text), n)) continue;
+                if (!hasPhrase(s, ord, find)) continue;
             }
+            String text = line(s, ord);
             Hit h = new Hit();
             h.bookId = s.firstBook[i];
             h.book = titles.get(s.firstBook[i]);
@@ -983,6 +1037,7 @@ final class Seforim {
         java.util.BitSet cand = candidates(s, words, pass);
         if (cand == null) return;
         boolean check = pass == PHRASE && words.length > 1;
+        PackCodec.Phrase find = check ? new PackCodec.Phrase(n) : null;
         int tick = 0;
         for (int i = PackCodec.owner(s.firsts, cand.nextSetBit(0)); i >= 0 && i < s.firsts.length; i++) {
             int end = i + 1 < s.firsts.length ? (int) s.firsts[i + 1] : Integer.MAX_VALUE;
@@ -1003,7 +1058,7 @@ final class Seforim {
                 }
                 if (check) {
                     linesRead++;
-                    if (!PackCodec.hasPhrase(SeforimRef.norm(line(s, ord)), n)) continue;
+                    if (!hasPhrase(s, ord, find)) continue;
                 }
                 out.add(book, (int) (ord - s.firsts[i]));
                 found = out.places;

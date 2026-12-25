@@ -111,4 +111,68 @@ public class Shots25Test {
         assertEquals("הרב לוי דוד כהן", AssistantLinks.stopName("עוד כמה זמן מגיע קו 17 לתחנה הרב לוי דוד כהן"));
         assertEquals("הרב לוי", AssistantLinks.stopName("מתי האוטובוס 17 בתחנה של הרב לוי"));
     }
+
+    /** בחירת חברה לקו נענית, ולא נשאלת שוב. */
+    @Test
+    public void lineCompany() {
+        final String[] ag = {"דן", "דן בדרום", "אגד", "קווים"};
+        Moovidos.test = new Moovidos.Fake() {
+            @Override public Moovidos.Answer answer(org.json.JSONObject q) {
+                try {
+                    if (!q.optString("type").equals("line")) return new Moovidos.Answer(false, null, "not_found");
+                    org.json.JSONArray r = new org.json.JSONArray();
+                    for (int i = 0; i < ag.length; i++) r.put(new org.json.JSONObject().put("agency", ag[i]).put("agency_id", "" + (i + 1))
+                            .put("directions", new org.json.JSONArray().put(new org.json.JSONObject().put("headsign", "יעד של " + ag[i]))));
+                    return new Moovidos.Answer(true, new org.json.JSONObject().put("routes", r), null);
+                } catch (org.json.JSONException e) {
+                    throw new RuntimeException(e);
+                }
+            }
+        };
+        try {
+            CorpusEvalTest.Phone p = new CorpusEvalTest.Phone();
+            for (String s : new String[]{"דן", "של חברת דן", "קו 17 של חברת דן", "קו 17 של דן"}) {
+                assertTrue(p.a.handle("קו 17").choices.size() > 1);
+                AssistantBase.Reply r = p.a.handle(s);
+                assertTrue(s + ": " + r.text, r.choices.isEmpty() && r.text.contains("קו 17 (דן)") && !r.text.contains("אגד"));
+            }
+        } finally {
+            Moovidos.test = null;
+        }
+    }
+
+    @Test
+    public void stopsByAllTheWords() {
+        java.util.List<String[]> l = new java.util.ArrayList<>(Arrays.asList(new String[]{"1", "השקד/הרצל", "", "חיפה"}, new String[]{"2", "השקד", "", "חיפה"},
+                new String[]{"3", "אבו לביא/השקד", "", "תל אביב"}, new String[]{"4", "אבו לביא/השקד", "", "ירושלים"}));
+        AssistantLinks.rankStops(l, "אבולביא השקד", "ירושלים");
+        assertEquals("4", l.get(0)[0]);
+        assertEquals("3", l.get(1)[0]);
+        assertTrue(AssistantLinks.stopScore("אבולביא השקד", "אבו לביא/השקד") > 0.9);
+        assertTrue(AssistantLinks.stopScore("אבולביא השקד", "השקד") < 0.7);
+    }
+
+    @Test
+    public void nextAndMoreSongs() {
+        CorpusEvalTest.Phone p = new CorpusEvalTest.Phone();
+        String first = p.a.handle("תשמיע שיר של עודיה").text, second = p.a.handle("עוד שיר שלו").text;
+        assertTrue(first + " / " + second, !first.equals(second));
+    }
+
+    @Test
+    public void wakeMePlural() {
+        for (String s : new String[]{"תאר אותי בשבע בבוקר", "תארו אותי בשבע בבוקר"}) {
+            boolean alarm = false;
+            for (AssistantBase.Action a : new CorpusEvalTest.Phone().a.handle(s).actions) alarm |= a.kind == AssistantBase.Action.Kind.ALARM;
+            assertTrue(s, alarm);
+        }
+    }
+
+    /** "גבה את אנשי הקשר" חיכה בטלפון לרשימת השירים (8.7 שניות, יומן 25.12). */
+    @Test
+    public void shortWaitForSongs() {
+        assertEquals(800, Understand.songsWait("גבה את אנשי הקשר"));
+        assertEquals(8000, Understand.songsWait("תשמיע שיר יפה"));
+        assertEquals(3000, Understand.songsWait("אדון עולם אשר מלך"));
+    }
 }
