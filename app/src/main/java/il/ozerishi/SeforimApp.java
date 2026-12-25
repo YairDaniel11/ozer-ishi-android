@@ -198,9 +198,12 @@ final class SeforimApp {
         }
     }
 
-    /** המסך שנפתח באפליקציה (OpenPlace). */
+    /**
+     * המסך שנפתח באפליקציה (OpenPlace). הפעולה שונה בכל פעם: כשהאפליקציה כבר פתוחה מבקשה קודמת, Intent זהה (בלי
+     * להתחשב ב-extras) רק היה מחזיר אותה לחזית, במקום הקודם.
+     */
     static Intent screen(String what, Object... kv) {
-        return new Intent().setClassName(PKG, PKG + ".OpenPlace").putExtra("do", what).putExtras(Link.args(kv));
+        return new Intent(PKG + ".open." + what + "." + System.nanoTime()).setClassName(PKG, PKG + ".OpenPlace").putExtra("do", what).putExtras(Link.args(kv));
     }
 
     /** ספר במקום מדויק. המזהים אותם מזהים בשתי האפליקציות: הן קוראות את אותם קבצים. */

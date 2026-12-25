@@ -84,12 +84,12 @@ S=il.ozerishi.seforim
 adb install $G -r seforim-src/app/build/outputs/apk/debug/ozer-seforim.apk | tail -1; [ $API -ge 30 ] && adb shell appops set $S MANAGE_EXTERNAL_STORAGE allow
 one empty-last "תמשיך לקרוא"; one empty-marks "הסימניות שלי"; one dl "הורדת ספרים"; home
 for f in /tmp/bk/*.db; do adb push $f /sdcard/Ozer/ 2>&1 | tail -1; done; adb shell am force-stop $S
-ask "מתי השקיעה"; sleep 3; W8=14 one open "פתח בספרים תהילים קיט"; shot open 0; home
+ask "מתי השקיעה"; sleep 3; W8=14 one open "פתח בספרים תהילים קיט"; shot open 0; tap "סגירה"; sleep 2; txt open2; shot open2 0; home
 one where "איפה עצרתי"; shot where 0; one last "תמשיך לקרוא"; shot last 0; home
 one other "את הספר שקראתי אתמול תפתח לי"; home; one read "קרא בספרים אבות פרק א"; shot read 0; one more "ברכות דף ב" "@wait 7" "המשך"; home
 one rashi "פירוש רש״י על שמות יג"; sleep 4; txt rashi2; shot rashi 0; home; one noauthor "מפרשים על שמות יג"; one says "על בראשית א תביא לי רמב״ן"; sleep 3; shot ramban 0; home
 one list "אילו פירושים יש על שמות"; one pick "אילו פירושים יש על שמות" "@wait 6" "הראשון"; sleep 3; txt pick2; home
-W8=14 one find "חפש בספרים מים אחרונים"; shot find 0; tap "כל התוצאות בספרים" 2; sleep 12; top results; shot results 0; home
+W8=14 one find "חפש בספרים מים אחרונים"; shot find 0; tap "כל התוצאות בספרים" 9; sleep 12; top results; shot results 0; home
 one cont "תוכן העניינים של משנה ברכות"; sleep 3; shot cont 0; home; one lib "רשימת הספרים"; sleep 6; top lib2; shot lib 0; home; one recent "מה קראתי לאחרונה"; shot recent 0; one rpick "מה קראתי לאחרונה" "@wait 5" "השני"; sleep 3; txt rpick2; home
 one unoff "פתח בספרים תפילה"; one music "תמשיך לנגן"; one nofind "פתח בספרים שמות פרק תתק"
 open; tap "טלפון ואפליקציות" 3; sleep 2; for i in 1 2 3; do [ $W = 240 ] && k 20 20 20 20 || adb shell input swipe 240 600 240 300 300; txt set$i; done; shot set 0
