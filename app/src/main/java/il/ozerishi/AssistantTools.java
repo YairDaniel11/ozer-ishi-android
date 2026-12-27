@@ -903,7 +903,7 @@ abstract class AssistantTools extends AssistantPhone {
                         Reply r = busy ? new Reply(res) : core.assistant.askOriginals(res, res);
                         if (busy && !Seforim.originals(app).isEmpty()) r.act(Action.Kind.ASK, "מחיקת הקבצים המקוריים", DELETE_ORIGINALS);
                         r.title = "קובצי הספרים";
-                        r.speech = res.startsWith("נפתחו") ? "קובצי הספרים נפתחו." + (r.actions.isEmpty() ? "" : " למחוק את הקבצים הדחוסים המקוריים?") : "פתיחת קובצי הספרים נכשלה. הפרטים על המסך.";
+                        r.speech = res.startsWith("נפתח") ? "קובצי הספרים נפתחו." + (r.actions.isEmpty() ? "" : " למחוק את הקבצים הדחוסים המקוריים?") : "פתיחת קובצי הספרים נכשלה. הפרטים על המסך.";
                         core.deliver(r);
                     }
                 });
