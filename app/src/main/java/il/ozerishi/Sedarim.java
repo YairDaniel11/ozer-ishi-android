@@ -19,7 +19,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * "שמירת סדרים" (il.ozerishi.sedarim): "סדר ב", "הגעתי לסדר א בתשע ועשרה", "יצאתי מסדר ב", "מה רשום היום בסדרים".
+ * "שמירת סדרים" (il.ozerishi.sedarim): "סדר ב", "למדתי שעתיים סדר ג", "הגעתי לסדר א בתשע ועשרה", "יצאתי מסדר ב", "מה רשום היום בסדרים".
  * החוזה - docs/ecosystem.md, פרק 2. בקשה נרשמת רק כשכל המילים שבה מוכרות: "סדר נשים", "ליל הסדר" ו"בסדר" אינם רישום.
  * החלק הטהור (parse, pick) נבדק ב-SedarimTest.
  */
@@ -29,7 +29,7 @@ final class Sedarim {
 
     static final String PKG = "il.ozerishi.sedarim", NAME = "שמירת סדרים";
 
-    enum Kind { ARRIVE, LEAVE, BACK, TODAY, UNDO, ABSENT, STUDY, PAY, WHICH }
+    enum Kind { ARRIVE, LEAVE, BACK, TODAY, UNDO, ABSENT, STUDY, PAY, WHICH, ADD }
 
     static final class Req {
         Kind kind;
@@ -50,6 +50,12 @@ final class Sedarim {
         int back;
         /** רק "סדר ב", בלי פועל. */
         boolean bare;
+        /** ADD: כמה דקות נלמדו. 0 = לא נאמר, ושואלים. */
+        int minutes;
+        /** ADD: סדר שנאמר בשם אחר ("למדתי שעה שישי"), או null. */
+        String named;
+        /** ADD: אות הסדר לא נשמעה טוב ("סדר מת"). */
+        boolean unclear;
     }
 
     private static final String[] LETTERS = {"א|אלף|ראשון|הראשון", "ב|בי|בית|בט|שני|השני", "ג|גימל|שלישי|השלישי", "ד|דלת|רביעי|הרביעי"};
@@ -75,9 +81,10 @@ final class Sedarim {
     }
 
     private static final String[] DAYS = {"ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"};
-    private static final Pattern DAY = Pattern.compile("(?:^| )(?:(?:של |ב)?(אתמול|שלשום|אמש)|לפני (יומיים|יום|שלושה ימים|ארבעה ימים|חמישה ימים|שישה ימים|שבוע)|ביום (" + "ראשון|שני|שלישי|רביעי|חמישי|שישי" + ")(?: (?:שעבר|האחרון))?)(?= |$)");
+    private static final Pattern DAY = Pattern.compile("(?:^| )(?:(?:של |[בל])?(אתמול|שלשום|אמש)|לפני (יומיים|יום|שלושה ימים|ארבעה ימים|חמישה ימים|שישה ימים|שבוע)|ביום (ראשון|שני|שלישי|רביעי|חמישי|שישי|שבת)(?: (?:שעבר|האחרון))?"
+            + "|(?:ב|ה|ב?מוצאי )(שבת)(?: (?:שעברה|האחרונה))?|(?:ב|ה)(שישי)(?: (?:שעבר|האחרון))?|ב?ליל (שישי|שבת))(?= |$)");
 
-    /** {הבקשה בלי היום, כמה ימים אחורה}. "ביום שני" = יום שני האחרון שעבר. */
+    /** {הבקשה בלי היום, כמה ימים אחורה}. "ביום שני" = יום שני האחרון שעבר. "בשבת" במוצאי שבת = היום. "בליל שבת" = יום שישי בערב. */
     static Object[] day(String t, Calendar now) {
         Matcher m = DAY.matcher(t);
         if (!m.find()) return new Object[]{t, 0};
@@ -85,8 +92,10 @@ final class Sedarim {
         if (m.group(1) != null) n = m.group(1).equals("שלשום") ? 2 : 1;
         else if (m.group(2) != null) n = m.group(2).equals("יום") ? 1 : m.group(2).equals("יומיים") ? 2 : m.group(2).equals("שבוע") ? 7 : 3 + Arrays.asList("שלושה", "ארבעה", "חמישה", "שישה").indexOf(m.group(2).split(" ")[0]);
         else {
-            n = (now.get(Calendar.DAY_OF_WEEK) - 1 - Arrays.asList(DAYS).indexOf(m.group(3)) + 7) % 7;
-            if (n == 0) n = 7;
+            String d = m.group(3) != null ? m.group(3) : m.group(4) != null ? m.group(4) : m.group(5) != null ? m.group(5) : m.group(6);
+            n = (now.get(Calendar.DAY_OF_WEEK) - 1 - Arrays.asList(DAYS).indexOf(d) + (m.group(6) != null ? 1 : 0) + 7) % 7;
+            if (n == 0 && (m.group(6) != null || !d.equals("שבת"))) n = 7;
+            if (n == 0) return new Object[]{(t.substring(0, m.start()) + " " + t.substring(m.end())).replaceAll("\\s+", " ").trim(), 0};
         }
         return new Object[]{(t.substring(0, m.start()) + " " + t.substring(m.end())).replaceAll("\\s+", " ").trim(), n};
     }
@@ -104,10 +113,14 @@ final class Sedarim {
             r.bare = true;
             return r;
         }
+        if (!question) {
+            Req add = add(t, now);
+            if (add != null) return add;
+        }
         // "לא הייתי אתמול סדר ג": היום יוצא מהמשפט. בסיכומים "אתמול" הוא תקופה, ונשאר
         if (!t.matches("^(?:סכם|תסכם|סיכום|תעשה|חשב|תחשב|כמה|סך) .*")) {
             Object[] d = day(t, now);
-            if ((Integer) d[1] > 0 && (app || SEDER.matcher((String) d[0]).find() || ((String) d[0]).matches(".*(?:^| )(?:ב|ל|מ)?(?:ה)?כולל$"))) {
+            if (!t.equals(d[0]) && (app || SEDER.matcher((String) d[0]).find() || ((String) d[0]).matches(".*(?:^| )(?:ב|ל|מ)?(?:ה)?כולל$"))) {
                 t = (String) d[0];
                 r.back = (Integer) d[1];
             }
@@ -187,6 +200,80 @@ final class Sedarim {
         }
         r.kind = kind;
         return r;
+    }
+
+    private static final Set<String> LEARN = set("למדתי שלמדתי למדנו לימוד לימודים ללמוד");
+    private static final Set<String> SAT = set("ישבתי הייתי שישבתי שהייתי");
+    private static final Set<String> ADD_FILL = set("לי את תרשום רשום תרשמי תכתוב כתוב תסמן סמן תדווח דווח תוסיף הוסף תוסיפי תכניס בבקשה עכשיו כעת היום היה היו של זמן אני כבר עוד רק בערך בסך הכל הכול סך כ ב ל בשמירת סדרים שמירת "
+            + "בסדר לסדר סדר הסדר גמיש הגמיש בכולל בבוקר בערב בלילה בצהריים בצהרים אחר אחרי הצהריים הצהרים הבוקר הערב הלילה");
+    private static final Pattern UNCLEAR_SEDER = Pattern.compile("(?:^| )[בל]?סדר (?:מת|בת|בד|בר|בה|בא|וו|פה|מה|אה|גם|גמל|דה|דל)$"),
+            FROM_TO = Pattern.compile("(?:^| )(?:מ-?|משעה |מהשעה )(\\S.*?) (?:ו?עד) (?:השעה |שעה )?(.+)$");
+
+    /** זמן לימוד בלי שעות, לסדר גמיש: "למדתי שעתיים סדר ג", "תוסיף לסדר ג ארבעים דקות", "למדתי בשבת שלוש שעות". null = לא זה. */
+    private static Req add(String t, Calendar now) {
+        Object[] d = day(t, now);
+        String s = ((String) d[0]).replaceAll("רבעי השעה", "רבעי שעה").replaceAll("(?<= |^)(\\S+) (וחצי|ורבע) שעות(?= |$)", "$1 שעות $2");
+        Req r = new Req();
+        r.kind = Kind.ADD;
+        r.back = (Integer) d[1];
+        Matcher m = SEDER.matcher(s);
+        boolean named = m.find();
+        if (named) {
+            where(r, m.group(1));
+            s = (s.substring(0, m.start()) + " " + s.substring(m.end())).replaceAll("\\s+", " ").trim();
+        } else if ((m = UNCLEAR_SEDER.matcher(s)).find()) {
+            r.unclear = true;
+            s = s.substring(0, m.start()).trim();
+        }
+        // "סדר ג שעתיים" - רק משך, וזה מספיק. בלי משך צריך "למדתי"
+        List<String> w = new ArrayList<>(Arrays.asList(s.split(" ")));
+        for (int i = 0; i < w.size() && r.minutes == 0; i++) {
+            if (i > 0 && w.get(i - 1).matches("לפני|בעוד|אחרי|בשעה|עד|כל")) continue;
+            String[] x = w.toArray(new String[0]);
+            int[] used = {0};
+            int n = HebNum.duration(x, i, used);
+            if (n == 0 && x[i].matches("(?:של|במשך|כ|ב|ל)-?\\S+")) {
+                x[i] = x[i].replaceFirst("^[כבל]-?", "");
+                n = x[i].isEmpty() ? 0 : HebNum.duration(x, i, used);
+            }
+            if (n <= 0) continue;
+            if (n > 24 * 60) return null;
+            r.minutes = n;
+            for (int k = 0; k < used[0]; k++) w.remove(i);
+        }
+        if (r.minutes == 0 && (m = FROM_TO.matcher(s)).find()) {
+            r.minutes = between(m.group(1), m.group(2), now);
+            if (r.minutes == 0) return null;
+            w = new ArrayList<>(Arrays.asList(s.substring(0, m.start()).trim().split(" ")));
+        }
+        boolean learn = false, sat = false;
+        StringBuilder left = new StringBuilder();
+        for (String x : w) {
+            if (LEARN.contains(x)) learn = true;
+            else if (SAT.contains(x)) sat = true;
+            else if (x.equals("לא") || ARRIVE.contains(x) || LEAVE.contains(x) || BACK.contains(x) || LATE.contains(x) || ABSENT.contains(x)) return null;
+            else if (!x.isEmpty() && !x.equals("במשך") && !ADD_FILL.contains(x)) left.append(left.length() > 0 ? " " : "").append(x);
+        }
+        if (!learn && !named) return null;
+        if (r.minutes == 0 && (!learn || !named || !t.matches(".*(?:^| )ש?למד(?:תי|נו)(?= |$).*"))) return null;
+        if (left.length() == 0) return r;
+        // שם אחר של סדר, שנבדק מול מה שהוגדר: רק כשנאמר גם "למדתי" וגם כמה
+        if (named || r.minutes == 0 || !t.matches(".*(?:^| )ש?למד(?:תי|נו)(?= |$).*")) return null;
+        r.named = left.toString();
+        return r;
+    }
+
+    /** "תשע", "אחת עשרה וחצי" -> דקות ביניהן, עד 12 שעות. 0 = לא שעות. */
+    private static int between(String a, String b, Calendar now) {
+        int x = clock(a, now), y = clock(b, now);
+        return x < 0 || y < 0 ? 0 : (y - x + 1440) % 720;
+    }
+
+    private static int clock(String s, Calendar now) {
+        Matcher m = Pattern.compile("^(\\d{1,2})(?:[:.](\\d{2}))?$").matcher(s);
+        if (m.find()) return Integer.parseInt(m.group(1)) > 23 ? -1 : Integer.parseInt(m.group(1)) * 60 + (m.group(2) == null ? 0 : Integer.parseInt(m.group(2)));
+        HebNum.When w = HebNum.parseWhen("בשעה " + s, now, true);
+        return w == null || w.rest.trim().length() > 0 ? -1 : w.at.get(Calendar.HOUR_OF_DAY) * 60 + w.at.get(Calendar.MINUTE);
     }
 
     /** ביום שעבר כל השעות כבר עברו. */
@@ -327,14 +414,19 @@ final class Sedarim {
         Req r = parse(t, raw.trim().endsWith("?"), Calendar.getInstance());
         if (r == null) return null;
         if (!installed(c)) {
-            if (r.bare || r.kind == Kind.ABSENT && r.index < 0 && r.part == null) return null;
+            if (r.bare || (r.kind == Kind.ABSENT || r.kind == Kind.ADD) && r.index < 0 && r.part == null) return null;
             return AssistantBase.fail("בשביל זה צריך את האפליקציה \"" + NAME + "\", והיא לא מותקנת.");
         }
-        if ((r.kind == Kind.ABSENT || r.back > 0) && !past(c)) {
+        if (r.kind == Kind.ADD && api(c) < 3) {
+            if (r.named != null) return null;
+            return open(c, new AssistantBase.Reply("הגרסה של " + NAME + " שמותקנת לא מקבלת זמן לימוד בלי שעות, וצריך לעדכן אותה לגרסה 1.3. לא רשמתי כלום."));
+        }
+        if (r.kind != Kind.ADD && (r.kind == Kind.ABSENT || r.back > 0) && !past(c)) {
             return open(c, new AssistantBase.Reply((r.kind == Kind.ABSENT ? "הגרסה של " + NAME + " שמותקנת לא מקבלת חיסור מהעוזר, וצריך לעדכן אותה לגרסה 1.2." : "הגרסה של " + NAME + " שמותקנת מקבלת מהעוזר רק את היום, וצריך לעדכן אותה לגרסה 1.2.")
                     + " לא רשמתי כלום. אפשר לרשום בתוכה."));
         }
         String date = r.back > 0 ? date(r.back) : null;
+        if (r.kind == Kind.ADD) return add(c, r, date);
         if (r.kind == Kind.TODAY) return today(c, date, r.back);
         if (r.kind == Kind.WHICH || r.kind == Kind.ABSENT && r.index < 0 && r.part == null) return which(c, r, date);
         if (r.kind == Kind.PAY) return pay(c, r);
@@ -387,8 +479,76 @@ final class Sedarim {
 
     /** שמירת סדרים שמכירה חיסור וימים שעברו. גרסה ישנה הייתה מתעלמת מהתאריך, ורושמת על היום. */
     private static boolean past(Context c) {
+        return api(c) >= 2;
+    }
+
+    private static int api(Context c) {
         Link.Result x = call(c, "info");
-        return x.ok && x.num("api") >= 2;
+        return x.ok ? (int) x.num("api") : 0;
+    }
+
+    private static final String NO_FLEX = "זמן לימוד בלי שעות נרשם רק בסדר גמיש, ועוד אין כזה. אפשר להגדיר ב" + NAME + ": הגדרות, הסדר, סוג, \"גמיש\".";
+
+    /** השם של סדר, כמו שהוא נשמע: בלי גרשיים ובלי "סדר" בהתחלה. */
+    static String plain(String n) {
+        return n.replaceAll("['\"׳״]", "").replaceAll("[-־]", " ").replaceAll("\\s+", " ").trim().replaceFirst("^[בל]?ה?סדר ", "");
+    }
+
+    /** "למדתי שעתיים סדר ג". רק סדר גמיש: בסדר בשעות קבועות צריך הגעה ויציאה. */
+    private static AssistantBase.Reply add(Context c, Req r, String date) {
+        Link.Result all = call(c, "sedarim", "date", date);
+        if (!all.ok) return open(c, AssistantBase.fail(all.error));
+        List<JSONObject> l = all.list(), flex = new ArrayList<>();
+        List<String[]> names = new ArrayList<>();
+        for (JSONObject o : l) {
+            names.add(new String[]{o.optString("name"), o.optString("start")});
+            if (o.optBoolean("flexible")) flex.add(o);
+        }
+        JSONObject to = null;
+        if (r.named != null) {
+            for (JSONObject o : l) if (plain(o.optString("name")).equals(plain(r.named))) to = o;
+            if (to == null && r.named.matches("\\d") && Integer.parseInt(r.named) >= 1 && Integer.parseInt(r.named) <= flex.size()) to = flex.get(Integer.parseInt(r.named) - 1);
+            if (to == null) return null; // "למדתי שעתיים נגינה" - לא על הסדרים
+        } else if (r.index >= 0 || r.part != null) {
+            int i = pick(r, names);
+            if (i >= 0) to = l.get(i);
+        }
+        if (to != null && !to.optBoolean("flexible")) {
+            AssistantBase.Reply no = new AssistantBase.Reply(to.optString("name") + " הוא סדר בשעות קבועות, ורושמים בו מתי הגעת ומתי יצאת. לא רשמתי כלום.");
+            no.title = to.optString("name");
+            return open(c, no);
+        }
+        if (flex.isEmpty()) return open(c, new AssistantBase.Reply(NO_FLEX));
+        String day = r.back == 0 ? "" : r.back == 1 ? " אתמול" : r.back == 2 ? " שלשום" : " לפני " + (r.back == 7 ? "שבוע" : new String[]{"שלושה", "ארבעה", "חמישה", "שישה"}[r.back - 3] + " ימים");
+        if (to == null && (flex.size() > 1 || r.unclear || r.index >= 0 || r.part != null)) {
+            AssistantBase.Reply q = new AssistantBase.Reply("לאיזה סדר לרשום " + hours(r.minutes) + (r.back > 0 ? " " + ago(r.back) : "") + "?");
+            q.title = NAME;
+            for (int i = 0; i < flex.size() && i < 9; i++) q.choices.add(new AssistantBase.Action(AssistantBase.Action.Kind.ASK, flex.get(i).optString("name"), "למדתי " + said(r.minutes) + day + " סדר גמיש " + (i + 1)));
+            return q;
+        }
+        if (to == null) to = flex.get(0);
+        if (r.minutes == 0) {
+            AssistantBase.Reply q = new AssistantBase.Reply("כמה זמן למדת" + (r.back > 0 ? " " + ago(r.back) : "") + "?");
+            q.title = to.optString("name");
+            for (int n : new int[]{30, 60, 90, 120, 180}) q.choices.add(new AssistantBase.Action(AssistantBase.Action.Kind.ASK, n == 30 ? "חצי שעה" : n == 90 ? "שעה וחצי" : hours(n), "למדתי " + said(n) + day + " סדר גמיש " + (flex.indexOf(to) + 1)));
+            return q;
+        }
+        Link.Result x = call(c, "add", "seder", to.optString("id"), "minutes", r.minutes, "date", date);
+        if (!x.ok) return open(c, AssistantBase.fail(x.error));
+        AssistantBase.Reply out = new AssistantBase.Reply(added((int) x.num("minutes"), (int) x.num("total")));
+        out.title = x.str("name") + (r.back > 0 ? " · " + ago(r.back) : "");
+        out.act(AssistantBase.Action.Kind.ASK, "ביטול הרישום", "בטל את הרישום האחרון בשמירת סדרים");
+        return open(c, out);
+    }
+
+    static String added(int minutes, int total) {
+        return "נרשם לימוד של " + hours(minutes) + "." + (total > minutes ? " יחד עם מה שכבר נרשם: " + hours(total) + "." : "");
+    }
+
+    /** משך בנוסח ש-parse קורא בחזרה. */
+    static String said(int min) {
+        int h = min / 60, m = min % 60;
+        return h == 0 ? m + " דקות" : (h == 1 ? "שעה" : h + " שעות") + (m == 0 ? "" : " ו-" + m + " דקות");
     }
 
     static String date(int back) {
@@ -471,7 +631,7 @@ final class Sedarim {
 
     static String text(Kind k, String time, int late, boolean excused, boolean already, boolean asked, String what) {
         String at = time == null || time.isEmpty() ? "" : " ב-" + time;
-        if (k == Kind.UNDO) return ("leave".equals(what) ? "היציאה" + at + " בוטלה." : "back".equals(what) ? "החזרה" + at + " בוטלה." : "absent".equals(what) ? "החיסור בוטל." : "excuse".equals(what) ? "הסימון \"מאושר\" בוטל." : "ההגעה" + at + " בוטלה.");
+        if (k == Kind.UNDO) return ("leave".equals(what) ? "היציאה" + at + " בוטלה." : "back".equals(what) ? "החזרה" + at + " בוטלה." : "absent".equals(what) ? "החיסור בוטל." : "add".equals(what) ? "זמן הלימוד בוטל." : "excuse".equals(what) ? "הסימון \"מאושר\" בוטל." : "ההגעה" + at + " בוטלה.");
         if (k == Kind.ABSENT) return already ? "כבר רשום חיסור. לא שיניתי." : "נרשם חיסור.";
         if (k == Kind.LEAVE) return already ? "כבר רשומה יציאה" + at + ". לא שיניתי." : "נרשמה יציאה" + at + ".";
         if (k == Kind.BACK) return already ? "כבר רשומה חזרה" + at + ". לא שיניתי." : "נרשמה חזרה" + at + ".";
@@ -488,7 +648,7 @@ final class Sedarim {
             String in = o.optString("arrive"), out = o.optString("leave");
             int late = o.optInt("late");
             b.append(b.length() > 0 ? "\n" : "").append(o.optString("name")).append(": ")
-                    .append(in.isEmpty() ? o.optBoolean("absent") ? "חיסור" : "לא רשומה הגעה" : "הגעה " + in + (late > 0 ? ", איחור " + late + " דק'" + (o.optBoolean("excused") ? " (מאושר)" : "") : ""))
+                    .append(in.isEmpty() ? o.optBoolean("absent") ? "חיסור" : o.optBoolean("flexible") ? o.optInt("minutes") > 0 ? "לימוד " + hours(o.optInt("minutes")) : "לא נרשם לימוד" : "לא רשומה הגעה" : "הגעה " + in + (late > 0 ? ", איחור " + late + " דק'" + (o.optBoolean("excused") ? " (מאושר)" : "") : ""))
                     .append(out.isEmpty() ? "" : ", יציאה " + out);
         }
         AssistantBase.Reply r = new AssistantBase.Reply(b.length() > 0 ? b.toString() : back > 0 ? "לא נרשם כלום " + ago(back) + "." : "עוד לא נרשם כלום היום.");
