@@ -49,5 +49,7 @@ jobs:
           git clone -q --depth 1 --branch next https://github.com/YairDaniel11/shmirat-sedarim-android.git sedarim
           git -C sedarim log -1 --format='SEDARIM %h %cd'
           (cd sedarim && gradle assembleDebug --no-daemon -q)
+          git clone -q --depth 1 --branch v1.2 https://github.com/YairDaniel11/shmirat-sedarim-android.git sed12
+          (cd sed12 && gradle assembleDebug --no-daemon -q)
       - name: Emulator
         run: bash ci/set.sh

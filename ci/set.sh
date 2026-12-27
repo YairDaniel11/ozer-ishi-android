@@ -30,31 +30,10 @@ k(){ for x in "$@"; do adb shell input keyevent $x; sleep 0.6; done; sleep 0.8; 
 foc(){ echo "## $1"; python3 ci/foc.py; }
 open(){ adb shell am force-stop $A; adb shell am start -W -n $A/.SettingsActivity "$@" >/dev/null; sleep 4; }
 
-# שירים ואנשי קשר מומצאים
-sudo apt-get install -y -q lame >/dev/null 2>&1; which lame
-python3 -c "import struct,math,sys;sys.stdout.buffer.write(b''.join(struct.pack('<h',int(6000*math.sin(i*.1))) for i in range(22050*90)))" | lame -r -s 22.05 -m m --signed --little-endian -b 32 - /tmp/tone.mp3 --quiet; ls -l /tmp/tone.mp3
-python3 - <<'P'
-import os,struct
-os.makedirs('/tmp/mus',exist_ok=True)
-S=[('דודי פרנקל',['אשרי האיש','ירושלים שלי','רק ניגון','מודה אני','קול ששון','עוד יבוא','לב טהור','שיר המעלות','אור חדש','תפילה לעני','מנוחה ושמחה','בצאת ישראל']),('איציק מלכיאל',['דרך ארוכה','הלב שלי']),('נחמן שטרנברג',['ניגון הגעגועים','לחיים לחיים'])]
-def fr(i,t):
-    b=b'\x01'+t.encode('utf-16'); return i.encode()+struct.pack('>I',len(b))+b'\0\0'+b
-n=0
-for a,ts in S:
-    for t in ts:
-        n+=1; b=fr('TIT2',t)+fr('TPE1',a); L=len(b)
-        h=b'ID3\x03\0\0'+bytes([(L>>21)&127,(L>>14)&127,(L>>7)&127,L&127])
-        open('/tmp/mus/s%d.mp3'%n,'wb').write(h+b+open('/tmp/tone.mp3','rb').read())
-P
-adb shell mkdir -p /sdcard/Music; for f in /tmp/mus/*.mp3; do adb push $f /sdcard/Music/ >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Music/$(basename $f) >/dev/null; done
-con(){ adb shell "content insert --uri content://com.android.contacts/raw_contacts --bind account_type:s:local --bind account_name:s:local"; local id=$(adb shell "content query --uri content://com.android.contacts/raw_contacts --projection _id" | tr -d '\r' | sed -n 's/.*_id=//p' | sort -n | tail -1)
- adb shell "content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:$id --bind mimetype:s:vnd.android.cursor.item/name --bind data1:s:'$1'"
- adb shell "content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:$id --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:$2 --bind data2:i:2"; }
-con "יוסי לוי" 0521111111; con "אמא" 0522222222; con "רוני" 0523333333
 [ $API -ge 30 ] && adb shell appops set $A MANAGE_EXTERNAL_STORAGE allow
 adb shell mkdir -p /sdcard/Ozer
 sleep 5
-echo "SONGS: $(adb shell "content query --uri content://media/external/audio/media --projection artist:title" | tail -8)"
+
 adb shell am start -W -n $A/.MainActivity >/dev/null; sleep 12
 clr(){ [ $API -lt 24 ] && tap "OK"; tap "סגור"; sleep 1; }
 txt(){ adb shell uiautomator dump /sdcard/u.xml >/dev/null; echo "TEXT $1: $(adb shell cat /sdcard/u.xml | grep -o 'text="[^"]*"' | cut -d'"' -f2 | grep . | tr '\n' '~')"; }
@@ -78,26 +57,32 @@ cat > /tmp/q.sh <<'Q'
 one(){ ask "$2" "${@:3}"; sleep ${W8:-4}; clr >/dev/null; top $1; txt $1; }
 Q
 . /tmp/q.sh
-home; start; shot main 0; txt main
-if [ $W = 240 ]; then k 18; sleep 2; top pound1; txt pound1; shot pound1 0; k 18; sleep 1; top pound2; adb shell "input keyevent 18; input keyevent 18"; sleep 3; top twice; fi
-one edit "@voice קו 7"; [ $W = 240 ] && { k 18; txt edit2; }
-one shoot "צילום מסך"; shot shoot 0
-one arv "ערבית"
-one arv2 "מתי ערבית"
-W8=9 one song "שירים של דודי פרנקל" "@wait 5" "@voice השיר הבא"; bar song; shot song 0; tap "השיר הבא"; sleep 3; bar song2; tap "השיר הבא"; sleep 3; bar song3; txt song3; one stop "עצור"
-mkdir -p /tmp/bk /tmp/z; curl -sL https://github.com/YairDaniel11/ozer-seforim-index/releases/latest/download/index.json > /tmp/bk/i.json; for n in 1-b 5-b 12-b 1; do u=$(jq -r --arg n "seforim-pack-$n.db" '.files[]|select(.name==$n)|.url' /tmp/bk/i.json); curl -sL "$u" -o /tmp/z/seforim-pack-$n.db.zst; done; zstd -dq --long=31 /tmp/z/seforim-pack-1.db.zst -o /tmp/bk/seforim-pack-1.db; cp /tmp/bk/seforim-pack-1.db /tmp/bk/seforim.db; touch -d "2026-12-01" /tmp/bk/seforim.db; ls -l /tmp/z /tmp/bk
-adb shell mkdir -p /sdcard/ספרים; adb push /tmp/bk/seforim-pack-1.db /sdcard/Ozer/ 2>&1 | tail -1
-W8=14 one man "פרשת המן"; shot man 0
-for n in 1-b 12-b; do adb push /tmp/z/seforim-pack-$n.db.zst /sdcard/Ozer/ 2>&1 | tail -1; done; adb push /tmp/bk/seforim.db /sdcard/Ozer/ 2>&1 | tail -1
-open; tap "ספרים" 3; sleep 6; txt zs; shot zs 0; tap "קבצים דחוסים" 3; sleep 4; txt zs1; shot zs1 0; tap "=פתיחה"; sleep 0.4; txt zs2; shot zs2 0; sleep 20; txt zs3; shot zs3 0; adb shell ls -l /sdcard/Ozer; tap "=מחיקה"; sleep 4; txt zs4; shot zs4 0; adb shell ls -l /sdcard/Ozer
-open; tap "ספרים" 3; sleep 6; txt zs5; tap "קובץ הספרים" 3; sleep 12; txt copy; shot copy 0; tap "עותק כפול" 2; sleep 2; txt copy2; shot copy2 0; tap "=להשאיר"; sleep 1; tap "קובץ הספרים" 3; sleep 8; tap "בחירה מהתיקיות" 2; sleep 2; txt dirs; shot dirs 0
-adb push /tmp/z/seforim-pack-5-b.db.zst /sdcard/Ozer/ 2>&1 | tail -1
-W8=10 one unp "פתח את קבצי הספרים הדחוסים"; sleep 8; txt unp2; shot unp2 0; tap "כן, למחוק" 1; sleep 3; txt unp3; adb shell ls -l /sdcard/Ozer
-one unp4 "פתח את קבצי הספרים הדחוסים"
-adb push /tmp/z/seforim-pack-5-b.db.zst /sdcard/Ozer/ 2>&1 | tail -1; W8=8 one unp5 "פתח את קבצי הספרים הדחוסים" "@wait 4" "כן"; adb shell ls /sdcard/Ozer
-W8=12 one list "רשימת הספרים"; shot list 0; k 4; txt list2
-svc(){ echo "SVC $1: $(adb shell dumpsys activity services il.ozerishi | tr -d '\r' | grep -E 'ServiceRecord|isForeground|foregroundId' | tr -s ' ' | tr '\n' ';')"; echo "NOTIF $1: $(adb shell dumpsys notification | tr -d '\r' | grep -c 'NotificationRecord.*il.ozerishi')"; }
-pref keep_loaded boolean true; start; home; sleep 3; svc quiet; pref background boolean true; start; home; sleep 3; svc both; pref background boolean false; start; home; sleep 3; svc quiet2; pref keep_loaded boolean false; start; home; sleep 3; svc off
-open; tap "פתיחה מהירה" 3; sleep 2; tap "NOPE" 1; txt fast; shot fast 0
+S=il.ozerishi.sedarim
+adb install $G -r sedarim/app/build/outputs/apk/debug/shmirat-sedarim.apk | tail -1
+adb shell am start -n $S/.MainActivity >/dev/null; sleep 6; adb shell am force-stop $S
+who(){ U=$(adb shell ls -l /data/data | tr -d '\r' | grep "$S\$" | awk '{for(i=1;i<=NF;i++) if ($i ~ /^u0_a/) {print $i; exit}}'); }
+setd(){ adb shell am force-stop $S; who; adb push $1 /sdcard/sed.json >/dev/null; adb shell "cat /sdcard/sed.json > /data/data/$S/files/data.json; chown $U:$U /data/data/$S/files/data.json; chmod 660 /data/data/$S/files/data.json"; adb shell ls -l /data/data/$S/files | grep json; }
+clock(){ adb shell settings put global auto_time 0 2>/dev/null; if [ $API -lt 24 ]; then adb shell date -s 202612$1.$2; else adb shell date 12$1${2:0:4}2026.${2:4:2}; fi; sleep 1; adb shell date; }
+data(){ echo "DATA $1: $(adb shell cat /data/data/$S/files/data.json | tr -d '\r' | python3 -c 'import json,sys;print(json.dumps(json.load(sys.stdin)["days"],ensure_ascii=False))')"; }
+adb shell setprop persist.sys.timezone Asia/Jerusalem; adb shell am broadcast -a android.intent.action.TIMEZONE_CHANGED >/dev/null; sleep 1
+clock 27 201000
+setd ci/sed1.json
+one a1 "למדתי שעתיים סדר ג'"; shot a1 0; data a1
+tap "ביטול הרישום" 1; sleep 4; txt undo; data undo
+one a2 "תוסיף לסדר ג ארבעים דקות"; one a3 "למדתי שעה וחצי סדר ג"; shot a3 0
+one sab "למדתי בשבת שלוש שעות"; shot sab 0; one yes "למדתי אתמול שעה ורבע סדר ג"; one fri "למדתי ביום שישי שעה"; data days
+one fix "למדתי שעתיים סדר א"; shot fix 0
+one how "למדתי סדר ג"; shot how 0; tap "שעה וחצי" 1; sleep 4; txt how2; data how2
+one unc "למדתי חצי שעה סדר מת"; shot unc 0
+one tod "מה רשום היום בסדרים"; shot tod 0; one sum "כמה למדתי היום בסדר ג"
+one start "התחלתי סדר ג"; one end "סיימתי סדר ג"; one late "איחרתי רבע שעה לסדר ג"
+one timer "טיימר שעתיים"; data end
+setd ci/sed2.json
+one two "למדתי שעתיים אתמול"; shot two 0; if [ $W = 240 ]; then k 20 20; foc two; fi; tap "שישי ושבת" 1; sleep 4; txt two2; shot two2 0; data two2
+one name "למדתי שעה שישי ושבת"; one abc "למדתי שעתיים נגינה"
+setd ci/sedarim.json; one none "למדתי שעתיים"; shot none 0
+adb uninstall $S; one gone "למדתי שעתיים סדר ג"
+adb install $G -r sed12/app/build/outputs/apk/debug/shmirat-sedarim.apk | tail -1; adb shell am start -n $S/.MainActivity >/dev/null; sleep 6; setd ci/sedarim.json
+one old "למדתי שעתיים סדר ג"; shot old 0; one old2 "סדר ב"; data old2
 echo "@@LOG"; for f in /sdcard/Ozer/log.txt /sdcard/Android/data/$A/files/log.txt; do adb shell cat $f 2>/dev/null; done | grep -v "@wait" | tail -170
 echo "@@LOGCAT"; adb logcat -d | grep -E "FATAL EXCEPTION" -A8 | head -30; adb logcat -d | grep -iE "FATAL|AndroidRuntime.*il.ozerishi|WindowLeaked|BadToken" | head -20; echo "@@END"

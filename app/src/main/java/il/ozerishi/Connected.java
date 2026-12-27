@@ -35,7 +35,7 @@ final class Connected {
                     : "סידור וברכות. כששתיהן מותקנות נפתחת " + siddur)) continue;
             if (siddur == null) siddur = a[1];
         }
-        add(c, l, Sedarim.PKG, Sedarim.NAME, Link.available(c, Sedarim.PKG) ? "רישום הגעה ויציאה. למשל: \"סדר ב\", \"יצאתי מסדר א\"" : "הגרסה הזו עוד לא מתחברת לעוזר. צריך לעדכן אותה");
+        add(c, l, Sedarim.PKG, Sedarim.NAME, Link.available(c, Sedarim.PKG) ? "רישום הגעה ויציאה. למשל: \"סדר ב\", \"יצאתי מסדר א\". בסדר גמיש: \"למדתי שעתיים סדר ג\"" : "הגרסה הזו עוד לא מתחברת לעוזר. צריך לעדכן אותה");
         add(c, l, SeforimApp.PKG, SeforimApp.NAME, SeforimApp.on(c) ? "קריאה בספרים. למשל: \"פתח תהילים קיט\", \"תמשיך לקרוא\", \"פירוש רש\"י על שמות יג\"" : "הגרסה הזו עוד לא מתחברת לעוזר. צריך לעדכן אותה");
         add(c, l, Moovidos.PKG, null, "אוטובוסים. למשל: \"מתי קו 9 בתחנה 2186\"");
         add(c, l, Minyanim.PKG, null, "מניינים. למשל: \"איפה יש מנחה קרוב\"");
