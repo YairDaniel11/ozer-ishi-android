@@ -30,6 +30,28 @@ final class Files {
     }
 
     /** שורשי האחסון: הזיכרון הפנימי וכל כרטיס זיכרון (SD) שמחובר. */
+    /** הנתיב כמו שאומרים אותו: "זיכרון הטלפון › Download", "כרטיס זיכרון › ספרים" (27.12.2026; קודם "/storage/emulated/0"). */
+    static String place(Context c, File f) {
+        List<File> roots = storageRoots(c);
+        boolean card = false;
+        try {
+            card = Environment.isExternalStorageRemovable();
+        } catch (Throwable ignored) {
+        }
+        List<String> names = new ArrayList<>();
+        for (int i = 0; i < roots.size(); i++) names.add(i == 0 ? card ? "כרטיס זיכרון" : "זיכרון הטלפון" : i == 1 ? card ? "זיכרון הטלפון" : "כרטיס זיכרון" : "אחסון " + (i + 1));
+        return place(f.getAbsolutePath(), roots, names);
+    }
+
+    static String place(String path, List<File> roots, List<String> names) {
+        for (int i = 0; i < roots.size(); i++) {
+            String r = roots.get(i).getAbsolutePath();
+            if (path.equals(r)) return names.get(i);
+            if (path.startsWith(r + "/")) return names.get(i) + " › " + path.substring(r.length() + 1).replace("/", " › ");
+        }
+        return path;
+    }
+
     static List<File> storageRoots(Context c) {
         List<File> out = new ArrayList<>();
         File root = Environment.getExternalStorageDirectory();

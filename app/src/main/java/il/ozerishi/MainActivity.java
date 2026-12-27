@@ -35,7 +35,7 @@ import java.util.List;
  * מסך השיחה: פס עליון, רצף בקשות ותשובות (כרטיסים עם פעולות), ושורת כתיבה עם מיקרופון.
  * נבנה כולו בקוד; ההבנה ב-Assistant, הקול ב-Recognizer/Speaker, והעיצוב ב-Ui.
  *
- * מקשים: ✱ (או לחצן האוזנייה) = דיבור, # = הספרים, ## = הגדרות, חיוג = אישור, כל מקש בזמן הקראה = עצירה.
+ * מקשים: ✱ (או לחצן האוזנייה) = דיבור, # = הגדרות (אחרי בקשה בקול: תיקון ההכתבה), חיוג = אישור, כל מקש בזמן הקראה = עצירה.
  */
 public class MainActivity extends Activity implements Core.Screen {
 
@@ -209,11 +209,6 @@ public class MainActivity extends Activity implements Core.Screen {
             }
         });
         top.addView(stopSpeech);
-        ImageView library = ui.icon(R.drawable.ic_book, "הספרים", 0, ui.onSurfaceVariant, 44);
-        library.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { openBooks(); }
-        });
-        top.addView(library);
         ImageView more = ui.icon(R.drawable.ic_more, "הגדרות", 0, ui.onSurfaceVariant, 48);
         more.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { openSettings(); }
@@ -1689,7 +1684,7 @@ public class MainActivity extends Activity implements Core.Screen {
         }
     }
 
-    /** מה שנשמע בבקשה האחרונה בקול: # (בשדה ריק) מחזיר אותו לשדה לתיקון, במקום לפתוח את הספרים. מתאפס בבקשה הבאה, ואחרי EDIT_MS. */
+    /** מה שנשמע בבקשה האחרונה בקול: # (בשדה ריק) מחזיר אותו לשדה לתיקון, במקום לפתוח את ההגדרות. מתאפס בבקשה הבאה, ואחרי EDIT_MS. */
     private String editOffer;
     private static final long EDIT_MS = 2 * 60 * 1000L;
     private TextView keysHint;
@@ -1697,7 +1692,7 @@ public class MainActivity extends Activity implements Core.Screen {
         @Override public void run() { offerEdit(null); }
     };
 
-    /** null = # חוזר לפתוח את הספרים. שורת המקשים אומרת תמיד מה # עושה עכשיו. */
+    /** null = # חוזר לפתוח את ההגדרות. שורת המקשים אומרת תמיד מה # עושה עכשיו. */
     private void offerEdit(String heard) {
         editOffer = heard;
         feed.removeCallbacks(editOver);
@@ -1705,20 +1700,15 @@ public class MainActivity extends Activity implements Core.Screen {
         if (keysHint != null) keysHint.setText(heard != null ? "✱ דיבור   ·   # תיקון ההכתבה" : KEYS);
     }
 
-    private static final String KEYS = "✱ דיבור   ·   # ספרים   ·   ## הגדרות";
+    private static final String KEYS = "✱ דיבור   ·   # הגדרות";
 
     /**
-     * # לחוץ, ועוד לא ידוע אם זו לחיצה קצרה (הספרים) או ארוכה (ההגדרות).
-     * עד 23.12.2026 היה הפוך, אבל ב-Qin המערכת לוקחת את הלחיצה הארוכה על # לעצמה ("תחליף את לחיצה קצרה בסולמית
-     * מהגדרות לספרים"). להגדרות במקשים: # פעמיים (BooksActivity), או מקש התפריט.
+     * # לחוץ, ועוד לא שוחרר. ב-Qin המערכת לוקחת לעצמה את הלחיצה הארוכה על #, ואז לא פותחים כלום מתחתיה.
+     * עד 27.12.2026 # פתחה את הספרים. המשתמש: "אפשר להסיר את הקיצור במקש סולמית וכפתור המעבר לספרים, יש אפליקצייה נפרדת לזה".
      */
     private boolean poundHeld;
 
-    private void openBooks() {
-        startActivity(BooksActivity.list(this, ""));
-    }
-
-    /** # קצר = הספרים, # ארוך = הגדרות. false = לטפל כרגיל (עריכה אחרי "לא הבנתי", עצירת הקראה או שיר). */
+    /** # = הגדרות. false = לטפל כרגיל (עריכה אחרי "לא הבנתי", עצירת הקראה או שיר). */
     private boolean pound(KeyEvent e) {
         if (e.getAction() == KeyEvent.ACTION_DOWN) {
             if (e.getRepeatCount() == 0) {
@@ -1744,7 +1734,7 @@ public class MainActivity extends Activity implements Core.Screen {
             missHeard = t; // אם התיקון יובן - להציע לזכור אותו
             editRequest(t, true);
         } else {
-            startActivity(BooksActivity.list(this, "").putExtra(BooksActivity.POUND, true));
+            openSettings();
         }
     }
 

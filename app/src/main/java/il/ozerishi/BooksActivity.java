@@ -44,8 +44,6 @@ public class BooksActivity extends Activity {
     private static final String FILTER = "filter", QUERY = "query", BOOK = "book", LINE = "line";
     /** נפתח מההגדרות (ולא מהשיחה): חזור מחזיר לשם. */
     static final String SETTINGS = "settings";
-    /** נפתח ב-# מהשיחה: בפעמים הראשונות אומרים ש-# נוספת פותחת את ההגדרות. */
-    static final String POUND = "pound";
 
     static Intent list(Context c, String filter) {
         Intent i = new Intent(c, BooksActivity.class);
@@ -123,10 +121,6 @@ public class BooksActivity extends Activity {
         ui.styleWindow(this);
         build();
         start(getIntent());
-        if (b == null && getIntent().getBooleanExtra(POUND, false) && Prefs.poundHelpCount(this) < 3) {
-            Prefs.addPoundHelpCount(this);
-            hint("# שוב: ההגדרות");
-        }
     }
 
     @Override
@@ -451,8 +445,7 @@ public class BooksActivity extends Activity {
     private List<Item> nodeItems(List<SeforimCat.Node> l) {
         List<Item> out = new ArrayList<>();
         for (final SeforimCat.Node k : l) {
-            int n = k.count();
-            out.add(new Item("▸ " + k.title, n == 1 ? "ספר אחד" : n + " ספרים", false, new Runnable() {
+            out.add(new Item("▸ " + k.title, SeforimCat.amount(k.all()), false, new Runnable() {
                 @Override public void run() { push(new Topic(k, false)); }
             }));
         }
@@ -477,11 +470,11 @@ public class BooksActivity extends Activity {
                 out.add(new Item(e, null, false, null));
                 if (e.contains("דחוסים")) out.add(ask("לפתוח את הקבצים הדחוסים", Seforim.UNPACK));
             } else {
-                title = "הספרים בטלפון (" + books.size() + ")";
+                title = "הספרים בטלפון (" + SeforimCat.works(books) + ")";
                 SeforimCat.Node t = Seforim.tree(BooksActivity.this);
                 if (t.kids.size() == 1) { // קובץ אחד: ישר לתוכן שלו
                     SeforimCat.Node only = t.kids.get(0);
-                    title = only.title + " (" + books.size() + ")";
+                    title = only.title + " (" + SeforimCat.works(books) + ")";
                     out.addAll(new Topic(only, false).items());
                 } else {
                     out.addAll(nodeItems(t.kids));
@@ -885,7 +878,7 @@ public class BooksActivity extends Activity {
 
     private boolean poundDown;
 
-    /** # = ההגדרות (מהשיחה: # פעמיים). כשהמסך נפתח מההגדרות - חזרה אליהן. */
+    /** # = ההגדרות. כשהמסך נפתח מההגדרות - חזרה אליהן. */
     private void settings() {
         if (getIntent().getBooleanExtra(SETTINGS, false)) finish();
         else startActivity(new Intent(this, SettingsActivity.class));

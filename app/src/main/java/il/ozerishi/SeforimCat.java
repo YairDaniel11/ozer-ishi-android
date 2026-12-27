@@ -106,6 +106,25 @@ final class SeforimCat {
         return t.length() > 0 ? t : null;
     }
 
+    /** כמה חיבורים: רש"י על כל ספרי התנ"ך הוא אחד, וגם "משנה תורה, הלכות שבת" ו"משנה תורה, הלכות עירובין". */
+    static int works(List<SeforimRef.Book> books) {
+        java.util.Set<String> out = new HashSet<>();
+        for (SeforimRef.Book b : books) {
+            int on = b.title.indexOf(ON), comma = b.title.indexOf(", ");
+            int cut = on > 0 && comma > 0 ? Math.min(on, comma) : Math.max(on, comma);
+            out.add(cut > 0 ? SeforimRef.norm(b.title.substring(0, cut)) : b.norm);
+        }
+        return out.size();
+    }
+
+    /**
+     * "294 ספרים, ב-757 חלקים". 27.12.2026: "נראה לי מספר הספרים שהוא מציג - לא מדוייק" - כל פירוש על כל חומש נספר לבד.
+     */
+    static String amount(List<SeforimRef.Book> books) {
+        int n = books.size(), w = works(books);
+        return (w == 1 ? "ספר אחד" : w + " ספרים") + (n == w ? "" : ", ב-" + n + " חלקים");
+    }
+
     /** קבוצות לפי המפרש (שניים ומעלה), או לפי המילה הראשונה (5 ומעלה: "יכין ברכות"); השאר - ספרים בודדים. */
     static Node byAuthor(List<SeforimRef.Book> books) {
         return group(books, true);

@@ -258,6 +258,44 @@ final class Seforim {
         return out;
     }
 
+    /** הקבצים הדחוסים המקוריים שאפשר למחוק: כבר נפתחו, והקובץ הפתוח נבדק ושלם. */
+    static List<File> originals(Context c) {
+        SeforimFiles.Found f = files(c);
+        List<File> open = new ArrayList<>(f.full), out = new ArrayList<>();
+        open.addAll(f.packs);
+        open.addAll(f.indexes);
+        for (File z : f.done) {
+            File db = SeforimFiles.opened(z, open);
+            if (z.isFile() && db != null && SeforimFiles.whole(z, db)) out.add(z);
+        }
+        return out;
+    }
+
+    static String deleteAsk(List<File> z) {
+        long n = 0;
+        for (File x : z) n += x.length();
+        return (z.size() == 1 ? "למחוק את הקובץ הדחוס המקורי (" + z.get(0).getName() + ")?" : "למחוק את " + z.size() + " הקבצים הדחוסים המקוריים?")
+                + " יתפנו " + (n >> 20) + "MB, והספרים יישארו.";
+    }
+
+    /** אחרי אישור בלבד. z - מ-{@link #originals}. */
+    static String deleteOriginals(List<File> z) {
+        int ok = 0;
+        long n = 0;
+        StringBuilder left = new StringBuilder();
+        for (File x : z) {
+            long size = x.length();
+            if (x.delete()) {
+                ok++;
+                n += size;
+                Files.log("נמחק קובץ ספרים דחוס: " + x.getAbsolutePath());
+            } else left.append("\n• ").append(x.getName());
+        }
+        rescan();
+        return (ok == 0 ? "" : (ok == 1 ? "נמחק קובץ אחד" : "נמחקו " + ok + " קבצים") + ", והתפנו " + (n >> 20) + "MB.")
+                + (left.length() == 0 ? "" : (ok == 0 ? "" : "\n") + "הטלפון לא נתן למחוק:" + left);
+    }
+
     /** קבצים דחוסים (.db.zst) שעוד לא נפתחו. */
     static List<File> zstFiles(Context c) {
         return new ArrayList<>(files(c).zst);
@@ -685,7 +723,7 @@ final class Seforim {
         if (!available(c)) return null;
         List<SeforimRef.Book> all = allBooks(c, new String[1]);
         if (all.isEmpty()) return null;
-        StringBuilder b = new StringBuilder(all.size() + " ספרים: ");
+        StringBuilder b = new StringBuilder(SeforimCat.amount(all) + ": ");
         List<SeforimCat.Node> kids = tree(c).kids;
         for (int i = 0; i < kids.size(); i++) b.append(i > 0 ? ", " : "").append(kids.get(i).title);
         return b.toString();
@@ -1270,26 +1308,76 @@ final class Seforim {
 
     /**
      * פותח את הקבצים הדחוסים ליד המקור (או בתיקיית העוזר אם אין הרשאת כתיבה). ארוך - בתהליכון רקע.
-     * הקבצים הדחוסים עצמם נשארים (הם של המשתמש). מחזיר סיכום בעברית.
+     * הקבצים הדחוסים עצמם נשארים, עד שהמשתמש מאשר למחוק אותם. מחזיר סיכום בעברית. האחוזים לפי הבתים שנקראו
+     * (27.12.2026: "כל הזמן כתוב 33%" - קודם התקדמו רק בין קובץ לקובץ).
      */
-    static String unpackAll(Context c, Updater.Progress p) {
+    static String unpackAll(Context c, Updater.Progress p, java.util.concurrent.atomic.AtomicBoolean cancel) {
+        if (!unpacking.compareAndSet(false, true)) return "הקבצים כבר נפתחים עכשיו.";
+        try {
+            return unpackFiles(c, p, cancel);
+        } finally {
+            unpacking.set(false);
+        }
+    }
+
+    private static final java.util.concurrent.atomic.AtomicBoolean unpacking = new java.util.concurrent.atomic.AtomicBoolean();
+
+    static boolean unpacking() {
+        return unpacking.get();
+    }
+
+    /** סופר את מה שנקרא, ועוצר בביטול. */
+    static final class Meter extends java.io.FilterInputStream {
+        private final Updater.Progress p;
+        private final java.util.concurrent.atomic.AtomicBoolean cancel;
+        private final long total;
+        private long at;
+        private int last = -1;
+
+        Meter(InputStream in, long before, long total, Updater.Progress p, java.util.concurrent.atomic.AtomicBoolean cancel) {
+            super(in);
+            at = before;
+            this.total = Math.max(1, total);
+            this.p = p;
+            this.cancel = cancel;
+        }
+
+        @Override public int read(byte[] b, int off, int len) throws java.io.IOException {
+            if (cancel != null && cancel.get()) throw new java.io.IOException("הפתיחה בוטלה");
+            int n = super.read(b, off, len);
+            if (n > 0) at += n;
+            int pct = (int) Math.min(99, at * 100 / total);
+            if (pct != last) p.onProgress(last = pct);
+            return n;
+        }
+    }
+
+    private static String unpackFiles(Context c, Updater.Progress p, java.util.concurrent.atomic.AtomicBoolean cancel) {
         List<File> z = zstFiles(c);
         if (z.isEmpty()) return "אין קבצים דחוסים לפתוח.";
+        long total = 0, before = 0;
+        for (File x : z) total += x.length();
         int ok = 0;
         StringBuilder fails = new StringBuilder();
         for (int i = 0; i < z.size(); i++) {
             File src = z.get(i);
+            long start = before;
+            before += src.length();
+            if (cancel != null && cancel.get()) {
+                fails.append("\n• ").append(src.getName()).append(": הפתיחה בוטלה");
+                continue;
+            }
             File dir = src.getParentFile() != null && src.getParentFile().canWrite() ? src.getParentFile() : Files.dataDir(c);
             File dest = new File(dir, SeforimFiles.unzstName(src.getName()));
             File part = new File(dir, dest.getName() + ".part");
-            if (dir.getUsableSpace() < src.length() * 3) {
+            long open = SeforimFiles.zstSize(src), need = open > 0 ? open + (10 << 20) : src.length() * 3;
+            if (dir.getUsableSpace() < need) {
                 fails.append("\n• ").append(src.getName()).append(": אין מספיק מקום פנוי (צריך כ-")
-                        .append((src.length() * 3) >> 20).append("MB)");
+                        .append(need >> 20).append("MB)");
                 continue;
             }
-            p.onProgress(i * 100 / z.size());
             try {
-                InputStream in = new java.io.BufferedInputStream(new java.io.FileInputStream(src), 65536);
+                InputStream in = new Meter(new java.io.FileInputStream(src), start, total, p, cancel);
                 OutputStream out = new FileOutputStream(part);
                 try {
                     unzstd(in, out);
@@ -1694,6 +1782,68 @@ final class Seforim {
         } catch (java.io.IOException e) {
             return false;
         }
+    }
+
+    /** קובץ ספרים שכמעט כולו נמצא גם בקבצים אחרים (עותק ישן בשם אחר). */
+    static final class Copy {
+        File file;
+        int total, also;
+
+        String ask() {
+            int only = total - also;
+            return also + " מתוך " + total + " החלקים שבקובץ " + file.getName() + " נמצאים גם בקבצים אחרים."
+                    + (only == 0 ? "" : only == 1 ? " חלק אחד נמצא רק בו, ולא יהיה ברשימה אחרי המחיקה." : " " + only + " נמצאים רק בו, ולא יהיו ברשימה אחרי המחיקה.")
+                    + "\n\nלמחוק אותו? יתפנו " + (file.length() >> 20) + "MB.";
+        }
+    }
+
+    /** העותק הכפול הישן ביותר, או null. 26.12.2026: seforim.db מ-21.12 לצד seforim-pack-1.db מ-25.12, אותם ספרים. */
+    static synchronized Copy copy(Context c) {
+        if (open(c) != null) return null;
+        loadBooks();
+        Copy best = null;
+        for (Src s : srcs) {
+            Set<Long> ids = ids(s);
+            if (ids.size() < 20) continue;
+            boolean newer = false;
+            Set<Long> rest = new HashSet<>();
+            for (Src o : srcs) {
+                if (o == s || o.file.lastModified() < s.file.lastModified()) continue;
+                newer = true;
+                rest.addAll(ids(o));
+            }
+            if (!newer) continue;
+            int also = 0;
+            for (Long id : ids) if (rest.contains(id)) also++;
+            if (also * 10 < ids.size() * 9 || best != null && best.file.lastModified() <= s.file.lastModified()) continue;
+            best = new Copy();
+            best.file = s.file;
+            best.total = ids.size();
+            best.also = also;
+        }
+        return best;
+    }
+
+    private static Set<Long> ids(Src s) {
+        if (s.v2) return s.bookPos.keySet();
+        Set<Long> out = new HashSet<>();
+        Cursor cur = s.db.rawQuery("SELECT id FROM book", null);
+        try {
+            while (cur.moveToNext()) out.add(cur.getLong(0));
+        } finally {
+            cur.close();
+        }
+        return out;
+    }
+
+    /** אחרי אישור בלבד. */
+    static String deleteCopy(File f) {
+        close();
+        long n = f.length();
+        boolean ok = f.delete();
+        rescan();
+        Files.log("מחיקת עותק כפול של ספרים: " + f.getAbsolutePath() + (ok ? "" : " - נכשלה"));
+        return ok ? "הקובץ נמחק, והתפנו " + (n >> 20) + "MB." : "הטלפון לא נתן למחוק את " + f.getName() + ".";
     }
 
     /** מהדורת המאגר שבטלפון (לבחירת אינדקס מתאים), או -1. */

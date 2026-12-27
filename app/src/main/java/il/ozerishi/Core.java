@@ -176,10 +176,14 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
 
     static boolean ownScreenInFront() { return resumed > 0; }
 
+    /** המערכת ביקשה זיכרון: לשחרר גם כשביקשו להשאיר את המודל טעון בלי סמל. */
+    private boolean force;
+
     private final Runnable releaseModel = new Runnable() {
         @Override public void run() {
             // "פעולה ברקע" פעילה: כל הטעם שלה הוא שהמודל יישאר טעון
-            if (started > 0 || Prefs.background(app)) return;
+            if (started > 0 || Prefs.background(app) || Prefs.keepLoaded(app) && !force) return;
+            force = false;
             if (recognizer.isBusy() || recognizer.isRecording()) {
                 // עדיין עובד (למשל תמלול) - בודקים שוב בעוד דקה
                 main.postDelayed(this, 60 * 1000L);
@@ -234,9 +238,39 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
     private void releaseNow(int level) {
         il.ozerishi.nlu.Nlu.trim(); // efrul-port: nlu - המסווג הקטן נטען שוב כשיצטרכו
         if (started > 0 || Prefs.background(app) || !recognizer.isLoaded()) return;
+        boolean keep = Prefs.keepLoaded(app);
+        if (keep) {
+            // "מוכנה גם בלי הסמל": מוותרים רק כשהמערכת עומדת לסגור את התהליך, ונטענים שוב כשיש מקום
+            if (level < android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE) return;
+            force = true;
+            main.removeCallbacks(reloadQuiet);
+            main.postDelayed(reloadQuiet, RELEASE_AFTER_MS);
+        }
         Files.log("המערכת ביקשה לפנות זיכרון (רמה " + level + ") - משחרר את מודל ההכתבה עכשיו");
         main.removeCallbacks(releaseModel);
         releaseModel.run();
+    }
+
+    private final Runnable reloadQuiet = new Runnable() {
+        @Override public void run() { loadQuiet(); }
+    };
+
+    /** טעינה כשהעוזר סגור ("מוכנה גם בלי הסמל"), רק אם לא חסר זיכרון; אחרת מנסים שוב אחר כך. */
+    void loadQuiet() {
+        if (!Prefs.keepLoaded(app) || started > 0 || recognizer.isLoaded()) return;
+        if (roomy()) {
+            if (recognizer.isReleased()) recognizer.reload();
+            else boot();
+        } else {
+            main.removeCallbacks(reloadQuiet);
+            main.postDelayed(reloadQuiet, RELEASE_AFTER_MS);
+        }
+    }
+
+    private boolean roomy() {
+        android.app.ActivityManager.MemoryInfo m = new android.app.ActivityManager.MemoryInfo();
+        ((android.app.ActivityManager) app.getSystemService(Context.ACTIVITY_SERVICE)).getMemoryInfo(m);
+        return !m.lowMemory && m.availMem > m.threshold + (32L << 20);
     }
 
     private void scheduleRelease() {
