@@ -722,13 +722,13 @@ abstract class AssistantTools extends AssistantPhone {
         String[] err = new String[1];
         List<SeforimRef.Book> all = Seforim.allBooks(ctx, err);
         if (all.isEmpty()) return noBooks(err[0] != null ? err[0] : "אין ספרים בקבצים שבטלפון. אפשר להוריד ספרים בהגדרות של העוזר.");
-        StringBuilder b = new StringBuilder("יש בטלפון " + all.size() + " ספרים:");
+        StringBuilder b = new StringBuilder("יש בטלפון " + SeforimCat.amount(all) + ":");
         SeforimCat.Node root = Seforim.tree(ctx);
-        for (SeforimCat.Node k : root.kids) b.append("\n• ").append(k.title).append(": ").append(k.count());
+        for (SeforimCat.Node k : root.kids) b.append("\n• ").append(k.title).append(": ").append(SeforimCat.amount(k.all()));
         b.append("\n\nברשימה: בוחרים נושא, ספר ופרק. הקלדה מסננת את הרשימה, או מחפשת בתוכן.");
         Reply r = new Reply(b.toString());
         r.title = "הספרים בטלפון";
-        r.speech = "יש " + all.size() + " ספרים. פותח את הרשימה.";
+        r.speech = "יש " + SeforimCat.amount(all) + ". פותח את הרשימה.";
         // רשימה מסוננת - במסך של העוזר; הספרייה כולה - באפליקציה, אם היא מותקנת
         String u = uri(filter.length() == 0 && SeforimApp.on(ctx) ? SeforimApp.screen("library") : BooksActivity.list(ctx, filter));
         r.act(Action.Kind.INTENT, null, u);
@@ -749,7 +749,7 @@ abstract class AssistantTools extends AssistantPhone {
             }
         }
         if (ex == null && !all.isEmpty()) ex = all.get(0).title;
-        Reply r = new Reply((all.isEmpty() ? "אין עדיין ספרים בטלפון. אחרי שיהיו:\n" : "יש בטלפון " + all.size() + " ספרים.\n")
+        Reply r = new Reply((all.isEmpty() ? "אין עדיין ספרים בטלפון. אחרי שיהיו:\n" : "יש בטלפון " + SeforimCat.amount(all) + ".\n")
                 + "• חיפוש בתוכן: \"חפש בספרים מים אחרונים\", או \"איפה כתוב מים אחרונים\"\n"
                 + "• פתיחת ספר: \"פתח בספרים " + (ex != null ? ex : "בראשית א") + "\". \"קרא\" במקום \"פתח\" - גם בקול\n"
                 + "• מה יש: \"רשימת הספרים\" - לפי נושא, ספר ופרק\n"
@@ -801,7 +801,12 @@ abstract class AssistantTools extends AssistantPhone {
             if (r != null && !r.error) return r;
         }
         Seforim.Passage p = Seforim.place(ctx, at);
-        return p == null ? null : passage(p, t.matches("^(?:תקרא|קרא|תקריא|הקרא|הקרא|תקראי)(?: .*)?$"));
+        if (p == null && Files.testDir == null) { // אולי החבילה הועתקה עכשיו, והרשימה השמורה ישנה
+            Seforim.rescan();
+            p = Seforim.place(ctx, at);
+        }
+        if (p == null) return missingBook(at, true);
+        return passage(p, t.matches("^(?:תקרא|קרא|תקריא|הקרא|הקרא|תקראי)(?: .*)?$"));
     }
 
     /** "שמות יג", "רש"י על שמות יג", "ברכות דף ב" - שם ספר והפניה בלי פועל. null = לא. */
@@ -856,23 +861,49 @@ abstract class AssistantTools extends AssistantPhone {
         return r;
     }
 
+    static final String DELETE_ORIGINALS = "מחק את קבצי הספרים הדחוסים";
+    static final String DELETE_ORIGINALS_RX = "^(?:מחק|תמחק|תמחקי|למחוק|מחיקת|הסר|תסיר)(?: לי)?(?: את)? (?:ה?קבצים (?:ה?דחוסים|ה?מקוריים)(?: ה?מקוריים)?(?: של ה?ספרים)?|(?:קבצי|קובצי) ה?ספרים ה?(?:דחוסים|מקוריים))$";
+
+    /** הקבצים הדחוסים נפתחו: שאלה אם למחוק את המקוריים. none - כשאין מה למחוק. */
+    Reply askOriginals(String before, String none) {
+        final List<java.io.File> z = Seforim.originals(ctx);
+        Reply r = new Reply(z.isEmpty() ? none : before + "\n\n" + Seforim.deleteAsk(z));
+        r.title = "קובצי הספרים";
+        if (z.isEmpty()) return r;
+        pendingLater = new Later() {
+            @Override public Reply run() {
+                Reply d = new Reply(Seforim.deleteOriginals(z));
+                d.title = "קובצי הספרים";
+                return d;
+            }
+        };
+        return r.act(Action.Kind.CONFIRM, "כן, למחוק", null).act(Action.Kind.CANCEL, "להשאיר", null);
+    }
+
     /** פתיחת קובצי הספרים הדחוסים (.db.zst) ברקע; התוצאה מגיעה כהודעה בשיחה. */
     Reply unpackSeforim() {
         final android.content.Context app = ctx.getApplicationContext();
-        if (Seforim.zstFiles(app).isEmpty()) return new Reply("אין בטלפון קובצי ספרים דחוסים לפתוח.");
+        if (Seforim.unpacking()) return new Reply("הקבצים כבר נפתחים עכשיו.");
+        if (Seforim.zstFiles(app).isEmpty()) {
+            Seforim.rescan(); // אולי הועתקו עכשיו
+            if (Seforim.zstFiles(app).isEmpty()) return askOriginals("כל קובצי הספרים הדחוסים כבר נפתחו.", "אין בטלפון קובצי ספרים דחוסים.");
+        }
         final Core core = Core.get(app);
         new Thread(new Runnable() {
             @Override public void run() {
                 core.setStatus("פותח את קובצי הספרים...");
                 final String res = Seforim.unpackAll(app, new Updater.Progress() {
                     @Override public void onProgress(int pct) { core.setStatus("פותח את קובצי הספרים... " + pct + "%"); }
-                });
+                }, null);
                 core.setStatus("");
                 new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() {
                     @Override public void run() {
-                        Reply r = new Reply(res);
+                        // באמצע שאלה אחרת - "כן" שלה לא יהפוך למחיקה: רק כפתור שמבקש את המחיקה
+                        boolean busy = core.assistant.hasPending();
+                        Reply r = busy ? new Reply(res) : core.assistant.askOriginals(res, res);
+                        if (busy && !Seforim.originals(app).isEmpty()) r.act(Action.Kind.ASK, "מחיקת הקבצים המקוריים", DELETE_ORIGINALS);
                         r.title = "קובצי הספרים";
-                        r.speech = res.startsWith("נפתחו") ? "קובצי הספרים נפתחו." : "פתיחת קובצי הספרים נכשלה. הפרטים על המסך.";
+                        r.speech = res.startsWith("נפתחו") ? "קובצי הספרים נפתחו." + (r.actions.isEmpty() ? "" : " למחוק את הקבצים הדחוסים המקוריים?") : "פתיחת קובצי הספרים נכשלה. הפרטים על המסך.";
                         core.deliver(r);
                     }
                 });

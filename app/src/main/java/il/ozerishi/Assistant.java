@@ -711,7 +711,8 @@ final class Assistant extends AssistantLinks {
         Reply model = ModelImport.command(this, t); // efrul-port: lite - "ייבא את מודל ההכתבה"
         if (model != null) return model;
         // "פתח את קבצי הספרים הדחוסים" - לפני חיפוש הקבצים ("פתח את ... קבצי") (21.12.2026)
-        if (t.matches("^(פתח|תפתח|חלץ|תחלץ|פרוס|תפרוס)( את)? (ה)?(קבצי|קובצי) (ה)?ספרים (ה)?דחוסים$")) return unpackSeforim();
+        if (t.matches(DELETE_ORIGINALS_RX)) return askOriginals("הקבצים האלה כבר נפתחו.", "אין בטלפון קובצי ספרים דחוסים שכבר נפתחו.");
+        if (t.matches("^(פתח|תפתח|חלץ|תחלץ|פרוס|תפרוס)( את)? (ה)?(קבצי|קובצי) (ה)?ספרים (?:ה?דחוסים|ה?דחופים|את רוצים|ה?רוצים)$")) return unpackSeforim();
         // "רשימת הספרים", "איך לחפש בספרים", "חפש בספרים ..." - לפני הקניות ("רשימ") והקבצים ("חפש")
         if (!t.matches("^(פתח|תפתח|תפתחי)( את)? .*") || !appExact(t.replaceFirst("^(פתח|תפתח|תפתחי)( את)? ", ""))) {
             Reply books = booksAsk(t);
@@ -833,6 +834,12 @@ final class Assistant extends AssistantLinks {
             String[] fw = t.trim().split("\\s+");
             if (HebNum.big(fw, 0) != null || HebNum.parse(fw, 0) != null) {
                 Reply c = calc(t);
+                if (c != null) return c;
+            }
+            // "כמה זה יוצא 10.2 כפול 3": מספר עשרוני אחרי מילים מיותרות (יומן 26.12.2026; במספר שלם זה כבר עבד)
+            Matcher dec = Pattern.compile("(?<![\\d.])(\\d+(?:\\.\\d+)?(?: (?:כפול|חלקי|לחלק ל-?|ועוד|פלוס|פחות|מינוס) ?\\d+(?:\\.\\d+)?)+)$").matcher(t.replaceAll("[?!.]+$", ""));
+            if (t.matches(".*\\d\\.\\d.*") && dec.find()) {
+                Reply c = calc(dec.group(1));
                 if (c != null) return c;
             }
         }

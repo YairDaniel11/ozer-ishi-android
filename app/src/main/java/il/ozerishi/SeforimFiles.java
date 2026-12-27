@@ -34,6 +34,8 @@ final class SeforimFiles {
         final List<File> indexes = new ArrayList<>();
         /** קבצים דחוסים שאין לידם את הקובץ הפתוח. */
         final List<File> zst = new ArrayList<>();
+        /** קבצים דחוסים שכבר נפתחו: הקובץ הפתוח לידם, או באותו שם בתיקייה אחרת. */
+        final List<File> done = new ArrayList<>();
 
         /** לשמירה בין הפעלות: שורה לכל קובץ - סוג, גודל, נתיב. */
         String format() {
@@ -42,6 +44,7 @@ final class SeforimFiles {
             add(b, 'P', packs);
             add(b, 'I', indexes);
             add(b, 'Z', zst);
+            add(b, 'D', done);
             return b.toString();
         }
 
@@ -58,7 +61,7 @@ final class SeforimFiles {
                 String[] p = line.split("\t", 3);
                 if (p.length < 3 || p[0].length() != 1 || !p[1].matches("\\d{1,18}")) continue;
                 File f = new File(p[2]);
-                List<File> l = p[0].equals("F") ? out.full : p[0].equals("P") ? out.packs : p[0].equals("I") ? out.indexes : out.zst;
+                List<File> l = p[0].equals("F") ? out.full : p[0].equals("P") ? out.packs : p[0].equals("I") ? out.indexes : p[0].equals("D") ? out.done : out.zst;
                 l.add(f);
                 out.sizes.put(f, Long.parseLong(p[1]));
             }
@@ -75,6 +78,7 @@ final class SeforimFiles {
             all.addAll(packs);
             all.addAll(indexes);
             all.addAll(zst);
+            all.addAll(done);
             for (File f : all) {
                 Long n = sizes.get(f);
                 if (!f.isFile() || n != null && n != f.length()) return false;
@@ -102,6 +106,59 @@ final class SeforimFiles {
         return name.substring(0, name.length() - 4);
     }
 
+    /** הקובץ שנפתח מהקובץ הדחוס: לידו, או באותו שם בתיקייה אחרת (בכרטיס שאי אפשר לכתוב בו), אם אינו ישן ממנו. */
+    static File opened(File zst, List<File> files) {
+        String name = unzstName(zst.getName());
+        File near = new File(zst.getParentFile(), name);
+        if (near.isFile()) return near;
+        for (File f : files) if (f.getName().equals(name) && f.lastModified() >= zst.lastModified()) return f;
+        return null;
+    }
+
+    private static long num(byte[] b, int at, int n, boolean little) {
+        long v = 0;
+        for (int i = 0; i < n; i++) v = v << 8 | b[little ? at + n - 1 - i : at + i] & 0xff;
+        return v;
+    }
+
+    private static byte[] head(File f, int n) {
+        byte[] b = new byte[n];
+        try {
+            java.io.FileInputStream in = new java.io.FileInputStream(f);
+            try {
+                int at = 0;
+                for (int r; at < n && (r = in.read(b, at, n - at)) > 0; ) at += r;
+                return at == n ? b : null;
+            } finally {
+                in.close();
+            }
+        } catch (java.io.IOException e) {
+            return null;
+        }
+    }
+
+    /** גודל התוכן שכתוב בתחילת קובץ zstd, או -1 כשלא כתוב. */
+    static long zstSize(File f) {
+        byte[] b = head(f, 18);
+        if (b == null || num(b, 0, 4, true) != 0xFD2FB528L) return -1;
+        int d = b[4] & 0xff, size = d >> 6;
+        boolean single = (d & 0x20) != 0;
+        int at = 5 + (single ? 0 : 1) + new int[]{0, 1, 2, 4}[d & 3];
+        if (size == 0) return single ? num(b, at, 1, true) : -1;
+        return size == 1 ? num(b, at, 2, true) + 256 : num(b, at, size == 2 ? 4 : 8, true);
+    }
+
+    /** הקובץ הפתוח שלם: מאגר SQLite שגודלו כמו שכתוב בו, וכמו שכתוב בקובץ הדחוס. לפני מחיקת המקורי. */
+    static boolean whole(File zst, File db) {
+        byte[] b = head(db, 100);
+        if (b == null || !new String(b, 0, 15, java.nio.charset.Charset.forName("US-ASCII")).equals("SQLite format 3")) return false;
+        long want = zstSize(zst), page = num(b, 16, 2, false), pages = num(b, 28, 4, false);
+        if (page == 1) page = 65536;
+        boolean known = pages > 0 && num(b, 24, 4, false) == num(b, 92, 4, false);
+        if (known && page * pages != db.length()) return false;
+        return want >= 0 ? want == db.length() : known;
+    }
+
     /** מסווג את הקבצים שנמצאו. */
     static Found classify(List<File> files, Kinder k) {
         Found out = new Found();
@@ -109,8 +166,7 @@ final class SeforimFiles {
         for (File f : files) {
             String name = f.getName();
             if (isZst(name)) {
-                File open = new File(f.getParentFile(), unzstName(name));
-                if (!open.isFile()) out.zst.add(f);
+                (opened(f, files) == null ? out.zst : out.done).add(f);
                 continue;
             }
             int kind = byName(name);
@@ -128,6 +184,7 @@ final class SeforimFiles {
         Collections.sort(out.packs);
         Collections.sort(out.indexes);
         Collections.sort(out.zst);
+        Collections.sort(out.done);
         // המאגר הגדול ביותר ראשון; "seforim.db" לפני קובץ בשם אחר באותו גודל
         Collections.sort(out.full, new Comparator<File>() {
             @Override public int compare(File a, File b) {

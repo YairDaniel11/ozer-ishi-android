@@ -174,7 +174,7 @@ final class SiddurLink {
     private static final Pattern PRAYER = Pattern.compile("^(תפילת )?(?:ה)?" + PRAYERS + "$");
 
     /**
-     * בקשה לפתוח תפילה/קטע בסידור, או null. text - הבקשה (אחרי AssistantBase.normalize או כמו שנאמרה).
+     * בקשה לפתוח תפילה/קטע בסידור, או null. שם של תפילה לבד ("ערבית") פותח אותה. text - הבקשה (אחרי AssistantBase.normalize או כמו שנאמרה).
      * שמות לבד ("עלינו לשבח", "תפילת ערבית") - רק שמות של שתי מילים לפחות, או עם "תפילת"; מילה אחת לבד
      * ("מנחה", "שמע", "אשרי") לא נפתחת בלי פועל.
      */
@@ -211,9 +211,9 @@ final class SiddurLink {
 
         // תפילה לבד: "תפילת ערבית" (לבד), "ערבית" (רק עם פועל או "באמרי פי")
         if ((m = PRAYER.matcher(s)).find()) {
-            boolean tefilat = m.group(1) != null;
+            // גם שם לבד ("ערבית"): פותח את התפילה (27.12.2026: "הוא לא מבין שהכוונה לפתוח את תפילת ערבית"). מניינים: "מתי ערבית".
+            // בלי סידור מותקן - כמו קודם, המניינים
             boolean explicit = verb || siddur;
-            if (!explicit && !tefilat) return null;
             return new Req(prayerId(m.group(2)), null, true, explicit, siddur, spoken);
         }
 

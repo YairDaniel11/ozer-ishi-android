@@ -70,7 +70,7 @@ final class Backup {
             i("size", Prefs.SIZES.length),
             b("hide_keys"), b("group_books"), b("compact_bar"), b("keep_screen"), b("new_look"), // new_look - efrul-port: design
             // פעולה ברקע
-            b("background"), i("shortcut_key", Prefs.KEY_CODES.length), b("fieldDictation"), b("float_mic"), i("float_icon", Prefs.FLOAT_ICON_NAMES.length),
+            b("background"), b("keep_loaded"), i("shortcut_key", Prefs.KEY_CODES.length), b("fieldDictation"), b("float_mic"), i("float_icon", Prefs.FLOAT_ICON_NAMES.length),
             // תשובות וקול
             i("output", Prefs.OUT_NAMES.length), i("rate", Prefs.RATES.length),
             // הכתבה
@@ -130,7 +130,7 @@ final class Backup {
     /** שמות הקבוצות של ההגדרות, לתשובה "אילו הגדרות שוחזרו". */
     private static final String[][] GROUPS = {
             {"מראה", "palette", "mode", "size", "hide_keys", "compact_bar", "keep_screen", "new_look"},
-            {"פעולה ברקע וקיצור מקש", "background", "shortcut_key", "fieldDictation", "float_mic", "float_icon"},
+            {"פעולה ברקע וקיצור מקש", "background", "keep_loaded", "shortcut_key", "fieldDictation", "float_mic", "float_icon"},
             {"תשובות וקול", "output", "rate"},
             {"הכתבה", "fastLoad", "beep", "near_only", "bt_mic", "wake_word", "wake_phrase", "pause_music", "pause", "hotwords", "autosend", "listen_open"},
             {"תיקוני שמיעה", "hearingFixes"},

@@ -384,6 +384,9 @@ final class Prefs {
     static void setNewLook(Context c, boolean v) { sp(c).edit().putBoolean("new_look", v).apply(); }
 
     /** פעולה ברקע: סמל קבוע בשורת ההתראות, המודל נשאר טעון. */
+    /** המודל נשאר טעון כשהעוזר סגור, בלי סמל. כבוי כברירת מחדל: בלי סמל אנדרואיד סוגר את התהליך כשחסר זיכרון. */
+    static boolean keepLoaded(Context c) { return sp(c).getBoolean("keep_loaded", false); }
+    static void setKeepLoaded(Context c, boolean v) { sp(c).edit().putBoolean("keep_loaded", v).apply(); }
     static boolean background(Context c) { return sp(c).getBoolean("background", false); }
     static void setBackground(Context c, boolean v) { sp(c).edit().putBoolean("background", v).apply(); }
 
@@ -430,9 +433,6 @@ final class Prefs {
     /** תוצאות החיפוש במסך הספרים: שורה לכל ספר עם מספר המקומות. */
     static boolean groupBooks(Context c) { return sp(c).getBoolean("group_books", false); }
     static void setGroupBooks(Context c, boolean v) { sp(c).edit().putBoolean("group_books", v).apply(); }
-    /** כמה פעמים נאמר ש-# נוספת במסך הספרים פותחת את ההגדרות. */
-    static int poundHelpCount(Context c) { return sp(c).getInt("pound_help_count", 0); }
-    static void addPoundHelpCount(Context c) { sp(c).edit().putInt("pound_help_count", poundHelpCount(c) + 1).apply(); }
     static void addBooksHelpCount(Context c) { sp(c).edit().putInt("books_help_count", booksHelpCount(c) + 1).apply(); }
     static String postponedTag(Context c) { return sp(c).getString("update_later_tag", ""); }
     static long postponedAt(Context c) { return sp(c).getLong("update_later_at", 0); }

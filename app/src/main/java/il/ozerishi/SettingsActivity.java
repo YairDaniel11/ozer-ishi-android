@@ -406,6 +406,13 @@ public class SettingsActivity extends Activity {
                 Background.apply(SettingsActivity.this);
             }
         });
+        // 27.12.2026: "תאפשר את הטעינה המהירה גם בלי שהסמל יופיע שם"
+        toggleRow("הכתבה מוכנה מיד, גם בלי הסמל (כשחסר זיכרון, הטלפון עלול לסגור אותה)", Prefs.keepLoaded(this), new Toggle() {
+            @Override public void set(boolean v) {
+                Prefs.setKeepLoaded(SettingsActivity.this, v);
+                Background.apply(SettingsActivity.this);
+            }
+        });
         if (Build.VERSION.SDK_INT >= 23) {
             row("עוזר ברירת מחדל (לחיצה ארוכה על הבית)", isDefaultAssistant(this)
                     ? "מוגדר: לחיצה ארוכה על הבית פותחת הקשבה"
@@ -667,6 +674,10 @@ public class SettingsActivity extends Activity {
             @Override public void run() { chooseSeforimDb(); }
         });
         seforimDbValue = (TextView) dbRow.getChildAt(1);
+        LinearLayout zstRow = row("קבצים דחוסים", "מחפש...", new Runnable() {
+            @Override public void run() { unpackBooks(); }
+        });
+        seforimZstValue = (TextView) zstRow.getChildAt(1);
         final Wiki wiki = Core.get(this).assistant.wiki();
         final LinearLayout zimRow = row("קבצי ZIM", "מחפש קבצים...", new Runnable() {
             @Override public void run() {
@@ -737,7 +748,7 @@ public class SettingsActivity extends Activity {
         row(Faq.TITLE, "שאלות נפוצות ותשובות", new Runnable() {
             @Override public void run() { faqWindow(); }
         });
-        row("מקשים", "✱ דיבור · # ספרים · ## הגדרות · חיוג = אישור", new Runnable() {
+        row("מקשים", "✱ דיבור · # הגדרות · חיוג = אישור", new Runnable() {
             @Override public void run() { ui.message("מקשים", keysHelp()); }
         });
         row("שליחת יומן תקלות", "שולח את היומן ואת פירוט הבקשות דרך תפריט השיתוף", new Runnable() {
@@ -798,7 +809,7 @@ public class SettingsActivity extends Activity {
         // השורות של כל הנושאים נבנות בצד, בלי להציג אותן ובלי לסרוק קבצים
         LinearLayout keep = list, index = seforimIndexRow;
         View first = firstRow;
-        TextView[] values = {zimValue, seforimDbValue, seforimIndexValue, seforimBooksValue};
+        TextView[] values = {zimValue, seforimDbValue, seforimIndexValue, seforimBooksValue, seforimZstValue};
         indexing = true;
         try {
             for (int t = 0; t < SettingsTopics.NAMES.length; t++) {
@@ -829,6 +840,7 @@ public class SettingsActivity extends Activity {
             seforimDbValue = values[1];
             seforimIndexValue = values[2];
             seforimBooksValue = values[3];
+            seforimZstValue = values[4];
         }
         ui.pick("חיפוש בהגדרות", labels.toArray(new String[0]), new Ui.OnChoose() {
             @Override public void onChoose(int i) { show(at.get(i)[0], at.get(i)[1]); }
@@ -1006,22 +1018,23 @@ public class SettingsActivity extends Activity {
 
     // ---------- ספרי אוצריא ----------
 
-    private TextView seforimDbValue, seforimIndexValue, seforimBooksValue;
+    private TextView seforimDbValue, seforimIndexValue, seforimBooksValue, seforimZstValue;
     private LinearLayout seforimIndexRow;
 
     private void seforimStatus() {
-        final TextView dbv = seforimDbValue, ixv = seforimIndexValue;
+        final TextView dbv = seforimDbValue, ixv = seforimIndexValue, zv = seforimZstValue;
         if (dbv == null || indexing) return;
         new Thread(new Runnable() {
             @Override public void run() {
                 final java.io.File f = Seforim.locate(SettingsActivity.this);
                 final List<java.io.File> ix = Seforim.indexes(SettingsActivity.this);
                 final List<java.io.File> pk = Seforim.packFiles(SettingsActivity.this);
-                final List<java.io.File> zs = Seforim.zstFiles(SettingsActivity.this);
+                final String zs = zstText(Seforim.zstFiles(SettingsActivity.this), Seforim.originals(SettingsActivity.this));
                 runOnUiThread(new Runnable() {
                     @Override public void run() {
                         dbv.setText(Files.needAllFiles() && f == null && pk.isEmpty() ? "צריך לאשר לעוזר גישה לקבצים"
-                                : seforimFilesText(f, pk, zs.size()));
+                                : seforimFilesText(f, pk));
+                        if (zv != null) zv.setText(zs);
                         ixv.setText(f != null ? (ix.isEmpty() ? "אינדקס לחיפוש מהיר (לא ירד עדיין)" : "אינדקס לחיפוש מהיר: ירד")
                                 : pk.isEmpty() ? "תנ\"ך, משנה, תלמוד ועוד" : "להוסיף עוד ספרים");
                     }
@@ -1042,7 +1055,7 @@ public class SettingsActivity extends Activity {
     }
 
     /** "seforim.db · 194 MB", "3 קבצים · 210 MB"; הנתיב המלא - ברשימה שנפתחת בלחיצה. */
-    static String seforimFilesText(java.io.File full, List<java.io.File> packs, int zst) {
+    static String seforimFilesText(java.io.File full, List<java.io.File> packs) {
         String s;
         if (full != null) s = full.getName() + " · " + mb(full.length());
         else if (packs.size() == 1) s = packs.get(0).getName() + " · " + mb(packs.get(0).length());
@@ -1053,7 +1066,89 @@ public class SettingsActivity extends Activity {
         } else {
             s = "לא נמצא. לחיצה לחיפוש";
         }
-        return zst == 0 ? s : s + "\n" + (zst == 1 ? "קובץ דחוס אחד" : zst + " קבצים דחוסים") + ": אמור \"" + Seforim.UNPACK + "\"";
+        return s;
+    }
+
+    private static long size(List<java.io.File> l) {
+        long n = 0;
+        for (java.io.File f : l) n += f.length();
+        return n;
+    }
+
+    /** השורה "קבצים דחוסים": כמה מחכים לפתיחה; ואם הכול נפתח - כמה מקום תופסים המקוריים. */
+    static String zstText(List<java.io.File> closed, List<java.io.File> originals) {
+        if (!closed.isEmpty()) return (closed.size() == 1 ? "קובץ אחד" : closed.size() + " קבצים") + ", " + mb(size(closed)) + ". לחיצה לפתיחה";
+        if (!originals.isEmpty()) return "הכול כבר נפתח. המקוריים תופסים " + mb(size(originals)) + ". לחיצה למחיקה";
+        return "אין";
+    }
+
+    /** פתיחת הקבצים הדחוסים בלחיצה (27.12.2026: "תוסיף אפשרות חילוץ גם בכפתור בהגדרות"). */
+    private void unpackBooks() {
+        if (Files.needAllFiles()) {
+            try {
+                startActivity(Files.allFilesIntent(this));
+                return;
+            } catch (Throwable ignored) {
+            }
+        }
+        if (seforimZstValue != null) seforimZstValue.setText("מחפש...");
+        new Thread(new Runnable() {
+            @Override public void run() {
+                Seforim.rescan();
+                final List<java.io.File> closed = Seforim.zstFiles(SettingsActivity.this), originals = Seforim.originals(SettingsActivity.this);
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (isFinishing()) return;
+                        if (seforimZstValue != null) seforimZstValue.setText(zstText(closed, originals));
+                        if (closed.isEmpty() && originals.isEmpty()) ui.message("קבצים דחוסים", "אין בטלפון קובצי ספרים דחוסים.");
+                        else if (closed.isEmpty()) askDeleteOriginals("כל הקבצים הדחוסים כבר נפתחו.", originals);
+                        else ui.confirm("קבצים דחוסים", "לפתוח " + (closed.size() == 1 ? "את " + closed.get(0).getName() : closed.size() + " קבצים") + " (" + mb(size(closed)) + ")?\nזה לוקח כמה דקות.",
+                                    "פתיחה", "ביטול", new Runnable() {
+                                        @Override public void run() { unpackNow(); }
+                                    }, null);
+                    }
+                });
+            }
+        }, "seforim-find").start();
+    }
+
+    private void unpackNow() {
+        final java.util.concurrent.atomic.AtomicBoolean cancel = new java.util.concurrent.atomic.AtomicBoolean();
+        final Ui.Progress p = ui.progress("פותח את הקבצים", "0%", new Runnable() {
+            @Override public void run() { cancel.set(true); }
+        });
+        p.text.setKeepScreenOn(true);
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final String res = Seforim.unpackAll(SettingsActivity.this, new Updater.Progress() {
+                    @Override public void onProgress(final int pct) {
+                        runOnUiThread(new Runnable() {
+                            @Override public void run() { p.text.setText(pct + "%"); }
+                        });
+                    }
+                }, cancel);
+                final List<java.io.File> originals = Seforim.originals(SettingsActivity.this);
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (isFinishing()) return;
+                        p.dialog.dismiss();
+                        seforimStatus();
+                        if (originals.isEmpty() || cancel.get()) ui.message("קבצים דחוסים", res);
+                        else askDeleteOriginals(res, originals);
+                    }
+                });
+            }
+        }, "seforim-unzstd").start();
+    }
+
+    /** אחרי הפתיחה: למחוק את הקבצים הדחוסים המקוריים? רק באישור, ורק כאלה שהקובץ הפתוח שלהם נבדק. */
+    private void askDeleteOriginals(String before, final List<java.io.File> originals) {
+        ui.confirm("קבצים דחוסים", before + "\n\n" + Seforim.deleteAsk(originals), "מחיקה", "להשאיר", new Runnable() {
+            @Override public void run() {
+                ui.message("קבצים דחוסים", Seforim.deleteOriginals(originals));
+                seforimStatus();
+            }
+        }, null);
     }
 
     private static String mb(long bytes) {
@@ -1074,16 +1169,35 @@ public class SettingsActivity extends Activity {
             @Override public void run() {
                 Seforim.rescan();
                 final List<java.io.File> all = Seforim.findAll(SettingsActivity.this);
+                Seforim.Copy found = null;
+                try {
+                    found = Seforim.copy(SettingsActivity.this);
+                } catch (Throwable t) {
+                    Files.log("חיפוש עותק כפול: " + t);
+                }
+                final Seforim.Copy copy = found;
                 runOnUiThread(new Runnable() {
                     @Override public void run() {
                         if (isFinishing()) return;
-                        final String[] items = new String[all.size() + 1];
-                        for (int i = 0; i < all.size(); i++) items[i] = all.get(i).getAbsolutePath() + " (" + mb(all.get(i).length()) + ")";
+                        final String[] items = new String[all.size() + (copy == null ? 1 : 2)];
+                        for (int i = 0; i < all.size(); i++) items[i] = Files.place(SettingsActivity.this, all.get(i)) + " (" + mb(all.get(i).length()) + ")";
                         items[all.size()] = "בחירה מהתיקיות בטלפון";
+                        if (copy != null) items[all.size() + 1] = "עותק כפול: " + copy.file.getName() + " (" + mb(copy.file.length()) + ")";
+                        seforimStatus();
                         ui.choose("מאגר הספרים", items, -1, new Ui.OnChoose() {
                             @Override public void onChoose(int i) {
                                 if (i < all.size()) {
                                     setSeforimDb(all.get(i).getAbsolutePath());
+                                    return;
+                                }
+                                if (i > all.size()) {
+                                    ui.confirm("עותק כפול", copy.ask(), "מחיקה", "להשאיר", new Runnable() {
+                                        @Override public void run() {
+                                            ui.message("עותק כפול", Seforim.deleteCopy(copy.file));
+                                            if (Prefs.seforimDb(SettingsActivity.this).equals(copy.file.getAbsolutePath())) Prefs.setSeforimDb(SettingsActivity.this, "");
+                                            seforimStatus();
+                                        }
+                                    }, null);
                                     return;
                                 }
                                 // 21.12.2026: בלי הקלדת נתיב - בחירה בדפדוף בין התיקיות
@@ -1100,19 +1214,24 @@ public class SettingsActivity extends Activity {
      * דפדוף בתיקיות הטלפון ובחירת קובץ הספרים (.db), או תיקייה שבה העוזר יחפש את החלקים.
      * dir = null: הזיכרון והכרטיס. נתיב אמיתי (לא Uri) - SQLite צריך קובץ, והמאגר גדול מכדי להעתיק.
      */
-    private void browseSeforim(final java.io.File dir) {
+    private void browseSeforim(java.io.File from) {
+        // זיכרון אחד בלבד: נכנסים אליו ישר, בלי מסך עם שורה אחת (צילום 27: "למה זה מופיע כך?")
+        final boolean single = Files.storageRoots(this).size() == 1;
+        final java.io.File dir = from == null && single ? Files.storageRoots(this).get(0) : from;
         final List<java.io.File> entries = new ArrayList<>();
         final List<String> labels = new ArrayList<>();
         if (dir == null) {
             for (java.io.File r : Files.storageRoots(this)) {
                 entries.add(r);
-                labels.add("▸ " + r.getAbsolutePath());
+                labels.add("▸ " + Files.place(this, r));
             }
         } else {
             boolean top = false;
             for (java.io.File r : Files.storageRoots(this)) if (r.equals(dir)) top = true;
-            entries.add(top ? null : dir.getParentFile());
-            labels.add("↑ תיקייה למעלה");
+            if (!(top && single)) {
+                entries.add(top ? null : dir.getParentFile());
+                labels.add("↑ תיקייה למעלה");
+            }
             entries.add(dir);
             labels.add("✓ לחפש את הספרים בתיקייה הזו");
             java.io.File[] list = dir.listFiles();
@@ -1135,27 +1254,28 @@ public class SettingsActivity extends Activity {
                 labels.add(f.getName() + " (" + mb(f.length()) + ")");
             }
         }
-        ui.choose(dir == null ? "בחירת מיקום הספרים" : dir.getAbsolutePath(), labels.toArray(new String[0]), -1, new Ui.OnChoose() {
+        final int here = dir == null ? -1 : entries.indexOf(dir);
+        ui.choose(dir == null ? "איפה הספרים?" : Files.place(this, dir), labels.toArray(new String[0]), -1, new Ui.OnChoose() {
             @Override public void onChoose(int i) {
                 java.io.File f = entries.get(i);
-                if (dir != null && i == 1) {
+                if (i == here) {
                     // התיקייה: חיפוש בה (גם בעומק) נוסף לחיפוש הרגיל
                     Prefs.setSeforimDir(SettingsActivity.this, dir.getAbsolutePath());
                     Seforim.rescan();
                     seforimStatus();
-                    ui.message("מאגר הספרים", "העוזר יחפש את קובצי הספרים גם בתיקייה " + dir.getAbsolutePath() + ".");
+                    ui.message("מאגר הספרים", "העוזר יחפש את קובצי הספרים גם בתיקייה \"" + Files.place(SettingsActivity.this, dir) + "\".");
                 } else if (f == null || f.isDirectory()) {
                     browseSeforim(f);
                 } else if (f.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".zst")) {
                     Prefs.setSeforimDir(SettingsActivity.this, f.getParent());
                     Seforim.rescan();
                     seforimStatus();
-                    ui.message("מאגר הספרים", "זה קובץ דחוס. כדי לפתוח אותו, אמור או הקלד בעוזר: \"" + Seforim.UNPACK + "\".");
+                    unpackBooks();
                 } else if (SeforimFiles.byName(f.getName()) == SeforimFiles.PACK || SeforimFiles.byName(f.getName()) == SeforimFiles.INDEX) {
                     Prefs.setSeforimDir(SettingsActivity.this, f.getParent());
                     Seforim.rescan();
                     seforimStatus();
-                    ui.message("מאגר הספרים", "החלקים בתיקייה " + f.getParent() + " ייפתחו בבקשה הבאה לספרים.");
+                    ui.message("מאגר הספרים", "החלקים בתיקייה \"" + Files.place(SettingsActivity.this, f.getParentFile()) + "\" ייפתחו בבקשה הבאה לספרים.");
                 } else {
                     setSeforimDb(f.getAbsolutePath());
                 }
@@ -2347,9 +2467,9 @@ public class SettingsActivity extends Activity {
 
     private String keysHelp() {
         return "✱ או לחצן האוזנייה - התחלת דיבור, ולחיצה נוספת - עצירה.\n"
-                + "# - הספרים. # פעמיים, או מקש התפריט אם יש כזה - ההגדרות.\n"
+                + "#, או מקש התפריט אם יש כזה - ההגדרות.\n"
                 + "במסך ההגדרות: 1 עד 9 - פתיחת נושא, ✱ - חיפוש, # - חזרה.\n"
-                + "# כשהשדה ריק אחרי \"לא הבנתי\" - עריכת הבקשה בהקלדה.\n"
+                + "# אחרי בקשה בדיבור, כשהשדה ריק - תיקון מה שנשמע, בהקלדה.\n"
                 + "אישור (OK) - שליחת מה שהוקלד, או לחיצה על הכפתור המסומן.\n"
                 + "חיוג (המקש הירוק) - אישור חיוג שהעוזר הציע.\n"
                 + "חזור - עצירת הקשבה, או יציאה.\n"
@@ -2660,13 +2780,15 @@ public class SettingsActivity extends Activity {
     }
 
     private boolean closeKeyDown;
+    private final long openedAt = android.os.SystemClock.uptimeMillis();
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         // # או תפריט = חזור (מנושא לתפריט, ומהתפריט החוצה) - רק אם הלחיצה התחילה כאן (ולא שחרור המקש שפתח אותן)
         int c = e.getKeyCode();
         if (c == KeyEvent.KEYCODE_POUND || c == KeyEvent.KEYCODE_MENU) {
-            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) closeKeyDown = true;
+            // מי שרגיל ל-# פעמיים להגדרות: הלחיצה השנייה לא סוגרת אותן
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) closeKeyDown = android.os.SystemClock.uptimeMillis() - openedAt > 700;
             else if (e.getAction() == KeyEvent.ACTION_UP && closeKeyDown) {
                 closeKeyDown = false;
                 onBackPressed();

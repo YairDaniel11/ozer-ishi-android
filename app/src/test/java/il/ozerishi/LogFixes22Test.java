@@ -219,8 +219,8 @@ public class LogFixes22Test {
 
     /** צילום 38: שורה קצרה במקום נתיב מלא. */
     @Test public void booksRow() {
-        assertEquals("לא נמצא. לחיצה לחיפוש", SettingsActivity.seforimFilesText(null, new java.util.ArrayList<java.io.File>(), 0));
-        assertEquals("a.db · 0 MB", SettingsActivity.seforimFilesText(new java.io.File("/x/y/a.db"), new java.util.ArrayList<java.io.File>(), 0));
+        assertEquals("לא נמצא. לחיצה לחיפוש", SettingsActivity.seforimFilesText(null, new java.util.ArrayList<java.io.File>()));
+        assertEquals("a.db · 0 MB", SettingsActivity.seforimFilesText(new java.io.File("/x/y/a.db"), new java.util.ArrayList<java.io.File>()));
     }
 
     /** צילום 43: אתר שלא עונה - שגיאה מהר, ולא אחרי חצי דקה. */

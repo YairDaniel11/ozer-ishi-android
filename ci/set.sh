@@ -78,25 +78,26 @@ cat > /tmp/q.sh <<'Q'
 one(){ ask "$2" "${@:3}"; sleep ${W8:-4}; clr >/dev/null; top $1; txt $1; }
 Q
 . /tmp/q.sh
-pound(){ [ $W = 240 ] || return; k 18; txt "$1#"; shot "$1#" 0; }
-one line "@voice קו השבעה ישראל"; shot line 0; pound line
-one comp "@voice קו 7"; shot comp 0; pound comp
-one sun "@voice מתי השקיעה"; shot sun 0; pound sun
-one nu "@voice קשקוש בלבוש כלשהו"; shot nu 0; pound nu
-one typed "מתי השקיעה"; pound typed; home
-one again "@voice מתי השקיעה"; pound again; [ $W = 240 ] && { k 66; sleep 3; txt again2; shot again2 0; }
-[ $W = 240 ] || { one tap1 "@voice קו 7"; tap "תיקון ההכתבה"; sleep 2; txt tap1b; shot tap1b 0; }
-one stop "@voice מתי אוטובוס בתחנה 100"; shot stop 0
-one alarm "שעון מעורר 946"
-for i in $(seq 40); do echo "BEGIN:VCARD"; done >/dev/null
-one bak "תגבה את הטלפונים שלי"
-mkdir -p /tmp/bk; curl -sL https://github.com/YairDaniel11/ozer-seforim-index/releases/latest/download/index.json > /tmp/bk/i.json; for n in 1-b 1; do u=$(jq -r --arg n "seforim-pack-$n.db" '.files[]|select(.name==$n)|.url' /tmp/bk/i.json); curl -sL "$u" | zstd -dq --long=31 > /tmp/bk/seforim-pack-$n.db; done
-adb push /tmp/bk/seforim-pack-1.db /sdcard/Ozer/ 2>&1 | tail -1
-W8=12 one man "פרשת המן"; shot man 0
-for q in 'פתח את רש"י על חומש בראשית' 'רשי אל בראשית' 'קח את רש"י בראשית' 'פתח רש"י על שמות יג'; do W8=8 one rashi "$q"; done; shot rashi 0
-adb push /tmp/bk/seforim-pack-1-b.db /sdcard/Ozer/ 2>&1 | tail -1
-W8=12 one man2 "פרשת המן"; W8=8 one ner "בנר לרגלי תפתח בראשית יב"
-pref homeAddress string "הזית 3 עיר הדקל"; one cmd "תלמד פקודה תא קולי: תתקשר לתא הקולי ואז תקיש 7391 סולמית" "@wait 3" "כשאני אומר בנק, תתקשר ל 03-1234567 ואחרי שעונים תקיש 8 4 2 6"  "@wait 3" "איפה זה הזית 3 עיר הדקל"
-open; tap "עזרה" 3; sleep 2; txt bk; tap "שליחת יומן תקלות" 3; sleep 8; txt send; shot send 0; for f in $(adb shell find /data/data/$A /sdcard/Ozer /sdcard/Android/data/$A -name "'*log*'" -type f 2>/dev/null | tr -d '\r'); do echo "F $f code=$(adb shell cat "$f" | grep -cE '7391|8 4 2 6|8426') home=$(adb shell cat "$f" | grep -c 'הזית 3') tel=$(adb shell cat "$f" | grep -cE '1234567')"; done
+home; start; shot main 0; txt main
+if [ $W = 240 ]; then k 18; sleep 2; top pound1; txt pound1; shot pound1 0; k 18; sleep 1; top pound2; adb shell "input keyevent 18; input keyevent 18"; sleep 3; top twice; fi
+one edit "@voice קו 7"; [ $W = 240 ] && { k 18; txt edit2; }
+one shoot "צילום מסך"; shot shoot 0
+one arv "ערבית"
+one arv2 "מתי ערבית"
+W8=9 one song "שירים של דודי פרנקל" "@wait 5" "@voice השיר הבא"; bar song; shot song 0; tap "השיר הבא"; sleep 3; bar song2; tap "השיר הבא"; sleep 3; bar song3; txt song3; one stop "עצור"
+mkdir -p /tmp/bk /tmp/z; curl -sL https://github.com/YairDaniel11/ozer-seforim-index/releases/latest/download/index.json > /tmp/bk/i.json; for n in 1-b 5-b 12-b 1; do u=$(jq -r --arg n "seforim-pack-$n.db" '.files[]|select(.name==$n)|.url' /tmp/bk/i.json); curl -sL "$u" -o /tmp/z/seforim-pack-$n.db.zst; done; zstd -dq --long=31 /tmp/z/seforim-pack-1.db.zst -o /tmp/bk/seforim-pack-1.db; cp /tmp/bk/seforim-pack-1.db /tmp/bk/seforim.db; touch -d "2026-12-01" /tmp/bk/seforim.db; ls -l /tmp/z /tmp/bk
+adb shell mkdir -p /sdcard/ספרים; adb push /tmp/bk/seforim-pack-1.db /sdcard/Ozer/ 2>&1 | tail -1
+W8=14 one man "פרשת המן"; shot man 0
+for n in 1-b 12-b; do adb push /tmp/z/seforim-pack-$n.db.zst /sdcard/Ozer/ 2>&1 | tail -1; done; adb push /tmp/bk/seforim.db /sdcard/Ozer/ 2>&1 | tail -1
+open; tap "ספרים" 3; sleep 6; txt zs; shot zs 0; tap "קבצים דחוסים" 3; sleep 4; txt zs1; shot zs1 0; tap "=פתיחה"; sleep 0.4; txt zs2; shot zs2 0; sleep 20; txt zs3; shot zs3 0; adb shell ls -l /sdcard/Ozer; tap "=מחיקה"; sleep 4; txt zs4; shot zs4 0; adb shell ls -l /sdcard/Ozer
+open; tap "ספרים" 3; sleep 6; txt zs5; tap "קובץ הספרים" 3; sleep 12; txt copy; shot copy 0; tap "עותק כפול" 2; sleep 2; txt copy2; shot copy2 0; tap "=להשאיר"; sleep 1; tap "קובץ הספרים" 3; sleep 8; tap "בחירה מהתיקיות" 2; sleep 2; txt dirs; shot dirs 0
+adb push /tmp/z/seforim-pack-5-b.db.zst /sdcard/Ozer/ 2>&1 | tail -1
+W8=10 one unp "פתח את קבצי הספרים הדחוסים"; sleep 8; txt unp2; shot unp2 0; tap "כן, למחוק" 1; sleep 3; txt unp3; adb shell ls -l /sdcard/Ozer
+one unp4 "פתח את קבצי הספרים הדחוסים"
+adb push /tmp/z/seforim-pack-5-b.db.zst /sdcard/Ozer/ 2>&1 | tail -1; W8=8 one unp5 "פתח את קבצי הספרים הדחוסים" "@wait 4" "כן"; adb shell ls /sdcard/Ozer
+W8=12 one list "רשימת הספרים"; shot list 0; k 4; txt list2
+svc(){ echo "SVC $1: $(adb shell dumpsys activity services il.ozerishi | tr -d '\r' | grep -E 'ServiceRecord|isForeground|foregroundId' | tr -s ' ' | tr '\n' ';')"; echo "NOTIF $1: $(adb shell dumpsys notification | tr -d '\r' | grep -c 'NotificationRecord.*il.ozerishi')"; }
+pref keep_loaded boolean true; start; home; sleep 3; svc quiet; pref background boolean true; start; home; sleep 3; svc both; pref background boolean false; start; home; sleep 3; svc quiet2; pref keep_loaded boolean false; start; home; sleep 3; svc off
+open; tap "פתיחה מהירה" 3; sleep 2; tap "NOPE" 1; txt fast; shot fast 0
 echo "@@LOG"; for f in /sdcard/Ozer/log.txt /sdcard/Android/data/$A/files/log.txt; do adb shell cat $f 2>/dev/null; done | grep -v "@wait" | tail -170
 echo "@@LOGCAT"; adb logcat -d | grep -E "FATAL EXCEPTION" -A8 | head -30; adb logcat -d | grep -iE "FATAL|AndroidRuntime.*il.ozerishi|WindowLeaked|BadToken" | head -20; echo "@@END"

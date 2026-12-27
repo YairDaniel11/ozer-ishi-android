@@ -25,13 +25,21 @@ public class Background extends Service {
         return Downloads.active() || NowPlaying.notified() || Prefs.background(c) || FloatIcon.on(c) && FloatIcon.allowed(c);
     }
 
-    private boolean booted;
+    /**
+     * "ההכתבה מוכנה גם בלי הסמל": שירות רגיל, בלי סמל, עד אנדרואיד 7. מאנדרואיד 8 המערכת עוצרת שירות כזה אחרי דקה,
+     * ולכן שם רק לא משחררים את המודל (Core), כל עוד המערכת משאירה את התהליך.
+     */
+    private static boolean quiet(Context c) {
+        return Prefs.keepLoaded(c) && Build.VERSION.SDK_INT < 26;
+    }
+
+    private boolean booted, front;
     private static Background running;
 
     /** ההתקדמות של ההורדות בשורת ההתראה (תהליכון ראשי). */
     static void refresh() {
         Background b = running;
-        if (b == null) return;
+        if (b == null || !b.front) return;
         try {
             ((NotificationManager) b.getSystemService(Context.NOTIFICATION_SERVICE)).notify(ID, b.build());
         } catch (Throwable ignored) {
@@ -48,7 +56,7 @@ public class Background extends Service {
         Intent i = new Intent(c, Background.class);
         try {
             FloatIcon.apply(c);
-            if (!needed(c)) {
+            if (!needed(c) && !quiet(c)) {
                 c.stopService(i);
             } else if (Build.VERSION.SDK_INT >= 26) {
                 c.startForegroundService(i);
@@ -63,20 +71,40 @@ public class Background extends Service {
     @Override public void onCreate() {
         super.onCreate();
         Files.initLog(this);
-        try {
-            startForeground(ID, build());
-        } catch (Throwable t) {
-            Files.log("שירות הרקע: " + t);
-            stopSelf();
-            return;
+        if (needed(this) || !quiet(this)) {
+            if (!toFront()) {
+                stopSelf();
+                return;
+            }
         }
         running = this;
         load();
     }
 
+    private boolean toFront() {
+        if (front) return true;
+        try {
+            startForeground(ID, build());
+            return front = true;
+        } catch (Throwable t) {
+            Files.log("שירות הרקע: " + t);
+            return false;
+        }
+    }
+
     /** טעינת המודל מראש. */
     private void load() {
-        if (booted || !Prefs.background(this)) return;
+        if (booted || !Prefs.background(this)) {
+            // בלי סמל: לא מיד (הדלקת הטלפון, או שהמערכת הפעילה את השירות שוב), ורק כשיש זיכרון
+            if (!booted && quiet(this)) {
+                booted = true;
+                final Core core = Core.get(this);
+                new android.os.Handler().postDelayed(new Runnable() {
+                    @Override public void run() { core.loadQuiet(); }
+                }, 30 * 1000L);
+            }
+            return;
+        }
         booted = true;
         Core.get(this).boot();
     }
@@ -90,7 +118,13 @@ public class Background extends Service {
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         String act = intent == null ? null : intent.getAction();
         if (act != null) NowPlaying.act(this, act); // עצור / השהה / הבא, מההתראה
-        if (!needed(this)) {
+        if (needed(this)) toFront();
+        else if (quiet(this)) {
+            if (front) stopForeground(true);
+            front = false;
+            load();
+            return START_STICKY;
+        } else {
             stopSelf();
             return START_NOT_STICKY;
         }
