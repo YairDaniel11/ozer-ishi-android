@@ -523,14 +523,14 @@ final class Sedarim {
         if (to == null && (flex.size() > 1 || r.unclear || r.index >= 0 || r.part != null)) {
             AssistantBase.Reply q = new AssistantBase.Reply("לאיזה סדר לרשום " + hours(r.minutes) + (r.back > 0 ? " " + ago(r.back) : "") + "?");
             q.title = NAME;
-            for (int i = 0; i < flex.size() && i < 9; i++) q.choices.add(new AssistantBase.Action(AssistantBase.Action.Kind.ASK, flex.get(i).optString("name"), "למדתי " + said(r.minutes) + day + " סדר גמיש " + (i + 1)));
+            for (int i = 0; i < flex.size() && i < 9; i++) q.choices.add(new AssistantBase.Action(AssistantBase.Action.Kind.ASK, flex.get(i).optString("name"), "למדתי " + hours(r.minutes) + day + " סדר גמיש " + (i + 1)));
             return q;
         }
         if (to == null) to = flex.get(0);
         if (r.minutes == 0) {
             AssistantBase.Reply q = new AssistantBase.Reply("כמה זמן למדת" + (r.back > 0 ? " " + ago(r.back) : "") + "?");
             q.title = to.optString("name");
-            for (int n : new int[]{30, 60, 90, 120, 180}) q.choices.add(new AssistantBase.Action(AssistantBase.Action.Kind.ASK, n == 30 ? "חצי שעה" : n == 90 ? "שעה וחצי" : hours(n), "למדתי " + said(n) + day + " סדר גמיש " + (flex.indexOf(to) + 1)));
+            for (int n : new int[]{30, 60, 90, 120, 180}) q.choices.add(new AssistantBase.Action(AssistantBase.Action.Kind.ASK, hours(n), "למדתי " + hours(n) + day + " סדר גמיש " + (flex.indexOf(to) + 1)));
             return q;
         }
         Link.Result x = call(c, "add", "seder", to.optString("id"), "minutes", r.minutes, "date", date);
@@ -543,12 +543,6 @@ final class Sedarim {
 
     static String added(int minutes, int total) {
         return "נרשם לימוד של " + hours(minutes) + "." + (total > minutes ? " יחד עם מה שכבר נרשם: " + hours(total) + "." : "");
-    }
-
-    /** משך בנוסח ש-parse קורא בחזרה. */
-    static String said(int min) {
-        int h = min / 60, m = min % 60;
-        return h == 0 ? m + " דקות" : (h == 1 ? "שעה" : h + " שעות") + (m == 0 ? "" : " ו-" + m + " דקות");
     }
 
     static String date(int back) {
@@ -578,10 +572,11 @@ final class Sedarim {
         return q;
     }
 
+    /** "שעתיים", "שעה וחצי", "3 שעות ו-40 דקות". הנוסח נקרא בחזרה ב-parse. */
     static String hours(int min) {
         int h = min / 60, m = min % 60;
-        String a = h == 0 ? "" : h == 1 ? "שעה" : h == 2 ? "שעתיים" : h + " שעות", b = m == 0 ? "" : m == 1 ? "דקה" : m + " דקות";
-        return a.isEmpty() ? b.isEmpty() ? "0 דקות" : b : b.isEmpty() ? a : a + " ו-" + b;
+        if (h == 0) return m == 15 ? "רבע שעה" : m == 30 ? "חצי שעה" : m == 1 ? "דקה" : m + " דקות";
+        return (h == 1 ? "שעה" : h == 2 ? "שעתיים" : h + " שעות") + (m == 0 ? "" : m == 15 ? " ורבע" : m == 30 ? " וחצי" : m == 1 ? " ודקה" : " ו-" + m + " דקות");
     }
 
     private static AssistantBase.Reply study(Context c, String id, String period) {
