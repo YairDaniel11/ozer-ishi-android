@@ -59,6 +59,23 @@ abstract class AssistantTools extends AssistantPhone {
         return r;
     }
 
+    /** מה שנכתב עד עכשיו ברשימה/בהכתבה, להקראה ("הקרא לי", כפתור "הקרא" בכרטיס). "" אם ריק. */
+    String listReadout() {
+        List<String> items = listItems;
+        if (items == null || items.isEmpty()) return "";
+        if (dictMode) return dictText(items).trim();
+        return android.text.TextUtils.join(", ", items);
+    }
+
+    static final String READ_BACK = "^(הקרא|תקרא|תקריא|הקריא|קרא|הקריאי|תקריאי)( לי)?( את)?( מה)?( ש)?( מה שכתבת| מה שכתבתי| מה שרשמת| כתבת| כתבתי| רשמת| ההכתבה| הרשימה| הכל| הכול| עד עכשיו)?$";
+
+    Reply readBack() {
+        String all = listReadout();
+        if (all.length() == 0) return listLine(dictMode ? "(עוד לא נכתב כלום)" : "(הרשימה ריקה)", dictMode ? "עוד לא נכתב כלום" : "הרשימה ריקה");
+        Reply r = listLine(dictMode ? "(הקראה של מה שנכתב)" : "עד עכשיו " + listItems.size() + " פריטים.", all);
+        return r;
+    }
+
     String listCardTitle() {
         if (dictMode) return "הכתבה";
         return listShop ? "רשימת קניות" : listTitle != null ? "רשימה: " + listTitle : "רשימה";
@@ -91,6 +108,7 @@ abstract class AssistantTools extends AssistantPhone {
             String gone = items.remove(items.size() - 1);
             return listLine("✗ נמחק: " + gone, "נמחק");
         }
+        if (t.matches(READ_BACK)) return readBack();
         if (t.matches("^(מה ברשימה|תקריא את הרשימה|הקרא את הרשימה|תקריא|כמה פריטים|כמה יש|מה יש ברשימה)$")) {
             if (items.isEmpty()) return listLine("(הרשימה ריקה)", "הרשימה ריקה");
             return listLine("עד עכשיו " + items.size() + " פריטים.", "עד עכשיו: " + android.text.TextUtils.join(", ", items));
@@ -117,6 +135,8 @@ abstract class AssistantTools extends AssistantPhone {
             String gone = parts.remove(parts.size() - 1);
             return listLine("✗ נמחק: " + gone, "נמחק");
         }
+        // "הקרא לי" בתוך הכתבה: מקריאים את מה שנכתב, ולא כותבים את המילים (צילום 8)
+        if (t.matches(READ_BACK)) return readBack();
         // "מחק מילה" - המילה האחרונה בלבד
         if (t.matches("^(מחק|תמחק|הסר|תסיר)( את)? (ה)?מילה( האחרונה| אחרונה)?$")) {
             if (parts.isEmpty()) return listLine("(עוד לא נכתב כלום)", "");
@@ -264,9 +284,10 @@ abstract class AssistantTools extends AssistantPhone {
                 + "• שיחות והודעות: \"תתקשר לאבא\", \"שלח הודעה למשה שאני מאחר\", \"מי התקשר\"\n"
                 + "• תזכורות ושעון: \"תזכיר לי בעוד רבע שעה לכבות את הגז\", \"תעיר אותי בשש וחצי\"\n"
                 + "• פתקים ורשימות: \"רשום פתק לקנות חלב\", \"רשימה חדשה\", \"הכתבה\" לטקסט ארוך\n"
-                + "• ידע: \"מי היה הרמב\"ם\", \"מה פירוש המילה...\" (מקובצי ZIM שבטלפון)\n"
+                + "• ידע: \"מי היה הרמב\"ם\", \"מה בירת צרפת\", \"מה פירוש המילה...\" (מקובצי ZIM שבטלפון)\n"
+                + "• ניווט: \"נווט לחיפה\", \"חפש במפה בית כנסת\" (בוייז, OsmAnd ועוד - לפי הבחירה בהגדרות)\n"
                 + "• הטלפון: \"כמה סוללה\", \"מצב שקט\", \"צלם תמונה\", \"מה המניין הקרוב\"\n\n"
-                + "לרשימה המלאה אפשר לומר \"עזרה\". הסבר מפורט נמצא בהגדרות, תחת \"הסבר ועזרה\".");
+                + "לרשימה המלאה אפשר לומר \"עזרה\". הסבר מפורט נמצא בהגדרות, תחת \"הסבר\".");
         r.title = "נעים להכיר - עוזר אישי";
         r.speech = "אני עוזר קולי בעברית, ואני עובד בלי אינטרנט. אני יכול לומר זמני היום ופרשת השבוע, "
                 + "לתת סיכום יומי עם הדף היומי והרמב\"ם, להתקשר ולשלוח הודעות, לקבוע תזכורות ושעון מעורר, "
@@ -289,7 +310,8 @@ abstract class AssistantTools extends AssistantPhone {
                 + "• ימי זיכרון והולדת: \"תוסיף יום זיכרון לאבא בי' שבט\", \"יום הולדת ליוסי בכ\"ה כסלו\", \"מתי ימי ההולדת הקרובים\"\n"
                 + "• אפליקציות נלוות (שעון, פנקס, לוח, מקליט - בהגדרות): \"מה השעונים המעוררים\", \"אל תעיר אותי מחר\", \"בטל את השעון של שש\", \"הקלט פגישה\"\n"
                 + "• לוח שנה: \"מה יש לי היום\", \"מה יש לי מחר\"\n"
-                + "• אנציקלופדיה: \"מי היה הרמב\"ם\", \"מה זה פוטוסינתזה\" ואז \"המשך\"\n"
+                + "• אנציקלופדיה: \"מי היה הרמב\"ם\", \"מה זה פוטוסינתזה\" ואז \"המשך\", ושאלות כמו \"מה בירת צרפת\"\n"
+                + "• ניווט: \"נווט לחיפה\", \"קח אותי לכותל ברגל\", \"תנווט הביתה\", \"חפש במפה בית כנסת\"\n"
                 + "• מחשבון: \"כמה זה 7 כפול 8\", \"15 אחוז מ-240\"\n"
                 + "• רשימה ארוכה: \"רשימה חדשה\" - כל משפט נכנס כשורה, \"סיים\" שומר כפתק\n"
                 + "• טקסט ארוך: \"הכתבה\" - כותב כל מה שאומרים (\"פסיק\", \"נקודה\", \"רד שורה\"), \"עצור הכתבה\" שומר לקובץ, \"המשך הכתבה\" ממשיך את האחרונה\n"
@@ -297,9 +319,12 @@ abstract class AssistantTools extends AssistantPhone {
                 + "• שיחות והודעות: \"מי התקשר\", \"שיחות שלא נענו\", \"תחזור אליו\", \"יש לי הודעות חדשות\", \"מה כתב לי משה\", \"תענה לו ש...\"\n"
                 + "• יומן ואנשי קשר: \"תוסיף ליומן חתונה ביום שלישי בשמונה\", \"שמור את המספר 0501234567 בשם יוסי\"\n"
                 + "• מצלמה והקלטה: \"צלם תמונה\", \"צלם סלפי\", \"צלם בעוד 5 שניות\", \"תקליט\", \"השמע את ההקלטה האחרונה\"\n"
-                + "• עוד: \"איפה אני\", \"תהילים יומי\", \"כמה בגימטריה שלום\", \"מה פירוש המילה...\", \"הפעל סטופר\", \"מה העתקתי\", \"חזור על זה\", \"הפעל מצב לילה\"\n"
+                + "• מפות וניווט (OsmAnd, Organic Maps, ויז): \"נווט לרחוב הרצל 5 בני ברק\", \"תראה במפה את הכותל\", \"נווט לחיפה בויז\"\n"
+                + "• קבצים בטלפון ובכרטיס: \"חפש קובץ חוזה שכירות\", \"פתח את המסמך תהילים\", \"חפש קבצי pdf\"\n"
+                + "• ספרי אוצריא (מהטלפון או מהכרטיס): \"קרא ברכות דף ב עמוד א\", \"פתח באוצריא תהלים כג\", \"חפש בספרים שמע ישראל\", \"רשימת הספרים\", \"איך מחפשים בספרים\"\n"
+                + "• עוד: \"איפה אני\", \"תהילים יומי\", \"כמה בגימטריה שלום\", \"מה פירוש המילה...\", \"הפעל סטופר\", \"מה העתקתי\", \"העתק את התשובה\", \"היסטוריה\", \"חפש בהיסטוריה...\", \"חזור על זה\", \"הפעל מצב לילה\"\n"
                 + "• סיכום יומי: \"בוקר טוב\" - תאריך, פרשה, חגים קרובים, זמנים, יומן וסוללה\n"
-                + "• דף יומי: \"מה הדף היומי\", \"מה הדף היומי מחר\"\n"
+                + "• דף יומי: \"מה הדף היומי\", \"מה הדף היומי מחר\"; דרשו: \"מה העמוד היומי\", \"מה הדף היומי בהלכה\"\n"
                 + "• תאריכים: \"מתי כ\"ג אדר השנה\", \"מתי י' שבט הבא\", \"מה התאריך העברי של 5 במרץ\", \"כמה ימים עד 12.3.2027\"\n"
                 + "• תזכורות לפי זמני היום: \"תזכיר לי עשר דקות לפני השקיעה להתפלל מנחה\", \"...בצאת הכוכבים\", \"...לפני הדלקת נרות\"\n"
                 + "• תזכורות חוזרות: \"תזכיר לי כל יום בשמונה לקחת כדור\", \"כל ערב שבת לפני הדלקת נרות להפריש חלה\"; \"מחק תזכורת 2\"\n"
@@ -309,6 +334,11 @@ abstract class AssistantTools extends AssistantPhone {
                 + "• פקודות שלי: שם שבוחרים לאפליקציה, לקיצור דרך, למסך, למאקרו של מאקרו דרואיד או לבקשה (בהגדרות), "
                 + "או \"כשאני אומר רדיו תפתח את אפליקציית הרדיו\"; \"הפקודות שלי\", \"הוסף שם לפקודה רדיו\", \"הפעל מאקרו לילה\"\n"
                 + "• תיקוני שמיעה: \"כשאתה שומע מרחק התכוונתי למחק\", \"תיקוני שמיעה\" (גם בהגדרות)\n"
+                // efrul-port: learned
+                + "• כשלא הבנתי ובחרת אחת ההצעות, בפעם הבאה אני מבצע אותה ישר: \"מה למדת\", \"שכח מה שלמדת\"\n"
+                // efrul-port: rules
+                + "• כללים: \"כשהטלפון מתחיל להיטען, אחרי חצי שעה תזכיר לי לנתק\", \"כשאבא מתקשר תגיד מי מתקשר\", "
+                + "\"כשמגיעה הודעה מוואטסאפ תקריא אותה\"; \"הכללים שלי\", \"מחק את הכלל 2\"\n"
                 + "• חירום: \"חירום\" - הודעה עם המיקום לאיש הקשר שבהגדרות (רק באישור), וחיוג למד\"א, משטרה וכבאות");
         r.title = "מה אפשר לבקש";
         r.speech = "אפשר לשאול על השעה, התאריך, פרשת השבוע, זמני היום והחגים. להתקשר ולשלוח הודעות, "
@@ -327,6 +357,12 @@ abstract class AssistantTools extends AssistantPhone {
         Matcher m;
         if (t.matches("^(בוקר טוב|בוקר אור|סיכום יומי|סיכום היום|סיכום בוקר|תדריך יומי|תדריך בוקר|מה מחכה לי היום)( לך| עוזר| עוזר אישי)?$")) {
             return daily(t.startsWith("בוקר"));
+        }
+        // לוחות דרשו - לפני "הדף היומי" ("הדף היומי בהלכה" מכיל את המילים)
+        boolean halacha = t.matches(".*(הדף היומי בהלכה|דף היומי בהלכה|דף יומי בהלכה|הלכה יומית|ההלכה היומית|הלכה היומית|משנה ברורה היומי|המשנה ברורה היומית|משנה ברורה יומי).*");
+        boolean amud = t.matches(".*(העמוד היומי|עמוד היומי|עמוד יומי).*");
+        if (halacha || amud || t.matches(".*(?<![א-ת])(ב|של |ה)?דרשו(?![א-ת]).*")) {
+            return dirshu(t.contains("מחר") ? 1 : t.contains("אתמול") ? -1 : 0, amud || !halacha, halacha || !amud);
         }
         if (t.matches(".*(הדף היומי|דף יומי|דף היומי|הדף של היום|איזה דף היום|איזה דף לומדים).*")) {
             return dafYomi(t.contains("מחר") ? 1 : t.contains("אתמול") ? -1 : 0);
@@ -362,11 +398,64 @@ abstract class AssistantTools extends AssistantPhone {
     // ----- גיבוי ושחזור הגדרות -----
 
     /** "גבה את ההגדרות", "גיבוי הגדרות", "תשמור את ההגדרות". */
-    static final String BACKUP_RX = "^(גבה|תגבה|גבי|תגבי|לגבות|גיבוי|תעשה גיבוי|עשה גיבוי|תעשה לי גיבוי|שמור|תשמור|שמרי|תשמרי)"
+    static final String BACKUP_RX = "^(גבה|תגבה|גבי|לגבי|תגבי|לגבות|גיבוי|תעשה גיבוי|עשה גיבוי|תעשה לי גיבוי|שמור|תשמור|שמרי|תשמרי)"
             + "( לי)?( את| של)? (ה)?הגדרות( שלי)?( לקובץ| בקובץ)?$";
     /** "שחזר הגדרות", "תשחזר את ההגדרות מהגיבוי", "שחזור מגיבוי". */
-    static final String RESTORE_RX = "^((שחזר|תשחזר|שחזרי|תשחזרי|לשחזר|שחזור)( לי)?( את)? (ה)?הגדרות( שלי)?( מ(ה)?קובץ| מ(ה)?גיבוי)?"
+    static final String RESTORE_RX = "^((שחזר|תשחזר|שחזרי|תשחזרי|לשחזר|שחזור|תחזר|תחזור|תחזיר|החזר|להחזיר)( לי)?( את)? (ה)?הגדרות( שלי)?( מ(ה)?קובץ| מ(ה)?גיבוי|[.,]? זו הגדרות)?"
             + "|(שחזר|תשחזר|שחזור) (מ)?(ה)?גיבוי( של)?( ה)?( הגדרות)?)$";
+
+    /** "גיבוי אנשי הקשר", "תגבה את הטלפונים שלי", "שמור את כל אנשי הקשר לקובץ", "ייצא אנשי קשר". */
+    static final String CONTACTS_RX = "^(?:(?:אני רוצה|רוצה|אפשר|תוכל|צריך|תעשה לי|תכין לי|תן לי) )?(?:(?:גבה|תגבה|גבי|תגבי|לגבות|גיבוי|(?:תעשה|עשה|תעשי|לעשות)(?: לי)? גיבוי|ייצא|תייצא|יצא|תיצא|לייצא|ייצוא|יצוא)(?: לי)?"
+            + "(?: את| של| ל| עבור)?(?: כל)? ?(?:ל)?(?:ה)?(?:אנשי (?:ה)?קשר|טלפונים|מספרים|(?:מספרי|ספר) (?:ה)?טלפונ?(?:ים)?|מספרי (?:ה)?טלפון)(?: שלי| שבטלפון| בטלפון)?(?: (?:ל|ב)קובץ)?"
+            + "|(?:שמור|תשמור|תשמרי|שמרי|לשמור)(?: לי)? את (?:כל )?(?:ה)?(?:אנשי (?:ה)?קשר|טלפונים|מספרים)(?: שלי)? (?:ל|ב)קובץ)$";
+
+    /** כך נשמעו "גבה לי" ו"גיבוי" בהכתבה (ניסיון 25.12.2026). הגיבוי רק כותב קובץ, ולכן מבצעים בלי לשאול. */
+    private static final String HEARD_BACKUP = "(?:גם|גם בית|גם פה|כי פה|קיפה|יפה|נדבר|גבי|גיבה|גב|מיפוי|ביפוי|קיבוי|כיבוי|ניבוי|עיבוי|דיבוי|ביטוי|ציפוי|זיבוי|גבוי|גבייה|גיבויי)";
+    private static final Pattern HEARD_CONTACTS = Pattern.compile("^" + HEARD_BACKUP + "(?: לי| לנו)?(?: את| של| ל)?(?: כל)? ?(?:ל)?(?:ה)?אנשי (?:ה)?קשר(?: שלי)?$");
+    /** "אנשי קשר" עם מילה לא ברורה לפניהם. */
+    private static final Pattern SOME_CONTACTS = Pattern.compile("^(\\S+(?: \\S+){0,2}?)(?: לי)?(?: את)?(?: כל)? (?:ה)?אנשי (?:ה)?קשר(?: שלי)?$");
+    private static final String CLEAR = ".*(?:פתח|הצג|תציג|תרא|הרא|כמה|איפה|היכן|מה |מי |אילו|איזה|מחק|חפש|מצא|סנכר|שתף|שלח|הוסף|תוסיף|ערו|תעדכן|עדכ|העתק|תעתיק|יבא|ייבא|שחזר|רשימ|אפליקצ|הזכיר|תזכיר|נקה|תנקה|מזג|איחוד|אחד|בלי|לא |תסביר|איך|למה|עזרה|הגדר|הקרא|תקרא|קרא).*";
+
+    /** בקשות על אנשי הקשר כולם: גיבוי, גם כשההכתבה שמעה אחרת. null = לא זה. */
+    Reply contactsAll(String t) {
+        String s = t.replaceAll("[,.?!]+", "").replaceAll("\\s+", " ").trim();
+        if (s.matches(CONTACTS_RX) || HEARD_CONTACTS.matcher(s).matches()) return contactsBackup("גיבוי אנשי הקשר");
+        Matcher m = SOME_CONTACTS.matcher(s);
+        if (!m.matches() || (m.group(1) + " ").matches(CLEAR)) return null;
+        Reply r = new Reply("מה לעשות עם אנשי הקשר?");
+        r.title = "אנשי הקשר";
+        r.choices.add(new Action(Action.Kind.ASK, "גיבוי לקובץ", "גיבוי אנשי הקשר"));
+        r.choices.add(new Action(Action.Kind.ASK, "לפתוח אותם", "פתח את אנשי הקשר"));
+        return r;
+    }
+
+    /** כל אנשי הקשר לקובץ vcf אחד. לשחזור פותחים את הקובץ, ואפליקציית אנשי הקשר מייבאת אותו. */
+    private Reply contactsBackup(String t) {
+        if (android.os.Build.VERSION.SDK_INT >= 23 && !granted(android.Manifest.permission.READ_CONTACTS)) {
+            return needPerm("כדי לגבות את אנשי הקשר צריך הרשאה אליהם.", t, android.Manifest.permission.READ_CONTACTS);
+        }
+        try {
+            int[] n = new int[1];
+            final Core core = Core.get(ctx.getApplicationContext());
+            java.io.File f;
+            try {
+                f = ContactsFile.save(ctx, n, new Updater.Progress() { // 800 אנשי קשר: כ-13 שניות במכשיר מקשים
+                    @Override public void onProgress(int pct) { core.setStatus("מגבה את אנשי הקשר... " + pct + "%"); }
+                });
+            } finally {
+                core.setStatus("");
+            }
+            if (f == null) return fail("אין בטלפון אנשי קשר לגיבוי.");
+            Reply r = new Reply(n[0] + " אנשי קשר נשמרו בקובץ:\n" + f.getAbsolutePath()
+                    + "\n\nלשחזור, גם בטלפון אחר: פותחים את הקובץ, ואפליקציית אנשי הקשר מוסיפה אותם. התמונות לא נשמרות.");
+            r.title = "גיבוי אנשי קשר";
+            r.speech = "גיביתי " + n[0] + " אנשי קשר לקובץ. המקום שלו על המסך.";
+            return r;
+        } catch (Throwable e) {
+            Files.log("גיבוי אנשי קשר נכשל: " + e);
+            return fail("הגיבוי נכשל: " + Files.why(e) + ".");
+        }
+    }
 
     /** גיבוי ההגדרות לקובץ, או שאלת אישור לשחזור (השחזור עצמו - רק אחרי "כן"). null = לא הבקשה הזו. */
     Reply settingsBackup(String t) {
@@ -374,7 +463,7 @@ abstract class AssistantTools extends AssistantPhone {
             try {
                 java.io.File f = Backup.save(ctx);
                 Reply r = new Reply("ההגדרות נשמרו בקובץ:\n" + f.getAbsolutePath()
-                        + "\n\nאפשר לשלוח את הקובץ מההגדרות > גיבוי ושחזור, ולשחזר ממנו בטלפון אחר או אחרי התקנה מחדש.");
+                        + "\n\nאפשר לשלוח את הקובץ מההגדרות > שיחה וגיבוי, ולשחזר ממנו בטלפון אחר או אחרי התקנה מחדש.");
                 r.title = "גיבוי הגדרות";
                 r.speech = "גיביתי את ההגדרות לקובץ " + Backup.FILE + " בתיקיית העוזר.";
                 return r;
@@ -383,13 +472,25 @@ abstract class AssistantTools extends AssistantPhone {
                 return fail("הגיבוי נכשל: לא הצלחתי לכתוב לקובץ " + Backup.file(ctx).getAbsolutePath() + ".");
             }
         }
+        // "אלו הגדרות שוחזרו" (יומן 21.12.2026)
+        if (t.matches("^(אילו|אלו|איזה|איזו|מה|כמה) (ה)?(הגדרות )?(שוחזרו|שוחזר|שחזרת|יש בגיבוי|נמצאות בגיבוי|בגיבוי)( מהגיבוי)?$")) {
+            try {
+                Backup.Parsed p = Backup.readFile(ctx);
+                Reply r = new Reply("בקובץ הגיבוי: " + p.values.size() + " הגדרות.\n" + Backup.groups(p.values.keySet()));
+                r.title = "ההגדרות שבגיבוי";
+                r.speech = "בקובץ הגיבוי יש " + p.values.size() + " הגדרות. הפירוט על המסך.";
+                return r;
+            } catch (Throwable e) {
+                return fail("אין קובץ גיבוי של ההגדרות. לגיבוי: \"גבה את ההגדרות\".");
+            }
+        }
         if (t.matches(RESTORE_RX)) {
             Backup.Parsed p;
             try {
                 p = Backup.readFile(ctx);
             } catch (java.io.FileNotFoundException e) {
                 return fail("לא מצאתי קובץ גיבוי (" + Backup.file(ctx).getAbsolutePath()
-                        + "). אפשר לגבות עכשיו: \"גבה את ההגדרות\", או לבחור קובץ בהגדרות > גיבוי ושחזור.");
+                        + "). אפשר לגבות עכשיו: \"גבה את ההגדרות\", או לבחור קובץ בהגדרות > שיחה וגיבוי.");
             } catch (IllegalArgumentException e) {
                 return fail("קובץ הגיבוי לא תקין: " + Files.why(e));
             } catch (Throwable e) {
@@ -412,7 +513,9 @@ abstract class AssistantTools extends AssistantPhone {
             Backup.Parsed p = Backup.readFile(ctx);
             int n = Backup.restore(ctx, p);
             Reply r = new Reply("שוחזרו " + n + " הגדרות מהגיבוי."
-                    + (p.skipped.isEmpty() ? "" : " " + p.skipped.size() + " רשומות בקובץ לא מתאימות לגרסה הזו - דילגתי עליהן."));
+                    + (p.skipped.isEmpty() ? "" : " " + p.skipped.size() + " רשומות בקובץ לא מתאימות לגרסה הזו - דילגתי עליהן.")
+                    + "\n" + Backup.groups(p.values.keySet()));
+            r.speech = "שוחזרו " + n + " הגדרות מהגיבוי.";
             r.title = "שחזור הגדרות";
             return r;
         } catch (Throwable e) {
@@ -516,6 +619,395 @@ abstract class AssistantTools extends AssistantPhone {
 
     // ----- דף יומי -----
 
+    // ---------- ספרי אוצריא (seforim.db) ----------
+
+    private static final Pattern BOOKS_WHERE = Pattern.compile(
+            "\\s*(באוצריא|בזית|במאגר הספרים|בספרים|בספריה|בספרייה|בספרי הקודש)(?![א-ת])\\s*");
+    private static final Pattern READ = Pattern.compile(
+            "^(פתח|תפתח|תפתחי|הצג|תציג|תראה|הראה|קרא|תקרא|תקראי|הקרא|תקריא|תקריאי)( לי)?( את)?\\s+(.+)$");
+    private static final Pattern SEARCH = Pattern.compile(
+            "^(חפש|תחפש|תחפשי|חיפוש|מצא|תמצא)( לי)?\\s+(ב|ב-)?(ספרים|אוצריא|זית|ספריה|ספרייה|ספרי הקודש|ספרי קודש|מאגר הספרים)(?![א-ת])( את| על)?\\s*(.*)$");
+    private static final Pattern WHERE_WRITTEN = Pattern.compile(
+            "^(איפה|היכן|מאיפה|מה המקור|מה המקור של|מה המקור ל|מקור ל|המקור של)( כתוב| נאמר| מופיע| מובא)?( ש)?\\s+(.+)$");
+
+    /** "קרא ברכות ב א", "פתח באוצריא תהלים כג", "חפש בספרים שמע ישראל", "איפה כתוב ..." */
+    Reply seforim(String t, String raw) {
+        if (t.matches("^(פתח|תפתח|חלץ|תחלץ|פרוס|תפרוס)( את)? (ה)?(קבצי|קובצי) (ה)?ספרים (ה)?דחוסים$")) return unpackSeforim();
+        Reply asked = booksAsk(t);
+        if (asked != null) return asked;
+        Matcher m = SEARCH.matcher(t);
+        if (m.find()) return seforimSearch(m.group(6));
+        if ((m = WHERE_WRITTEN.matcher(t)).find() && (m.group(2) != null || m.group(1).contains("מקור"))) {
+            // רק כשיש מאגר - אחרת "איפה כתוב..." נשאר לשאר העוזר
+            if (!Seforim.available(ctx)) return null;
+            return seforimSearch(m.group(4));
+        }
+        String comment = SeforimApp.commentary(t);
+        if (comment != null && (Seforim.available(ctx) || SeforimApp.on(ctx))) t = comment;
+        if (!(m = READ.matcher(t)).find()) return null;
+        String rest = m.group(4);
+        boolean marked = BOOKS_WHERE.matcher(" " + rest + " ").find()
+                || rest.matches("^(ה)?(ספר|מסכת|גמרא)(?![א-ת]).*");
+        boolean app = SeforimApp.on(ctx), aloud = m.group(1).matches("קרא|תקרא|תקראי|הקרא|תקריא|תקריאי");
+        // "הצג" משאיר בשיחה (כפתור "המשך" של כרטיס קטע)
+        boolean here = aloud || m.group(1).equals("הצג");
+        // בלי מילה מפורשת - רק אם כבר יש מאגר, ורק בשם ספר מדויק
+        if (!Seforim.available(ctx)) {
+            String where = BOOKS_WHERE.matcher(" " + rest + " ").replaceAll(" ").trim();
+            if (app && (marked || SeforimApp.base(where) != null)) {
+                Reply r = SeforimApp.find(ctx, where);
+                if (r != null || !marked) return r;
+            }
+            if (!marked) return null;
+        }
+        if (rest.matches("^(ה)?(פתק|פתקים|הודעה|הודעות|מייל|קובץ|קבצים|מסמך|אפליקציה|אפליקציית|הגדרות|יומן|תזכורות|רשימת)(?![א-ת]).*")) return null;
+        // "פתח את הכרזת מתקשר" - שם מדויק של אפליקציה: בלי לפתוח את קובצי הספרים (יומן 22.12.2026: 3.5 שניות)
+        if (!marked && appExact(rest)) return null;
+        rest = BOOKS_WHERE.matcher(" " + rest + " ").replaceAll(" ").trim();
+        // "פתח בספרים שמות יג" כשבטלפון יש רק את המפרשים על שמות
+        Reply missing = missingBook(rest, marked);
+        if (missing != null) return missing;
+        trace("books_search", rest);
+        String[] err = new String[1];
+        Seforim.Passage p = Seforim.read(ctx, rest, marked, err);
+        if (p == null) {
+            if (err[0] != null) {
+                if (!marked && !err[0].startsWith("לא מצאתי \"")) return null;
+                Reply r = fail(err[0]);
+                if (err[0].contains("דחוסים")) r.act(Action.Kind.ASK, "פתיחת הקבצים", Seforim.UNPACK);
+                else if (err[0].contains("להוריד")) r.act(Action.Kind.INTENT, "הורדת ספרים", uri(DownloadsActivity.intent(ctx, false)));
+                return r;
+            }
+            return marked ? fail("לא מצאתי ספר בשם \"" + rest + "\" במאגר הספרים.") : null;
+        }
+        return app && !here ? SeforimApp.opened(p.bookId, p.book, p.where, p.from) : passage(p, aloud);
+    }
+
+    /** קטע מספר ככרטיס בשיחה: המשך, ופתיחה במסך הספרים (הפרק הקודם והבא). */
+    Reply passage(Seforim.Passage p, boolean aloud) {
+        String head = p.book + (p.where.length() > 0 ? " · " + p.where : "");
+        Reply r = new Reply(p.text.length() > 0 ? p.text : "(אין טקסט בקטע הזה)");
+        r.title = head;
+        r.speech = aloud && p.text.length() > 0 ? head + ". " + cut(p.text, 3000) : head;
+        boolean app = SeforimApp.on(ctx);
+        String verb = aloud ? "קרא" : app ? "הצג" : "פתח";
+        if (p.next >= 0) r.act(Action.Kind.ASK, "המשך", verb + " בספרים " + p.book + " שורה " + (p.next + 1));
+        r.act(Action.Kind.INTENT, app ? "פתיחה בנר לרגלי" : "פתיחה במסך הספרים", uri(app ? SeforimApp.at(p.bookId, p.book, p.from) : BooksActivity.at(ctx, p.bookId, p.from)));
+        return r;
+    }
+
+    /** רשימת הספרים, הסבר איך מחפשים, וחיפוש ("חפש בספרים ...", "חפש ... בספרים"). null = לא על הספרים. */
+    Reply booksAsk(String t) {
+        SeforimAsk.Req q = SeforimAsk.parse(t);
+        if (q == null) return null;
+        if (q.kind == SeforimAsk.Kind.SEARCH) return seforimSearch(q.q);
+        return q.kind == SeforimAsk.Kind.HOW ? booksHelp() : booksList(q.q);
+    }
+
+    /** כשאין ספרים: ההודעה עם כפתור מתאים (פתיחת הדחוסים / הורדה). */
+    private Reply noBooks(String err) {
+        Reply r = fail(err);
+        if (err.contains("דחוסים")) r.act(Action.Kind.ASK, "פתיחת הקבצים", Seforim.UNPACK);
+        else r.act(Action.Kind.INTENT, "הורדת ספרים", uri(DownloadsActivity.intent(ctx, false)));
+        return r;
+    }
+
+    /** "תציג לי את רשימת הספרים": כמה ספרים יש בכל נושא, והמסך עם הרשימה נפתח. filter - רק ספרים בשם הזה. */
+    private Reply booksList(String filter) {
+        trace("books_list", filter);
+        if (filter.length() == 0 && !Seforim.available(ctx) && SeforimApp.on(ctx)) {
+            Reply r = new Reply("פותח את רשימת הספרים בנר לרגלי.");
+            return r.act(Action.Kind.INTENT, null, uri(SeforimApp.screen("library")));
+        }
+        String[] err = new String[1];
+        List<SeforimRef.Book> all = Seforim.allBooks(ctx, err);
+        if (all.isEmpty()) return noBooks(err[0] != null ? err[0] : "אין ספרים בקבצים שבטלפון. אפשר להוריד ספרים בהגדרות של העוזר.");
+        StringBuilder b = new StringBuilder("יש בטלפון " + SeforimCat.amount(all) + ":");
+        SeforimCat.Node root = Seforim.tree(ctx);
+        for (SeforimCat.Node k : root.kids) b.append("\n• ").append(k.title).append(": ").append(SeforimCat.amount(k.all()));
+        b.append("\n\nברשימה: בוחרים נושא, ספר ופרק. הקלדה מסננת את הרשימה, או מחפשת בתוכן.");
+        Reply r = new Reply(b.toString());
+        r.title = "הספרים בטלפון";
+        r.speech = "יש " + SeforimCat.amount(all) + ". פותח את הרשימה.";
+        // רשימה מסוננת - במסך של העוזר; הספרייה כולה - באפליקציה, אם היא מותקנת
+        String u = uri(filter.length() == 0 && SeforimApp.on(ctx) ? SeforimApp.screen("library") : BooksActivity.list(ctx, filter));
+        r.act(Action.Kind.INTENT, null, u);
+        r.act(Action.Kind.INTENT, "רשימת הספרים", u);
+        r.act(Action.Kind.ASK, "איך מחפשים", "איך לחפש בספרים");
+        return r;
+    }
+
+    /** "איך אני יכול לחפש בספרים". */
+    private Reply booksHelp() {
+        String[] err = new String[1];
+        List<SeforimRef.Book> all = Seforim.allBooks(ctx, err);
+        String ex = null;
+        for (SeforimRef.Book x : all) {
+            if (x.norm.equals("בראשית") || x.norm.equals("רשי על בראשית")) {
+                ex = x.title + " א";
+                break;
+            }
+        }
+        if (ex == null && !all.isEmpty()) ex = all.get(0).title;
+        Reply r = new Reply((all.isEmpty() ? "אין עדיין ספרים בטלפון. אחרי שיהיו:\n" : "יש בטלפון " + SeforimCat.amount(all) + ".\n")
+                + "• חיפוש בתוכן: \"חפש בספרים מים אחרונים\", או \"איפה כתוב מים אחרונים\"\n"
+                + "• פתיחת ספר: \"פתח בספרים " + (ex != null ? ex : "בראשית א") + "\". \"קרא\" במקום \"פתח\" - גם בקול\n"
+                + "• מה יש: \"רשימת הספרים\" - לפי נושא, ספר ופרק\n"
+                + "• במסך הרשימה: מקלידים כמה מילים, ו\"לחפש בתוך הספרים\" היא השורה הראשונה");
+        r.title = "חיפוש בספרים";
+        r.speech = "אומרים חפש בספרים, ואחר כך את המילים. למשל: חפש בספרים מים אחרונים. לרשימה אומרים: רשימת הספרים.";
+        if (all.isEmpty()) r.act(Action.Kind.INTENT, "הורדת ספרים", uri(DownloadsActivity.intent(ctx, false)));
+        else r.act(Action.Kind.INTENT, "רשימת הספרים", uri(BooksActivity.list(ctx, "")));
+        return r;
+    }
+
+    /** ספר תנ"ך או מסכת שלא בטלפון, אבל יש עליהם פירושים: בוחרים מהם. always - גם בלי הפניה ("פתח בספרים שמות"). */
+    private Reply missingBook(String rest, boolean always) {
+        List<SeforimRef.Book> on = new ArrayList<>();
+        String[] m = Seforim.missingBase(ctx, rest, on);
+        if (m == null) return null;
+        boolean place = SeforimAsk.isPlace(m[1]);
+        if (!place && !(always && m[1].length() == 0)) return null;
+        if (on.isEmpty()) {
+            String need = Prefs.otzariaOpen(ctx) ? SeforimCat.packOf(m[0]) : null;
+            if (!Prefs.otzariaOpen(ctx)) return fail("הספר \"" + m[0] + "\" לא נמצא בקובצי הספרים שבטלפון.\n\n" + Seforim.CLOSED);
+            return noBooks("הספר \"" + m[0] + "\" לא נמצא בקובצי הספרים שבטלפון." + (need == null ? "" : " הוא נמצא בחבילה \"" + need + "\"."));
+        }
+        Reply r = new Reply("הספר \"" + m[0] + "\" עצמו לא נמצא בקובצי הספרים שבטלפון. יש עליו " + on.size()
+                + (on.size() == 1 ? " פירוש" : " פירושים") + ". מה לפתוח?");
+        String pack = Prefs.otzariaOpen(ctx) ? SeforimCat.packOf(m[0]) : null;
+        if (pack != null) r.text += "\n\nהספר עצמו נמצא בחבילה \"" + pack + "\", במסך הורדת הספרים.";
+        r.title = m[0] + (place ? " " + m[1] : "");
+        r.speech = "הספר " + m[0] + " עצמו לא נמצא בטלפון, אבל יש עליו פירושים. בחר איזה לפתוח.";
+        for (SeforimRef.Book b : on) {
+            if (r.choices.size() >= 25) break;
+            r.choices.add(new Action(Action.Kind.ASK, b.title, "פתח בספרים " + b.title + (place ? " " + m[1] : "")));
+        }
+        if (Prefs.otzariaOpen(ctx)) r.act(Action.Kind.INTENT, "הורדת ספרים", uri(DownloadsActivity.intent(ctx, false)));
+        return r;
+    }
+
+    /** "פרשת המן", "תפתח לי את עשרת הדיברות": קטע ידוע בתנ"ך לפי שמו. null = לא. */
+    Reply namedPlace(String t) {
+        String at = SeforimRef.named(t);
+        if (at == null) return null;
+        boolean own = Seforim.available(ctx);
+        if (!own && !SeforimApp.on(ctx)) return noBooks("זה כתוב ב" + at + ", ואין בטלפון קובצי ספרים לקרוא מהם.");
+        if (SeforimApp.on(ctx) && (!own || t.matches("^(?:תפתח|פתח|תפתחי|פתחי)(?: .*)?$"))) {
+            Reply r = seforim("פתח בספרים " + at, "פתח בספרים " + at);
+            if ((r == null || r.error) && at.split(" ").length > 2) { // לספרים בלי פסוקים ברשימת הפרקים: לפחות הפרק
+                String ch = "פתח בספרים " + at.substring(0, at.lastIndexOf(' '));
+                r = seforim(ch, ch);
+            }
+            if (r != null && !r.error) return r;
+        }
+        Seforim.Passage p = Seforim.place(ctx, at);
+        if (p == null && Files.testDir == null) { // אולי החבילה הועתקה עכשיו, והרשימה השמורה ישנה
+            Seforim.rescan();
+            p = Seforim.place(ctx, at);
+        }
+        if (p == null) return missingBook(at, true);
+        return passage(p, t.matches("^(?:תקרא|קרא|תקריא|הקרא|הקרא|תקראי)(?: .*)?$"));
+    }
+
+    /** "שמות יג", "רש"י על שמות יג", "ברכות דף ב" - שם ספר והפניה בלי פועל. null = לא. */
+    Reply barePlace(String t) {
+        String[] w = SeforimRef.norm(t).split(" ");
+        if (w.length < 2 || w.length > 9 || !SeforimAsk.isPlace(w[w.length - 1]) || !Seforim.available(ctx)) return null;
+        Seforim.Passage p = Seforim.place(ctx, t);
+        if (p != null) return passage(p, false);
+        String[] m = SeforimCat.missingBase(t, new java.util.HashMap<String, List<SeforimRef.Book>>());
+        if (m != null && SeforimAsk.isPlace(m[1]) && Files.testDir == null) { // אולי הקובץ הועתק עכשיו, והרשימה השמורה ישנה
+            Seforim.rescan();
+            if ((p = Seforim.place(ctx, t)) != null) return passage(p, false);
+        }
+        return m != null && SeforimAsk.isPlace(m[1]) ? missingBook(t, false) : null;
+    }
+
+    /** כמה זמן לחפש ציטוט שלא התבקש במפורש. */
+    private static final long QUOTE_MS = 1500;
+
+    /** "מים אחרונים חובה" - בקשה שלא הובנה, 3 מילים ומעלה, שמופיעה ברצף בספרים: התוצאות. null = לא. */
+    Reply quote(String t) {
+        // לא בהרצות החוזרות של ניחושים ותיקונים: כל אחת חיפשה שוב בכל הספרים, ו"לא הבנתי" הגיע אחרי 15 שניות
+        // (יומן 22.12.2026)
+        if (TypoRescue.busy() || NluHook.busy()) return null;
+        if (!SeforimAsk.maybeQuote(t) || SeforimRef.norm(t).split(" ").length < 3 || !Seforim.available(ctx)) return null;
+        List<Seforim.Hit> hits = spread(Seforim.search(ctx, t, null, Seforim.PHRASE, CARD, PER_BOOK, QUOTE_MS, new String[1]));
+        if (hits.isEmpty()) return null;
+        Files.log("ציטוט מהספרים: " + hits.size() + " מקומות");
+        return hitsReply(t, hits);
+    }
+
+    /** "לא הבנתי": כשיש ספרים והבקשה יכולה להיות ציטוט - גם כפתור לחיפוש בספרים. */
+    Reply offerBooks(String t, Reply r) {
+        if (r == null || !r.notUnderstood || !SeforimAsk.maybeQuote(t) || !Seforim.available(ctx)) return r;
+        String q = t.trim();
+        Action a = new Action(Action.Kind.ASK, "לחפש בספרים: " + (q.length() > 24 ? q.substring(0, 24) + "…" : q), "חפש בספרים " + q);
+        // "פרשת המן": שתי מילים שמופיעות ברצף בספרים קודמות להצעות שרק נשמעות דומה
+        List<Seforim.Hit> hits = SeforimRef.norm(t).split(" ").length == 2 && !TypoRescue.busy() && !NluHook.busy()
+                ? Seforim.search(ctx, t, null, Seforim.PHRASE, CARD, PER_BOOK, QUOTE_MS, new String[1]) : new ArrayList<Seforim.Hit>();
+        if (!hits.isEmpty()) {
+            Reply b = new Reply("אין לי פקודה כזו, אבל \"" + q + "\" מופיע בספרים.");
+            b.notUnderstood = true;
+            b.speech = "אין לי פקודה כזו, אבל זה מופיע בספרים. לחפש?";
+            b.actions.add(a);
+            for (Action x : r.actions) if (x.kind == Action.Kind.ASK) b.actions.add(x);
+            b.offer = new ArrayList<>();
+            b.offer.add(a);
+            if (r.offer != null) b.offer.addAll(r.offer);
+            return b;
+        }
+        int at = 0;
+        while (at < r.actions.size() && !"עזרה".equals(r.actions.get(at).label)) at++;
+        r.actions.add(at, a);
+        if (r.offer == null) r.offer = new ArrayList<>();
+        r.offer.add(a);
+        return r;
+    }
+
+    static final String DELETE_ORIGINALS = "מחק את קבצי הספרים הדחוסים";
+    static final String DELETE_ORIGINALS_RX = "^(?:מחק|תמחק|תמחקי|למחוק|מחיקת|הסר|תסיר)(?: לי)?(?: את)? (?:ה?קבצים (?:ה?דחוסים|ה?מקוריים)(?: ה?מקוריים)?(?: של ה?ספרים)?|(?:קבצי|קובצי) ה?ספרים ה?(?:דחוסים|מקוריים))$";
+
+    /** הקבצים הדחוסים נפתחו: שאלה אם למחוק את המקוריים. none - כשאין מה למחוק. */
+    Reply askOriginals(String before, String none) {
+        final List<java.io.File> z = Seforim.originals(ctx);
+        Reply r = new Reply(z.isEmpty() ? none : before + "\n\n" + Seforim.deleteAsk(z));
+        r.title = "קובצי הספרים";
+        if (z.isEmpty()) return r;
+        pendingLater = new Later() {
+            @Override public Reply run() {
+                Reply d = new Reply(Seforim.deleteOriginals(z));
+                d.title = "קובצי הספרים";
+                return d;
+            }
+        };
+        return r.act(Action.Kind.CONFIRM, "כן, למחוק", null).act(Action.Kind.CANCEL, "להשאיר", null);
+    }
+
+    /** פתיחת קובצי הספרים הדחוסים (.db.zst) ברקע; התוצאה מגיעה כהודעה בשיחה. */
+    Reply unpackSeforim() {
+        final android.content.Context app = ctx.getApplicationContext();
+        if (Seforim.unpacking()) return new Reply("הקבצים כבר נפתחים עכשיו.");
+        if (Seforim.zstFiles(app).isEmpty()) {
+            Seforim.rescan(); // אולי הועתקו עכשיו
+            if (Seforim.zstFiles(app).isEmpty()) return askOriginals("כל קובצי הספרים הדחוסים כבר נפתחו.", "אין בטלפון קובצי ספרים דחוסים.");
+        }
+        final Core core = Core.get(app);
+        new Thread(new Runnable() {
+            @Override public void run() {
+                core.setStatus("פותח את קובצי הספרים...");
+                final String res = Seforim.unpackAll(app, new Updater.Progress() {
+                    @Override public void onProgress(int pct) { core.setStatus("פותח את קובצי הספרים... " + pct + "%"); }
+                }, null);
+                core.setStatus("");
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() {
+                    @Override public void run() {
+                        // באמצע שאלה אחרת - "כן" שלה לא יהפוך למחיקה: רק כפתור שמבקש את המחיקה
+                        boolean busy = core.assistant.hasPending();
+                        Reply r = busy ? new Reply(res) : core.assistant.askOriginals(res, res);
+                        if (busy && !Seforim.originals(app).isEmpty()) r.act(Action.Kind.ASK, "מחיקת הקבצים המקוריים", DELETE_ORIGINALS);
+                        r.title = "קובצי הספרים";
+                        r.speech = res.startsWith("נפתח") ? "קובצי הספרים נפתחו." + (r.actions.isEmpty() ? "" : " למחוק את הקבצים הדחוסים המקוריים?") : "פתיחת קובצי הספרים נכשלה. הפרטים על המסך.";
+                        core.deliver(r);
+                    }
+                });
+            }
+        }, "seforim-unzstd").start();
+        Reply r = new Reply("פותח את קובצי הספרים הדחוסים. זה לוקח כמה דקות; ההתקדמות בשורת המצב, ואודיע כשיסתיים.");
+        r.title = "קובצי הספרים";
+        return r;
+    }
+
+    private static String cut(String s, int max) {
+        if (s.length() <= max) return s;
+        int sp = s.lastIndexOf(' ', max);
+        return s.substring(0, sp > max / 2 ? sp : max) + "...";
+    }
+
+    private Reply seforimSearch(String q) {
+        q = q == null ? "" : q.trim();
+        trace("books_search", q);
+        if (q.length() == 0) {
+            if (Seforim.available(ctx) || SeforimApp.on(ctx)) booksAskAt = System.currentTimeMillis();
+            Reply ask = new Reply("מה לחפש בספרים? אפשר לומר רק את המילים, או למשל: \"חפש בספרים שמע ישראל\".");
+            ask.speech = "מה לחפש בספרים?";
+            return ask;
+        }
+        if (!Seforim.available(ctx) && SeforimApp.on(ctx)) {
+            Reply r = new Reply("מחפש \"" + q + "\" בנר לרגלי.");
+            return r.act(Action.Kind.INTENT, null, uri(SeforimApp.screen("search", "q", q)));
+        }
+        String[] err = new String[1];
+        // "מה זה שמיטה": קודם המשפט עצמו ברצף (אולי הוא ציטוט), ואם אין - רק המילה
+        String about = SeforimAsk.about(q);
+        List<Seforim.Hit> hits = about == null ? null : spread(Seforim.search(ctx, q, null, Seforim.PHRASE, CARD, PER_BOOK, QUOTE_MS, err));
+        if (hits == null || hits.isEmpty() && err[0] == null) {
+            if (about != null) q = about;
+            hits = spread(Seforim.search(ctx, q, null, Seforim.FORMS, CARD, PER_BOOK, Seforim.SEARCH_MS, err));
+        }
+        if (hits.isEmpty()) {
+            if (err[0] != null) {
+                Reply r = fail(err[0]);
+                if (err[0].contains("דחוסים")) r.act(Action.Kind.ASK, "פתיחת הקבצים", Seforim.UNPACK);
+                else if (err[0].contains("אינדקס") ? Prefs.otzariaOpen(ctx) : err[0].contains("להוריד")) {
+                    r.act(Action.Kind.INTENT, err[0].contains("אינדקס") ? "הורדת אינדקס" : "הורדת ספרים", uri(DownloadsActivity.intent(ctx, false)));
+                }
+                return r;
+            }
+            Reply none = new Reply("לא מצאתי \"" + q + "\" בספרים" + (Seforim.cutShort ? " (החיפוש נעצר באמצע כי המילים נפוצות מדי)" : "") + ".");
+            none.act(Action.Kind.INTENT, "רשימת הספרים", uri(BooksActivity.list(ctx, "")));
+            return none;
+        }
+        return hitsReply(q, hits);
+    }
+
+    /** אחרי "מה לחפש בספרים?": המשפט הבא, עד דקה, הוא מה לחפש. 0 = לא מחכים. */
+    long booksAskAt;
+
+    boolean booksAsking() {
+        return booksAskAt > 0 && System.currentTimeMillis() - booksAskAt <= 60000;
+    }
+
+    /** התשובה ל"מה לחפש בספרים?". null = זו בקשה אחרת. */
+    Reply booksAnswer(String t) {
+        booksAskAt = 0;
+        if (t.matches("^(ביטול|בטל|תבטל|לא|עזוב|תעזוב|לא משנה|אין צורך|כלום)$")) return new Reply("בסדר, לא חיפשתי.");
+        if (!SeforimAsk.isAnswer(t) || SeforimAsk.parse(t) != null) return null;
+        return seforimSearch(t);
+    }
+
+    private static final int CARD = 25, PER_BOOK = 3;
+
+    /** לכרטיס בשיחה: עד 25 תוצאות, ולא יותר משלוש מאותו ספר (כל התוצאות - במסך הספרים). */
+    private static List<Seforim.Hit> spread(List<Seforim.Hit> l) {
+        List<Seforim.Hit> out = new ArrayList<>();
+        java.util.Map<Long, Integer> n = new java.util.HashMap<>();
+        for (Seforim.Hit h : l) {
+            Integer c = n.get(h.bookId);
+            n.put(h.bookId, c == null ? 1 : c + 1);
+            if ((c == null || c < 3) && out.size() < 25) out.add(h);
+        }
+        return out;
+    }
+
+    private Reply hitsReply(String q, List<Seforim.Hit> hits) {
+        Reply r = new Reply("מצאתי " + hits.size() + (hits.size() >= 25 ? " מקומות ויותר" : hits.size() == 1 ? " מקום" : " מקומות")
+                + " עם \"" + q + "\". בחר כדי לפתוח:");
+        r.title = "חיפוש בספרים";
+        r.speech = "מצאתי ב" + hits.get(0).book + (hits.size() == 2 ? " ובעוד מקום אחד" : hits.size() > 2 ? " ובעוד " + (hits.size() - 1) + " מקומות" : "") + ".";
+        for (Seforim.Hit h : hits) {
+            String head = h.book + (h.where.length() > 0 ? " · " + h.where : "") + ": ";
+            Action a = new Action(Action.Kind.ASK, head + h.snippet, "פתח בספרים " + h.ref);
+            a.mark = q;
+            a.markFrom = head.length();
+            r.choices.add(a);
+        }
+        r.act(Action.Kind.INTENT, SeforimApp.on(ctx) ? "כל התוצאות בנר לרגלי" : "פתיחה במסך הספרים",
+                uri(SeforimApp.on(ctx) ? SeforimApp.screen("search", "q", q) : BooksActivity.search(ctx, q)));
+        return r;
+    }
+
     Reply dafYomi(int offset) {
         Calendar c = Calendar.getInstance();
         c.add(Calendar.DAY_OF_MONTH, offset);
@@ -527,6 +1019,59 @@ abstract class AssistantTools extends AssistantPhone {
         r.speech = "הדף היומי " + when + ": מסכת " + DafYomi.NAMES[d[0]] + ", דף " + d[1];
         if (offset != 1) r.act(Action.Kind.ASK, "הדף של מחר", "מה הדף היומי מחר");
         r.act(Action.Kind.COPY, "העתק", DafYomi.text(d));
+        return r;
+    }
+
+    /** העמוד היומי והדף היומי בהלכה של דרשו (ראו StudyCalendar). */
+    Reply dirshu(int offset, boolean wantAmud, boolean wantHalacha) {
+        Calendar c = Calendar.getInstance();
+        c.add(Calendar.DAY_OF_MONTH, offset);
+        String day = StudyCalendar.key(c);
+        java.util.TreeMap<String, String[]> cal = StudyCalendar.load(ctx, day);
+        String[] e = cal.get(day);
+        String when = offset == 0 ? "היום" : offset == 1 ? "מחר" : "אתמול";
+        StringBuilder text = new StringBuilder(), speech = new StringBuilder(), copy = new StringBuilder();
+        boolean missing = false;
+        if (wantAmud) {
+            String a = e != null && e[0].length() > 0 ? e[0] : null;
+            if (a == null) {
+                int[] x = StudyCalendar.amud(HebDate.rdOf(c));
+                if (x != null) a = StudyCalendar.amudText(x);
+            }
+            if (a != null) {
+                text.append("העמוד היומי: ").append(StudyCalendar.spoken(a));
+                speech.append("העמוד היומי ").append(when).append(": ").append(StudyCalendar.spoken(a)).append(". ");
+                copy.append("עמוד יומי: ").append(a);
+            } else {
+                text.append("העמוד היומי: אין לי לוח לתאריך הזה.");
+                missing = true;
+            }
+        }
+        if (wantHalacha) {
+            if (text.length() > 0) text.append("\n");
+            if (e == null) {
+                text.append("הדף היומי בהלכה: אין לי לוח לתאריך הזה.");
+                missing = true;
+            } else if (e[1].length() == 0) {
+                text.append("הדף היומי בהלכה: אין שיעור חדש ").append(when).append(" לפי הלוח.");
+                speech.append("בדף היומי בהלכה אין שיעור חדש ").append(when).append(". ");
+            } else {
+                text.append("הדף היומי בהלכה (משנה ברורה): ").append(e[1]);
+                speech.append("הדף היומי בהלכה: משנה ברורה ").append(e[1].replace("/", " ו").replace(" - ", " עד ")).append(". ");
+                if (copy.length() > 0) copy.append("\n");
+                copy.append("דף יומי בהלכה: משנה ברורה ").append(e[1]);
+            }
+        }
+        if (missing) {
+            text.append("\n\nאת לוח הלימוד של דרשו (הקובץ ").append(StudyCalendar.FILE)
+                    .append(") אפשר להעתיק לתיקיית Ozer בטלפון או להוריד לתיקיית ההורדות, והעוזר ימצא אותו.");
+        }
+        Reply r = new Reply(text.toString());
+        r.title = "דרשו " + when;
+        r.speech = speech.length() > 0 ? speech.toString().trim() : null;
+        if (offset != 1) r.act(Action.Kind.ASK, "של מחר", wantAmud && !wantHalacha ? "מה העמוד היומי מחר"
+                : wantHalacha && !wantAmud ? "מה הדף היומי בהלכה מחר" : "מה לומדים מחר בדרשו");
+        if (copy.length() > 0) r.act(Action.Kind.COPY, "העתק", copy.toString());
         return r;
     }
 
@@ -707,8 +1252,8 @@ abstract class AssistantTools extends AssistantPhone {
             r.act(Action.Kind.CALL, "התקשר ל" + name, num);
         } else {
             r = new Reply(em.length() > 0
-                    ? "לא מצאתי את איש הקשר לחירום \"" + em + "\". אפשר לתקן בהגדרות > שיחה ואנשי קשר."
-                    : "לא הוגדר איש קשר לחירום (בהגדרות > שיחה ואנשי קשר).");
+                    ? "לא מצאתי את איש הקשר לחירום \"" + em + "\". אפשר לתקן בהגדרות > טלפון ואפליקציות."
+                    : "לא הוגדר איש קשר לחירום (בהגדרות > טלפון ואפליקציות).");
             r.speech = "מצב חירום. אפשר להתקשר למד\"א, מאה ואחת, למשטרה, מאה, או לכבאות, מאה ושתיים.";
         }
         r.title = "מצב חירום";

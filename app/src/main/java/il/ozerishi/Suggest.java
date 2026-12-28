@@ -40,6 +40,8 @@ final class Suggest {
             {"טיימר", "טיימר דקות"},
             {"מה רשמתי", "פתקים פתק רשמתי"},
             {"הצג את רשימת הקניות", "קניות רשימה סופר"},
+            {"רשימת הספרים", "ספרים ספר אוצריא ספרי"},
+            {"איך לחפש בספרים", "חיפוש ספרים אוצריא"},
             {"איפה אני", "מיקום מקום עיר"},
             {"כמה זה 5 מייל בקילומטרים", "המרה יחידות מייל קילומטר ליטר גרם מעלות"},
             {"מה התאריך העברי של 5 במרץ", "המרת תאריך לועזי עברי"},
@@ -99,12 +101,60 @@ final class Suggest {
         for (String[] e : all) {
             if (out.contains(e[0])) continue;
             double s = score(q, e[0] + " " + e[1]);
-            if (s < 0.3) continue;
+            if (s < 0.45) continue;
             int pos = 0;
             while (pos < scores.size() && scores.get(pos) >= s) pos++;
             scores.add(pos, s);
             out.add(pos, e[0]);
         }
         return out.size() > max ? new ArrayList<>(out.subList(0, max)) : out;
+    }
+
+    /** efrul-port: typo - הדמיון הגבוה ביותר לבקשה מוכרת (או לשם של "פקודה שלי"): האם גרסה מתוקנת שווה הצעה. */
+    static double bestScore(String t, List<String> extra) {
+        List<String> q = words(t);
+        double best = 0;
+        for (String[] e : KNOWN) best = Math.max(best, score(q, e[0] + " " + e[1]));
+        if (extra != null) for (String e : extra) if (e != null) best = Math.max(best, score(q, e));
+        return best;
+    }
+
+    /** הבקשה בלי רווחים ובלי אותיות סופיות, להשוואה של המשפט כולו. */
+    static String fold(String s) {
+        return s.replaceAll("[\\s\"'.,?!-]", "").replace('ך', 'כ').replace('ם', 'מ').replace('ן', 'נ').replace('ף', 'פ').replace('ץ', 'צ');
+    }
+
+    static int distance(String a, String b) {
+        int[] prev = new int[b.length() + 1], cur = new int[b.length() + 1];
+        for (int j = 0; j <= b.length(); j++) prev[j] = j;
+        for (int i = 1; i <= a.length(); i++) {
+            cur[0] = i;
+            for (int j = 1; j <= b.length(); j++) {
+                int c = a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1;
+                cur[j] = Math.min(Math.min(cur[j - 1] + 1, prev[j] + 1), prev[j - 1] + c);
+            }
+            int[] x = prev; prev = cur; cur = x;
+        }
+        return prev[b.length()];
+    }
+
+    /**
+     * בקשה מוכרת שכמעט זהה למה שנאמר (אות אחת, או שתיים בבקשה ארוכה) - ורק אחת כזו: מפעילים אותה ישר
+     * במקום "לא הבנתי, אולי התכוונת". "מתי השקיע" במקום "מתי השקיעה" (מהיומן, 17.12.2026). null = אין.
+     */
+    static String nearExact(String t) {
+        String f = fold(t);
+        if (f.length() < 6) return null;
+        String hit = null;
+        for (String[] e : KNOWN) {
+            String k = fold(e[0]);
+            if (k.length() < 6 || k.equals(f) || Math.abs(k.length() - f.length()) > 2) continue;
+            int d = distance(f, k);
+            int max = Math.min(k.length(), f.length()) >= 12 ? 2 : 1;
+            if (d > max) continue;
+            if (hit != null) return null; // שתי אפשרויות - לא מנחשים
+            hit = e[0];
+        }
+        return hit;
     }
 }

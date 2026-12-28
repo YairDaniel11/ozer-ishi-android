@@ -103,6 +103,8 @@ final class Decompressors {
                 return r;
             } catch (RuntimeException ex) {
                 cap *= 2;
+            } catch (LinkageError err) {
+                throw new IOException("zstd: " + err); // ספרייה שלא נטענת במכשיר ישן - שגיאה רגילה, לא קריסה
             }
         }
         throw new IOException("zstd decompress failed");

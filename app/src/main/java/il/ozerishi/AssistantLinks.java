@@ -85,6 +85,8 @@ abstract class AssistantLinks extends AssistantCommands {
 
     Reply clockCommands(String t) {
         Matcher m;
+        // "לא, תמחק את השעון של שעה תשע" (יומן 20.12.2026) - תיקון מיד אחרי שעון שנקבע
+        t = t.replaceFirst("^(לא|רגע|בעצם|סליחה|אופס),? (?=(בטל|תבטל|בטלי|כבה|תכבה|כבי|מחק|תמחק|מחקי|מרחק) )", "");
         if (t.matches("^(מה|אילו|איזה|תקריא|הקרא|תראה|הצג)( לי)?( את)? (ה)?שעונים( ה?מעוררים)?( שלי| שיש לי| יש לי)?$")
                 || t.matches("^(רשימת (ה)?שעונים|(ה)?שעונים (ה)?מעוררים( שלי)?)$")) {
             return alarmList();
@@ -102,6 +104,15 @@ abstract class AssistantLinks extends AssistantCommands {
             return cancelAlarm(m.group(6), delete);
         }
         if (t.matches("^(בטל|תבטל|בטלי|עצור|תעצור|עצרי|הפסק|תפסיק|כבה|תכבה|מחק|תמחק|מחקי|הסר|תסיר)( את)? (כל )?(ה)?(טיימר|טיימרים)$")) return cancelTimer();
+        // "תאריך את הטיימר בעשר דקות", "תוסיף לטיימר חמש דקות", "תוסיף עשר דקות לטיימר"
+        Matcher ext = Pattern.compile("^(?:תאריך|הארך|תאריכי|האריכי|להאריך|תוסיף|הוסף|תוסיפי|הוסיפי)(?: לי)?(?: את)? (?:ה)?טיימר(?: עוד| ב-?| בעוד)? ?(.+)$"
+                + "|^(?:תוסיף|הוסף|תוסיפי|הוסיפי)(?: עוד)? (.+?) (?:ל|ב)(?:ה)?טיימר$|^(?:תוסיף|הוסף|תוסיפי|הוסיפי) ל(?:ה)?טיימר(?: עוד)? (.+)$").matcher(t);
+        if (ext.find()) {
+            String d = ext.group(1) != null ? ext.group(1) : ext.group(2) != null ? ext.group(2) : ext.group(3);
+            String[] w = d.trim().replaceFirst("^(עוד |ב-?|בעוד )", "").split("\\s+");
+            int min = HebNum.duration(w, 0, new int[]{0});
+            if (min > 0) return extendTimer(min);
+        }
         if (t.matches("^(כמה|כמה זמן|מה) (נשאר|נותר|עוד נשאר)( ב| ל| עד ה| עד סוף ה)?(ה)?טיימר$|^(מה )?מצב (ה)?טיימר$|^(מה|מתי) (ה)?טיימר (נגמר|ייגמר|מסתיים)$")) {
             return timerLeft();
         }
@@ -147,7 +158,7 @@ abstract class AssistantLinks extends AssistantCommands {
         if (!ClockLink.available(ctx)) {
             String next = systemNextAlarm();
             Reply r = new Reply((next != null ? "השעון הבא: " + next + "." : "אין שעון מעורר פעיל.")
-                    + "\nאת הרשימה המלאה אפשר לקבל רק מהאפליקציה \"שעון\" של העוזר (הגדרות > אפליקציות נלוות).");
+                    + "\nאת הרשימה המלאה אפשר לקבל רק מהאפליקציה \"שעון\" של העוזר (הגדרות > טלפון ואפליקציות).");
             r.speech = next != null ? "השעון הבא " + next : "אין שעון מעורר פעיל.";
             return r.act(Action.Kind.INTENT, "פתח את השעון", uri(new Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)));
         }
@@ -192,7 +203,7 @@ abstract class AssistantLinks extends AssistantCommands {
     /** השעונים שמתאימים לתיאור: שעה ("של שש", "של שש וחצי") או תווית. */
     List<JSONObject> matchAlarms(List<JSONObject> l, String q) {
         List<JSONObject> out = new ArrayList<>();
-        String s = q.trim().replaceFirst("^(של|ל|ב|שב)\\s+", "").trim();
+        String s = q.trim().replaceFirst("^(של|ל|ב|שב)\\s+", "").replaceFirst("^(ב|ל)?(ה)?שעה\\s+", "").trim();
         HebNum.When w = HebNum.parseWhen("ב " + s, Calendar.getInstance(), true);
         if (w != null && w.rest.trim().length() == 0) {
             int h = w.at.get(Calendar.HOUR_OF_DAY), mi = w.at.get(Calendar.MINUTE);
@@ -385,6 +396,51 @@ abstract class AssistantLinks extends AssistantCommands {
         return r;
     }
 
+    /**
+     * הארכת הטיימר הקרוב ב-addMin דקות: מבטלים אותו ומפעילים טיימר חדש לזמן שנשאר ועוד התוספת.
+     * אין טיימר פעיל - טיימר חדש לזמן הזה.
+     */
+    Reply extendTimer(int addMin) {
+        long now = System.currentTimeMillis();
+        long end = -1, clockId = -1;
+        Reminders.Item inner = null;
+        if (ClockLink.available(ctx)) {
+            Link.Result res = ClockLink.timerList(ctx);
+            if (res.ok) for (JSONObject o : res.list()) {
+                if (!"running".equals(o.optString("state"))) continue;
+                long e = o.optLong("end_at", 0);
+                if (e <= 0) e = now + o.optLong("left", 0) * 1000L;
+                if (e > now && (end < 0 || e < end)) {
+                    end = e;
+                    clockId = o.optLong("id", -1);
+                }
+            }
+        }
+        for (Reminders.Item i : internalTimers()) {
+            if (end < 0 || i.at < end) {
+                end = i.at;
+                inner = i;
+                clockId = -1;
+            }
+        }
+        if (end < 0) return timer(addMin + " דקות");
+        int sec = (int) Math.max(60, (end - now) / 1000 + addMin * 60L);
+        if (inner != null) Reminders.remove(ctx, inner.id);
+        else if (clockId > 0) {
+            Link.Result res = ClockLink.timerCancel(ctx, clockId);
+            if (!res.ok) return linkFail(res, Link.CLOCK);
+            res = ClockLink.timerSet(ctx, sec, "");
+            if (!res.ok) return linkFail(res, Link.CLOCK);
+            Reply r = new Reply("הוספתי " + addMin + " דקות לטיימר. נשארו עכשיו " + leftText(sec * 1000L) + " (עד " + hm(now + sec * 1000L) + ").");
+            r.speech = "הוספתי " + addMin + " דקות. נשארו " + leftText(sec * 1000L) + ".";
+            return r.act(Action.Kind.ASK, "כמה נשאר", "כמה נשאר בטיימר");
+        }
+        Reply r = new Reply("הוספתי " + addMin + " דקות לטיימר. נשארו עכשיו " + leftText(sec * 1000L) + " (עד " + hm(now + sec * 1000L) + ").");
+        r.speech = "הוספתי " + addMin + " דקות. נשארו " + leftText(sec * 1000L) + ".";
+        r.act(Action.Kind.TIMER, null, sec + "|");
+        return r.act(Action.Kind.ASK, "כמה נשאר", "כמה נשאר בטיימר");
+    }
+
     Reply timerLeft() {
         long now = System.currentTimeMillis();
         List<long[]> all = new ArrayList<>(); // {סוף או זמן שנותר, 1 = מושהה}
@@ -433,6 +489,8 @@ abstract class AssistantLinks extends AssistantCommands {
     /** פתק אחד, משני המקורות: uid (בפנקס) או note (פנימי). */
     static final class AnyNote {
         final String uid, text;
+        /** כותרת הפתק בפנקס ("" אם אין, או פתק פנימי). */
+        String title = "";
         final long time;
         final Notes.Note note;
 
@@ -447,7 +505,9 @@ abstract class AssistantLinks extends AssistantCommands {
             String title = o.optString("title", ""), body = o.optString("text", o.optString("preview", ""));
             if (body.length() == 0) body = o.optString("display", "");
             String text = title.length() > 0 && body.length() > 0 && !body.startsWith(title) ? title + ": " + body : body.length() > 0 ? body : title;
-            return new AnyNote(o.optString("uid", null), text, o.optLong("updated"), null);
+            AnyNote n = new AnyNote(o.optString("uid", null), text, o.optLong("updated"), null);
+            n.title = title;
+            return n;
         }
 
         static AnyNote of(Notes.Note n) {
@@ -498,6 +558,9 @@ abstract class AssistantLinks extends AssistantCommands {
         if ((m = Pattern.compile("^(הוסף|תוסיף|הוסיפי|תוסיפי|תכתוב|כתוב)\\s+(?:אל\\s+)?ל?ה?פתק\\s+ה?אחרון\\s*(?:את\\s+)?(.+)$").matcher(t)).find()) {
             return appendLast(m.group(2));
         }
+        if ((m = Pattern.compile("^(הוסף|תוסיף|הוסיפי|תוסיפי|תכתוב|כתוב|רשום|תרשום)\\s+(?:אל\\s+)?(?:ל|ב)ה?פתק\\s+(?:של\\s+|בשם\\s+|על\\s+)?(.+)$").matcher(t)).find()) {
+            return appendNamed(m.group(2));
+        }
         if (t.matches("^(מחק|תמחק|מחקי|תמחקי|מרחק)( את)? (ה)?פתק (ה)?אחרון$")) return deleteLastNote();
         if (t.matches("^(כמה|מספר) (ה)?פתקים( יש לי| יש| שלי| שמורים)?$")) return countNotes();
         if (t.matches("^(מחק|נקה|תמחק) (את )?(כל )?(ה)?פתקים$") && notesApp()) {
@@ -518,6 +581,63 @@ abstract class AssistantLinks extends AssistantCommands {
         if (n.uid != null) r.act(Action.Kind.INTENT, "פתח בפנקס", uri(NotesLink.open(n.uid)));
         if (l.size() > 1 && q != null) r.act(Action.Kind.ASK, "כל הפתקים על " + q, "מה רשמתי על " + q);
         return r;
+    }
+
+    /**
+     * "תוסיף לפתק קניות חלב": הפתק שהכותרת שלו (או תחילת הטקסט, בפתק פנימי) היא תחילת המשפט, והשאר נוסף אליו.
+     * קודם "תוסיף לפתק X" לא הובן בכלל (מהיומן, 17.12.2026).
+     */
+    Reply appendNamed(String rest) {
+        Reply[] err = {null};
+        List<AnyNote> l = findNotes(null, 60, err);
+        if (l == null) return err[0];
+        AnyNote best = null;
+        int bestLen = 0;
+        String restKey = " " + Commands.key(rest) + " ";
+        for (AnyNote n : l) {
+            String name = n.title.length() > 0 ? n.title : n.text.split("[\\n,:.]")[0];
+            String k = Commands.key(name);
+            if (k.length() < 2 || k.length() <= bestLen) continue;
+            if (restKey.startsWith(" " + k + " ") || restKey.startsWith(" ה" + k + " ")) {
+                best = n;
+                bestLen = k.length();
+            }
+        }
+        if (best == null) {
+            Reply r = fail("לא מצאתי פתק בשם שבתחילת הבקשה. אפשר לומר \"תוסיף לפתק האחרון ...\" או \"רשום פתק ...\".");
+            r.act(Action.Kind.ASK, "רשום כפתק חדש", "רשום פתק " + rest);
+            return r;
+        }
+        String[] restWords = rest.trim().split("\\s+");
+        int nameWords = 0, len = 0;
+        // כמה מילים מהמשפט הן שם הפתק
+        while (nameWords < restWords.length && len < bestLen) {
+            len += Commands.key(restWords[nameWords]).length() + (len > 0 ? 1 : 0);
+            nameWords++;
+        }
+        StringBuilder text = new StringBuilder();
+        for (int i = nameWords; i < restWords.length; i++) text.append(i > nameWords ? " " : "").append(restWords[i]);
+        String add = text.toString().replaceFirst("^(את|ש)\\s+", "").trim();
+        String label = best.title.length() > 0 ? best.title : restWords[0];
+        if (add.length() == 0) return new Reply("מה להוסיף לפתק \"" + label + "\"?");
+        if (best.uid != null) {
+            Link.Result a = NotesLink.append(ctx, best.uid, add);
+            if (!a.ok) return linkFail(a, Link.NOTES);
+            Reply r = new Reply(add);
+            r.title = "נוסף לפתק " + label;
+            r.speech = "הוספתי לפתק " + label + ": " + add;
+            return r.act(Action.Kind.INTENT, "פתח בפנקס", uri(NotesLink.open(best.uid)));
+        }
+        try {
+            Notes.Note n = notes.append(best.note, add);
+            if (n == null) return fail("לא מצאתי את הפתק.");
+            Reply r = new Reply(n.text);
+            r.title = "נוסף לפתק";
+            r.speech = "הוספתי לפתק: " + add;
+            return r;
+        } catch (java.io.IOException e) {
+            return fail("לא הצלחתי לשמור: " + Files.why(e));
+        }
     }
 
     Reply appendLast(String more) {
@@ -688,7 +808,7 @@ abstract class AssistantLinks extends AssistantCommands {
             Reminders.Item it = Reminders.add(ctx, at, what + " (" + date + ")", rule);
             boolean adar = h.kind == DateTalk.ADAR;
             Reply r = new Reply(it.text + "\n" + it.when(Calendar.getInstance())
-                    + (adar ? "\nבשנה מעוברת: " + Prefs.ADAR_NAMES[Prefs.adarRule(ctx)] + " (אפשר לשנות בהגדרות > זמני היום)." : ""));
+                    + (adar ? "\nבשנה מעוברת: " + Prefs.ADAR_NAMES[Prefs.adarRule(ctx)] + " (אפשר לשנות בהגדרות > זמנים ותזכורות)." : ""));
             r.title = "תזכורת שנתית";
             r.speech = "בסדר, אזכיר לך כל שנה ב" + date + ": " + what;
             return r;
@@ -902,7 +1022,7 @@ abstract class AssistantLinks extends AssistantCommands {
                 && !t.matches("^(תמלל|תתמלל|תמללי)( לי)?( את)? (ה)?(פגישה|הפגישה)( האחרונה)?$")) return null;
         File last = lastRecording();
         if (last == null) return fail("לא מצאתי הקלטה לתמלול. אפשר להקליט עם \"הקלט פגישה\" או \"תקליט\".");
-        int pos = Core.get(ctx).transcribe(last);
+        int pos = Core.get(ctx).transcribe(last, true);
         String name = last.getName().replaceFirst("\\.[^.]+$", "");
         Reply r = new Reply("מתמלל את \"" + name + "\"" + (pos > 0 ? " (אחרי " + pos + " בתור)" : "")
                 + ". זה לוקח בערך כאורך ההקלטה; התמלול יופיע כאן ויישמר בתיקייה Ozer/תמלולים.\n"
@@ -942,34 +1062,280 @@ abstract class AssistantLinks extends AssistantCommands {
     // =====================================================================
 
     /** מספר (תחנה/קו) מתחילת הטקסט: ספרות או מילים ("אלפיים מאה שמונים ושש" / "שבעים ואחת"). null אם אין. */
+    /** "עלות" של מסלול לסידור: דקות עד ההגעה (מהיציאה הראשונה של כולם) ועוד 8 דקות לכל החלפה. */
+    static int journeyCost(JSONObject j) {
+        return journeyCost(j.optString("departure"), j.optString("arrival"),
+                j.has("duration_minutes") ? j.optInt("duration_minutes") : -1, j.optInt("transfers"));
+    }
+
+    /** בלי JSON - כדי שאפשר יהיה לבדוק ב-JVM (ב-CI אין שם org.json אמיתי). durMin < 0 = לא ידוע. */
+    static int journeyCost(String departure, String arrival, int durMin, int transfers) {
+        int arr = hhmm(arrival);
+        int dep = hhmm(departure);
+        int dur = durMin >= 0 ? durMin : arr >= 0 && dep >= 0 ? (arr - dep + 1440) % 1440 : 0;
+        int base = arr >= 0 ? arr : dep >= 0 ? dep + dur : dur;
+        // אחרי חצות: הגעה ב-00:10 מאוחרת מ-23:50
+        if (dep >= 0 && arr >= 0 && arr < dep) base += 1440;
+        return base + 8 * transfers;
+    }
+
+    static int hhmm(String s) {
+        java.util.regex.Matcher m = Pattern.compile("^(\\d{1,2}):(\\d{2})").matcher(s == null ? "" : s.trim());
+        return m.find() ? Integer.parseInt(m.group(1)) * 60 + Integer.parseInt(m.group(2)) : -1;
+    }
+
+    /** מספר החיוג לתחנה ("...,14193#*#") עם קו מסוים ("...,14193#9#"). */
+    static String dialForLine(String num, String line) {
+        if (!line.matches("[0-9]+[א-ת]?")) return num;
+        return num.endsWith("#*#") ? num.substring(0, num.length() - 2) + line + "#" : num;
+    }
+
+    /** "2-2, 2, 7, 6, 4" / "2-6 ו-5-6": קבוצות ספרות שהמזהה הפריד - מספר אחד. */
+    static String joinDigits(String s) {
+        return s == null ? null : s.replaceAll("(?<=[0-9])\\s*(?:[-,.]|ו-?)\\s*(?=[0-9])", "");
+    }
+
     static String leadingNumber(String s) {
         if (s == null) return null;
         String[] w = s.trim().split("\\s+");
         if (w.length == 0 || w[0].length() == 0) return null;
+        HebNum.Num big = HebNum.big(w, 0); // "אלפיים חמש מאות שבעים וחמש"
+        if (big != null) return String.valueOf(big.value);
         HebNum.Digits d = HebNum.digits(w, 0);
         return d == null ? null : d.digits;
+    }
+
+    // ---------- ניווט וחיפוש במפה (17.12.2026) ----------
+
+    /** האפליקציה של הניווט האחרון - ל"בעצם לירושלים" מיד אחריו. */
+    String lastNavPkg;
+
+    /** "כתובת הבית שלי היא ...", "תנווט הביתה", "נווט לחיפה (בוייז)", "חפש במפה בית כנסת". */
+    Reply navigate(String t) {
+        Matcher m = Pattern.compile("^(?:תשמור |שמור |תרשום )?(?:את )?(?:ה)?כתובת (?:ה)?בית(?: שלי)?(?: היא| זו| זה|:)? (\\S.+)$|^(?:ה)?כתובת שלי (?:היא|זו|זה) (\\S.+)$|^אני גר ב(\\S.+)$").matcher(t);
+        if (m.find()) {
+            String addr = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(3);
+            addr = addr.trim();
+            if (addr.matches("^(שלי|היא|הבית)$")) return null;
+            Prefs.setHomeAddress(ctx, addr);
+            Reply r = new Reply("כתובת הבית: " + addr + ". מעכשיו \"תנווט הביתה\" ינווט לשם.");
+            r.title = "נשמר";
+            return r;
+        }
+        String chosen = null, s = t;
+        // בחירה מהכפתורים: "... באפליקציה <שם>"
+        Matcher pick = Pattern.compile("^(.+) באפליקציה (\\S.*)$").matcher(t);
+        List<Navigate.App> apps = null;
+        if (pick.find()) {
+            apps = Navigate.installed(ctx);
+            for (Navigate.App a : apps) {
+                if (a.label.equalsIgnoreCase(pick.group(2).trim())) {
+                    chosen = a.pkg;
+                    s = pick.group(1);
+                }
+            }
+        }
+        Navigate.Ask ask = null;
+        if (lastNavPkg != null && (m = Pattern.compile("^(?:בעצם|לא|רגע|סליחה)(?:,)? (?:תנווט |נווט )?(?:ל|אל )(\\S.+)$").matcher(s)).find()) {
+            ask = new Navigate.Ask();
+            ask.dest = m.group(1).trim();
+            if (ask.dest.matches("^(הביתה|הבית)$")) {
+                ask.dest = null;
+                ask.home = true;
+            }
+            if (chosen == null && lastNavPkg.length() > 0) chosen = lastNavPkg;
+        }
+        if (ask == null) ask = Navigate.parse(s);
+        if (ask == null) {
+            lastNavPkg = null;
+            return null;
+        }
+        if (ask.dest != null || ask.home) trace("navigate", ask.home ? "הביתה" : ask.dest);
+        // "איך מגיעים ל..." עם מובידוס: תכנון מסלול בתחבורה ציבורית (כמו קודם)
+        boolean how = s.matches("^(?:איך|באיזה קו|באיזה אוטובוס).*");
+        if ((ask.transit || how) && !ask.map && ask.dest != null && Moovidos.installed(ctx)) {
+            return transit("איך מגיעים בתחבורה ציבורית ל" + ask.dest);
+        }
+        String kind = ask.map ? "מפה" : "ניווט";
+        lastNavPkg = "";
+        if (ask.there) {
+            Reply r = new Reply(Navigate.ASK + " אפשר לומר למשל \"נווט לחיפה\".");
+            r.title = "ניווט";
+            return r;
+        }
+        String home = Prefs.homeAddress(ctx);
+        if (ask.home && home.length() > 0) ask.dest = home;
+        // באיזו אפליקציה
+        String pkg = chosen != null ? chosen : ask.app;
+        if (apps == null) apps = Navigate.installed(ctx);
+        if (pkg != null && Navigate.find(apps, pkg) == null) {
+            String name = pkg;
+            for (String[] k : Navigate.KNOWN) if (k[1].equals(pkg)) name = k[0];
+            if (!(pkg.equals("net.osmand") && Navigate.find(apps, "net.osmand.plus") != null)) {
+                Reply r = fail(name + " לא מותקנת בטלפון.");
+                r.title = kind;
+                return r;
+            }
+            pkg = "net.osmand.plus";
+        }
+        if (pkg == null) {
+            String pref = Prefs.navApp(ctx);
+            if (pref.equals(Navigate.SYSTEM) || (pref.length() > 0 && Navigate.find(apps, pref) != null)) pkg = pref;
+        }
+        boolean saved = false;
+        if (pkg == null) {
+            if (apps.isEmpty()) {
+                Reply r = fail("לא מצאתי בטלפון אפליקציית ניווט (כמו וייז או OsmAnd). אחרי שתתקין אחת, אפשר לבחור אותה בהגדרות.");
+                r.title = kind;
+                return r;
+            }
+            if (apps.size() > 1) {
+                Reply r = new Reply("באיזו אפליקציה לנווט? הבחירה תישמר, ואפשר לשנות אותה בהגדרות.");
+                r.title = kind;
+                for (Navigate.App a : apps) r.choices.add(new Action(Action.Kind.ASK, a.label, s + " באפליקציה " + a.label));
+                return r;
+            }
+            pkg = apps.get(0).pkg;
+        }
+        if (Prefs.navApp(ctx).length() == 0 && !pkg.equals(Navigate.SYSTEM)) {
+            Prefs.setNavApp(ctx, pkg); // הבחירה הראשונה נשמרת
+            saved = true;
+        }
+        Navigate.App app = Navigate.find(apps, pkg);
+        String label = app != null ? app.label : "המפה";
+        lastNavPkg = pkg;
+        Reply r;
+        if (ask.map) {
+            r = new Reply("מחפש במפה: " + ask.dest + " (ב" + label + ")");
+            r.title = "מפה";
+            r.act(Action.Kind.INTENT, null, uri(Navigate.search(pkg, ask.dest)));
+        } else if (ask.home && ask.dest == null) {
+            if (!"com.waze".equals(pkg)) {
+                Reply q = new Reply("לא שמורה אצלי כתובת הבית. אפשר לומר למשל \"כתובת הבית שלי היא הרצל 10 חולון\".");
+                q.title = "ניווט";
+                return q;
+            }
+            r = new Reply("מנווט הביתה (ב" + label + ")");
+            r.title = "ניווט";
+            r.act(Action.Kind.INTENT, null, uri(Navigate.route(pkg, null, false, true)));
+        } else {
+            r = new Reply("מנווט ל" + (ask.home ? "בית: " : "") + ask.dest + (ask.walk ? " ברגל" : "") + " (ב" + label + ")");
+            r.title = "ניווט";
+            String[] sh = pkg.startsWith("net.osmand") ? Navigate.splitHouse(ask.dest) : new String[]{ask.dest, null};
+            if (sh[1] != null) r.text += "\nב-" + label + " בוחרים את הרחוב, ואז את מספר הבית: " + sh[1] + ".";
+            r.act(Action.Kind.INTENT, null, uri(Navigate.route(pkg, sh[0], ask.walk, ask.home)));
+        }
+        if (saved) r.text += "\nמעכשיו אנווט ב" + label + ". אפשר לשנות בהגדרות.";
+        return r;
+    }
+
+    /**
+     * התשובה ל"לאן לנווט?" (20.12.2026: "נווט" ואז "... רחוב ... חמש בני ברק" לא הובן): כתובת עם רחוב,
+     * או שם מקום קצר. null = זו לא תשובה למקום (בקשה אחרת).
+     */
+    Reply navFollowUp(String t) {
+        String s = t.trim().replaceAll("[?!.]+$", "").replace(',', ' ').replaceAll("\\s+", " ").trim();
+        if (s.length() < 2 || s.matches("^(לא|כן|ביטול|בטל|עזוב|תעזוב|תודה|תודה רבה|כלום|אין|שום מקום)( .*)?$")) return null;
+        Matcher st = Navigate.STREET.matcher(s);
+        String dest;
+        if (st.find()) {
+            dest = s.substring(st.start()).replaceFirst("^(?:ב|ל)(?=רחוב|רח'|שדרות|שד'|סמטת|סמטה|כיכר)", "");
+        } else {
+            if (s.split(" ").length > 4 || s.matches("^(מה|מתי|כמה|איך|למה|מי|האם|איפה|היכן|ת\\S{2,}|הפעל|כבה|הדלק|פתח|שלח|התקשר|חייג|נגן|עצור|עזרה)( .*)?$")) return null;
+            dest = s.replaceFirst("^(?:ל|אל |עד )(?=\\S{2})", "");
+        }
+        return navigate("נווט ל" + dest);
     }
 
     static final Pattern ROUTE = Pattern.compile("^(איך|באיזה קו|באיזה אוטובוס|איזה אוטובוס|איזה קו)( אני)? "
             + "(מגיעים|מגיע|אגיע|נגיע|להגיע|נוסעים|נוסע|אסע|ניסע|לנסוע|ליסוע|לוקחים|לקחת)"
             + "( באוטובוס| בתחבורה ציבורית| בתחבורה)? (מ(\\S.*?) )?(ל|אל |עד )(\\S.+)$");
 
+    /** "נווט ל...", "תראה במפה את...": פותח את אפליקציית המפות. */
+    Reply maps(String t) {
+        Maps.Req q = Maps.parse(t);
+        if (q == null) return null;
+        trace("navigate", t);
+        String pkg = q.app;
+        if (pkg != null && !Maps.installed(ctx, pkg)) {
+            return fail("האפליקציה " + Maps.labelOf(pkg) + " לא מותקנת.");
+        }
+        if (pkg == null) {
+            // אפליקציית הניווט שנבחרה בהגדרות קודמת לראשונה שמותקנת (קודם "נווט ל..." התעלם מהבחירה)
+            String pref = Prefs.navApp(ctx);
+            if (pref.length() > 0 && !pref.equals(Navigate.SYSTEM) && Maps.installed(ctx, pref)) pkg = pref;
+            else pkg = Maps.firstInstalled(ctx);
+        }
+        if (q.place.length() == 0) {
+            Reply r = new Reply(q.navigate ? Navigate.ASK + " אמור למשל: נווט לרחוב הרצל 5 בני ברק." : "מה לחפש במפה?");
+            if (pkg != null) r.act(Action.Kind.INTENT, "פתח את " + Maps.labelOf(pkg),
+                    uri(ctx.getPackageManager().getLaunchIntentForPackage(pkg)));
+            return r;
+        }
+        if (pkg == null) {
+            android.content.Intent any = Maps.anyGeo(ctx, q.place);
+            if (any != null) return new Reply("מחפש במפה: " + q.place).act(Action.Kind.INTENT, null, uri(any));
+            return fail("לא מצאתי במכשיר אפליקציית מפות. אפשר להתקין OsmAnd או Organic Maps: "
+                    + "הן עובדות גם בלי אינטרנט, אחרי שמורידים בהן את מפת ישראל.");
+        }
+        String what = q.navigate ? "מנווט ל" + q.place : "מחפש במפה: " + q.place;
+        String[] sh = pkg.startsWith("net.osmand") ? Navigate.splitHouse(q.place) : new String[]{q.place, null};
+        if (q.navigate && !pkg.startsWith("net.osmand") && !"com.waze".equals(pkg) && !"com.google.android.apps.maps".equals(pkg)) {
+            what += ". לתחילת הניווט לוחצים שם על \"מסלול\".";
+        }
+        if (sh[1] != null) what += " (" + Maps.labelOf(pkg) + ")\nבוחרים את הרחוב, ואז את מספר הבית: " + sh[1] + ".";
+        else what += " (" + Maps.labelOf(pkg) + ")";
+        // OsmAnd עם מספר בית: חיפוש הרחוב (geo) ולא ניווט ישיר - הניווט הישיר לא מוצא את הכתובת המלאה
+        android.content.Intent in = sh[1] != null ? Maps.intent(pkg, sh[0], false) : Maps.intent(pkg, q.place, q.navigate);
+        return new Reply(what).act(Action.Kind.INTENT, null, uri(in));
+    }
+
+    /** כותרת השאלה "באיזו תחנה?": מספר לבד אחריה ("2575") הוא מספר התחנה. */
+    static final String STOP_ASK = "תחנת אוטובוס";
+
+    /** המשך ל"באיזו תחנה?": מספר לבד (ספרות או מילים) -> זמני התחנה; null אם זה לא מספר. */
+    Reply stopFollowUp(String t) {
+        String s = joinDigits(t.trim()).trim();
+        String num = null;
+        if (s.matches("\\d{1,6}")) num = s;
+        else {
+            String[] w = s.split("\\s+");
+            HebNum.Num n = HebNum.big(w, 0);
+            if (n != null && n.words == w.length) num = String.valueOf(n.value);
+        }
+        if (num == null) return null;
+        return transit("תחנה " + num);
+    }
+
     Reply transit(String t) {
         if (t.matches("^(תזכיר|הזכר|תזכירי|תרשום|רשום|תרשמי|רשמי|כתוב|תכתוב|פתק|שלח|תשלח|מה זה|מה פירוש).*")) return null;
         Matcher m;
         String stop = null, line = null;
-        if ((m = Pattern.compile("(?<![א-ת])(ב|מ|ל|ה|מה|בה|לה)?תחנה( מספר)? (.+)$").matcher(t)).find()) stop = leadingNumber(m.group(3));
+        if ((m = Pattern.compile("(?<![א-ת])(ו)?(ב|מ|ל|ה|מה|בה|לה)?תחנה( מספר)? (.+)$").matcher(t)).find()) stop = leadingNumber(joinDigits(m.group(4)));
         if ((m = Pattern.compile("(?<![א-ת])(ה|ב|ל)?קו( מספר)? (.+)$").matcher(t)).find()) line = leadingNumber(m.group(3));
+        // "מתי האוטובוס 17 בתחנה הרצל"
+        if (line == null && (m = Pattern.compile("(?<![א-ת])(?:ה|ב|ל)?אוטובוס( מספר| קו)? (.+)$").matcher(t)).find()) line = leadingNumber(m.group(2));
         Matcher route = ROUTE.matcher(t);
         boolean isRoute = route.find();
         boolean bus = t.matches(".*(?<![א-ת])(ה)?(אוטובוס|אוטובוסים|תחבורה ציבורית)(?![א-ת]).*");
-        boolean lineQ = line != null && (t.matches(".*(מתי|לאן|איפה|מסלול|כיוון|כיוונים|תחנות|עובר|נוסע|יוצא|מגיע).*")
-                || t.matches("^(ה)?קו( מספר)? \\S+( \\S+)?$"));
-        if (stop == null && !lineQ && !isRoute && !bus) return null;
+        String place = stop == null && line != null ? stopName(t) : null;
+        boolean lineQ = line != null && (place != null || t.matches(".*(מתי|לאן|איפה|מסלול|כיוון|כיוונים|תחנות|עובר|נוסע|יוצא|מגיע|זמני|זמנים|יציאה|יציאות|לוח).*")
+                || t.matches("^(ה)?קו( מספר)? \\S+( \\S+)?$|^(ה)?קו( מספר)? .+ (של|חברת) \\S.*$"));
+        String[] unclear = unclearLine(t);
+        if (unclear != null && Moovidos.installed(ctx)) {
+            Reply r = new Reply("קו " + unclear[1] + " או קו " + unclear[0] + "?");
+            r.title = "איזה קו?";
+            for (int i = 1; i >= 0; i--) r.choices.add(new Action(Action.Kind.ASK, "קו " + unclear[i], unclear[i + 2]));
+            return r;
+        }
+        // "תחנה" / "תחנת אוטובוס" לבד - לשאול איזו תחנה (קודם: "לא הבנתי")
+        boolean stopWord = t.matches("^(?:ה|ב|ל)?(?:תחנה|תחנת אוטובוס|תחנות|תחנה של אוטובוס)(?: מספר)?$");
+        if (stop == null && !lineQ && !isRoute && !bus && !stopWord) return null;
         if (!Moovidos.installed(ctx)) {
             if (isRoute && stop == null && line == null && !bus) return null; // "איך מגיעים ל..." - אולי שאלה אחרת
             return fail("כדי לדעת זמני אוטובוסים ומסלולים צריך להתקין את האפליקציה \"מובידוס\".");
         }
+        trace("transit", (line == null ? "" : line) + " " + (stop == null ? "" : stop) + (isRoute ? " " + route.group(8) : ""));
         try {
             if (stop != null) return moovStop(stop, line);
             if (isRoute) {
@@ -981,11 +1347,19 @@ abstract class AssistantLinks extends AssistantCommands {
                 }
                 return moovRoute(from.trim(), to);
             }
-            if (lineQ) return moovLine(line);
+            if (place != null) {
+                Reply at = lineAtStop(line, place, t);
+                if (at != null) return at;
+            }
+            if (lineQ) {
+                // "קו 9 של חברת דן" - רק הקו של החברה הזו
+                return moovLine(line, t);
+            }
         } catch (org.json.JSONException e) {
             return fail("משהו השתבש בתשובה של מובידוס.");
         }
         Reply r = new Reply("באיזו תחנה? אפשר לומר למשל: \"מתי האוטובוס בתחנה 2186\", \"מתי קו 71 בתחנה 2186\" או \"איך מגיעים מרמות לגילה\".");
+        r.title = STOP_ASK;
         r.act(Action.Kind.INTENT, "פתח את מובידוס", uri(Moovidos.open("search?q=")));
         return r;
     }
@@ -996,9 +1370,47 @@ abstract class AssistantLinks extends AssistantCommands {
         return r;
     }
 
-    private static String busIn(int m) {
-        return m <= 0 ? "עכשיו" : inMinutes(m);
+    /** ביום אחר - היום, ולא "בעוד 27 שעות ו-10 דקות" (25.12.2026). השעה עצמה כתובה לידו. */
+    static String busIn(int m, Calendar now) {
+        if (m <= 0) return "עכשיו";
+        Calendar at = (Calendar) now.clone();
+        at.add(Calendar.MINUTE, m);
+        if (m < 180 || at.get(Calendar.DAY_OF_YEAR) == now.get(Calendar.DAY_OF_YEAR)) return inMinutes(m);
+        int h = at.get(Calendar.HOUR_OF_DAY), d = at.get(Calendar.DAY_OF_WEEK);
+        if (h < 4) { // אחרי חצות: הלילה שלפניו
+            d = d == Calendar.SUNDAY ? Calendar.SATURDAY : d - 1;
+            Calendar eve = (Calendar) at.clone();
+            eve.add(Calendar.DAY_OF_MONTH, -1);
+            if (eve.get(Calendar.DAY_OF_YEAR) == now.get(Calendar.DAY_OF_YEAR)) return "הלילה";
+        }
+        if (d == Calendar.SATURDAY && (h >= 17 || h < 4)) return "במוצאי שבת";
+        Calendar next = (Calendar) now.clone();
+        next.add(Calendar.DAY_OF_MONTH, 1);
+        if (h >= 4 && at.get(Calendar.DAY_OF_YEAR) == next.get(Calendar.DAY_OF_YEAR)) return "מחר";
+        return d == Calendar.SATURDAY ? "בשבת" : "ביום " + AssistantPeople.WEEK_DAYS[d - 1];
     }
+
+    private static String busIn(int m) {
+        return busIn(m, Calendar.getInstance());
+    }
+
+    /** בקול גם השעה, כשהיציאה ביום אחר. */
+    private static String sayIn(int m, String time) {
+        String in = busIn(m);
+        return m <= 0 || in.startsWith("בעוד") ? in : in + " בשעה " + time;
+    }
+
+    /** "קו השבעה ישראל": המספר בעשרות נשמע לא ברור (אמרו 17). {השלם, העשרוני}; null = ברור. */
+    static String[] unclearLine(String t) {
+        Matcher m = Pattern.compile("(?<![א-ת])((?:ה|ב|ל)?קו(?: מספר)? )ה?(אחד|אחת|שניים|שתיים|שתים|שלוש|שלושה|ארבע|ארבעה|חמש|חמישה|שש|שישה|שבע|שבעה|שמונה|תשע|תשעה|[1-9]) " + HEARD_TEEN + "(?![א-ת])").matcher(t);
+        if (!m.find()) return null;
+        String n = leadingNumber(m.group(2));
+        if (n == null || n.length() != 1) return null;
+        String a = t.substring(0, m.start()) + m.group(1), b = t.substring(m.end());
+        return new String[]{n, "1" + n, (a + n + b).trim(), (a + "1" + n + b).trim()};
+    }
+
+    private static final String HEARD_TEEN = "(?:ישראל|אשרה|עסרה|עשרי|עשירה|עשירי|אסרה|הסרה|עצרה|אסר|ישר|עשור|עשה|יסרה|שרה|סרה|עשרת|אסרי|אישרה)";
 
     Reply moovStop(String code, String line) throws org.json.JSONException {
         JSONObject q = new JSONObject().put("type", "stop").put("code", code).put("departures", 3);
@@ -1020,7 +1432,7 @@ abstract class AssistantLinks extends AssistantCommands {
                 org.json.JSONArray ds = dir.optJSONArray("departures");
                 for (int k = 0; ds != null && k < ds.length(); k++) {
                     JSONObject x = ds.getJSONObject(k);
-                    deps.add(new Object[]{ln, dir.optString("headsign"), x.optString("time"), x.optInt("in_minutes")});
+                    deps.add(new Object[]{ln, dir.optString("headsign"), x.optString("time"), x.optInt("in_minutes"), dir.optString("variant_id", "")});
                 }
             }
         }
@@ -1039,29 +1451,193 @@ abstract class AssistantLinks extends AssistantCommands {
             if (sb.length() > 0) sb.append('\n');
             String head = ((String) x[1]).length() > 0 ? " ל" + x[1] : "";
             sb.append("קו ").append(x[0]).append(head).append(" · ").append(x[2]).append(" · ").append(busIn((Integer) x[3]));
-            if (i < 3) say.append(say.length() > 0 ? ". " : "").append("קו ").append(x[0]).append(head).append(", ").append(busIn((Integer) x[3]));
+            if (i < 3) say.append(say.length() > 0 ? ". " : "").append("קו ").append(x[0]).append(head).append(", ").append(sayIn((Integer) x[3], (String) x[2]));
         }
         Reply r = new Reply(sb.toString());
+        // efrul-port: design - במראה החדש: שורה לכל יציאה (תג הקו, הכיוון, השעה ובעוד כמה זמן)
+        for (int i = 0; i < deps.size() && i < 8; i++) {
+            Object[] x = deps.get(i);
+            r.rows.add(CardRow.departure((String) x[0], (String) x[1], (String) x[2], busIn((Integer) x[3])));
+        }
         r.title = (line != null ? "קו " + line + " ב" : "") + where;
         r.speech = (name.length() > 0 ? "בתחנה " + name : "בתחנה " + code) + ": " + say + ".";
+        // קו מסוים: נפתח מסך תחנות הכיוון עם התחנה הזו מודגשת (קודם נפתח הקו מהתחנה הראשונה - צילום 9)
+        String variant = line != null ? (String) deps.get(0)[4] : "";
+        if (variant.length() > 0 && !"null".equals(variant)) {
+            open = Moovidos.open("line_stops?variant_id=" + Moovidos.enc(variant) + "&stop=" + Moovidos.enc(code));
+        }
         r.act(Action.Kind.INTENT, "פתח במובידוס", uri(open));
         JSONObject dial = d.optJSONObject("dial");
-        String tel = dial == null ? null : dial.optString("uri", null);
-        if (tel != null && tel.length() > 0 && !"null".equals(tel)) {
-            r.act(Action.Kind.INTENT, "חייג למוקד הקווים", uri(new Intent(Intent.ACTION_DIAL, android.net.Uri.parse(tel))));
+        String num = dial == null ? null : dial.optString("number", null);
+        if (num != null && num.length() > 0 && !"null".equals(num)) {
+            // קו מסוים: "#9#" במקום "#*#" (כל הקווים); והחיוג עצמו, לא רק הקלדת המספר (צילומים 10-12)
+            if (line != null) num = dialForLine(num, line);
+            r.act(Action.Kind.CALL, "חייג למוקד הקווים", num);
         }
         return r;
     }
 
-    Reply moovLine(String line) throws org.json.JSONException {
+    /** "קו 17 של דן בתחנה הרצל, יוספטל": שם התחנה, או null. */
+    static String stopName(String t) {
+        Matcher m = Pattern.compile("(?<![א-ת])(?:ב|מ|ל|ה|מה|בה|לה)?תחנ(?:ה|ת)(?: של)? ([א-ת].*)$").matcher(t);
+        if (!m.find()) return null;
+        String s = m.group(1).replaceAll("(?:^| )(?:ה|ב|ל)?קו( מספר)? .*$", "").replaceAll("[,.?!]+$", "").trim();
+        return s.length() < 2 || s.matches("(?:ה)?(?:קרובה|הקרובה|אוטובוס|אוטובוסים|מרכזית|הבאה|שלי|הזו|הזאת)(?: אלי| אליי)?") ? null : s;
+    }
+
+    /**
+     * "מתי קו 17 מגיע לתחנה הרב לוי, הירקון": מובידוס מחפשת "קו ותחנה" יחד, ומחזירה את מספר התחנה. תחנה אחת - הזמנים;
+     * כמה - בחירה. null = לא נמצאה (ואז התשובה על הקו, עם חיפוש במובידוס).
+     */
+    private Reply lineAtStop(String line, String place, String t) throws org.json.JSONException {
+        String name = place.replaceAll("[,/\"'\\-]+", " ").replaceAll("\\s+", " ").trim();
+        String agency = null;
+        if (t.contains(" של ") || t.contains("חברת")) {
+            Moovidos.Answer l = Moovidos.query(ctx, new JSONObject().put("type", "line").put("line", line), 60000);
+            org.json.JSONArray routes = l.ok ? l.data.optJSONArray("routes") : null;
+            java.util.Map<String, String> ids = new java.util.LinkedHashMap<>();
+            for (int i = 0; routes != null && i < routes.length(); i++) ids.put(routes.getJSONObject(i).optString("agency"), routes.getJSONObject(i).optString("agency_id"));
+            agency = ids.get(saidAgency(t, ids.keySet()));
+        }
+        String[] words = name.split(" ");
+        List<String[]> stops = new ArrayList<>();
+        java.util.Set<String> had = new java.util.HashSet<>();
+        final String home = Zmanim.city(Prefs.city(ctx)).name + " " + Prefs.homeAddress(ctx);
+        // השם כולו עם הקו; אחר כך בלי הקו; ולבסוף כל חצי לבד ("הרב לוי", "הירקון") - שם הרחוב כתוב לפעמים אחרת
+        List<String> qs = new ArrayList<>(java.util.Arrays.asList(line + " " + name, name));
+        for (String part : place.split("[,/]| פינת ")) if (part.trim().length() > 2 && !part.trim().equals(name)) qs.add(line + " " + part.trim());
+        for (int i = words.length - 1; words.length > 1 && i >= 0; i--) if (words[i].length() > 2 && !qs.contains(line + " " + words[i])) qs.add(line + " " + words[i]);
+        for (String q : qs) {
+            Moovidos.Answer a = Moovidos.query(ctx, new JSONObject().put("type", "search").put("q", q).put("limit", 30).put("tab", "lines"), 60000);
+            if (!a.ok) {
+                if ("not_found".equals(a.error)) continue;
+                if (!stops.isEmpty()) break;
+                return moovFail(a, Moovidos.open("search?q=" + Moovidos.enc(name)));
+            }
+            for (String[] s : stopsOf(a.data.optJSONArray("stops"), line, agency)) if (had.add(s[0])) stops.add(s);
+            // "אבולביא השקד": חיפוש אחד מחזיר תחנות של מילה אחת בלבד - ממשיכים עד שיש תחנה שכל המילים בה
+            rankStops(stops, name, home);
+            if (!stops.isEmpty() && stopScore(name, stops.get(0)[1]) >= ALL_WORDS) break;
+        }
+        if (stops.isEmpty()) return null;
+        // רק תחנה אחת, או רק אחת שכל מה שנאמר נמצא בשמה
+        if (stops.size() == 1 || stopScore(name, stops.get(0)[1]) >= ALL_WORDS && stopScore(name, stops.get(1)[1]) < 0.7) return moovStop(stops.get(0)[0], line);
+        Reply r = new Reply("קו " + line + " עוצר בכמה תחנות כאלה. באיזו?");
+        r.title = "קו " + line;
+        for (int i = 0; i < stops.size() && i < 8; i++) {
+            String[] s = stops.get(i);
+            r.choices.add(new Action(Action.Kind.ASK, s[1] + (s[2].length() > 0 ? " · " + s[2] : "") + " (" + s[0] + ")", "מתי קו " + line + " בתחנה " + s[0]));
+        }
+        return r;
+    }
+
+    private static final double ALL_WORDS = 0.8;
+
+    /** כמה מהמילים שנאמרו נמצאות בשם התחנה (0 עד 1), גם בכתיב אחר ובחיבור מילים: "אבולביא" - "אבו לביא". */
+    static double stopScore(String said, String name) {
+        List<String> n = new ArrayList<>(), s = new ArrayList<>();
+        for (String w : name.split("[^א-ת0-9]+")) if (w.length() > 0) n.add(w);
+        for (String w : said.split("[^א-ת0-9]+")) if (w.length() > 0 && !w.matches("רחוב|פינת|ליד|של|תחנת|תחנה")) s.add(w);
+        if (n.isEmpty() || s.isEmpty()) return 0;
+        for (int i = 0, k = n.size(); i + 1 < k; i++) n.add(n.get(i) + n.get(i + 1));
+        double[] best = new double[s.size()];
+        for (int i = 0; i < s.size(); i++) for (String x : n) {
+            best[i] = Math.max(best[i], wordSim(s.get(i), x));
+            if (i + 1 < s.size()) {
+                double two = wordSim(s.get(i) + s.get(i + 1), x);
+                best[i] = Math.max(best[i], two);
+                best[i + 1] = Math.max(best[i + 1], two);
+            }
+        }
+        double sum = 0;
+        for (double b : best) sum += b;
+        return sum / best.length;
+    }
+
+    private static double wordSim(String a, String b) {
+        if (a.equals(b)) return 1;
+        String x = a.startsWith("ה") && a.length() > 3 ? a.substring(1) : a, y = b.startsWith("ה") && b.length() > 3 ? b.substring(1) : b;
+        if (x.equals(y)) return 0.98;
+        if (a.length() < 3 || b.length() < 3) return 0;
+        return HebSound.same(a, b) || HebSound.same(x, y) ? 0.92 : a.length() > 3 && b.length() > 3 && HebSound.near(a, b) ? 0.8 : 0;
+    }
+
+    /** קודם מה שמתאים ליותר מילים, ובין שווים - התחנה בעיר שבהגדרות או בכתובת הבית. */
+    static void rankStops(List<String[]> stops, final String said, final String home) {
+        Collections.sort(stops, new Comparator<String[]>() {
+            private double of(String[] s) {
+                double v = stopScore(said, s[1]);
+                for (String c : s[3].split("[,·]")) if (c.trim().length() > 2 && home.contains(c.trim())) return v + 0.15;
+                return v;
+            }
+
+            @Override public int compare(String[] x, String[] y) { return Double.compare(of(y), of(x)); }
+        });
+    }
+
+    /** {מספר, שם, כיוון או כתובת, כתובת} של התחנות שהקו עוצר בהן. agency = agency_id, או null. */
+    static List<String[]> stopsOf(org.json.JSONArray stops, String line, String agency) {
+        List<String[]> out = new ArrayList<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (int i = 0; stops != null && i < stops.length(); i++) {
+            JSONObject s = stops.optJSONObject(i);
+            if (s == null) continue;
+            JSONObject in = s.optJSONObject("line_context");
+            org.json.JSONArray lines = s.optJSONArray("lines");
+            boolean here = in != null && line.equals(in.optString("line"));
+            for (int j = 0; !here && lines != null && j < lines.length(); j++) here = line.equals(lines.optString(j));
+            if (!here || agency != null && in != null && !agency.equals(in.optString("agency_id"))) continue;
+            String code = s.optString("code");
+            if (code.isEmpty() || !seen.add(code)) continue;
+            String head = in == null ? "" : in.optString("headsign");
+            out.add(new String[]{code, s.optString("name"), head.length() > 0 ? "ל" + head : s.optString("address").replace("…", ""), s.optString("address").replace("…", "")});
+        }
+        return out;
+    }
+
+    /** החברה שנאמרה בבקשה, מתוך החברות שמפעילות את הקו. null = לא נאמרה. */
+    static String saidAgency(String t, java.util.Collection<String> agencies) {
+        String best = null;
+        String q = " " + t.replaceAll("[^א-ת0-9 ]", " ").replaceAll("\\s+", " ") + " ";
+        int at = q.indexOf("תחנ");
+        String[] parts = {at > 0 ? q.substring(0, at) + " " : q, at > 0 && q.contains(" קו ") && q.indexOf(" קו ") > at ? q.substring(q.indexOf(" קו ")) : ""};
+        for (String a : agencies) {
+            String n = a == null ? "" : a.replaceAll("[^א-ת0-9 ]", " ").replaceAll("\\s+", " ").trim();
+            if (n.isEmpty()) continue;
+            for (String p : parts) {
+                boolean whole = p.contains(" " + n + " ") || p.contains(" ב" + n + " ") || p.contains(" ל" + n + " ") || p.contains(" ה" + n + " ");
+                if (whole && (best == null || a.length() > best.length())) best = a;
+            }
+        }
+        if (best != null) return best;
+        // "של חברת קווים" כששם החברה ברשימה ארוך יותר
+        Matcher m = Pattern.compile("(?:חברת|חברה|מפעיל|של(?! חבר)) (\\S{2,})").matcher(q);
+        while (m.find()) for (String a : agencies) if (a != null && (" " + a).contains(" " + m.group(1))) return a;
+        return null;
+    }
+
+    /** מעל זה לא מציגים את כל החברות שיש להן קו עם המספר הזה, אלא שואלים איזו. */
+    private static final int AGENCIES = 3;
+
+    Reply moovLine(String line, String t) throws org.json.JSONException {
         Intent open = Moovidos.open("line/" + line);
         Moovidos.Answer a = Moovidos.query(ctx, new JSONObject().put("type", "line").put("line", line), 60000);
         if (!a.ok) return moovFail(a, open);
         org.json.JSONArray routes = a.data.optJSONArray("routes");
         if (routes == null || routes.length() == 0) return moovFail(new Moovidos.Answer(false, null, "not_found"), open);
         StringBuilder sb = new StringBuilder();
+        java.util.Set<String> all = new java.util.LinkedHashSet<>();
+        for (int i = 0; i < routes.length(); i++) if (routes.getJSONObject(i).optString("agency").length() > 0) all.add(routes.getJSONObject(i).optString("agency"));
+        String agency = saidAgency(t, all), stop = stopName(t);
+        if (agency == null && all.size() > AGENCIES) {
+            Reply r = new Reply("קו " + line + " יש ב-" + all.size() + " חברות. של איזו חברה?");
+            r.title = "קו " + line;
+            for (String x : all) r.choices.add(new Action(Action.Kind.ASK, x, "קו " + line + " של חברת " + x + (stop == null ? "" : " בתחנת " + stop)));
+            return r;
+        }
         for (int i = 0; i < routes.length(); i++) {
             JSONObject ro = routes.getJSONObject(i);
+            if (agency != null && !ro.optString("agency").equals(agency)) continue;
             List<String> heads = new ArrayList<>();
             org.json.JSONArray dirs = ro.optJSONArray("directions");
             for (int j = 0; dirs != null && j < dirs.length(); j++) {
@@ -1073,7 +1649,9 @@ abstract class AssistantLinks extends AssistantCommands {
             if (ro.optString("agency").length() > 0) sb.append(" (").append(ro.optString("agency")).append(')');
             sb.append(": ").append(android.text.TextUtils.join(", ", heads));
         }
-        Reply r = new Reply(sb.toString() + "\n\nלזמנים בתחנה: \"מתי קו " + line + " בתחנה\" ומספר התחנה.");
+        Reply r = new Reply(sb.toString() + (stop == null ? "\n\nלזמנים בתחנה: \"מתי קו " + line + " בתחנה\" ומספר התחנה."
+                : "\n\nלזמנים בתחנה \"" + stop + "\" צריך את מספר התחנה, שכתוב על השלט. אפשר למצוא אותה במובידוס לפי השם."));
+        if (stop != null) r.act(Action.Kind.INTENT, "חפש את התחנה", uri(Moovidos.open("search?q=" + Moovidos.enc(stop))));
         r.title = "קו " + line;
         r.speech = sb.toString().replace('\n', ' ') + ".";
         r.act(Action.Kind.INTENT, "פתח במובידוס", uri(open));
@@ -1091,9 +1669,16 @@ abstract class AssistantLinks extends AssistantCommands {
             r.act(Action.Kind.INTENT, "פתח במובידוס", uri(open));
             return r;
         }
+        // הקצר קודם: לפי שעת ההגעה, וכל החלפה "עולה" 8 דקות (קודם - הסדר של מובידוס, ונסיעה עם החלפה והליכה
+        // הופיעה לפני קו ישיר - צילום 21)
+        final List<JSONObject> order = new ArrayList<>();
+        for (int i = 0; i < js.length(); i++) order.add(js.getJSONObject(i));
+        Collections.sort(order, new Comparator<JSONObject>() {
+            @Override public int compare(JSONObject x, JSONObject y) { return journeyCost(x) - journeyCost(y); }
+        });
         StringBuilder sb = new StringBuilder(), say = new StringBuilder();
-        for (int i = 0; i < js.length() && i < 3; i++) {
-            JSONObject j = js.getJSONObject(i);
+        for (int i = 0; i < order.size() && i < 3; i++) {
+            JSONObject j = order.get(i);
             if (sb.length() > 0) sb.append("\n\n");
             sb.append(j.optString("departure")).append(" - ").append(j.optString("arrival"))
                     .append(" (").append(j.optInt("duration_minutes")).append(" דקות");
@@ -1117,11 +1702,44 @@ abstract class AssistantLinks extends AssistantCommands {
                 if (i == 0) say.append(". ").append(step);
             }
         }
-        JSONObject j0 = js.getJSONObject(0);
+        JSONObject j0 = order.get(0);
         Reply r = new Reply(sb.toString());
+        journeyRows(r, j0, to, js); // efrul-port: design
         r.title = "מ" + from + " ל" + to;
         r.speech = "יציאה ב-" + j0.optString("departure") + ", הגעה ב-" + j0.optString("arrival") + say + ".";
         r.act(Action.Kind.INTENT, "פתח במובידוס", uri(open));
         return r;
+    }
+
+    /**
+     * efrul-port: design - המסלול הראשון כציר זמן במראה החדש (נסיעה, הליכה, יעד); מתחתיו הסיכום ועוד יציאות.
+     * הטקסט המלא (כל המסלולים) נשאר ב-text - להעתקה, לשיתוף ולמראה הקודם.
+     */
+    private static void journeyRows(Reply r, JSONObject j, String to, org.json.JSONArray all) {
+        org.json.JSONArray legs = j.optJSONArray("legs");
+        for (int k = 0; legs != null && k < legs.length(); k++) {
+            JSONObject g = legs.optJSONObject(k);
+            if (g == null) continue;
+            JSONObject gf = g.optJSONObject("from"), gt = g.optJSONObject("to");
+            String fromName = gf == null ? null : gf.optString("name", null);
+            String toName = gt == null ? null : gt.optString("name", null);
+            if ("walk".equals(g.optString("type"))) {
+                r.rows.add(CardRow.walk(g.optInt("minutes"), toName, g.optString("departure", null)));
+            } else {
+                r.rows.add(CardRow.ride(g.optString("line", null), g.optString("headsign", null), g.optString("departure", null),
+                        fromName, toName, g.optString("arrival", null)));
+            }
+        }
+        if (r.rows.isEmpty()) return;
+        r.rows.add(CardRow.end(to, j.optString("arrival", null)));
+        int tr = j.optInt("transfers");
+        StringBuilder foot = new StringBuilder();
+        foot.append(j.optInt("duration_minutes")).append(" דקות · ")
+                .append(tr == 0 ? "בלי החלפות" : tr == 1 ? "החלפה אחת" : tr + " החלפות");
+        for (int i = 1; all != null && i < all.length() && i < 3; i++) {
+            JSONObject o = all.optJSONObject(i);
+            if (o != null) foot.append(i == 1 ? "\nעוד יציאות: " : ", ").append(o.optString("departure"));
+        }
+        r.hero(j.optString("departure") + " – " + j.optString("arrival"), foot.toString());
     }
 }

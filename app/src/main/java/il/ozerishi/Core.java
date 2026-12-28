@@ -21,6 +21,8 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
     interface Screen {
         void onStatus(String status);
         void onRecognizerState(Recognizer.State s);
+        /** עוצמת הקול במיקרופון בזמן הקשבה, 0..1 (כ-10 פעמים בשנייה). */
+        void onLevel(float level);
         void onPartial(String text);
         void onFinal(String text);
         void onError(String message);
@@ -41,6 +43,17 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
 
     private static Core instance;
 
+    /** המופע אם כבר נוצר, בלי ליצור (מילת ההפעלה בודקת אם יש הקשבה פעילה). */
+    static synchronized Core peek() {
+        return instance;
+    }
+
+    /** העוזר מקריא עכשיו. */
+    static boolean speaking() {
+        Core c = instance;
+        return c != null && c.speaker.isSpeaking();
+    }
+
     static synchronized Core get(Context c) {
         if (instance == null) instance = new Core(c.getApplicationContext());
         return instance;
@@ -60,10 +73,14 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
     private String partial = "";
     private boolean booted;
     private final List<Runnable> onReady = new ArrayList<>();
+    /** מחכים רק לכך שהמודל יוגדר (boot), לא לסוף הטעינה. תהליכון ראשי. */
+    private final List<Runnable> onModel = new ArrayList<>();
 
     private Core(Context c) {
         app = c;
         installCrashHandler(c);
+        Diag.init(c); // efrul-port: diag
+        Capture.init(c);
         assistant = new Assistant(c);
         recognizer = new Recognizer(this, c);
         speaker = new Speaker(c);
@@ -71,9 +88,19 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         speaker.setRate(Prefs.RATES[Prefs.rate(c)]);
         if (Prefs.openMode(c) == Prefs.OPEN_CONTINUE) load();
         trackForeground(c);
-        // אינדקס השירים נבנה ברקע - כדי ש"תפעיל את השיר..." הראשון לא יחכה לו
-        Phone.warmSongs(c);
+        trackMemory(c);
+        // אינדקס השירים נבנה ברקע - כדי ש"תפעיל את השיר..." הראשון לא יחכה לו. אם המודל נטען עכשיו,
+        // רק אחרי שסיים: בטלפון חלש שתי העבודות יחד האטו את הטעינה (נתקעה על 99%, 17.12.2026)
+        final Context ctx = c;
+        Runnable warm = new Runnable() {
+            @Override public void run() { Phone.warmSongs(ctx); }
+        };
+        if (Prefs.openMode(c) == Prefs.OPEN_CONTINUE) whenReady(warm);
+        else warm.run();
+        Learned.afterUpdate(this, c, assistant);
         RootKeys.apply(c);
+        TypeIme.repairIfStuck(c); // הכתבה לשדה שנקטעה השאירה את המקלדת מוחלפת
+        RuleRunner.start(c); // efrul-port: rules - ה-receiver לפי הכללים, והאזנה למטען באנדרואיד 8+
         // תשובות ממאקרו דרואיד ("פקודות שלי") מגיעות כתשובה רגילה בשיחה
         MacroDroid.init(c, new MacroDroid.Sink() {
             @Override public void reply(Assistant.Reply r) { deliver(r); }
@@ -144,11 +171,19 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
     static final long RELEASE_AFTER_MS = 10 * 60 * 1000L;
     /** כמה מסכים של האפליקציה פתוחים (onStart בלי onStop). 0 = האפליקציה ברקע. */
     private int started;
+    /** כמה מסכים של העוזר בחזית עכשיו (גם ההגדרות): מקש ה-root לא פועל כשהעוזר עצמו פתוח. */
+    private static volatile int resumed;
+
+    static boolean ownScreenInFront() { return resumed > 0; }
+
+    /** המערכת ביקשה זיכרון: לשחרר גם כשביקשו להשאיר את המודל טעון בלי סמל. */
+    private boolean force;
 
     private final Runnable releaseModel = new Runnable() {
         @Override public void run() {
             // "פעולה ברקע" פעילה: כל הטעם שלה הוא שהמודל יישאר טעון
-            if (started > 0 || Prefs.background(app)) return;
+            if (started > 0 || Prefs.background(app) || Prefs.keepLoaded(app) && !force) return;
+            force = false;
             if (recognizer.isBusy() || recognizer.isRecording()) {
                 // עדיין עובד (למשל תמלול) - בודקים שוב בעוד דקה
                 main.postDelayed(this, 60 * 1000L);
@@ -174,11 +209,68 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
             }
 
             @Override public void onActivityCreated(android.app.Activity a, android.os.Bundle b) { }
-            @Override public void onActivityResumed(android.app.Activity a) { }
-            @Override public void onActivityPaused(android.app.Activity a) { }
+            @Override public void onActivityResumed(android.app.Activity a) { resumed++; }
+            @Override public void onActivityPaused(android.app.Activity a) { if (resumed > 0) resumed--; }
             @Override public void onActivitySaveInstanceState(android.app.Activity a, android.os.Bundle b) { }
             @Override public void onActivityDestroyed(android.app.Activity a) { }
         });
+    }
+
+    /**
+     * המערכת מבקשת לפנות זיכרון כשהאפליקציה ברקע (TRIM_MEMORY_BACKGROUND ומעלה, או onLowMemory):
+     * משחררים את המודל מיד ולא מחכים ל-10 הדקות, כדי שהמערכת לא תסגור את כל התהליך
+     * (אז גם השיחה והאינדקסים נבנים מחדש). 10 הדקות נשארות גבול עליון כשהמערכת לא מבקשת.
+     */
+    private void trackMemory(Context c) {
+        c.registerComponentCallbacks(new android.content.ComponentCallbacks2() {
+            @Override public void onTrimMemory(int level) {
+                if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) releaseNow(level);
+            }
+
+            @Override public void onLowMemory() {
+                releaseNow(android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE);
+            }
+
+            @Override public void onConfigurationChanged(android.content.res.Configuration cfg) { }
+        });
+    }
+
+    private void releaseNow(int level) {
+        il.ozerishi.nlu.Nlu.trim(); // efrul-port: nlu - המסווג הקטן נטען שוב כשיצטרכו
+        if (started > 0 || Prefs.background(app) || !recognizer.isLoaded()) return;
+        boolean keep = Prefs.keepLoaded(app);
+        if (keep) {
+            // "מוכנה גם בלי הסמל": מוותרים רק כשהמערכת עומדת לסגור את התהליך, ונטענים שוב כשיש מקום
+            if (level < android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE) return;
+            force = true;
+            main.removeCallbacks(reloadQuiet);
+            main.postDelayed(reloadQuiet, RELEASE_AFTER_MS);
+        }
+        Files.log("המערכת ביקשה לפנות זיכרון (רמה " + level + ") - משחרר את מודל ההכתבה עכשיו");
+        main.removeCallbacks(releaseModel);
+        releaseModel.run();
+    }
+
+    private final Runnable reloadQuiet = new Runnable() {
+        @Override public void run() { loadQuiet(); }
+    };
+
+    /** טעינה כשהעוזר סגור ("מוכנה גם בלי הסמל"), רק אם לא חסר זיכרון; אחרת מנסים שוב אחר כך. */
+    void loadQuiet() {
+        if (!Prefs.keepLoaded(app) || started > 0 || recognizer.isLoaded()) return;
+        if (roomy()) {
+            if (recognizer.isReleased()) recognizer.reload();
+            else boot();
+        } else {
+            main.removeCallbacks(reloadQuiet);
+            main.postDelayed(reloadQuiet, RELEASE_AFTER_MS);
+        }
+    }
+
+    private boolean roomy() {
+        android.app.ActivityManager.MemoryInfo m = new android.app.ActivityManager.MemoryInfo();
+        ((android.app.ActivityManager) app.getSystemService(Context.ACTIVITY_SERVICE)).getMemoryInfo(m);
+        return !m.lowMemory && m.availMem > m.threshold + (32L << 20);
     }
 
     private void scheduleRelease() {
@@ -214,6 +306,7 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
                 r.title = o.has("title") ? o.getString("title") : null;
                 r.speech = o.has("speech") ? o.getString("speech") : null;
                 r.error = o.optBoolean("error", false);
+                if (o.has("hero")) r.hero(o.getString("hero"), o.has("heroNote") ? o.getString("heroNote") : null); // efrul-port: design
                 readActions(o.optJSONArray("actions"), r.actions);
                 readActions(o.optJSONArray("choices"), r.choices);
                 history.add(new Entry(null, r));
@@ -237,7 +330,12 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
             }
             // אישור/ביטול של שאלה ישנה לא שווים כלום אחרי פתיחה מחדש
             if (k == Assistant.Action.Kind.CONFIRM || k == Assistant.Action.Kind.CANCEL) continue;
-            out.add(new Assistant.Action(k, o.getString("label"), o.has("arg") ? o.getString("arg") : null));
+            Assistant.Action x = new Assistant.Action(k, o.getString("label"), o.has("arg") ? o.getString("arg") : null);
+            if (o.has("mark")) {
+                x.mark = o.getString("mark");
+                x.markFrom = o.optInt("markFrom", 0);
+            }
+            out.add(x);
         }
     }
 
@@ -249,6 +347,7 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
             o.put("kind", x.kind.name());
             o.put("label", x.label);
             if (x.arg != null) o.put("arg", x.arg);
+            if (x.mark != null) o.put("mark", x.mark).put("markFrom", x.markFrom);
             a.put(o);
         }
         return a;
@@ -274,6 +373,7 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
                             if (r.title != null) o.put("title", r.title);
                             if (r.speech != null) o.put("speech", r.speech);
                             if (r.error) o.put("error", true);
+                            if (r.hero != null) o.put("hero", r.hero).put("heroNote", r.heroNote); // efrul-port: design
                             o.put("actions", writeActions(r.actions));
                             o.put("choices", writeActions(r.choices));
                         }
@@ -306,9 +406,22 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         }
     }
 
+    /**
+     * מסך זמני (הכתבה לאפליקציה אחרת, חלון ההכתבה, מקלדת העוזר) התנתק באמצע הקלטה או פענוח: הטקסט שעוד יגיע שייך לו,
+     * ולא לשיחה של העוזר. 21.12.2026: הכתבה ב-T9 (מקש 0) נכתבה גם בשיחה של העוזר ברקע וטופלה כבקשה -
+     * כשהאפליקציה השנייה ביטלה, השירות התנתק לפני שהפענוח הסתיים, והטקסט הגיע למסך הראשי.
+     */
+    private boolean orphanFinal;
+    /** התחילה הקלטה, והטקסט שלה עוד לא הגיע (מתאפס בטקסט, בשגיאה, וכשהזיהוי חוזר למנוחה). */
+    private boolean awaitingFinal;
+
     void detach(Screen v) {
         if (under == v) under = null;
         if (view != v) return;
+        if (!(v instanceof MainActivity) && awaitingFinal) {
+            orphanFinal = true;
+            if (recognizer.isRecording()) recognizer.stop();
+        }
         view = under;
         under = null;
         if (view != null) {
@@ -331,6 +444,12 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
                     if (pk != null) {
                         ModelInstaller.installTokens(app);
                         recognizer.load(ModelInstaller.dir(app), pk, app);
+                        modelKnown();
+                        return;
+                    }
+                    // efrul-port: lite - גרסה קלה בלי מודל: אין מה לחלץ; הסבר והצעת ייבוא (ModelImport)
+                    if (ModelImport.missing(app)) {
+                        ModelImport.onBoot(Core.this);
                         return;
                     }
                     if (!ModelInstaller.installed(app)) {
@@ -348,13 +467,23 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
                         Files.log("המודל חולץ ב-" + (System.currentTimeMillis() - t0) + "ms");
                     }
                     File dir = ModelInstaller.dir(app);
-                    recognizer.load(dir);
+                    // efrul-port: lite - מודל שיובא: עם ההקשר, כדי שגם הוא ייהנה מהטעינה המהירה (מטמון, Prefs.fastLoad)
+                    recognizer.load(dir, null, ModelImport.lite(app) ? app : null);
+                    modelKnown();
                 } catch (Throwable t) {
                     Files.log("חילוץ המודל נכשל: " + t);
                     setStatus("ההכתבה לא זמינה: " + Files.why(t));
                 }
             }
         });
+    }
+
+    /** efrul-port: lite - מודל ההכתבה יובא או נמחק: שוכחים את הקודם וטוענים מחדש, בלי להפעיל מחדש. תהליכון ראשי. */
+    void modelChanged() {
+        recognizer.forget();
+        booted = false;
+        setStatus("");
+        boot();
     }
 
     // ---------- תמלול קבצים (מהעוזר: "תמלל את ההקלטה האחרונה"; מהמקליט: LinkProvider.transcribe) ----------
@@ -368,12 +497,20 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         return new File(dir, audio.getName().replaceFirst("\\.[^.]+$", "") + ".txt");
     }
 
-    /** מוסיף לתור תמלול; התוצאה נכנסת לשיחה ונשמרת ב-transcriptFile. מחזיר את מקומו בתור (0 = מתחיל עכשיו). */
-    int transcribe(final File audio) {
+    /** קבצים שאפליקציה אחרת ביקשה לתמלל (המקליט): התוצאה חוזרת אליה, ולא נכנסת לשיחה (צילום 45, 22.12.2026). */
+    private final java.util.Set<File> forOthers = new java.util.HashSet<>();
+
+    /**
+     * מוסיף לתור תמלול; התוצאה נשמרת ב-transcriptFile. toChat = המשתמש ביקש בעוזר, והתוצאה נכנסת לשיחה;
+     * אחרת היא נשלחת רק לאפליקציה שביקשה (LinkProvider.announce). מחזיר את מקומו בתור (0 = מתחיל עכשיו).
+     */
+    int transcribe(final File audio, boolean toChat) {
         final int pos;
         synchronized (toTranscribe) {
             pos = toTranscribe.size();
             toTranscribe.add(audio);
+            if (toChat) forOthers.remove(audio);
+            else forOthers.add(audio);
         }
         Files.log("תמלול בתור: " + audio.getAbsolutePath());
         main.post(new Runnable() {
@@ -389,6 +526,19 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
             f = toTranscribe.peek();
         }
         if (f == null) return;
+        if (ModelImport.missing(app)) { // efrul-port: lite - בלי מודל אין תמלול (אחרת התור מחכה לנצח)
+            List<File> all;
+            boolean mine = false;
+            synchronized (toTranscribe) {
+                all = new ArrayList<>(toTranscribe);
+                toTranscribe.clear();
+                for (File x : all) if (!forOthers.contains(x)) mine = true;
+                forOthers.clear();
+            }
+            for (File x : all) LinkProvider.announce(app, x, transcriptFile(x), null, "בעוזר אישי אין מודל הכתבה (גרסה קלה).");
+            if (mine) deliver(ModelImport.info(app, "כדי לתמלל הקלטות צריך את מודל ההכתבה."));
+            return;
+        }
         transcribing = true;
         if (recognizer.hasModel()) {
             startTranscribe(f);
@@ -449,11 +599,16 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
     }
 
     private void finishTranscribe(final Assistant.Reply r) {
-        deliver(r);
+        boolean toChat;
+        synchronized (toTranscribe) {
+            toChat = !forOthers.contains(toTranscribe.peek());
+        }
+        if (toChat) deliver(r);
         main.post(new Runnable() {
             @Override public void run() {
                 synchronized (toTranscribe) {
-                    toTranscribe.poll();
+                    File was = toTranscribe.poll();
+                    if (!toTranscribe.contains(was)) forOthers.remove(was);
                 }
                 transcribing = false;
                 setStatus("");
@@ -469,6 +624,28 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
     }
 
     /**
+     * להתחלת הקשבה: מספיק שהמודל הוגדר (boot), גם אם עוד לא נטען או שוחרר - Recognizer.start
+     * פותח את המיקרופון מיד וטוען את המודל בזמן שהמשתמש מדבר. תהליכון ראשי.
+     */
+    void whenCanListen(Runnable r) {
+        if (recognizer.hasModel()) r.run();
+        else onModel.add(r);
+    }
+
+    private void modelKnown() {
+        main.post(new Runnable() {
+            @Override public void run() { runOnModel(); }
+        });
+    }
+
+    private void runOnModel() {
+        if (onModel.isEmpty()) return;
+        List<Runnable> run = new ArrayList<>(onModel);
+        onModel.clear();
+        for (Runnable r : run) r.run();
+    }
+
+    /**
      * אחוזים בזמן טעינת מודל ההכתבה. ONNX Runtime לא מדווח התקדמות, ולכן זו הערכה
      * לפי משך הטעינה הקודמת (נשמר בסיום כל טעינה), עד 99% עד שהטעינה באמת מסתיימת.
      */
@@ -478,14 +655,27 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
             if (loadStart == 0) return;
             long expected = Math.max(5000, Prefs.asrLoadMs(app));
             long el = android.os.SystemClock.uptimeMillis() - loadStart;
-            int pct = (int) Math.min(99, el * 100 / expected);
-            status = "טוען את מודל ההכתבה... " + pct + "%";
+            status = loadText(expected, el);
             if (view != null) view.onStatus(status);
             main.postDelayed(this, 700);
         }
     };
 
-    private void setStatus(final String s) {
+    /**
+     * שורת המצב בטעינת המודל: אחוזים וכמה שניות נשארו (ספירה לאחור). 20.12.2026: אחרי 99% הוצגו שניות
+     * שעולות (5, 6, 7...) - לא מה שהמשתמש רוצה לדעת. כשהטעינה ארוכה מהצפוי (למשל פעם ראשונה אחרי עדכון) -
+     * הערכה שנייה, פי שניים מהקודמת, ואחריה "עוד רגע" בלי מספרים. Java טהור - נבדק ב-JVM.
+     */
+    static String loadText(long expected, long el) {
+        long end = expected;
+        while (el >= end && end < expected * 4) end *= 2;
+        if (el >= end) return "טוען את מודל ההכתבה... עוד רגע";
+        long left = (end - el + 999) / 1000;
+        int pct = (int) Math.min(99, el * 100 / end);
+        return "טוען את מודל ההכתבה... " + pct + "% · עוד " + (left == 1 ? "שנייה" : left + " שניות");
+    }
+
+    void setStatus(final String s) { // efrul-port: lite - גם ההתקדמות של ייבוא המודל (ModelImport)
         main.post(new Runnable() {
             @Override public void run() {
                 status = s;
@@ -495,6 +685,16 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
     }
 
     // ---------- בקשות ----------
+
+    private volatile boolean asking;
+    /** חיווי בשיחה כל עוד הבקשה מחפשת בתוכן הספרים. */
+    private final Runnable searchTick = new Runnable() {
+        @Override public void run() {
+            if (!asking) return;
+            if (view instanceof MainActivity && Seforim.searchingSince != 0) ((MainActivity) view).searching(Seforim.searchLine());
+            main.postDelayed(this, 500);
+        }
+    };
 
     void ask(final String text) {
         ask(text, true);
@@ -508,11 +708,18 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
                 trim();
             }
             save();
+            io.execute(new Runnable() {
+                @Override public void run() { RequestLog.add(app, text); }
+            });
         }
         Files.log("בקשה: " + text);
+        final String src = Diag.takeSource(); // efrul-port: diag
         brain.execute(new Runnable() {
             @Override public void run() {
+                Diag.Req d = Diag.begin(src, text); // efrul-port: diag
                 Assistant.Reply r;
+                asking = true;
+                main.postDelayed(searchTick, 500);
                 try {
                     r = assistant.handle(text);
                 } catch (Throwable t) {
@@ -520,16 +727,33 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
                     r = new Assistant.Reply("משהו השתבש בטיפול בבקשה.");
                     r.error = true;
                 }
+                asking = false;
+                main.removeCallbacks(searchTick);
+                Diag.done(d, r, assistant); // efrul-port: diag
                 deliver(r);
+                Diag.record(app, d); // efrul-port: diag (אחרי שהתשובה נשלחה)
             }
         });
     }
 
+    /** efrul-port: rules - כלל אוטומציה רץ בתהליכון של המוח, אחרי הבקשות שכבר בתור (RuleRunner). */
+    void onBrain(Runnable r) {
+        brain.execute(r);
+    }
+
     void confirm() {
         brain.execute(new Runnable() {
-            @Override public void run() { deliver(assistant.confirm()); }
+            @Override public void run() {
+                Diag.Req d = Diag.begin(Diag.CONFIRM, "(אישור)"); // efrul-port: diag
+                Assistant.Reply r = assistant.confirm();
+                Diag.done(d, r, assistant); // efrul-port: diag
+                deliver(r);
+                Diag.record(app, d); // efrul-port: diag
+            }
         });
     }
+
+    static final String REMINDER = "תזכורת";
 
     /** תשובה שלא נוצרה מבקשה (תזכורת שהגיעה, שגיאה). */
     void deliver(final Assistant.Reply r) {
@@ -547,6 +771,11 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
                         history.set(history.size() - 1, new Entry(null, merged));
                     } else {
                         r.append = false;
+                        // תזכורת שנדחתה (או שנפתחה גם מההתראה) היא שורה אחת בשיחה, במקום האחרון
+                        if (REMINDER.equals(r.title)) for (int i = history.size() - 1; i >= 0; i--) {
+                            Assistant.Reply old = history.get(i).reply;
+                            if (old != null && REMINDER.equals(old.title) && old.text.equals(r.text)) history.remove(i);
+                        }
                         history.add(new Entry(null, r));
                     }
                     trim();
@@ -575,7 +804,19 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
     /** עולה בכל ניקוי - כדי שהמסך יבנה את השיחה מחדש (גם כשהניקוי נעשה מההגדרות). */
     volatile int clearGen;
 
+    /** ניקוי מלא (מההגדרות "ניקוי השיחה"): גם השיחה על המסך וגם יומן הבקשות ("היסטוריה"). */
     void clearHistory() {
+        clearScreen();
+        io.execute(new Runnable() {
+            @Override public void run() { RequestLog.clear(app); }
+        });
+    }
+
+    /**
+     * ניקוי השיחה שעל המסך בלבד (מקש חזור, "שיחה חדשה בכל פתיחה"): יומן הבקשות נשאר,
+     * כדי שהפקודה "היסטוריה" תמצא את הבקשות הקודמות (18.12.2026: ההיסטוריה נמחקה בכל חזור).
+     */
+    void clearScreen() {
         synchronized (history) {
             history.clear();
         }
@@ -589,8 +830,18 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
     @Override public void onState(final Recognizer.State s) {
         main.post(new Runnable() {
             @Override public void run() {
-                state = s;
-                if (s == Recognizer.State.LISTENING) partial = "";
+                // המודל סיים להיטען באמצע הקשבה: המסך נשאר "מקשיב" (רק מתעדכן שהמודל מוכן)
+                final boolean inListen = s == Recognizer.State.READY && recognizer.inListenSession();
+                if (!inListen) state = s;
+                if (s == Recognizer.State.IDLE) {
+                    awaitingFinal = false;
+                    orphanFinal = false;
+                }
+                if (s == Recognizer.State.LISTENING) {
+                    awaitingFinal = true;
+                    partial = "";
+                    AppSearch.warm(app); // אפליקציות החיפוש מתעוררות בזמן הדיבור (הפעלה קרה)
+                }
                 if (s == Recognizer.State.LOADING) {
                     loadStart = android.os.SystemClock.uptimeMillis();
                     main.removeCallbacks(loadTick);
@@ -606,8 +857,17 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
                     List<Runnable> run = new ArrayList<>(onReady);
                     onReady.clear();
                     for (Runnable r : run) r.run();
+                    runOnModel();
                 }
-                if (view != null) view.onRecognizerState(s);
+                if (view != null) view.onRecognizerState(state);
+            }
+        });
+    }
+
+    @Override public void onLevel(final float level) {
+        main.post(new Runnable() {
+            @Override public void run() {
+                if (view != null && state == Recognizer.State.LISTENING) view.onLevel(level);
             }
         });
     }
@@ -630,10 +890,17 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
             Files.log("תיקוני שמיעה נכשלו: " + t);
         }
         final String text = fixed == null ? raw : fixed;
+        Diag.heard(raw, text); // efrul-port: diag
         Files.log("זוהה: \"" + raw + "\"" + (text == null || text.equals(raw) ? "" : " -> אחרי תיקוני שמיעה: \"" + text + "\""));
         main.post(new Runnable() {
             @Override public void run() {
                 partial = "";
+                awaitingFinal = false;
+                if (orphanFinal) {
+                    orphanFinal = false;
+                    Files.log("הכתבה שבוטלה (של אפליקציה אחרת) - לא נשלחת לעוזר");
+                    return;
+                }
                 if (view != null) view.onFinal(text);
             }
         });
@@ -643,6 +910,8 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         Files.log(message);
         main.post(new Runnable() {
             @Override public void run() {
+                orphanFinal = false;
+                awaitingFinal = false;
                 if (!recognizer.isLoaded()) {
                     main.removeCallbacks(loadTick);
                     loadStart = 0;

@@ -132,9 +132,20 @@ public class CommandsTest {
         assertNotNull(m);
         assertEquals(5, m.cmd.id);
         // שתי שגיאות - לא
-        assertNull(Commands.find(sample(), "מצו נסיה", true));
+        assertNull(Commands.find(sample(), "מצר נסירה", true));
         // שם קצר (פחות מ-4 אותיות) - בלי התאמה מקורבת
         assertNull(Commands.find(sample(), "אוד", true));
+    }
+
+    @Test
+    public void fuzzyBySound() {
+        // ב/ו ו-ע שנשמטה: שגיאה אחת לפי הצליל, ואחת שנשמעת אותו דבר
+        Commands.Match m = Commands.find(sample(), "מצו נסיה", true);
+        assertNotNull(m);
+        assertEquals(5, m.cmd.id);
+        // ט/ת, ס/ש וא/ע: נשמע אותו דבר - לא נחשב שגיאה
+        assertNotNull(Commands.find(sample(), "וואתשאפ", true));
+        assertNull(Commands.find(sample(), "וואתשאפ", false));
     }
 
     @Test

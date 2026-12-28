@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- החלקים שאפליקציה צריכה להוסיף למניפסט שלה (סעיף 3 באפיון). package לדוגמה: com.example.poi -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.example.poi">
+
+    <application android:label="נקודות עניין">
+
+        <!-- הממשק לעוזר. exported=true כי העוזר הוא אפליקציה אחרת; הנתונים כאן ציבוריים. -->
+        <provider
+            android:name=".OzerProvider"
+            android:authorities="com.example.poi.ozer"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="il.ozerishi.action.ASSISTANT_PROVIDER" />
+            </intent-filter>
+            <meta-data android:name="il.ozerishi.assistant.api" android:value="1" />
+        </provider>
+
+        <!-- כרטיס העסק: העוזר פותח אותו עם id -->
+        <activity
+            android:name=".PlaceActivity"
+            android:exported="true"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="il.ozerishi.action.OPEN_ITEM" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

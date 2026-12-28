@@ -49,11 +49,12 @@ public final class SplitSource implements Closeable {
         long local = pos - starts[i];
         long left = (i + 1 < parts.size() ? starts[i + 1] : total) - pos;
         int oldLimit = dst.limit();
-        if (dst.remaining() > left) dst.limit(dst.position() + (int) left);
+        // דרך Buffer: ב-4.4 אין ByteBuffer.limit(int) שמחזיר ByteBuffer (NoSuchMethodError)
+        if (dst.remaining() > left) ((java.nio.Buffer) dst).limit(dst.position() + (int) left);
         try {
             return parts.get(i).read(dst, local);
         } finally {
-            dst.limit(oldLimit);
+            ((java.nio.Buffer) dst).limit(oldLimit);
         }
     }
 

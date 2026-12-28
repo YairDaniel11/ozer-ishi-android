@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- efrul-port: skills - בהירות המסך ("תגביר את הבהירות"). באנדרואיד 4.4 ניתנת בהתקנה; מ-6 המשתמש מאשר בהגדרות -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
@@ -12,9 +16,13 @@
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SEND_SMS" />
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <!-- תזכורת בשעה המדויקת (בלי זה, מאנדרואיד 12 היא יכולה לאחר בכמה דקות) -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <!-- צילום תמונות (ופנס באנדרואיד 4-5) -->
     <uses-permission android:name="android.permission.CAMERA" />
@@ -37,6 +45,9 @@
     <!-- פעולה ברקע (סמל בשורת ההתראות) -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- מילת הפעלה: לפתוח את העוזר מהרקע (אנדרואיד 10+) כשהוא לא עוזר ברירת המחדל - רק באישור המשתמש -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
 
     <!-- ממשק החיבור לאפליקציות הנלוות (שעון, פנקס, לוח, מקליט): מוצהר בכל חמש האפליקציות באותו שם,
@@ -67,15 +78,42 @@
         <package android:name="com.arlosoft.macrodroid" />
         <!-- "מתי האוטובוס בתחנה..." - האפליקציה "מובידוס" (אם מותקנת) -->
         <package android:name="ari.moovidos.com" />
+        <!-- "פתח לי את תפילת ערבית", "עלינו לשבח" - הסידור "אמרי פי" (אם מותקן) -->
+        <package android:name="com.siduri.app" />
+        <package android:name="il.hegyonlibi" />
+        <!-- "נווט לחיפה": אפליקציות הניווט (בחירה בהגדרות), וכל אפליקציה שפותחת מיקום geo: -->
+        <package android:name="com.waze" />
+        <package android:name="net.osmand" />
+        <package android:name="net.osmand.plus" />
+        <package android:name="com.google.android.apps.maps" />
+        <package android:name="app.organicmaps" />
+        <package android:name="com.mapswithme.maps.pro" />
+        <package android:name="com.here.app.maps" />
+        <package android:name="com.sygic.aura" />
+        <package android:name="com.generalmagic.magicearth" />
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="geo" />
+        </intent>
         <!-- האפליקציות הנלוות (Link), והמקוריות שהן מחליפות (מצב בהגדרות > אפליקציות נלוות) -->
         <package android:name="il.ozerishi.clock" />
         <package android:name="il.ozerishi.notes" />
         <package android:name="il.ozerishi.luach" />
         <package android:name="il.ozerishi.recorder" />
+        <package android:name="il.ozerishi.sedarim" />
+        <!-- "תמשיך לקרוא", "פתח תהילים קיט" - אפליקציית "ספרים" (אם מותקנת) -->
+        <package android:name="il.ozerishi.seforim" />
         <package android:name="com.android.deskclock" />
         <package android:name="com.sprd.note" />
         <package android:name="com.sec.jewishcalendar" />
         <package android:name="com.android.soundrecorder" />
+        <!-- אפליקציות חיצוניות שעונות לעוזר (docs/assistant-app-integration.md): Provider עם הפעולה הזו -->
+        <intent>
+            <action android:name="il.ozerishi.action.ASSISTANT_PROVIDER" />
+        </intent>
+        <intent>
+            <action android:name="il.ozerishi.action.OPEN_ITEM" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.SHOW_ALARMS" />
         </intent>
@@ -124,6 +162,7 @@
 
 
     <application
+        android:networkSecurityConfig="@xml/network_security_config"
         android:label="עוזר אישי"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="true"
@@ -170,6 +209,28 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <!-- efrul-port: lite - בחירת קובץ מודל ההכתבה (zip) לגרסה הקלה; מסך שקוף שרק פותח את בורר הקבצים -->
+        <activity
+            android:name=".ModelImportActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:label="ייבוא מודל ההכתבה" />
+        <!-- הספרים שבטלפון: נושא > ספר > פרק > קריאה, סינון וחיפוש בתוכן (22.12.2026) -->
+        <activity
+            android:name=".BooksActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize|stateHidden"
+            android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation"
+            android:label="הספרים בטלפון" />
+        <activity
+            android:name=".DownloadsActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize|stateHidden"
+            android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation"
+            android:label="הורדת ספרים" />
         <!-- exported: גלגל ההגדרות ליד "עוזר דיגיטלי" בהגדרות המערכת פותח את המסך הזה -->
         <activity
             android:name=".SettingsActivity"
@@ -225,6 +286,11 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Keeps the offline speech model loaded for an instant voice assistant" />
         </service>
+        <!-- מילת הפעלה (אנדרואיד 8+, רק כשמופעל בהגדרות) -->
+        <service
+            android:name=".WakeWord"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
         <!-- מגיש את קובץ העדכון למתקין (אנדרואיד 7+) -->
         <!-- שירותי העוזר לאפליקציות הנלוות (ecosystem 2.3 שלב ב'): info, transcribe, transcript. call() בלבד -->
         <provider
@@ -235,6 +301,12 @@
         <provider
             android:name=".Updater$ApkProvider"
             android:authorities="il.ozerishi.apk"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+        <!-- רשימת השמעה (m3u) שנפתחת בנגן שנבחר בהגדרות -->
+        <provider
+            android:name=".Playlists$Provider"
+            android:authorities="il.ozerishi.playlist"
             android:exported="false"
             android:grantUriPermissions="true" />
         <!-- קיצור מקש מכל מקום וצילום מסך (שירות נגישות) -->
@@ -284,8 +356,9 @@
             android:name=".AssistService$SessionService"
             android:exported="true"
             android:permission="android.permission.BIND_VOICE_INTERACTION" />
+        <!-- זיהוי דיבור לאפליקציות אחרות (SpeechRecognizer): מקלדת כמו QinBoard T9 מכתיבה דרכו לשדה -->
         <service
-            android:name=".AssistService$Speech"
+            android:name=".SpeechService"
             android:exported="true"
             android:label="עוזר אישי">
             <intent-filter>
@@ -295,6 +368,47 @@
             <meta-data
                 android:name="android.speech"
                 android:resource="@xml/recognition_service" />
+        </service>
+        <!-- efrul-port: rules - כללי אוטומציה: מטען (עד אנדרואיד 7), שיחה נכנסת, שעון של כלל, הפעלה מחדש.
+             כבוי עד שנשמר כלל (RuleRunner.sync), כדי שבלי כללים שיחות וטעינה לא יעירו את התהליך -->
+        <receiver
+            android:name=".RuleRunner$Receiver"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.ACTION_POWER_CONNECTED" />
+                <action android:name="android.intent.action.ACTION_POWER_DISCONNECTED" />
+                <action android:name="android.intent.action.PHONE_STATE" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+        <!-- מאקרו: בלוטות', רשת אלחוטית, סוללה חלשה, הדלקה ושינוי שעה. כבוי עד שיש מאקרו פעיל (MacroRunner.apply) -->
+        <receiver
+            android:name=".MacroRunner$Receiver"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+                <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
+                <action android:name="android.net.wifi.STATE_CHANGE" />
+                <action android:name="android.intent.action.BATTERY_LOW" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+        <receiver
+            android:name=".MacroRunner$Alarm"
+            android:exported="false" />
+        <!-- efrul-port: rules - גישה להתראות (באישור המשתמש): "כשמגיעה הודעה מ... תקריא אותה" -->
+        <service
+            android:name=".NotifyListener"
+            android:exported="true"
+            android:label="עוזר אישי"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
         </service>
         <receiver
             android:name=".Reminders$Receiver"

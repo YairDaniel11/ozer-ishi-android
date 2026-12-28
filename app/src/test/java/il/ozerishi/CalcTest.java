@@ -84,4 +84,13 @@ public class CalcTest {
         assertEquals("0.3333", Calc.format(1.0 / 3));
         assertEquals("0.1", Calc.format(0.1));
     }
+
+    @Test public void powerAndRootPhrasings() {
+        assertEquals(25.0, Calc.eval("חזקה ממספר 5").value, 1e-9);
+        assertEquals(25.0, Calc.eval("חזקה מ5").value, 1e-9);
+        assertEquals(25.0, Calc.eval("החזקה של 5").value, 1e-9);
+        assertEquals(25.0, Calc.eval("חמש בחזקת שתיים").value, 1e-9);
+        assertEquals(4.0, Calc.eval("שורש ממספר 16").value, 1e-9);
+        assertEquals(4.0, Calc.eval("שורש של 16").value, 1e-9);
+    }
 }

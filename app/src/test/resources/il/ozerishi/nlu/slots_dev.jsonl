@@ -1,0 +1,298 @@
+{"text": "תגידי לי מתי מגיע הארבעים ושמונה לתחנה של רחוב יפו", "intent": "GET_DEPARTURES", "slots": {"line": "48", "stop": "רחוב יפו"}}
+{"text": "עוד כמה זמן מגיע 13 לתחנה פה", "intent": "GET_DEPARTURES", "slots": {"line": "13", "stop": "@HERE"}}
+{"text": "מתי יוצא האוטובוס הבא מקריית הממשלה", "intent": "GET_DEPARTURES", "slots": {"stop": "קריית הממשלה"}}
+{"text": "תבדוק מתי עובר קו אחת עשרה בגבעת שאול", "intent": "GET_DEPARTURES", "slots": {"line": "11", "stop": "גבעת שאול"}}
+{"text": "יש אוטובוס בקרוב מהתחנה הזאת?", "intent": "GET_DEPARTURES", "slots": {"stop": "@HERE"}}
+{"text": "מה זמני היציאה בתחנה 21456", "intent": "GET_DEPARTURES", "slots": {"stop_code": "21456"}}
+{"text": "מתי 39 מגיע לכיכר השבת", "intent": "GET_DEPARTURES", "slots": {"line": "39", "stop": "כיכר השבת"}}
+{"text": "שלושת האוטובוסים הבאים מהשוק", "intent": "GET_DEPARTURES", "slots": {"count": "3", "stop": "השוק"}}
+{"text": "האוטובוס הבא לכיוון רמות מתי יוצא", "intent": "GET_DEPARTURES", "slots": {"direction": "רמות"}}
+{"text": "מתי יש 5א מבר אילן", "intent": "GET_DEPARTURES", "slots": {"line": "5א", "stop": "בר אילן"}}
+{"text": "תגיד לי מתי יש 74 אחרי שמונה בבוקר מגאולה", "intent": "GET_DEPARTURES", "slots": {"line": "74", "time": "08:00", "stop": "גאולה"}}
+{"text": "מתי הקו הזה מגיע לפה", "intent": "GET_DEPARTURES", "slots": {"line": "@CONTEXT", "stop": "@HERE"}}
+{"text": "מתי מגיע הקו הבא לתחנה שלי", "intent": "GET_DEPARTURES", "slots": {"stop": "@HERE"}}
+{"text": "האם 66 כבר עבר בתחנה של הדואר", "intent": "GET_DEPARTURES", "slots": {"line": "66", "stop": "הדואר", "realtime": true}}
+{"text": "מתי יוצא קו שלושים ושתיים א מנווה יעקב מחר בבוקר", "intent": "GET_DEPARTURES", "slots": {"line": "32א", "stop": "נווה יעקב", "date": "tomorrow"}}
+{"text": "כמה זמן עד ש-71 מגיע", "intent": "GET_DEPARTURES", "slots": {"line": "71"}}
+{"text": "מתי האוטובוס של שבע ורבע יוצא מהתחנה המרכזית", "intent": "GET_DEPARTURES", "slots": {"time": "7:15", "stop": "התחנה המרכזית"}}
+{"text": "תראי לי את היציאות הקרובות בתחנה בהר הצופים", "intent": "GET_DEPARTURES", "slots": {"stop": "הר הצופים"}}
+{"text": "מתי מגיע 25 לכיוון גילה בתחנת דרך חברון", "intent": "GET_DEPARTURES", "slots": {"line": "25", "direction": "גילה", "stop": "דרך חברון"}}
+{"text": "איזה אוטובוסים יוצאים עכשיו מהקניון", "intent": "GET_DEPARTURES", "slots": {"stop": "הקניון"}}
+{"text": "איך אני מגיעה מהמשרד לגן סאקר", "intent": "FIND_ROUTE", "slots": {"from": "המשרד", "to": "גן סאקר"}}
+{"text": "תמצאי לי דרך להגיע לשערי צדק עד תשע", "intent": "FIND_ROUTE", "slots": {"to": "שערי צדק", "time": "9:00", "arrive_by": true}}
+{"text": "איך נוסעים מתל אביב לבית שמש בתחבורה ציבורית", "intent": "FIND_ROUTE", "slots": {"from": "תל אביב", "to": "בית שמש"}}
+{"text": "מה הדרך הכי טובה לחזור הביתה", "intent": "FIND_ROUTE", "slots": {"to": "@HOME"}}
+{"text": "אני צריך להגיע לרחוב הנביאים 12", "intent": "FIND_ROUTE", "slots": {"to": "רחוב הנביאים 12"}}
+{"text": "איך להגיע לקניון הדר מכאן", "intent": "FIND_ROUTE", "slots": {"to": "קניון הדר", "from": "@HERE"}}
+{"text": "תכנן לי נסיעה מחר בשמונה בבוקר מגילה לעין כרם", "intent": "FIND_ROUTE", "slots": {"date": "tomorrow", "time": "08:00", "from": "גילה", "to": "עין כרם"}}
+{"text": "באיזה אוטובוס מגיעים להר הצופים", "intent": "FIND_ROUTE", "slots": {"to": "הר הצופים"}}
+{"text": "אני רוצה לצאת מהבית בשבע ולהגיע לעבודה", "intent": "FIND_ROUTE", "slots": {"from": "@HOME", "time": "7:00", "to": "@WORK"}}
+{"text": "איך מגיעים מהתחנה המרכזית לכותל", "intent": "FIND_ROUTE", "slots": {"from": "התחנה המרכזית", "to": "הכותל"}}
+{"text": "מסלול לתיאטרון ירושלים", "intent": "FIND_ROUTE", "slots": {"to": "תיאטרון ירושלים"}}
+{"text": "איך אני חוזר מהעבודה הביתה", "intent": "FIND_ROUTE", "slots": {"from": "@WORK", "to": "@HOME"}}
+{"text": "תראה לי איך מגיעים לנתניה ביום שישי", "intent": "FIND_ROUTE", "slots": {"to": "נתניה", "date": "fri"}}
+{"text": "אני צריכה להיות בהדסה עין כרם בעשר", "intent": "FIND_ROUTE", "slots": {"to": "הדסה עין כרם", "time": "10:00", "arrive_by": true}}
+{"text": "איך מגיעים מרמות לגבעת רם לפני שמונה בבוקר", "intent": "FIND_ROUTE", "slots": {"from": "רמות", "to": "גבעת רם", "time": "08:00", "arrive_by": true}}
+{"text": "כמה זמן לוקח להגיע לבני ברק", "intent": "FIND_ROUTE", "slots": {"to": "בני ברק"}}
+{"text": "תפתח במובידוס מסלול לטדי", "intent": "FIND_ROUTE", "slots": {"to": "טדי", "display": "screen"}}
+{"text": "איך מגיעים ממלחה לממילא", "intent": "FIND_ROUTE", "slots": {"from": "מלחה", "to": "ממילא"}}
+{"text": "יש אוטובוס ישיר לים המלח?", "intent": "FIND_ROUTE", "slots": {"to": "ים המלח"}}
+{"text": "איך מגיעים לבית החולים שערי צדק מתחנת הרכבת יצחק נבון", "intent": "FIND_ROUTE", "slots": {"to": "בית החולים שערי צדק", "from": "תחנת הרכבת יצחק נבון"}}
+{"text": "איפה התחנה הכי קרובה אליי", "intent": "NEARBY_STOPS", "slots": {"place": "@HERE"}}
+{"text": "יש פה תחנת אוטובוס?", "intent": "NEARBY_STOPS", "slots": {"place": "@HERE"}}
+{"text": "תחנות ליד שוק הכרמל", "intent": "NEARBY_STOPS", "slots": {"place": "שוק הכרמל"}}
+{"text": "איזה תחנות יש ליד הבית שלי", "intent": "NEARBY_STOPS", "slots": {"place": "@HOME"}}
+{"text": "מה התחנה הקרובה לגן הפעמון", "intent": "NEARBY_STOPS", "slots": {"place": "גן הפעמון"}}
+{"text": "תראי לי תחנות באזור של קניון מלחה", "intent": "NEARBY_STOPS", "slots": {"place": "קניון מלחה"}}
+{"text": "איפה עוצר אוטובוס בסביבת הכנסת", "intent": "NEARBY_STOPS", "slots": {"place": "הכנסת"}}
+{"text": "תחנות קרובות", "intent": "NEARBY_STOPS", "slots": {"place": "@HERE"}}
+{"text": "אני ליד מוזיאון ישראל איפה התחנה הכי קרובה", "intent": "NEARBY_STOPS", "slots": {"place": "מוזיאון ישראל"}}
+{"text": "איפה אפשר לתפוס אוטובוס פה בסביבה", "intent": "NEARBY_STOPS", "slots": {"place": "@HERE"}}
+{"text": "איפה נמצאת תחנת שבטי ישראל", "intent": "SEARCH_STOP", "slots": {"stop": "שבטי ישראל"}}
+{"text": "תמצאי לי את התחנה של בית הדפוס", "intent": "SEARCH_STOP", "slots": {"stop": "בית הדפוס"}}
+{"text": "חפש תחנה 3847", "intent": "SEARCH_STOP", "slots": {"stop_code": "3847"}}
+{"text": "מה הקוד של תחנת המשביר", "intent": "SEARCH_STOP", "slots": {"stop": "המשביר"}}
+{"text": "תפתח את התחנה ברחוב אגריפס במובידוס", "intent": "SEARCH_STOP", "slots": {"stop": "רחוב אגריפס", "display": "screen"}}
+{"text": "איפה התחנה שנקראת צומת פת", "intent": "SEARCH_STOP", "slots": {"stop": "צומת פת"}}
+{"text": "אני מחפשת את תחנת קרן היסוד", "intent": "SEARCH_STOP", "slots": {"stop": "קרן היסוד"}}
+{"text": "איפה זה תחנה מספר אחת שתיים שלוש ארבע", "intent": "SEARCH_STOP", "slots": {"stop_code": "1234"}}
+{"text": "לאן נוסע קו 18", "intent": "LINE_INFO", "slots": {"line": "18"}}
+{"text": "האם 32 עובר ליד הכנסת", "intent": "LINE_INFO", "slots": {"line": "32", "via": "הכנסת"}}
+{"text": "באיזה תחנות עוצר שבעים ושלוש", "intent": "LINE_INFO", "slots": {"line": "73"}}
+{"text": "מה המסלול של קו מאה ושבע", "intent": "LINE_INFO", "slots": {"line": "107"}}
+{"text": "קו 6 מגיע לקניון מלחה?", "intent": "LINE_INFO", "slots": {"line": "6", "via": "קניון מלחה"}}
+{"text": "איזה כיוונים יש לקו הזה", "intent": "LINE_INFO", "slots": {"line": "@CONTEXT"}}
+{"text": "תראה לי את התחנות של 480 לכיוון תל אביב", "intent": "LINE_INFO", "slots": {"line": "480", "direction": "תל אביב"}}
+{"text": "האם הקו עובר דרך רחוב הנביאים", "intent": "LINE_INFO", "slots": {"via": "רחוב הנביאים"}}
+{"text": "מתי יוצא האוטובוס האחרון של 19", "intent": "LINE_SCHEDULE", "slots": {"which": "last", "line": "19"}}
+{"text": "מאיזה שעה מתחיל קו 3 בבוקר", "intent": "LINE_SCHEDULE", "slots": {"which": "first", "line": "3"}}
+{"text": "מה לוח הזמנים של קו 21 ביום ראשון", "intent": "LINE_SCHEDULE", "slots": {"which": "all", "line": "21", "date": "sun"}}
+{"text": "עד מתי עובד קו 1 במוצאי שבת", "intent": "LINE_SCHEDULE", "slots": {"which": "last", "line": "1", "date": "sat"}}
+{"text": "מתי הראשון של 56 מהר חומה", "intent": "LINE_SCHEDULE", "slots": {"which": "first", "line": "56", "stop": "הר חומה"}}
+{"text": "כל כמה זמן יש 12", "intent": "LINE_SCHEDULE", "slots": {"which": "all", "line": "12"}}
+{"text": "תראי לי את כל הזמנים של קו 9 מחר", "intent": "LINE_SCHEDULE", "slots": {"which": "all", "line": "9", "date": "tomorrow"}}
+{"text": "מתי האוטובוס האחרון הלילה לגילה", "intent": "LINE_SCHEDULE", "slots": {"which": "last", "date": "today", "direction": "גילה"}}
+{"text": "תחייג למוקד של התחנה הזאת", "intent": "TRANSIT_DIAL", "slots": {"stop": "@HERE"}}
+{"text": "תתקשר לבירור קווים בתחנה 12345", "intent": "TRANSIT_DIAL", "slots": {"stop_code": "12345"}}
+{"text": "אני רוצה לשמוע בטלפון מתי מגיע 15 לתחנה של קרן היסוד", "intent": "TRANSIT_DIAL", "slots": {"line": "15", "stop": "קרן היסוד"}}
+{"text": "חייג לתחנת השוק", "intent": "TRANSIT_DIAL", "slots": {"stop": "השוק"}}
+{"text": "תחייגי למידע קולי על קו 7", "intent": "TRANSIT_DIAL", "slots": {"line": "7"}}
+{"text": "תתקשר לתחנה פה לשמוע זמנים", "intent": "TRANSIT_DIAL", "slots": {"stop": "@HERE"}}
+{"text": "תפתחי לי את הוואטסאפ", "intent": "OPEN_APP", "slots": {"app": "whatsapp"}}
+{"text": "תכנס למובידוס", "intent": "OPEN_APP", "slots": {"app": "moovidos"}}
+{"text": "פתח את היומן שלי", "intent": "OPEN_APP", "slots": {"app": "calendar"}}
+{"text": "אני רוצה את המצלמה", "intent": "OPEN_APP", "slots": {"app": "camera"}}
+{"text": "תפעיל את ווייז", "intent": "OPEN_APP", "slots": {"app": "waze"}}
+{"text": "תפתח את אפליקציית הבנק", "intent": "OPEN_APP", "slots": {"app": "הבנק"}}
+{"text": "תתקשרי לאמא", "intent": "MAKE_CALL", "slots": {"contact": "אמא"}}
+{"text": "חייג ליעקב כהן", "intent": "MAKE_CALL", "slots": {"contact": "יעקב כהן"}}
+{"text": "תוציא שיחה ל-052-6667788", "intent": "MAKE_CALL", "slots": {"phone": "0526667788"}}
+{"text": "תתקשר לאחותי בבקשה", "intent": "MAKE_CALL", "slots": {"contact": "אחותי"}}
+{"text": "התקשר לרב פרידמן", "intent": "MAKE_CALL", "slots": {"contact": "הרב פרידמן"}}
+{"text": "תצלצל הביתה", "intent": "MAKE_CALL", "slots": {"contact": "@HOME"}}
+{"text": "אני צריך לדבר עם החשמלאי", "intent": "MAKE_CALL", "slots": {"contact": "החשמלאי"}}
+{"text": "תחייג אפס חמש שתיים שלוש ארבע חמש שש שבע שמונה תשע", "intent": "MAKE_CALL", "slots": {"phone": "0523456789"}}
+{"text": "תשלחי לאבא הודעה שאני אאחר קצת", "intent": "SEND_SMS", "slots": {"contact": "אבא", "message": "אני אאחר קצת"}}
+{"text": "תכתוב ליוסי שהפגישה נדחתה", "intent": "SEND_SMS", "slots": {"contact": "יוסי", "message": "הפגישה נדחתה"}}
+{"text": "שלח הודעה לרחל: תבואי מוקדם", "intent": "SEND_SMS", "slots": {"contact": "רחל", "message": "תבואי מוקדם"}}
+{"text": "תודיע לשכן שהחבילה אצלי", "intent": "SEND_SMS", "slots": {"contact": "השכן", "message": "החבילה אצלי"}}
+{"text": "תשלח למשה את המילים אני בחוץ", "intent": "SEND_SMS", "slots": {"contact": "משה", "message": "אני בחוץ"}}
+{"text": "סמס לאשתי אני בדרך הביתה", "intent": "SEND_SMS", "slots": {"contact": "אשתי", "message": "אני בדרך הביתה"}}
+{"text": "תשלח הודעה ל-054-1112233 שאני מחכה בכניסה", "intent": "SEND_SMS", "slots": {"phone": "0541112233", "message": "אני מחכה בכניסה"}}
+{"text": "תעדכן את הבוס שאני חולה היום", "intent": "SEND_SMS", "slots": {"contact": "הבוס", "message": "אני חולה היום"}}
+{"text": "תעירי אותי מחר בחמש וחצי", "intent": "SET_ALARM", "slots": {"date": "tomorrow", "time": "5:30"}}
+{"text": "שעון מעורר לשש ורבע בבוקר", "intent": "SET_ALARM", "slots": {"time": "06:15"}}
+{"text": "תעמיד לי שעון ל-7:45", "intent": "SET_ALARM", "slots": {"time": "7:45"}}
+{"text": "תעיר אותי בעוד עשרים דקות", "intent": "SET_ALARM", "slots": {"in": "1200"}}
+{"text": "השכמה ביום שני בשש", "intent": "SET_ALARM", "slots": {"date": "mon", "time": "6:00"}}
+{"text": "תכווני לי שעון לשבע", "intent": "SET_ALARM", "slots": {"time": "7:00"}}
+{"text": "תזכירי לי מחר לקנות מתנה לאמא", "intent": "SET_REMINDER", "slots": {"date": "tomorrow", "task": "לקנות מתנה לאמא"}}
+{"text": "תזכיר לי בעוד שעה להוציא את העוגה מהתנור", "intent": "SET_REMINDER", "slots": {"in": "3600", "task": "להוציא את העוגה מהתנור"}}
+{"text": "שלא אשכח לשלם ארנונה ביום חמישי", "intent": "SET_REMINDER", "slots": {"task": "לשלם ארנונה", "date": "thu"}}
+{"text": "תזכורת בשמונה בערב להתקשר לסבתא", "intent": "SET_REMINDER", "slots": {"time": "20:00", "task": "להתקשר לסבתא"}}
+{"text": "תזכיר לי שיש לי תור לרופא שיניים בשלוש", "intent": "SET_REMINDER", "slots": {"time": "3:00", "task": "יש לי תור לרופא שיניים"}}
+{"text": "תוסיף תזכורת לאסוף את הכביסה מהניקוי היבש", "intent": "SET_REMINDER", "slots": {"task": "לאסוף את הכביסה מהניקוי היבש"}}
+{"text": "אני צריך שתזכיר לי לקחת את התרופה בעשר בלילה", "intent": "SET_REMINDER", "slots": {"task": "לקחת את התרופה", "time": "22:00"}}
+{"text": "תזכיר לי על הפגישה עם המנהל מחר בתשע", "intent": "SET_REMINDER", "slots": {"task": "הפגישה עם המנהל", "date": "tomorrow", "time": "9:00"}}
+{"text": "טיימר לעשרים דקות", "intent": "SET_TIMER", "slots": {"duration": "1200"}}
+{"text": "תפעילי טיימר של שלוש דקות וחצי", "intent": "SET_TIMER", "slots": {"duration": "210"}}
+{"text": "שים טיימר לשעה ורבע", "intent": "SET_TIMER", "slots": {"duration": "4500"}}
+{"text": "תספור לי ארבעים וחמש שניות", "intent": "SET_TIMER", "slots": {"duration": "45"}}
+{"text": "טיימר 90 שניות", "intent": "SET_TIMER", "slots": {"duration": "90"}}
+{"text": "תכוון טיימר לחצי שעה", "intent": "SET_TIMER", "slots": {"duration": "1800"}}
+{"text": "כמה השעה עכשיו", "intent": "GET_TIME_DATE", "slots": {"what": "time"}}
+{"text": "איזה תאריך היום", "intent": "GET_TIME_DATE", "slots": {"what": "date", "date": "today"}}
+{"text": "מה התאריך העברי היום", "intent": "GET_TIME_DATE", "slots": {"what": "hebrew_date", "date": "today"}}
+{"text": "איזה יום יוצא שלושים בדצמבר", "intent": "GET_TIME_DATE", "slots": {"what": "weekday", "date": "2026-12-30"}}
+{"text": "מה השעה", "intent": "GET_TIME_DATE", "slots": {"what": "time"}}
+{"text": "תדליקי את הוויפי", "intent": "TOGGLE_WIFI", "slots": {"state": "on"}}
+{"text": "תנתק את האינטרנט האלחוטי", "intent": "TOGGLE_WIFI", "slots": {"state": "off"}}
+{"text": "וויי פיי כבוי בבקשה", "intent": "TOGGLE_WIFI", "slots": {"state": "off"}}
+{"text": "תחבר אותי לווייפיי", "intent": "TOGGLE_WIFI", "slots": {"state": "on"}}
+{"text": "תפעיל בלוטוס", "intent": "TOGGLE_BLUETOOTH", "slots": {"state": "on"}}
+{"text": "תכבי את הבלוטות'", "intent": "TOGGLE_BLUETOOTH", "slots": {"state": "off"}}
+{"text": "חבר את האוזניות בבלוטוס", "intent": "TOGGLE_BLUETOOTH", "slots": {"state": "on"}}
+{"text": "בטל בלוטוס", "intent": "TOGGLE_BLUETOOTH", "slots": {"state": "off"}}
+{"text": "תגבירי קצת", "intent": "SET_VOLUME", "slots": {"vol_dir": "up"}}
+{"text": "תוריד את הווליום לעשרים אחוז", "intent": "SET_VOLUME", "slots": {"vol_dir": "set", "level": "20"}}
+{"text": "תשתיק את הטלפון", "intent": "SET_VOLUME", "slots": {"vol_dir": "mute"}}
+{"text": "תעביר למצב רטט", "intent": "SET_VOLUME", "slots": {"vol_dir": "vibrate"}}
+{"text": "צלצול על מקסימום", "intent": "SET_VOLUME", "slots": {"vol_dir": "max", "stream": "ring"}}
+{"text": "יותר חלש המוזיקה", "intent": "SET_VOLUME", "slots": {"vol_dir": "down", "stream": "media"}}
+{"text": "תדליק פנס", "intent": "FLASHLIGHT", "slots": {"state": "on"}}
+{"text": "תכבי את הפנס", "intent": "FLASHLIGHT", "slots": {"state": "off"}}
+{"text": "פנס בבקשה", "intent": "FLASHLIGHT", "slots": {}}
+{"text": "תני אור", "intent": "FLASHLIGHT", "slots": {"state": "on"}}
+{"text": "מה מזג האוויר מחר בצפת", "intent": "WEATHER_QUERY", "slots": {"when": "tomorrow", "place": "צפת"}}
+{"text": "יהיה גשם היום?", "intent": "WEATHER_QUERY", "slots": {"when": "today"}}
+{"text": "כמה מעלות בחוץ עכשיו", "intent": "WEATHER_QUERY", "slots": {"when": "now"}}
+{"text": "מה התחזית לסוף השבוע באילת", "intent": "WEATHER_QUERY", "slots": {"when": "weekend", "place": "אילת"}}
+{"text": "קר בלילה בירושלים?", "intent": "WEATHER_QUERY", "slots": {"when": "tonight", "place": "ירושלים"}}
+{"text": "איך מזג האוויר בטבריה ביום שלישי", "intent": "WEATHER_QUERY", "slots": {"place": "טבריה", "when": "tue"}}
+{"text": "תחפשי לי מתכון לפשטידת ירקות", "intent": "WEB_SEARCH", "slots": {"query": "מתכון לפשטידת ירקות"}}
+{"text": "תגגל מי המציא את הטלפון", "intent": "WEB_SEARCH", "slots": {"query": "מי המציא את הטלפון"}}
+{"text": "מה הבירה של אוסטרליה", "intent": "WEB_SEARCH", "slots": {"query": "מה הבירה של אוסטרליה"}}
+{"text": "חפש באינטרנט שעות פתיחה של הבנק", "intent": "WEB_SEARCH", "slots": {"query": "שעות פתיחה של הבנק"}}
+{"text": "תבדוק בגוגל כמה זמן מבשלים אורז", "intent": "WEB_SEARCH", "slots": {"query": "כמה זמן מבשלים אורז"}}
+{"text": "איך קוראים לנשיא של צרפת", "intent": "WEB_SEARCH", "slots": {"query": "איך קוראים לנשיא של צרפת"}}
+{"text": "מתי יוצא שבעים ושלושה מפנים מאירות", "intent": "GET_DEPARTURES", "slots": {"line": "73", "stop": "פנים מאירות"}}
+{"text": "מתי יוצא 480 מקריית ספר", "intent": "GET_DEPARTURES", "slots": {"line": "480", "stop": "קריית ספר"}}
+{"text": "מתי יוצא 21 מכנפי נשרים", "intent": "GET_DEPARTURES", "slots": {"line": "21", "stop": "כנפי נשרים"}}
+{"text": "מתי יוצא 1 מסילבר", "intent": "GET_DEPARTURES", "slots": {"line": "1", "stop": "סילבר"}}
+{"text": "מתי יוצא קו שישה מבית הכרם ביום שלישי בשש וחצי", "intent": "GET_DEPARTURES", "slots": {"line": "6", "stop": "בית הכרם", "date": "tue", "time": "6:30"}}
+{"text": "מתי יוצא קו 99 ממלכי ישראל במוצאי שבת בשש וחצי", "intent": "GET_DEPARTURES", "slots": {"line": "99", "stop": "מלכי ישראל", "date": "sat", "time": "6:30"}}
+{"text": "מתי יוצא קו 250 מגבעת שאול היום בעשר ורבע בערב", "intent": "GET_DEPARTURES", "slots": {"line": "250", "stop": "גבעת שאול", "date": "today", "time": "22:15"}}
+{"text": "מתי יוצא קו 1 מפסגת זאב במוצאי שבת בשבע ורבע", "intent": "GET_DEPARTURES", "slots": {"line": "1", "stop": "פסגת זאב", "date": "sat", "time": "7:15"}}
+{"text": "מתי עובר פה 416", "intent": "GET_DEPARTURES", "slots": {"line": "416", "stop": "@HERE"}}
+{"text": "מתי עובר פה 412", "intent": "GET_DEPARTURES", "slots": {"line": "412", "stop": "@HERE"}}
+{"text": "מתי עובר פה 32", "intent": "GET_DEPARTURES", "slots": {"line": "32", "stop": "@HERE"}}
+{"text": "מתי עובר פה 2", "intent": "GET_DEPARTURES", "slots": {"line": "2", "stop": "@HERE"}}
+{"text": "זמני הגעה בתחנת הכנסת", "intent": "GET_DEPARTURES", "slots": {"stop": "הכנסת"}}
+{"text": "זמני הגעה בתחנת בית הכרם", "intent": "GET_DEPARTURES", "slots": {"stop": "בית הכרם"}}
+{"text": "זמני הגעה בתחנת שבטי ישראל", "intent": "GET_DEPARTURES", "slots": {"stop": "שבטי ישראל"}}
+{"text": "זמני הגעה בתחנת בית וגן", "intent": "GET_DEPARTURES", "slots": {"stop": "בית וגן"}}
+{"text": "איך נוסעים למעלה אדומים", "intent": "FIND_ROUTE", "slots": {"to": "מעלה אדומים"}}
+{"text": "איך נוסעים לחיפה", "intent": "FIND_ROUTE", "slots": {"to": "חיפה"}}
+{"text": "איך נוסעים לנתיבות", "intent": "FIND_ROUTE", "slots": {"to": "נתיבות"}}
+{"text": "איך נוסעים לבני ברק", "intent": "FIND_ROUTE", "slots": {"to": "בני ברק"}}
+{"text": "איזה אוטובוס לוקחים לרמות", "intent": "FIND_ROUTE", "slots": {"to": "רמות"}}
+{"text": "איזה אוטובוס לוקחים לבית הכנסת הגדול", "intent": "FIND_ROUTE", "slots": {"to": "בית הכנסת הגדול"}}
+{"text": "איזה אוטובוס לוקחים לספרייה הלאומית", "intent": "FIND_ROUTE", "slots": {"to": "הספרייה הלאומית"}}
+{"text": "איזה אוטובוס לוקחים לקופת חולים מאוחדת", "intent": "FIND_ROUTE", "slots": {"to": "קופת חולים מאוחדת"}}
+{"text": "איך מגיעים לעבודה מהבית", "intent": "FIND_ROUTE", "slots": {"from": "@HOME", "to": "@WORK"}}
+{"text": "באיזה קו נוסעים לערד", "intent": "FIND_ROUTE", "slots": {"to": "ערד"}}
+{"text": "באיזה קו נוסעים לפתח תקווה", "intent": "FIND_ROUTE", "slots": {"to": "פתח תקווה"}}
+{"text": "באיזה קו נוסעים לכפר סבא", "intent": "FIND_ROUTE", "slots": {"to": "כפר סבא"}}
+{"text": "באיזה קו נוסעים לרחובות", "intent": "FIND_ROUTE", "slots": {"to": "רחובות"}}
+{"text": "איפה יש תחנה קרובה להר הרצל", "intent": "NEARBY_STOPS", "slots": {"place": "הר הרצל"}}
+{"text": "איפה יש תחנה קרובה לאוניברסיטה העברית", "intent": "NEARBY_STOPS", "slots": {"place": "האוניברסיטה העברית"}}
+{"text": "איפה יש תחנה קרובה לקניון ביג", "intent": "NEARBY_STOPS", "slots": {"place": "קניון ביג"}}
+{"text": "איפה יש תחנה קרובה לבית החולים הדסה", "intent": "NEARBY_STOPS", "slots": {"place": "בית החולים הדסה"}}
+{"text": "יש תחנה ליד העבודה", "intent": "NEARBY_STOPS", "slots": {"place": "@WORK"}}
+{"text": "איזה תחנות יש פה בסביבה", "intent": "NEARBY_STOPS", "slots": {"place": "@HERE"}}
+{"text": "מה הכתובת של תחנת הר חומה", "intent": "SEARCH_STOP", "slots": {"stop": "הר חומה"}}
+{"text": "מה הכתובת של תחנת נווה יעקב", "intent": "SEARCH_STOP", "slots": {"stop": "נווה יעקב"}}
+{"text": "מה הכתובת של תחנת יפו מרכז", "intent": "SEARCH_STOP", "slots": {"stop": "יפו מרכז"}}
+{"text": "מה הכתובת של תחנת הבנקים", "intent": "SEARCH_STOP", "slots": {"stop": "הבנקים"}}
+{"text": "תציג במובידוס את תחנת הר נוף", "intent": "SEARCH_STOP", "slots": {"stop": "הר נוף", "display": "screen"}}
+{"text": "תציג במובידוס את תחנת מלכי ישראל", "intent": "SEARCH_STOP", "slots": {"stop": "מלכי ישראל", "display": "screen"}}
+{"text": "אני מחפש את התחנה ביפו מרכז", "intent": "SEARCH_STOP", "slots": {"stop": "יפו מרכז"}}
+{"text": "אני מחפש את התחנה במשביר", "intent": "SEARCH_STOP", "slots": {"stop": "המשביר"}}
+{"text": "אני מחפש את התחנה בפנים מאירות", "intent": "SEARCH_STOP", "slots": {"stop": "פנים מאירות"}}
+{"text": "אני מחפש את התחנה בבית וגן", "intent": "SEARCH_STOP", "slots": {"stop": "בית וגן"}}
+{"text": "האם קו 75 עובר במשרד", "intent": "LINE_INFO", "slots": {"line": "75", "via": "המשרד"}}
+{"text": "האם קו 19 עובר בתחנת הרכבת יצחק נבון", "intent": "LINE_INFO", "slots": {"line": "19", "via": "תחנת הרכבת יצחק נבון"}}
+{"text": "האם קו 34 עובר בפסגת זאב", "intent": "LINE_INFO", "slots": {"line": "34", "via": "פסגת זאב"}}
+{"text": "האם קו אחד עשר עובר בדואר המרכזי", "intent": "LINE_INFO", "slots": {"line": "11", "via": "הדואר המרכזי"}}
+{"text": "קו 12 עוצר ברוממה?", "intent": "LINE_INFO", "slots": {"line": "12", "via": "רוממה"}}
+{"text": "קו אחד עוצר ברבי עקיבא?", "intent": "LINE_INFO", "slots": {"line": "1", "via": "רבי עקיבא"}}
+{"text": "קו 1א עוצר בגבעת שאול?", "intent": "LINE_INFO", "slots": {"line": "1א", "via": "גבעת שאול"}}
+{"text": "קו 6 עוצר בהר נוף?", "intent": "LINE_INFO", "slots": {"line": "6", "via": "הר נוף"}}
+{"text": "עד איזה שעה יש 21 להר נוף", "intent": "LINE_SCHEDULE", "slots": {"line": "21", "direction": "הר נוף", "which": "last"}}
+{"text": "עד איזה שעה יש שמונה עשרה לפסגת זאב", "intent": "LINE_SCHEDULE", "slots": {"line": "18", "direction": "פסגת זאב", "which": "last"}}
+{"text": "עד איזה שעה יש 52 לרמות", "intent": "LINE_SCHEDULE", "slots": {"line": "52", "direction": "רמות", "which": "last"}}
+{"text": "עד איזה שעה יש מאה שמונים ותשע לקריית יובל", "intent": "LINE_SCHEDULE", "slots": {"line": "189", "direction": "קריית יובל", "which": "last"}}
+{"text": "מתי האחרון לכיוון גילה ביום שני", "intent": "LINE_SCHEDULE", "slots": {"direction": "גילה", "which": "last", "date": "mon"}}
+{"text": "מתי האחרון לכיוון רמות מחרתיים", "intent": "LINE_SCHEDULE", "slots": {"direction": "רמות", "which": "last", "date": "day_after"}}
+{"text": "מתי האחרון לכיוון הדסה עין כרם בשבת", "intent": "LINE_SCHEDULE", "slots": {"direction": "הדסה עין כרם", "which": "last", "date": "sat"}}
+{"text": "מתי האחרון לכיוון נווה יעקב הלילה", "intent": "LINE_SCHEDULE", "slots": {"direction": "נווה יעקב", "which": "last", "date": "today"}}
+{"text": "מה הזמנים של קו תשע מאות ארבעים ושבע ביום חמישי", "intent": "LINE_SCHEDULE", "slots": {"line": "947", "which": "all", "date": "thu"}}
+{"text": "מה הזמנים של קו 18 במוצאי שבת", "intent": "LINE_SCHEDULE", "slots": {"line": "18", "which": "all", "date": "sat"}}
+{"text": "מה הזמנים של קו תשעה במוצאי שבת", "intent": "LINE_SCHEDULE", "slots": {"line": "9", "which": "all", "date": "sat"}}
+{"text": "מה הזמנים של קו 97 בשבת", "intent": "LINE_SCHEDULE", "slots": {"line": "97", "which": "all", "date": "sat"}}
+{"text": "חייג לתחנה 9717 עם קו 68", "intent": "TRANSIT_DIAL", "slots": {"stop_code": "9717", "line": "68"}}
+{"text": "חייג לתחנה 1065 עם קו 9", "intent": "TRANSIT_DIAL", "slots": {"stop_code": "1065", "line": "9"}}
+{"text": "חייג לתחנה 8402 עם קו ארבע מאות ושמונים", "intent": "TRANSIT_DIAL", "slots": {"stop_code": "8402", "line": "480"}}
+{"text": "חייג לתחנה 81073 עם קו 4", "intent": "TRANSIT_DIAL", "slots": {"stop_code": "81073", "line": "4"}}
+{"text": "אני רוצה לשמוע בטלפון מתי מגיע שתיים", "intent": "TRANSIT_DIAL", "slots": {"line": "2"}}
+{"text": "אני רוצה לשמוע בטלפון מתי מגיע 110", "intent": "TRANSIT_DIAL", "slots": {"line": "110"}}
+{"text": "אני רוצה לשמוע בטלפון מתי מגיע 250", "intent": "TRANSIT_DIAL", "slots": {"line": "250"}}
+{"text": "אני רוצה לשמוע בטלפון מתי מגיע 29", "intent": "TRANSIT_DIAL", "slots": {"line": "29"}}
+{"text": "תעלה לי את לוח השנה", "intent": "OPEN_APP", "slots": {"app": "calendar"}}
+{"text": "תעלה לי את whatsapp", "intent": "OPEN_APP", "slots": {"app": "whatsapp"}}
+{"text": "תעלה לי את הפתקים", "intent": "OPEN_APP", "slots": {"app": "notes"}}
+{"text": "תעלה לי את המפות", "intent": "OPEN_APP", "slots": {"app": "maps"}}
+{"text": "תפתח בבקשה את השעון", "intent": "OPEN_APP", "slots": {"app": "clock"}}
+{"text": "תפתח בבקשה את גוגל מפות", "intent": "OPEN_APP", "slots": {"app": "maps"}}
+{"text": "תפתח בבקשה את זום", "intent": "OPEN_APP", "slots": {"app": "zoom"}}
+{"text": "תפתח בבקשה את הגלריה", "intent": "OPEN_APP", "slots": {"app": "gallery"}}
+{"text": "אני רוצה לדבר עם עמית", "intent": "MAKE_CALL", "slots": {"contact": "עמית"}}
+{"text": "תעשה שיחה לנתן בבקשה", "intent": "MAKE_CALL", "slots": {"contact": "נתן"}}
+{"text": "תעשה שיחה לבן שלי בבקשה", "intent": "MAKE_CALL", "slots": {"contact": "הבן שלי"}}
+{"text": "תעשה שיחה ליעקב בבקשה", "intent": "MAKE_CALL", "slots": {"contact": "יעקב"}}
+{"text": "תעשה שיחה לעמית בבקשה", "intent": "MAKE_CALL", "slots": {"contact": "עמית"}}
+{"text": "תסמס לרות שאני מחכה למטה", "intent": "SEND_SMS", "slots": {"contact": "רות", "message": "אני מחכה למטה"}}
+{"text": "תסמס למשה ששבת שלום", "intent": "SEND_SMS", "slots": {"contact": "משה", "message": "שבת שלום"}}
+{"text": "תסמס לדודה שולה שהאוטובוס מאחר", "intent": "SEND_SMS", "slots": {"contact": "דודה שולה", "message": "האוטובוס מאחר"}}
+{"text": "תסמס לארי שמזל טוב", "intent": "SEND_SMS", "slots": {"contact": "ארי", "message": "מזל טוב"}}
+{"text": "תכתוב הודעה לאלי", "intent": "SEND_SMS", "slots": {"contact": "אלי"}}
+{"text": "תכתוב הודעה לאליהו", "intent": "SEND_SMS", "slots": {"contact": "אליהו"}}
+{"text": "תכתוב הודעה ליהודה", "intent": "SEND_SMS", "slots": {"contact": "יהודה"}}
+{"text": "תכתוב הודעה לרופא", "intent": "SEND_SMS", "slots": {"contact": "הרופא"}}
+{"text": "תעיר אותי מחרתיים בשתים עשרה", "intent": "SET_ALARM", "slots": {"time": "12:00", "date": "day_after"}}
+{"text": "תעיר אותי ביום שני בשמונה בערב", "intent": "SET_ALARM", "slots": {"time": "20:00", "date": "mon"}}
+{"text": "תעיר אותי ביום רביעי בעשר ורבע בערב", "intent": "SET_ALARM", "slots": {"time": "22:15", "date": "wed"}}
+{"text": "שים שעון מעורר לשתים עשרה", "intent": "SET_ALARM", "slots": {"time": "12:00"}}
+{"text": "שים שעון מעורר ל-5:50", "intent": "SET_ALARM", "slots": {"time": "5:50"}}
+{"text": "שים שעון מעורר לשמונה וחצי בבוקר", "intent": "SET_ALARM", "slots": {"time": "08:30"}}
+{"text": "שים שעון מעורר ל-18:30", "intent": "SET_ALARM", "slots": {"time": "18:30"}}
+{"text": "שים תזכורת לכבות את המזגן", "intent": "SET_REMINDER", "slots": {"task": "לכבות את המזגן"}}
+{"text": "שים תזכורת לקבוע תור לרופא", "intent": "SET_REMINDER", "slots": {"task": "לקבוע תור לרופא"}}
+{"text": "שים תזכורת לשלם חשבון חשמל", "intent": "SET_REMINDER", "slots": {"task": "לשלם חשבון חשמל"}}
+{"text": "שים תזכורת להתפלל מנחה", "intent": "SET_REMINDER", "slots": {"task": "להתפלל מנחה"}}
+{"text": "אני צריך תזכורת להכין אוכל לשבת בשמונה בערב", "intent": "SET_REMINDER", "slots": {"task": "להכין אוכל לשבת", "time": "20:00"}}
+{"text": "אני צריך תזכורת לקחת תרופה בארבע וחצי לפנות בוקר", "intent": "SET_REMINDER", "slots": {"task": "לקחת תרופה", "time": "04:30"}}
+{"text": "אני צריך תזכורת לקנות כרטיסים ב-18:30", "intent": "SET_REMINDER", "slots": {"task": "לקנות כרטיסים", "time": "18:30"}}
+{"text": "אני צריך תזכורת להחזיר את הספרים לספרייה ברבע לשמונה", "intent": "SET_REMINDER", "slots": {"task": "להחזיר את הספרים לספרייה", "time": "7:45"}}
+{"text": "תמדוד לי שתי דקות", "intent": "SET_TIMER", "slots": {"duration": "120"}}
+{"text": "תמדוד לי שלושים שניות", "intent": "SET_TIMER", "slots": {"duration": "30"}}
+{"text": "תמדוד לי דקה וחצי", "intent": "SET_TIMER", "slots": {"duration": "90"}}
+{"text": "תמדוד לי שעה וחצי", "intent": "SET_TIMER", "slots": {"duration": "5400"}}
+{"text": "אני צריך טיימר של 45 שניות", "intent": "SET_TIMER", "slots": {"duration": "45"}}
+{"text": "אני צריך טיימר של דקה וחצי", "intent": "SET_TIMER", "slots": {"duration": "90"}}
+{"text": "אני צריך טיימר של שלוש דקות וחצי", "intent": "SET_TIMER", "slots": {"duration": "210"}}
+{"text": "אני צריך טיימר של שלושים שניות", "intent": "SET_TIMER", "slots": {"duration": "30"}}
+{"text": "מה התאריך העברי ביום חמישי", "intent": "GET_TIME_DATE", "slots": {"what": "hebrew_date", "date": "thu"}}
+{"text": "מה התאריך העברי הלילה", "intent": "GET_TIME_DATE", "slots": {"what": "hebrew_date", "date": "today"}}
+{"text": "מה התאריך העברי ביום רביעי", "intent": "GET_TIME_DATE", "slots": {"what": "hebrew_date", "date": "wed"}}
+{"text": "תשבית לי את הווי פיי", "intent": "TOGGLE_WIFI", "slots": {"state": "off"}}
+{"text": "תסגור לי את Wi-Fi", "intent": "TOGGLE_WIFI", "slots": {"state": "off"}}
+{"text": "תנתק לי את הוויפי", "intent": "TOGGLE_WIFI", "slots": {"state": "off"}}
+{"text": "תסגור לי את ה-BT", "intent": "TOGGLE_BLUETOOTH", "slots": {"state": "off"}}
+{"text": "תסגור לי את הבלוטוס", "intent": "TOGGLE_BLUETOOTH", "slots": {"state": "off"}}
+{"text": "תכבי לי את הבלוטות'", "intent": "TOGGLE_BLUETOOTH", "slots": {"state": "off"}}
+{"text": "לכבות התאורה האחורית בבקשה", "intent": "FLASHLIGHT", "slots": {"state": "off"}}
+{"text": "כבה התאורה האחורית בבקשה", "intent": "FLASHLIGHT", "slots": {"state": "off"}}
+{"text": "תכבה התאורה האחורית בבקשה", "intent": "FLASHLIGHT", "slots": {"state": "off"}}
+{"text": "תשבית פנס בבקשה", "intent": "FLASHLIGHT", "slots": {"state": "off"}}
+{"text": "תשתיק את הקול", "intent": "SET_VOLUME", "slots": {"vol_dir": "mute"}}
+{"text": "תשתיק את הווליום", "intent": "SET_VOLUME", "slots": {"vol_dir": "mute"}}
+{"text": "תשתיק את עוצמת הקול", "intent": "SET_VOLUME", "slots": {"vol_dir": "mute"}}
+{"text": "כמה מעלות יש עכשיו בפתח תקווה", "intent": "WEATHER_QUERY", "slots": {"place": "פתח תקווה", "when": "now"}}
+{"text": "כמה מעלות יש עכשיו במעלה אדומים", "intent": "WEATHER_QUERY", "slots": {"place": "מעלה אדומים", "when": "now"}}
+{"text": "כמה מעלות יש עכשיו בחיפה", "intent": "WEATHER_QUERY", "slots": {"place": "חיפה", "when": "now"}}
+{"text": "כמה מעלות יש עכשיו בערד", "intent": "WEATHER_QUERY", "slots": {"place": "ערד", "when": "now"}}
+{"text": "תמצא לי מידע על מה זה בינה מלאכותית", "intent": "WEB_SEARCH", "slots": {"query": "מה זה בינה מלאכותית"}}
+{"text": "תמצא לי מידע על תוצאות המשחק", "intent": "WEB_SEARCH", "slots": {"query": "תוצאות המשחק"}}
+{"text": "תמצא לי מידע על האתר של משרד הפנים", "intent": "WEB_SEARCH", "slots": {"query": "האתר של משרד הפנים"}}
+{"text": "תמצא לי מידע על טלפונים כשרים חדשים", "intent": "WEB_SEARCH", "slots": {"query": "טלפונים כשרים חדשים"}}

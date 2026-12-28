@@ -28,6 +28,8 @@ final class Moovidos {
     private static int seq;
 
     static boolean installed(Context c) {
+        Boolean fake = Phone.testHas(PKG);
+        if (fake != null) return fake;
         try {
             c.getPackageManager().getPackageInfo(PKG, 0);
             return true;
@@ -53,7 +55,15 @@ final class Moovidos {
      * שולח שאילתה וממתין לתשובה. timeoutMs - כולל את חלון האישור בפעם הראשונה.
      * לא נשלחה / לא הגיעה תשובה - Answer עם error "no_answer" / "start_failed".
      */
+    /** לבדיקות: התשובות של מובידוס, בלי האפליקציה. */
+    interface Fake {
+        Answer answer(JSONObject q);
+    }
+
+    static Fake test;
+
     static Answer query(Context c, JSONObject q, long timeoutMs) {
+        if (test != null) return test.answer(q);
         final Context app = c.getApplicationContext();
         final String action;
         synchronized (Moovidos.class) {
@@ -85,7 +95,10 @@ final class Moovidos {
                     .setPackage(PKG)
                     .putExtra("query", q.toString())
                     .putExtra("reply", reply)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    // MULTIPLE_TASK: השאילתה במשימה נפרדת. בלי זה, כשמובידוס פתוחה ברקע, המשימה שלה (במסך שהיה
+                    // פתוח שם) עלתה לחזית במקום להציג רק את הזמנים אצל העוזר (18.12.2026)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK
+                            | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS | Intent.FLAG_ACTIVITY_NO_ANIMATION);
             Files.log("מובידוס: שאילתה " + q);
             app.startActivity(i);
             if (!done.await(timeoutMs, TimeUnit.MILLISECONDS) || got[0] == null) {
@@ -128,9 +141,11 @@ final class Moovidos {
 
     /** Intent לפתיחת מסך במובידוס: path = "stop/2186", "search?q=..." וכו'. */
     static Intent open(String path) {
-        return new Intent(Intent.ACTION_VIEW, Uri.parse("moovidos://" + path))
-                .setPackage(PKG)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("moovidos://" + path));
+        i.setPackage(PKG);
+        // CLEAR_TASK: כשמובידוס כבר פתוחה, בלי זה היא רק עולה לחזית במסך שהיה בה ולא בתחנה המבוקשת
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        return i;
     }
 
     static String enc(String s) {

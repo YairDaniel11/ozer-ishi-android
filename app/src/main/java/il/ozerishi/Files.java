@@ -17,8 +17,12 @@ import java.util.Locale;
 final class Files {
     private Files() {}
 
+    /** efrul-port: corpus - בבדיקות JVM ("מבחן העוזר"): תיקייה זמנית במקום /sdcard/Ozer. null באפליקציה. */
+    static File testDir;
+
     /** תיקיית העבודה: /sdcard/Ozer אם אפשר לכתוב אליה, אחרת התיקייה הפרטית של האפליקציה (אנדרואיד חדש). */
     static File dataDir(Context c) {
+        if (testDir != null) return testDir; // efrul-port: corpus
         File d = new File(Environment.getExternalStorageDirectory(), "Ozer");
         if ((d.isDirectory() || d.mkdirs()) && d.canWrite()) return d;
         File ext = c.getExternalFilesDir(null);
@@ -26,6 +30,28 @@ final class Files {
     }
 
     /** שורשי האחסון: הזיכרון הפנימי וכל כרטיס זיכרון (SD) שמחובר. */
+    /** הנתיב כמו שאומרים אותו: "זיכרון הטלפון › Download", "כרטיס זיכרון › ספרים" (27.12.2026; קודם "/storage/emulated/0"). */
+    static String place(Context c, File f) {
+        List<File> roots = storageRoots(c);
+        boolean card = false;
+        try {
+            card = Environment.isExternalStorageRemovable();
+        } catch (Throwable ignored) {
+        }
+        List<String> names = new ArrayList<>();
+        for (int i = 0; i < roots.size(); i++) names.add(i == 0 ? card ? "כרטיס זיכרון" : "זיכרון הטלפון" : i == 1 ? card ? "זיכרון הטלפון" : "כרטיס זיכרון" : "אחסון " + (i + 1));
+        return place(f.getAbsolutePath(), roots, names);
+    }
+
+    static String place(String path, List<File> roots, List<String> names) {
+        for (int i = 0; i < roots.size(); i++) {
+            String r = roots.get(i).getAbsolutePath();
+            if (path.equals(r)) return names.get(i);
+            if (path.startsWith(r + "/")) return names.get(i) + " › " + path.substring(r.length() + 1).replace("/", " › ");
+        }
+        return path;
+    }
+
     static List<File> storageRoots(Context c) {
         List<File> out = new ArrayList<>();
         File root = Environment.getExternalStorageDirectory();
@@ -52,18 +78,82 @@ final class Files {
         return out;
     }
 
-    /** כל קבצי ה-ZIM (גם מפוצלים, .zimaa) בזיכרון ובכרטיס, עד 4 רמות עומק, וגם בתיקייה הפרטית. */
+    /** כל קבצי ה-ZIM (גם מפוצלים, .zimaa) בזיכרון ובכרטיס, עד 6 רמות עומק, בתיקייה הפרטית, ב-Android/data (עד אנדרואיד 10) ובמאגר המדיה. */
+    /** מה נסרק בפעם האחרונה (שורשים ומספר הפריטים בכל אחד) - ליומן, כשלא נמצא כלום. */
+    static volatile String lastZimRoots = "";
+
     static List<File> findZims(Context c) {
         List<File> out = new ArrayList<>();
+        if (testDir != null) return out; // efrul-port: corpus - בבדיקות לא סורקים את האחסון
         java.util.Set<String> seen = new java.util.HashSet<>();
         List<File> roots = storageRoots(c);
+        // יומן 20.12.2026: אחרי התקנה מחדש הסריקה מצאה 0 קבצים, אף שהיו בתיקייה בזיכרון. גם השמות הישנים של הזיכרון
+        java.util.Set<String> canon = new java.util.HashSet<>();
+        for (File r : roots) canon.add(canonical(r));
+        for (String p : new String[]{"/sdcard", "/mnt/sdcard", "/storage/emulated/legacy", "/storage/sdcard0"}) {
+            File f = new File(p);
+            if (f.isDirectory() && f.canRead() && canon.add(canonical(f))) roots.add(f);
+        }
         File priv = c.getExternalFilesDir(null);
         if (priv != null) roots.add(priv);
-        for (File r : roots) walk(r, 0, out, seen);
+        StringBuilder diag = new StringBuilder();
+        for (File r : roots) {
+            String[] top = r.list();
+            diag.append(diag.length() > 0 ? ", " : "").append(r.getAbsolutePath()).append(" [")
+                    .append(top == null ? "אין גישה" : top.length + " פריטים").append(']');
+            walk(r, 0, out, seen);
+        }
+        lastZimRoots = diag.toString();
         // Kiwix ואפליקציות דומות שומרות ב-Android/media/<חבילה> (את Android כולה לא סורקים - איטי)
         for (File r : roots) {
             File media = new File(r, "Android/media");
             if (media.isDirectory()) walk(media, 1, out, seen);
+            // קוראי ZIM (Kiwix ואחרים) שומרים גם ב-Android/data/<חבילה>/files. עד אנדרואיד 10 אפשר לקרוא שם.
+            if (android.os.Build.VERSION.SDK_INT < 30) {
+                File[] apps = new File(r, "Android/data").listFiles();
+                if (apps != null) {
+                    for (File a : apps) {
+                        File files = new File(a, "files");
+                        if (files.isDirectory()) walk(files, 2, out, seen);
+                    }
+                }
+            }
+        }
+        // מה שמערכת המדיה כבר מכירה - בכל עומק ובכל תיקייה (כך מוצאים גם קוראי ZIM אחרים)
+        for (File f : zimsFromMediaStore(c)) {
+            if (seen.add(f.getName() + ":" + f.length())) out.add(f);
+        }
+        return out;
+    }
+
+    private static String canonical(File f) {
+        try {
+            return f.getCanonicalPath();
+        } catch (IOException e) {
+            return f.getAbsolutePath();
+        }
+    }
+
+    /** קובצי ZIM שרשומים במאגר הקבצים של המערכת (MediaStore), אם יש. */
+    static List<File> zimsFromMediaStore(Context c) {
+        List<File> out = new ArrayList<>();
+        android.database.Cursor cur = null;
+        try {
+            cur = c.getContentResolver().query(android.provider.MediaStore.Files.getContentUri("external"),
+                    new String[]{android.provider.MediaStore.MediaColumns.DATA},
+                    "lower(" + android.provider.MediaStore.MediaColumns.DATA + ") LIKE ? OR lower("
+                            + android.provider.MediaStore.MediaColumns.DATA + ") LIKE ?",
+                    new String[]{"%.zim", "%.zimaa"}, null);
+            while (cur != null && cur.moveToNext()) {
+                String path = cur.getString(0);
+                if (path == null) continue;
+                File f = new File(path);
+                if (f.isFile() && f.canRead()) out.add(f);
+            }
+        } catch (Throwable t) {
+            log("חיפוש ZIM במאגר המדיה נכשל: " + t);
+        } finally {
+            if (cur != null) cur.close();
         }
         return out;
     }
@@ -151,7 +241,7 @@ final class Files {
             if (n.startsWith(".")) continue;
             if (f.isDirectory()) {
                 // לא נכנסים לתיקיות מערכת/נתוני אפליקציות (איטי ולא רלוונטי)
-                if (depth < 4 && !n.equals("Android") && !n.equals("LOST.DIR") && !n.equalsIgnoreCase("DCIM")) {
+                if (depth < 6 && !n.equals("Android") && !n.equals("LOST.DIR") && !n.equalsIgnoreCase("DCIM")) {
                     walk(f, depth + 1, out, seen);
                 }
                 continue;
@@ -217,6 +307,7 @@ final class Files {
             writeUtf8(logFile, "", false);
         } catch (Throwable ignored) {
         }
+        Diag.reset(); // efrul-port: diag
         log("היומן אופס אחרי שליחה");
     }
 
@@ -252,7 +343,11 @@ final class Files {
     }
 
     static synchronized void log(String s) {
-        android.util.Log.i("Ozer", s);
+        Diag.note(s); // efrul-port: diag
+        try {
+            android.util.Log.i("Ozer", s);
+        } catch (Throwable ignored) { // efrul-port: corpus - ב-JVM (בדיקות) Log הוא נייטיב
+        }
         if (logFile == null) return;
         try {
             String line = new java.text.SimpleDateFormat("MM-dd HH:mm:ss", Locale.ROOT).format(new java.util.Date())

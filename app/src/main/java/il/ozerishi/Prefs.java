@@ -27,6 +27,25 @@ final class Prefs {
     }
 
     /** קיצור המקש כשהסמן בשדה כתיבה של אפליקציה אחרת: הכתבה לתוך השדה (true) או פתיחת העוזר. */
+    /** כפתור מיקרופון צף ליד שדה כתיבה באפליקציות אחרות (שירות הנגישות Keys, אנדרואיד 5.1+). ברירת מחדל: כבוי. */
+    static boolean floatMic(Context c) { return sp(c).getBoolean("float_mic", false); }
+    static void setFloatMic(Context c, boolean v) { sp(c).edit().putBoolean("float_mic", v).apply(); }
+
+    /** אייקון צף שפותח את העוזר: FloatIcon.OFF / OPEN / LISTEN, והמקום שלו במסך הזה. */
+    static final String[] FLOAT_ICON_NAMES = {"כבוי", "פותח את העוזר", "פותח ומתחיל להקשיב"};
+    static int floatIcon(Context c) { return sp(c).getInt("float_icon", 0); }
+    static void setFloatIcon(Context c, int v) { sp(c).edit().putInt("float_icon", v).apply(); }
+    static String floatIconPos(Context c) { return sp(c).getString("float_icon_pos", ""); }
+    static void setFloatIconPos(Context c, String v) { sp(c).edit().putString("float_icon_pos", v).apply(); }
+
+    /** תזכורת שהגיע זמנה: 0 = העוזר נפתח ומקריא, 1 = חלונית קטנה עם פעמון. ברירת מחדל: חלונית במסך מגע, ובמכשיר מקשים כמו תמיד. */
+    static final String[] REMINDER_SHOW_NAMES = {"העוזר נפתח", "חלונית קטנה עם פעמון"};
+    static int reminderShow(Context c) {
+        int touch = c.getResources().getConfiguration().touchscreen;
+        return sp(c).getInt("reminder_show", touch == android.content.res.Configuration.TOUCHSCREEN_FINGER ? 1 : 0);
+    }
+    static void setReminderShow(Context c, int v) { sp(c).edit().putInt("reminder_show", v).apply(); }
+
     static boolean fieldDictation(Context c) { return sp(c).getBoolean("fieldDictation", true); }
     static void setFieldDictation(Context c, boolean v) { sp(c).edit().putBoolean("fieldDictation", v).apply(); }
 
@@ -37,6 +56,18 @@ final class Prefs {
     /** חבילת נגן המוזיקה לשירים; "" = השמעה בתוך העוזר. */
     static String musicApp(Context c) { return sp(c).getString("musicApp", ""); }
     static void setMusicApp(Context c, String v) { sp(c).edit().putString("musicApp", v).apply(); }
+    /** נגן שקיבל רשימת שירים ולא השמיע אותה: פותחים בו את השיר הראשון. */
+    /** הגרסה שבה נבדקו לאחרונה הניסוחים שנלמדו. */
+    static int learnedCheck(Context c) { return sp(c).getInt("learned_check", 0); }
+    static void setLearnedCheck(Context c, int v) { sp(c).edit().putInt("learned_check", v).apply(); }
+    static String listsFail(Context c) { return sp(c).getString("lists_fail", ""); }
+    static void setListsFail(Context c, String v) { sp(c).edit().putString("lists_fail", v).apply(); }
+    /** אפליקציית הניווט ("" = עוד לא נבחרה: שואלים בפעם הראשונה; "geo" = אנדרואיד שואל בכל פעם). */
+    static String navApp(Context c) { return sp(c).getString("navApp", ""); }
+    static void setNavApp(Context c, String v) { sp(c).edit().putString("navApp", v).apply(); }
+    /** כתובת הבית ל"תנווט הביתה". */
+    static String homeAddress(Context c) { return sp(c).getString("homeAddress", ""); }
+    static void setHomeAddress(Context c, String v) { sp(c).edit().putString("homeAddress", v).apply(); }
 
     static int palette(Context c) { return sp(c).getInt("palette", 0); }
     static void setPalette(Context c, int v) { sp(c).edit().putInt("palette", v).apply(); }
@@ -54,6 +85,22 @@ final class Prefs {
     static void setTextSize(Context c, int v) { sp(c).edit().putInt("size", v).apply(); }
 
     static boolean beep(Context c) { return sp(c).getBoolean("beep", true); }
+
+    /** ניסויי מנוע ההכתבה למדידה במכשיר הזה (לא בגיבוי). סיביות כמו ב-Native.asrSetFlags. */
+    /** העדפת שמות ופקודות בזיהוי (Hotwords): כבוי (greedy), רגיל, חזק. */
+    static final String[] HOTWORDS_NAMES = {"כבוי", "רגיל", "חזק"};
+    static final float[] HOTWORDS_BOOST = {0f, 1.5f, 2.5f};
+    /** log-הסתברות: טוקן שהמודל שמע פחות מזה לא מקבל בונוס, כדי שלא ייכתבו שמות שלא נאמרו. */
+    static final float[] HOTWORDS_GATE = {0f, -3f, -4f};
+    static final int HOTWORDS_BEAM = 4;
+    static int hotwords(Context c) { return Math.max(0, Math.min(sp(c).getInt("hotwords", 1), HOTWORDS_NAMES.length - 1)); }
+    static void setHotwords(Context c, int v) { sp(c).edit().putInt("hotwords", v).apply(); }
+
+    static final String[] ASR_FLAG_NAMES = {"רגיל", "זיכרון מתוכנן ל-encoder", "בלי אריזת משקלים (prepacking)", "שניהם"};
+    /** הניסוי כבוי ומוסתר מההגדרות (18.12.2026): ערך שנשמר קודם לא משפיע. true = לחזור למדידה. */
+    static final boolean ASR_FLAGS_ENABLED = false;
+    static int asrFlags(Context c) { if (!ASR_FLAGS_ENABLED) return 0; return Math.max(0, Math.min(sp(c).getInt("asr_flags", 0), ASR_FLAG_NAMES.length - 1)); }
+    static void setAsrFlags(Context c, int v) { sp(c).edit().putInt("asr_flags", v).apply(); }
     static void setBeep(Context c, boolean v) { sp(c).edit().putBoolean("beep", v).apply(); }
 
     /** לעצור מוזיקה (של אפליקציות אחרות) בזמן שהעוזר מקשיב - מיקוד שמע זמני. */
@@ -211,14 +258,39 @@ final class Prefs {
     static void setRecentCalls(Context c, String v) { sp(c).edit().putString("recent_calls", v).apply(); }
 
     /** כמה שקט מסיים הכתבה (עשיריות שניה); 0 = רק בלחיצה על המיקרופון / ✱. */
-    static final int[] PAUSES = {9, 15, 25};
-    static final String[] PAUSE_NAMES = {"קצרה (כשנייה)", "בינונית (שנייה וחצי)", "ארוכה (2.5 שניות)"};
+    /** בעשיריות שנייה. המספר השמור הוא המקום ברשימה - תוספות רק בסוף (גיבויים ישנים); הסדר להצגה ב-PAUSE_ORDER. */
+    static final int[] PAUSES = {9, 15, 25, 7, 5, 3};
+    static final String[] PAUSE_NAMES = {"קצרה (כשנייה)", "בינונית (שנייה וחצי)", "ארוכה (2.5 שניות)",
+            "קצרה מאוד (0.7 שנייה)", "חצי שנייה", "הכי קצרה (0.3 שנייה, עלולה לחתוך באמצע משפט)"};
+    static final int[] PAUSE_ORDER = {5, 4, 3, 0, 1, 2};
+    /** להכתבה חופשית (שדה, פתק): באמצע משפט עוצרים לחשוב. */
+    static final int LONG_PAUSE = 25;
     /**
      * סינון דיבור רחוק: קטעים חלשים בהרבה מהדיבור של המשתמש (אנשים ליד) מונמכים לפני הזיהוי,
      * ומסנן הרעשים של המכשיר (NoiseSuppressor) מופעל אם יש. ברירת מחדל: כבוי (לבדיקה).
      */
     static boolean nearOnly(Context c) { return sp(c).getBoolean("near_only", false); }
     static void setNearOnly(Context c, boolean v) { sp(c).edit().putBoolean("near_only", v).apply(); }
+
+    /** מיקרופון האוזנייה כשמחוברות אוזניות בלוטות' (SCO). ברירת מחדל: פעיל. */
+    static boolean btMic(Context c) { return sp(c).getBoolean("bt_mic", true); }
+    static void setBtMic(Context c, boolean v) { sp(c).edit().putBoolean("bt_mic", v).apply(); }
+
+    /** מיקום מאגר הספרים של אוצריא (seforim.db) שנמצא או נבחר - מיוחד למכשיר הזה. */
+    static String seforimDb(Context c) { return sp(c).getString("seforim_db", ""); }
+    static void setSeforimDb(Context c, String v) { sp(c).edit().putString("seforim_db", v == null ? "" : v).apply(); }
+    /** תיקייה שהמשתמש בחר לקובצי הספרים (חלקים) - נוספת לחיפוש. מיוחדת למכשיר הזה (Backup.EXCLUDED). */
+    static String seforimDir(Context c) { return sp(c).getString("seforim_dir", ""); }
+    static void setSeforimDir(Context c, String v) { sp(c).edit().putString("seforim_dir", v == null ? "" : v).apply(); }
+
+    /** מילת הפעלה (WakeWord, אנדרואיד 8+): הקשבה ברקע. ברירת מחדל: כבוי. */
+    static boolean wakeWord(Context c) { return sp(c).getBoolean("wake_word", false); }
+    static void setWakeWord(Context c, boolean v) { sp(c).edit().putBoolean("wake_word", v).apply(); }
+    static String wakePhrase(Context c) {
+        String p = sp(c).getString("wake_phrase", "");
+        return p == null || p.trim().length() < 2 ? WakeWord.DEFAULT_PHRASE : p.trim();
+    }
+    static void setWakePhrase(Context c, String v) { sp(c).edit().putString("wake_phrase", v == null ? "" : v.trim()).apply(); }
 
     static int pause(Context c) { return Math.min(sp(c).getInt("pause", 1), PAUSES.length - 1); }
     static void setPause(Context c, int v) { sp(c).edit().putInt("pause", v).apply(); }
@@ -266,7 +338,27 @@ final class Prefs {
 
     /** "פקודות שלי" (בפורמט של Commands.format). בהעדפות הפרטיות - לא בתיקייה Ozer. */
     static String commands(Context c) { return sp(c).getString("commands", ""); }
+
+    // efrul-port: rules - כללי אוטומציה (Rules.encode), והשעונים הממתינים שלהם (מצב של המכשיר, לא בגיבוי)
+    static String rules(Context c) { return sp(c).getString("rules", ""); }
+    static void setRules(Context c, String v) { sp(c).edit().putString("rules", v).apply(); }
+    static String rulesDue(Context c) { return sp(c).getString("rules_due", ""); }
+    static void setRulesDue(Context c, String v) { sp(c).edit().putString("rules_due", v).apply(); }
+
+    // מאקרו (Macros.encode), ומה שמחכה עכשיו במכשיר הזה: שעונים, המתנות והרשת האחרונה (לא בגיבוי)
+    static String macros(Context c) { return sp(c).getString("macros", ""); }
+    static void setMacros(Context c, String v) { sp(c).edit().putString("macros", v).apply(); }
+    static String macrosDue(Context c) { return sp(c).getString("macros_due", ""); }
+    static void setMacrosDue(Context c, String v) { sp(c).edit().putString("macros_due", v).apply(); }
+    static String macrosWait(Context c) { return sp(c).getString("macros_wait", ""); }
+    static void setMacrosWait(Context c, String v) { sp(c).edit().putString("macros_wait", v).apply(); }
+    static String macroWifi(Context c) { return sp(c).getString("macro_wifi", ""); }
+    static void setMacroWifi(Context c, String v) { sp(c).edit().putString("macro_wifi", v).apply(); }
     static void setCommands(Context c, String v) { sp(c).edit().putString("commands", v).apply(); }
+
+    // efrul-port: learned - "התכוונת ל..." שנלמד (Learned): שורה לכל ניסוח, "בקשה\tבחירה"
+    static String learned(Context c) { return sp(c).getString("learned", ""); }
+    static void setLearned(Context c, String v) { sp(c).edit().putString("learned", v).apply(); }
 
     /** "תיקוני שמיעה" (בפורמט של HearingFixes.format). */
     static String hearingFixes(Context c) { return sp(c).getString("hearingFixes", ""); }
@@ -287,7 +379,18 @@ final class Prefs {
     static boolean compactBar(Context c) { return sp(c).getBoolean("compact_bar", false); }
     static void setCompactBar(Context c, boolean v) { sp(c).edit().putBoolean("compact_bar", v).apply(); }
 
+    /** efrul-port: design - "מראה חדש" (העיצוב של efrul: שורת בקשה אחת, ערך בולט, צ'יפים). כבוי = המראה הקודם. */
+    static boolean newLook(Context c) { return sp(c).getBoolean("new_look", true); }
+    static void setNewLook(Context c, boolean v) { sp(c).edit().putBoolean("new_look", v).apply(); }
+
     /** פעולה ברקע: סמל קבוע בשורת ההתראות, המודל נשאר טעון. */
+    /** המודל נשאר טעון כשהעוזר סגור, בלי סמל. כבוי כברירת מחדל: בלי סמל אנדרואיד סוגר את התהליך כשחסר זיכרון. */
+    static boolean keepLoaded(Context c) { return sp(c).getBoolean("keep_loaded", false); }
+    static void setKeepLoaded(Context c, boolean v) { sp(c).edit().putBoolean("keep_loaded", v).apply(); }
+    /** ספרי אוצריא פתוחים להורדה: נבדק בכל כניסה למסך ההורדות. */
+    static boolean otzariaOpen(Context c) { return sp(c).getBoolean("otzaria_open", false); }
+    static void setOtzariaOpen(Context c, boolean v) { sp(c).edit().putBoolean("otzaria_open", v).apply(); }
+
     static boolean background(Context c) { return sp(c).getBoolean("background", false); }
     static void setBackground(Context c, boolean v) { sp(c).edit().putBoolean("background", v).apply(); }
 
@@ -326,6 +429,15 @@ final class Prefs {
     static int callsCount(Context c) { return CALLS[callsChoice(c)]; }
     static long lastUpdateCheck(Context c) { return sp(c).getLong("update_check", 0); }
     static void setLastUpdateCheck(Context c, long t) { sp(c).edit().putLong("update_check", t).apply(); }
+    /** כמה פעמים הוצג לבד ההסבר "אין קול עברי להקראה" (מוצג לבד עד 3 פעמים; מכפתור "הקרא" - תמיד). */
+    static int ttsHelpCount(Context c) { return sp(c).getInt("tts_help_count", 0); }
+    static void addTtsHelpCount(Context c) { sp(c).edit().putInt("tts_help_count", ttsHelpCount(c) + 1).apply(); }
+    /** כמה פעמים הוצג במסך הספרים ההסבר איך עוברים קטע (מוצג בשתי הפתיחות הראשונות). */
+    static int booksHelpCount(Context c) { return sp(c).getInt("books_help_count", 0); }
+    /** תוצאות החיפוש במסך הספרים: שורה לכל ספר עם מספר המקומות. */
+    static boolean groupBooks(Context c) { return sp(c).getBoolean("group_books", false); }
+    static void setGroupBooks(Context c, boolean v) { sp(c).edit().putBoolean("group_books", v).apply(); }
+    static void addBooksHelpCount(Context c) { sp(c).edit().putInt("books_help_count", booksHelpCount(c) + 1).apply(); }
     static String postponedTag(Context c) { return sp(c).getString("update_later_tag", ""); }
     static long postponedAt(Context c) { return sp(c).getLong("update_later_at", 0); }
     static void setPostponed(Context c, String tag, long t) {
@@ -338,6 +450,6 @@ final class Prefs {
 
     /** מפתח שמשתנה כשמשהו שמשפיע על המראה משתנה - כדי לבנות את המסך מחדש. */
     static String looksKey(Context c) {
-        return palette(c) + "/" + mode(c) + "/" + textSize(c) + "/" + Ui.systemDark(c) + "/" + hideKeyHints(c) + "/" + compactBar(c);
+        return palette(c) + "/" + mode(c) + "/" + textSize(c) + "/" + Ui.systemDark(c) + "/" + hideKeyHints(c) + "/" + compactBar(c) + "/" + newLook(c); // efrul-port: design
     }
 }

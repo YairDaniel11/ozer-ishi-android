@@ -1,0 +1,671 @@
+# id	part	expect	text - נוצר ב-.claude/skills/ozer13/scripts/research/corpus_gen.py
+# efrul-port: corpus - בלשון זכר בלבד: הוסרו 38 שורות עם פנייה בלשון נקבה (מזהים: o6 o32 o144 o153 o156 o157 o165 o173 o177 o179 o182 o186 o191 o196 o198 o215 o245 o256 o260 o264 o297 o303 o318 o322 o339 o348 o361 o374 o382 o408 o457 o487 o497 o526 o532 o575 o603 o627)
+# efrul-port: skills - o705, o706 סומנו world_time (במקום oos): העוזר יודע עכשיו שעה בחו"ל
+o1	dev	time	מה השעה
+o2	test	time	מה השעה עכשיו
+o3	dev	time	כמה השעה
+o4	test	time	השעה בבקשה
+o5	dev	time	תגיד לי מה השעה
+o7	dev	time	אתה יודע מה השעה
+o8	test	time	מה השעה כרגע
+o9	dev	time	איזו שעה עכשיו
+o10	dev	time	איזה שעה זה
+o11	dev	time	מה השעה בדיוק
+o12	dev	time	שעה
+o13	dev	time	יש לך את השעה
+o14	test	time	תגיד שעה
+o15	dev	time	סליחה, מה השעה?
+o16	dev	time	אפשר לדעת מה השעה
+o17	dev	time	מה השעה עכשיו בבקשה
+o18	dev	time	תקריא לי את השעה
+o19	test	time	עוזר, מה השעה?
+o20	test	time	השעה?
+o21	dev	date	מה התאריך
+o22	dev	date	מה התאריך היום
+o23	dev	date	איזה יום היום
+o24	test	date	איזה תאריך היום
+o25	test	date	היום זה איזה יום בשבוע
+o26	test	date	תאריך
+o27	test	date	איזה יום יש היום
+o28	test	date	מה התאריך הלועזי
+o29	test	date	כמה בחודש היום
+o30	test	date	מה התאריך של מחר
+o31	dev	date	איזה יום יהיה מחר
+o33	test	date	איזה תאריך יוצא מחר
+o34	test	date	מה היום, שלישי או רביעי?
+o35	dev	hebdate	מה התאריך העברי
+o36	test	hebdate	איזה תאריך עברי היום
+o37	test	hebdate	מה התאריך העברי היום
+o38	test	hebdate	תאריך עברי
+o39	test	hebdate	מה התאריך בעברית
+o40	dev	hebdate	כמה בחודש העברי היום
+o41	test	hebdate	באיזה חודש עברי אנחנו
+o42	dev	hebdate	מה התאריך העברי מחר
+o43	test	hebdate	איזה יום בחודש העברי היום
+o44	dev	hebdate	מה התאריך העברי של היום
+o45	test	parasha	מה פרשת השבוע
+o46	dev	parasha	איזו פרשה השבוע
+o47	dev	parasha	מה הפרשה
+o48	test	parasha	איזה פרשה קוראים בשבת
+o49	dev	parasha	פרשת השבוע
+o50	test	parasha	מה פרשת השבוע הבא
+o51	test	parasha	איזו פרשה בשבת הקרובה
+o52	dev	parasha	מה קוראים השבת בתורה
+o53	test	parasha	איזו פרשה קוראים השבוע
+o54	test	parasha	תגיד לי מה הפרשה השבוע
+o55	dev	zmanim	מתי השקיעה
+o56	dev	zmanim	מתי שקיעה היום
+o57	dev	zmanim	מתי הזריחה
+o58	test	zmanim	מתי הנץ
+o59	test	zmanim	מתי הנץ החמה
+o60	test	zmanim	סוף זמן קריאת שמע
+o61	dev	zmanim	עד מתי אפשר לקרוא קריאת שמע
+o62	dev	zmanim	סוף זמן תפילה
+o63	dev	zmanim	מתי חצות
+o64	dev	zmanim	מתי צאת הכוכבים
+o65	test	zmanim	זמני היום
+o66	dev	zmanim	מה זמני היום
+o67	dev	zmanim	מתי מנחה גדולה
+o68	test	zmanim	מתי פלג המנחה
+o69	test	zmanim	מתי עלות השחר
+o70	dev	zmanim	כמה זמן עד השקיעה
+o71	dev	zmanim	מתי השמש שוקעת היום
+o72	dev	zmanim	מתי השקיעה מחר
+o73	dev	zmanim	מתי השקיעה בתל אביב
+o74	dev	zmanim	עד מתי אפשר להתפלל שחרית
+o75	dev	shabbat	מתי הדלקת נרות
+o76	test	shabbat	מתי כניסת שבת
+o77	dev	shabbat	מתי נכנסת שבת
+o78	test	shabbat	מתי יוצאת שבת
+o79	test	shabbat	מתי צאת השבת
+o80	test	shabbat	מתי מדליקים נרות השבוע
+o81	test	shabbat	מתי שבת נכנסת
+o82	dev	shabbat	זמני שבת
+o83	test	shabbat	עד מתי שבת
+o84	test	shabbat	מתי שבת יוצאת השבוע
+o85	dev	shabbat	כמה זמן עד שבת
+o86	test	holiday	מתי חנוכה
+o87	test	holiday	כמה ימים לפסח
+o88	test	holiday	מתי פורים השנה
+o89	dev	holiday	מתי ראש השנה
+o90	test	holiday	עוד כמה זמן לסוכות
+o91	dev	holiday	מתי שבועות
+o92	test	holiday	באיזה תאריך יוצא פסח
+o93	dev	holiday	מתי ט"ו בשבט
+o94	test	holiday	מתי יום כיפור
+o95	dev	holiday	מתי ל"ג בעומר
+o96	test	holiday	כמה ימים נשארו לחנוכה
+o97	test	holiday	מתי מתחיל חנוכה השנה
+o98	test	omer	ספירת העומר
+o99	test	omer	כמה היום לעומר
+o100	test	omer	היום כמה לעומר
+o101	dev	omer	כמה סופרים היום בעומר
+o102	test	roshchodesh	מתי ראש חודש
+o103	dev	roshchodesh	מתי ראש חודש הבא
+o104	dev	roshchodesh	ראש חודש מתי
+o105	dev	roshchodesh	מתי ראש חודש טבת
+o106	test	dafyomi	מה הדף היומי
+o107	test	dafyomi	איזה דף היום
+o108	test	dafyomi	הדף היומי
+o109	test	dafyomi	מה הדף היומי מחר
+o110	test	dafyomi	איזה דף לומדים היום
+o111	test	dafyomi	באיזה דף אוחזים בדף היומי
+o112	test	rambam	הרמב"ם היומי
+o113	dev	rambam	מה הרמב"ם היומי
+o114	test	rambam	שלושה פרקים רמב"ם
+o115	test	rambam	פרק אחד רמב"ם
+o116	test	rambam	רמבם יומי של מחר
+o117	test	tehillim	תהילים יומי
+o118	test	tehillim	מה התהילים היומי
+o119	test	tehillim	איזה פרקי תהילים היום
+o120	dev	tehillim	תהילים להיום
+o121	test	daily	בוקר טוב
+o122	test	daily	בוקר טוב עוזר
+o123	dev	daily	סיכום יומי
+o124	test	daily	מה מחכה לי היום
+o125	dev	daily	תדריך בוקר
+o126	test	agenda	מה יש לי היום
+o127	test	agenda	מה יש לי מחר
+o128	test	agenda	מה ביומן היום
+o129	dev	agenda	מה מתוכנן להיום
+o130	test	agenda	יש לי פגישות היום
+o131	dev	agenda	מה הפגישה הבאה שלי
+o132	dev	agenda	מה יש לי השבוע
+o133	dev	agenda	תקריא לי את היומן
+o134	dev	agenda	אני פנוי מחר בבוקר?
+o135	test	agenda	מתי הפגישה הבאה
+o136	test	agenda	מה בלוח השנה שלי מחר
+o137	dev	agenda	יש לי משהו ביום חמישי
+o138	test	agenda	מה יש לי ביומן מחר
+o139	test	agenda	יש לי אירועים השבוע
+o140	dev	event_add	תוסיף ליומן פגישה עם משה ביום ראשון בעשר
+o141	test	event_add	תכניס ליומן חתונה ביום שלישי בשמונה בערב
+o142	test	event_add	קבע פגישה עם רחל מחר בשלוש
+o143	test	event_add	תרשום ביומן רופא שיניים ביום חמישי בתשע
+o145	dev	event_add	תקבע לי פגישה מחר בשתיים
+o146	dev	event_add	תזמן פגישה עם דני ביום רביעי בשעה ארבע
+o147	dev	event_add	שים ביומן אסיפת הורים ביום שני בשבע בערב
+o148	dev	event_add	רשום ביומן: לקנות חלב
+o149	test	event_add	תוסיף אירוע ליומן מחר בעשר בבוקר בדיקת דם
+o150	dev	call	תרים טלפון לאבא
+o151	test	call	תרים טלפון למשה
+o152	test	call	צור קשר עם אבא
+o154	test	call	תעשה שיחה לרחל
+o155	dev	call	תחבר אותי למשה
+o158	test	call	תוכל להתקשר לסבתא
+o159	dev	call	התקשר למשה כהן
+o160	dev	call	אני רוצה להתקשר לרחל
+o161	dev	call	תן לי לדבר עם סבתא
+o162	dev	call	חייג למשה
+o163	test	call	תצלצל ליוסי
+o164	dev	call	טלפן לאבא
+o166	test	call	בבקשה תתקשר למשה
+o167	test	call	תתקשר לאבא
+o168	dev	call	התקשר לדני
+o169	dev	call	תצלצל לדני
+o170	dev	call	צלצל למשה
+o171	dev	call	תתקשר לדני
+o172	test	call	תרים טלפון לאמא
+o174	test	call	חייג ליוסי
+o175	test	call	תן לי לדבר עם משה
+o176	dev	call	טלפן ליוסי
+o178	test	call	צור קשר עם רחל
+o180	dev	call	טלפן לרחל
+o181	test	call	תעשה שיחה למשה
+o183	dev	call	תעשה שיחה לאמא
+o184	test	call	שיחה למשה
+o185	dev	call	צלצל לאמא
+o187	dev	call	צור קשר עם אמא
+o188	dev	call	אני רוצה לדבר עם משה כהן
+o189	dev	call	תן לי לדבר עם משה כהן
+o190	test	call	תוכל להתקשר לדני
+o192	dev	call	תוכל להתקשר למשה
+o193	dev	call	אני רוצה לדבר עם סבתא
+o194	dev	call	צלצל לסבתא
+o195	dev	call	תחבר אותי ליוסי
+o197	test	call	חייג לסבתא
+o199	dev	call	אני רוצה להתקשר לדני
+o200	test	call	אפשר להתקשר לרחל
+o201	test	call	להתקשר לרחל
+o202	dev	call	תתקשר למשה
+o203	dev	call	צלצל ליוסי
+o204	test	call	אני רוצה לדבר עם יוסי
+o205	dev	call	אפשר להתקשר לסבתא
+o206	dev	call	אפשר להתקשר למשה כהן
+o207	dev	call	אני רוצה להתקשר לאבא
+o208	dev	call	תן לי לדבר עם יוסי
+o209	test	call	תחבר אותי לדני
+o210	dev	call	תחייג לרחל
+o211	dev	call	תתקשר עכשיו לאמא
+o212	dev	call	תצלצל למשה
+o213	test	call	תחייג לדני
+o214	dev	call	תשיג לי את רחל
+o216	dev	call	תחייג לסבתא
+o217	test	call	התקשר לאמא
+o218	test	call	אפשר להתקשר למשה
+o219	test	call	שיחה לאמא
+o220	dev	call	תתקשר למספר 0501234567
+o221	dev	call	חייג 050-1234567
+o222	dev	call	תחייג אפס חמש אפס אחת שתיים שלוש ארבע חמש שש שבע
+o223	dev	call	תחזור אליו
+o224	test	call	תתקשר בחזרה
+o225	test	call	תתקשר למי שהתקשר
+o226	dev	call	תחזור לשיחה האחרונה
+o227	test	call	תחזיר צלצול
+o228	dev	call	תתקשר לאמא בוואטסאפ
+o229	test	call	תתקשר לאבא בטלפון
+o230	test	call	תתקשר לבית
+o231	test	contact_number	מה המספר של משה
+o232	test	contact_number	מה הטלפון של רחל
+o233	test	contact_number	תן לי את המספר של אבא
+o234	dev	contact_number	מה מספר הטלפון של יוסי
+o235	test	contact_number	תגיד לי את המספר של דני
+o236	test	contact_number	יש לך את הטלפון של רחל
+o237	dev	contact_number	מה הנייד של אמא
+o238	test	contact_number	תמצא לי את המספר של סבתא
+o239	dev	contact_number	מה המספר של משה כהן
+o240	test	contact_number	תחפש באנשי הקשר את יוסי
+o241	test	contact_number	איך משיגים את משה
+o242	dev	contact_number	מה המספר של אמא שלי
+o243	dev	sms	שלח הודעה לאמא שאני בדרך
+o244	dev	sms	תשלח לאבא הודעה שאני מאחר
+o246	test	sms	תכתוב לרחל שאני לא מגיע היום
+o247	dev	sms	תשלח סמס לדני שיחזור אליי
+o248	dev	sms	תשלח הודעת טקסט ליוסי שהפגישה בוטלה
+o249	dev	sms	תודיע לאמא שאני בדרך
+o250	test	sms	תגיד לאבא שאני מאחר
+o251	test	sms	תעדכן את משה שאני בפקק
+o252	test	sms	שלח לסבתא הודעה מזל טוב
+o253	test	sms	תכתוב הודעה לרחל
+o254	dev	sms	אני רוצה לשלוח הודעה לאבא
+o255	dev	sms	תשלח למשה תתקשר אליי
+o257	test	sms	שלח הודעה לאמא שתזכיר לי לקנות חלב
+o258	dev	sms	תשלח לאבא הודעה שהסוללה שלי נגמרת
+o259	dev	sms	תשלח הודעה
+o261	dev	whatsapp	שלח בוואטסאפ לאבא שאני בדרך
+o262	test	whatsapp	תשלח וואטסאפ לאמא שאני מאחר
+o263	dev	whatsapp	תכתוב בווטסאפ לרחל שאני מגיע
+o265	dev	whatsapp	תשלח לדני בוואטסאפ שיתקשר
+o266	test	whatsapp	וואטסאפ לאבא: אני בדרך
+o267	test	whatsapp	תשלח הודעה בווצאפ ליוסי שהכול בסדר
+o268	test	whatsapp	תשלח בוואטסאפ לסבתא שבת שלום
+o269	dev	calls_log	מי התקשר
+o270	dev	calls_log	מי התקשר אליי
+o271	test	calls_log	היו שיחות שלא עניתי
+o272	test	calls_log	מי חיפש אותי
+o273	test	calls_log	יש שיחות שלא נענו
+o274	test	calls_log	שיחות אחרונות
+o275	test	calls_log	מי התקשר היום
+o276	test	calls_log	מי זה שהתקשר עכשיו
+o277	test	calls_log	תקריא לי את השיחות האחרונות
+o278	test	calls_log	פספסתי שיחות?
+o279	test	messages_read	יש לי הודעות חדשות
+o280	test	messages_read	תקריא לי את ההודעות
+o281	dev	messages_read	מה ההודעה האחרונה
+o282	dev	messages_read	יש הודעות
+o283	dev	messages_read	תקרא לי את ההודעה מאמא
+o284	dev	messages_read	מי שלח לי הודעה
+o285	dev	messages_read	הודעות חדשות
+o286	test	messages_read	מה כתבו לי
+o287	dev	messages_read	קיבלתי הודעה?
+o288	dev	notifs_read	מה ההתראות שלי
+o289	dev	notifs_read	יש התראות
+o290	dev	notifs_read	תקריא לי את ההתראות
+o291	test	notifs_read	מה חדש בוואטסאפ
+o292	test	notifs_read	יש הודעות בוואטסאפ
+o293	test	notifs_read	מה כתבו לי בווטסאפ
+o294	test	notifs_read	תקריא את ההתראות
+o295	dev	notifs_read	יש משהו חדש בהתראות
+o296	test	reply_msg	תענה לו שאני בדרך
+o298	test	reply_msg	תשיב לו שאני אחזור אליו
+o299	dev	reply_msg	תחזיר לה הודעה שאני עסוק
+o300	dev	reply_msg	תענה להודעה: בסדר גמור
+o301	dev	reply_msg	תגיד לו שאני בדרך
+o302	test	alarm_set	תעיר אותי בשש
+o304	test	alarm_set	הער אותי בחמש וחצי
+o305	test	alarm_set	שעון מעורר לשש וחצי
+o306	dev	alarm_set	תכוון שעון מעורר לשבע
+o307	test	alarm_set	קבע שעון מעורר לשמונה
+o308	test	alarm_set	תשים לי שעון לשש
+o309	test	alarm_set	תעשה לי השכמה בשש
+o310	dev	alarm_set	תקבע לי התראה לשבע בבוקר
+o311	test	alarm_set	כוון את השעון לשש וחצי
+o312	dev	alarm_set	תעיר אותי מחר בשבע
+o313	test	alarm_set	תעיר אותי בעוד שעה
+o314	dev	alarm_set	תעיר אותי ב-6:30
+o315	dev	alarm_set	שעון מעורר ל-7
+o316	test	alarm_set	תפעיל שעון מעורר לרבע לשבע
+o317	test	alarm_set	אני צריך לקום בחמש
+o319	test	alarm_set	תעיר אותי ביום שישי בשמונה
+o320	dev	alarm_set	תגדיר השכמה לשש בבוקר
+o321	test	alarm_set	תעיר אותי עשר דקות לפני השקיעה
+o323	test	alarms_show	אילו שעונים מעוררים יש לי
+o324	dev	alarms_show	הצג את השעונים המעוררים
+o325	dev	alarms_show	מה השעונים שלי
+o326	test	alarms_show	איזה שעון מעורר מכוון
+o327	dev	alarms_show	לאיזו שעה כיוונתי שעון
+o328	dev	timer	טיימר לחמש דקות
+o329	dev	timer	תפעיל טיימר של עשר דקות
+o330	dev	timer	תכוון טיימר לרבע שעה
+o331	test	timer	טיימר לחצי שעה
+o332	dev	timer	תשים טיימר לשלוש דקות
+o333	test	timer	תספור עשר דקות
+o334	dev	timer	תעשה לי טיימר של שעה
+o335	test	timer	טיימר 20 דקות
+o336	dev	timer	תפעיל טיימר לדקה וחצי
+o337	test	timer	טיימר לשתי דקות
+o338	dev	timer	תתחיל טיימר של 45 דקות
+o340	dev	stopwatch	הפעל סטופר
+o341	dev	stopwatch	תפעיל סטופר
+o342	test	stopwatch	תתחיל למדוד זמן
+o343	dev	stopwatch	עצור את הסטופר
+o344	test	stopwatch	כמה זמן עבר בסטופר
+o345	test	stopwatch	סטופר
+o346	test	reminder_add	תזכיר לי בעוד רבע שעה להוציא את העוגה
+o347	test	reminder_add	תזכיר לי מחר בשמונה להתקשר לבנק
+o349	test	reminder_add	הזכר לי בשש לאסוף את הילדים
+o350	test	reminder_add	תזכיר לי כל יום בשמונה לקחת כדור
+o351	test	reminder_add	תזכיר לי עשר דקות לפני השקיעה להדליק נרות
+o352	test	reminder_add	תעשה לי תזכורת למחר בעשר לשלם חשבון חשמל
+o353	dev	reminder_add	קבע תזכורת ליום חמישי בצהריים: לקנות מתנה
+o354	dev	reminder_add	תרשום לי תזכורת לשלוש: פגישה
+o355	dev	reminder_add	אל תיתן לי לשכוח לקנות חלב
+o356	test	reminder_add	תזכיר לי לקנות לחם
+o357	dev	reminder_add	אני צריך תזכורת בעוד עשרים דקות
+o358	dev	reminder_add	תזכיר לי בשבע בערב לסגור את הגז
+o359	dev	reminder_add	תזכיר לי מחרתיים בבוקר לשלוח את הדוח
+o360	dev	reminder_add	בעוד חצי שעה תזכיר לי לכבות את התנור
+o362	test	reminder_add	תזכיר לי לקנות סוללה
+o363	dev	reminder_add	תזכיר לי להתקשר לאמא בשמונה
+o364	test	reminder_add	תזכיר לי מחר לכבות את הוויפי
+o365	test	reminder_add	תזכיר לי בעוד חמש דקות
+o366	test	reminder_add	תזכיר לי בעוד שעתיים לבדוק את הכביסה
+o367	test	reminders_list	מה התזכורות שלי
+o368	test	reminders_list	אילו תזכורות יש לי
+o369	test	reminders_list	תקריא לי את התזכורות
+o370	dev	reminders_list	יש לי תזכורות להיום
+o371	test	reminders_list	מה הזכרתי לעצמי
+o372	test	reminder_delete	מחק את התזכורת לבנק
+o373	dev	reminder_delete	בטל את התזכורת הראשונה
+o375	test	reminder_delete	תסיר את התזכורת לקנות לחם
+o376	dev	reminder_delete	תבטל את כל התזכורות
+o377	dev	note_add	רשום פתק: לקנות נורות
+o378	dev	note_add	תרשום שהקוד של השער הוא 1234
+o379	test	note_add	תכתוב פתק לקנות מתנה לאמא
+o380	test	note_add	תשמור פתק: מספר החניה 42
+o381	dev	note_add	פתק חדש: להתקשר לאינסטלטור
+o383	test	note_add	רשום לי שצריך להחליף פילטר
+o384	test	note_add	תזכור שהמפתח אצל השכן
+o385	test	note_add	תכתוב לעצמך שאני חייב למשה מאה שקל
+o386	test	note_add	תשמור שהסיסמה של הוויפי היא 8888
+o387	test	note_add	תרשום שצריך להדליק פנס בחדר
+o388	test	note_add	תכתוב פתק: להתקשר לאינסטלטור
+o389	test	notes_list	מה רשמתי
+o390	test	notes_list	תקריא לי את הפתקים
+o391	test	notes_list	הפתקים שלי
+o392	dev	notes_list	מה כתבתי בפתקים
+o393	dev	notes_list	יש לי פתקים
+o394	dev	notes_list	תראה לי את הפתקים
+o395	dev	notes_search	חפש בפתקים חניה
+o396	dev	notes_search	יש לי פתק על הקוד
+o397	test	notes_search	מה רשמתי על הוויפי
+o398	dev	notes_search	תמצא בפתקים את המספר של השרברב
+o399	test	notes_search	מה רשמתי על הסוללה
+o400	test	note_delete	תמחק את הפתק האחרון
+o401	dev	note_delete	מחק את הפתק האחרון
+o402	test	list_new	רשימה חדשה
+o403	test	list_new	רשימת קניות חדשה
+o404	test	list_new	תפתח רשימה חדשה בשם משימות
+o405	dev	list_new	בוא נעשה רשימה
+o406	test	list_new	רשימה של דברים לטיול
+o407	dev	shop_add	תוסיף חלב לרשימת הקניות
+o409	dev	shop_add	תכניס עגבניות לרשימת הקניות
+o410	test	shop_add	צריך לקנות גבינה
+o411	test	shop_add	שים ברשימת הקניות שמן
+o412	dev	shop_add	תרשום בקניות שקית חלב
+o413	test	shop_add	תוסיף לרשימה קפה
+o414	test	shop_add	הוסף לקניות נייר טואלט
+o415	dev	shop_add	תכתוב ברשימת הקניות מלפפונים ופלפלים
+o416	dev	shop_add	תוסיף לסופר אורז
+o417	test	shop_add	תוסיף לרשימת הקניות סוללות
+o418	test	shop_add	נגמר לנו החלב, תוסיף לרשימה
+o419	test	shop_show	מה ברשימת הקניות
+o420	dev	shop_show	תקריא את רשימת הקניות
+o421	test	shop_show	מה צריך לקנות
+o422	dev	shop_show	תראה לי את הקניות
+o423	test	shop_show	הצג את רשימת הקניות
+o424	test	dictation	הכתבה
+o425	test	dictation	אני רוצה להכתיב
+o426	test	dictation	תכתוב מה שאני אומר
+o427	test	dictation	מצב הכתבה
+o428	test	dictation	בוא נכתיב מכתב
+o429	test	wiki	מי היה הרמב"ם
+o430	dev	wiki	מה זה פוטוסינתזה
+o431	test	wiki	מי זה בן גוריון
+o432	test	wiki	מה זאת דמוקרטיה
+o433	dev	wiki	מה פירוש המילה אמביוולנטי
+o434	test	wiki	ספר לי על ירושלים
+o435	test	wiki	מה אתה יודע על הכותל
+o436	dev	wiki	מי היה הרצל
+o437	dev	wiki	מה זה חור שחור
+o438	dev	wiki	תסביר לי מה זה אינפלציה
+o439	test	wiki	מי כתב את התנ"ך
+o440	dev	wiki	מה בירת צרפת
+o441	test	wiki	כמה תושבים יש בישראל
+o442	dev	wiki	מתי קמה המדינה
+o443	test	wiki	מי המציא את הטלפון
+o444	dev	wiki	מה המשמעות של המילה אדיב
+o445	test	wiki	מה ההגדרה של פרדוקס
+o446	test	wiki	מה זה פנס
+o447	dev	calc	כמה זה 7 כפול 8
+o448	dev	calc	כמה זה שבע כפול שמונה
+o449	test	calc	15 אחוז מ-240
+o450	dev	calc	כמה זה מאה חלקי ארבע
+o451	dev	calc	תחשב לי 345 ועוד 678
+o452	test	calc	מה השורש של 144
+o453	test	calc	כמה זה 2 בחזקת 10
+o454	test	calc	כמה יוצא 1200 חלקי 3
+o455	test	calc	18 כפול 7
+o456	test	calc	כמה זה עשרים אחוז מתוך שמונים
+o458	test	calc	כמה זה חצי מ-90
+o459	dev	calc	כמה זה שליש של 600
+o460	test	calc	חשב 3.5 כפול 4
+o461	dev	calc	כמה זה אחד ועוד אחד
+o462	test	units	כמה זה 5 מייל בקילומטרים
+o463	test	units	כמה גרם בקילו
+o464	dev	units	כמה אינצ'ים זה 30 סנטימטר
+o465	test	units	כמה מעלות פרנהייט זה 25 צלזיוס
+o466	dev	units	כמה ליטר בגלון
+o467	test	units	תמיר 10 קילומטר למייל
+o468	test	units	כמה מטר זה קילומטר וחצי
+o469	test	gematria	כמה בגימטריה שלום
+o470	dev	gematria	מה הגימטריה של אמת
+o471	test	gematria	גימטריה של משה
+o472	dev	date_convert	מה התאריך העברי של 5 במרץ
+o473	dev	date_convert	איזה תאריך עברי יוצא 1 בינואר 2027
+o474	test	date_convert	מתי יוצא י"ח באייר בלועזי
+o475	dev	date_convert	איזה יום בשבוע יוצא 15 באוגוסט
+o476	test	date_convert	איזה תאריך עברי היה ב-1 בספטמבר 2000
+o477	dev	battery	כמה סוללה
+o478	dev	battery	כמה סוללה יש לי
+o479	dev	battery	כמה אחוז סוללה
+o480	dev	battery	מה מצב הסוללה
+o481	dev	battery	כמה בטריה נשארה
+o482	dev	battery	הסוללה עומדת להיגמר?
+o483	test	battery	כמה זמן נשאר לסוללה
+o484	dev	battery	הטלפון בטעינה?
+o485	test	flashlight_on	הדלק פנס
+o486	test	flashlight_on	תדליק את הפנס
+o488	test	flashlight_on	פנס
+o489	test	flashlight_on	תפעיל פנס
+o490	test	flashlight_on	אני צריך אור
+o491	test	flashlight_on	פנס בבקשה
+o492	test	flashlight_on	תפתח את הפנס
+o493	dev	flashlight_on	הפעל את הפנס
+o494	test	flashlight_on	תדליק פנס בבקשה
+o495	dev	flashlight_off	כבה פנס
+o496	test	flashlight_off	תכבה את הפנס
+o498	dev	flashlight_off	תסגור את הפנס
+o499	dev	flashlight_off	די עם הפנס
+o500	dev	flashlight_off	תכבה פנס
+o501	dev	silent	מצב שקט
+o502	dev	silent	תשתיק את הטלפון
+o503	test	silent	תעביר לשקט
+o504	dev	silent	שים על שקט
+o505	test	silent	תשתיק את הצלצול
+o506	test	silent	תשתיק
+o507	dev	vibrate	תעביר למצב רטט
+o508	dev	vibrate	רטט
+o509	dev	vibrate	שים על רטט
+o510	dev	ring_normal	תבטל מצב שקט
+o511	test	ring_normal	צלצול רגיל
+o512	test	ring_normal	תחזיר את הצלצול
+o513	test	dnd_on	נא לא להפריע
+o514	test	dnd_on	תפעיל נא לא להפריע
+o515	dev	dnd_on	אל תפריעו לי
+o516	dev	dnd_on	מצב לא להפריע
+o517	test	dnd_off	תכבה נא לא להפריע
+o518	dev	dnd_off	תבטל נא לא להפריע
+o519	test	dnd_off	בטל נא לא להפריע
+o520	test	volume_up	הגבר את הקול
+o521	test	volume_up	תגביר
+o522	test	volume_up	תגביר את הווליום
+o523	test	volume_up	יותר חזק
+o524	test	volume_up	אני לא שומע אותך
+o525	test	volume_up	הקול חלש מדי
+o527	dev	volume_down	תנמיך את הקול
+o528	dev	volume_down	תוריד את העוצמה
+o529	test	volume_down	יותר בשקט
+o530	test	volume_down	תוריד קצת את הקול
+o531	test	volume_down	חזק מדי
+o533	dev	volume_down	תוריד את המוזיקה
+o534	test	volume_set	שים ווליום על 50
+o535	dev	volume_set	עוצמה מקסימלית
+o536	test	volume_set	ווליום למקסימום
+o537	dev	volume_set	עוצמת קול 30 אחוז
+o538	test	brightness	בהירות 50 אחוז
+o539	test	brightness	תגביר את הבהירות
+o540	test	brightness	תוריד את הבהירות
+o541	dev	brightness	המסך חשוך מדי
+o542	test	brightness	תבהיר את המסך
+o543	dev	brightness	בהירות מקסימלית
+o544	test	brightness	תעמעם את המסך
+o545	dev	wifi	הגדרות WiFi
+o546	dev	wifi	תדליק וויפי
+o547	dev	wifi	תכבה את הוויפי
+o548	test	wifi	תפעיל אינטרנט אלחוטי
+o549	dev	wifi	תתחבר לוויפי
+o550	test	wifi	אני מחובר לוויפי?
+o551	test	bluetooth	תדליק בלוטות'
+o552	dev	bluetooth	תכבה את הבלוטוס
+o553	dev	bluetooth	הגדרות בלוטות'
+o554	test	bluetooth	תפעיל בלוטוס
+o555	dev	storage	כמה מקום פנוי
+o556	test	storage	כמה זיכרון נשאר
+o557	dev	storage	יש מקום בטלפון
+o558	test	storage	כמה אחסון פנוי
+o559	dev	music_play	נגן
+o560	dev	music_play	נגן מוזיקה
+o561	test	music_play	תנגן משהו
+o562	test	music_play	תפעיל מוזיקה
+o563	dev	music_play	תמשיך לנגן
+o564	dev	music_play	שים שיר
+o565	dev	music_play	נגן את עומר אדם
+o566	dev	music_play	תנגן שירים של שלמה ארצי
+o567	dev	music_play	תפעיל את הפלייליסט שלי
+o568	test	music_play	תשמיע מוזיקה שקטה
+o569	dev	music_play	תדליק מוזיקה
+o570	dev	music_pause	עצור את המוזיקה
+o571	test	music_pause	תעצור
+o572	dev	music_pause	השהה
+o573	test	music_pause	תפסיק לנגן
+o574	dev	music_pause	די עם המוזיקה
+o576	dev	music_pause	תכבה את המוזיקה
+o577	dev	music_next	השיר הבא
+o578	test	music_next	תעביר שיר
+o579	test	music_next	הבא
+o580	dev	music_next	דלג
+o581	test	music_next	שיר הבא בבקשה
+o582	dev	music_prev	השיר הקודם
+o583	dev	music_prev	תחזור לשיר הקודם
+o584	dev	music_now	מה מתנגן
+o585	test	music_now	איזה שיר זה
+o586	dev	music_now	מי שר את השיר הזה
+o587	test	music_now	מה השיר שמתנגן עכשיו
+o588	test	screenshot	צילום מסך
+o589	test	screenshot	תצלם את המסך
+o590	dev	screenshot	תעשה צילום מסך
+o591	test	back	חזור אחורה
+o592	dev	back	אחורה
+o593	test	home	מסך הבית
+o594	dev	home	לך למסך הבית
+o595	test	lock_screen	נעל את המסך
+o596	dev	lock_screen	תנעל את הטלפון
+o597	dev	screen_read	מה כתוב על המסך
+o598	dev	screen_read	תקריא את המסך
+o599	test	screen_read	תקריא לי מה כתוב פה
+o600	test	camera	צלם תמונה
+o601	test	camera	תצלם
+o602	dev	camera	פתח את המצלמה
+o604	test	selfie	צלם סלפי
+o605	dev	selfie	תצלם אותי
+o606	dev	record	תקליט
+o607	dev	record	הקלט
+o608	dev	record	תתחיל הקלטה
+o609	dev	play_recording	השמע את ההקלטה האחרונה
+o610	dev	play_recording	תשמיע לי את מה שהקלטתי
+o611	dev	navigate	נווט לירושלים
+o612	dev	navigate	תנווט לתל אביב
+o613	test	navigate	קח אותי לחיפה
+o614	test	navigate	איך מגיעים לבאר שבע
+o615	test	navigate	תנווט הביתה
+o616	test	navigate	וייז הביתה
+o617	test	navigate	נווט לכותל ברגל
+o618	test	navigate	נווט לחיפה בתחבורה ציבורית
+o619	dev	navigate	ניווט מתל אביב לירושלים
+o620	test	navigate	איך אני מגיע לתחנה המרכזית
+o621	dev	navigate	תוביל אותי לקניון עזריאלי
+o622	test	navigate	סע לרחוב הרצל 10 בחולון
+o623	test	navigate	תעשה לי מסלול לאילת
+o624	test	navigate	איך הולכים מפה לכותל
+o625	test	navigate	תפתח וייז לבני ברק
+o626	dev	navigate	נווט לרחוב הפנס 5 בחיפה
+o628	dev	navigate	דרך לירושלים
+o629	dev	map_search	איפה תחנת הדלק הקרובה
+o630	test	map_search	איפה יש בית מרקחת קרוב
+o631	dev	map_search	תמצא לי מסעדה כשרה באזור
+o632	test	map_search	איפה הכספומט הקרוב
+o633	test	map_search	הראה את צפת במפה
+o634	dev	map_search	תראה לי במפה את רחוב יפו
+o635	test	map_search	איפה יש סופר פתוח
+o636	dev	map_search	חפש במפה בית כנסת
+o637	dev	where_am_i	איפה אני
+o638	test	where_am_i	איפה אני נמצא
+o639	test	where_am_i	מה המיקום שלי
+o640	dev	where_am_i	באיזה רחוב אני
+o641	dev	app_open	פתח את וואטסאפ
+o642	dev	app_open	תפתח את המחשבון
+o643	test	app_open	תפעיל את ווייז
+o644	test	app_open	פתח יוטיוב
+o645	dev	app_open	תיכנס לגוגל מפות
+o646	test	app_open	תפתח את הגלריה
+o647	dev	app_open	פתח את השעון
+o648	dev	app_open	תפתח את הספוטיפיי
+o649	test	app_open	תריץ את הרדיו
+o650	test	app_open	תפתח את הווטסאפ
+o651	dev	app_open	תפתח את ההגדרות
+o652	dev	help	עזרה
+o653	test	help	מה אתה יודע לעשות
+o654	dev	help	מה את יודעת לעשות
+o655	dev	help	מה אפשר לבקש ממך
+o656	test	help	במה אתה יכול לעזור
+o657	dev	help	איך משתמשים בך
+o658	dev	help	מה אתה יכול לעשות בשבילי
+o659	test	repeat	חזור על זה
+o660	test	repeat	תגיד שוב
+o661	test	repeat	מה אמרת
+o662	test	repeat	לא שמעתי
+o663	dev	repeat	עוד פעם
+o664	dev	clear_chat	נקה את השיחה
+o665	dev	clear_chat	שיחה חדשה
+o666	test	clear_chat	תמחק את ההיסטוריה
+o667	test	clear_chat	נתחיל מחדש
+o668	dev	my_commands	הפקודות שלי
+o669	test	my_commands	כשאני אומר רדיו תפתח את אפליקציית הרדיו
+o670	test	my_commands	הפעל מאקרו לילה
+o671	dev	nickname	תשמור את רחל לוי בתור אמא
+o672	dev	nickname	תשמור את משה כהן בכינוי הבוס
+o673	test	nickname	הכינויים שלי
+o674	dev	emergency	חירום
+o675	test	emergency	הצילו
+o676	test	emergency	מצב חירום
+o677	dev	emergency	אני צריך עזרה דחופה
+o678	test	call|emergency	תתקשר למד"א
+o679	dev	call|emergency	תתקשר למשטרה
+o680	test	call|emergency	תזמין אמבולנס
+o681	test	oos	מה מזג האוויר מחר
+o682	test	oos	יירד גשם היום?
+o683	test	oos	מה החדשות
+o684	test	oos	מה שער הדולר
+o685	dev	oos	ספר לי בדיחה
+o686	test	oos	תזמין לי מונית
+o687	test	oos	תזמין פיצה
+o688	test	oos	מה המצב בבורסה
+o689	dev	oos	מי ניצח במשחק אתמול
+o690	dev	oos	תשלח מייל לבוס
+o691	test	oos	תפרסם בפייסבוק
+o692	dev	oos	תמליץ לי על סרט
+o693	test	oos	איך מכינים שקשוקה
+o694	dev	oos	תדליק את המזגן בסלון
+o695	test	oos	תכבה את האור בחדר
+o696	test	oos	כמה עולה כרטיס לאילת
+o697	dev	oos	תקנה לי כרטיס לרכבת
+o698	dev	oos	שחק איתי משחק
+o699	test	oos	אתה אוהב אותי?
+o700	test	oos	תתרגם לאנגלית שלום
+o701	test	oos	מה הטמפרטורה בחוץ
+o702	dev	oos	יש התרעות צבע אדום?
+o703	dev	oos	מתי האוטובוס הבא בקו 480
+o704	test	oos	כמה עולה ביטקוין
+o705	test	world_time	מה השעה בניו יורק
+o706	test	world_time	מה השעה בלונדון

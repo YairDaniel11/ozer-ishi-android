@@ -346,8 +346,51 @@ final class Ui {
             if (sel || first == null) first = row;
         }
         final View focus = first;
-        d.show();
+        show(d);
         if (focus != null) focus.requestFocus();
+        return d;
+    }
+
+    /** רשימה ארוכה לבחירה: ListView, כדי שגם מאות שורות ייפתחו מיד בטלפון חלש. חצים גוללים, 1-9 לא בשימוש. */
+    Dialog list(String title, final java.util.List<String> items, final OnChoose cb) {
+        final android.widget.ListView lv = new android.widget.ListView(ctx);
+        lv.setDivider(null);
+        lv.setSelector(ghost(12));
+        lv.setDrawSelectorOnTop(false);
+        lv.setCacheColorHint(Color.TRANSPARENT);
+        lv.setFastScrollEnabled(items.size() > 60);
+        lv.setAdapter(new android.widget.BaseAdapter() {
+            @Override public int getCount() { return items.size(); }
+            @Override public Object getItem(int i) { return items.get(i); }
+            @Override public long getItemId(int i) { return i; }
+            @Override public View getView(int i, View old, ViewGroup parent) {
+                TextView v = (TextView) old;
+                if (v == null) {
+                    v = text("", 16, onSurface, false);
+                    v.setMinHeight(dp(44));
+                    v.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+                    v.setPadding(dp(14), dp(6), dp(14), dp(6));
+                    v.setMaxLines(2);
+                    v.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                }
+                v.setText(items.get(i));
+                return v;
+            }
+        });
+        int h = (int) (ctx.getResources().getDisplayMetrics().heightPixels * 0.62f);
+        FrameLayout box = new FrameLayout(ctx);
+        box.addView(lv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                items.size() * dp(44) < h ? ViewGroup.LayoutParams.WRAP_CONTENT : h));
+        final Dialog d = base(title, box);
+        lv.setOnItemClickListener(new android.widget.AdapterView.OnItemClickListener() {
+            @Override public void onItemClick(android.widget.AdapterView<?> p, View v, int i, long id) {
+                d.dismiss();
+                cb.onChoose(i);
+            }
+        });
+        show(d);
+        lv.requestFocus();
+        lv.setSelection(0);
         return d;
     }
 
@@ -372,7 +415,7 @@ final class Ui {
             sv.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
         }
         final Dialog d = base(title, sv);
-        TextView ok = filled("סגירה");
+        final TextView ok = filled("סגירה");
         ok.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { d.dismiss(); }
         });
@@ -380,7 +423,7 @@ final class Ui {
         wrap.setPadding(dp(16), dp(4), dp(16), dp(4));
         wrap.addView(ok, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END));
         inner.addView(wrap);
-        d.show();
+        show(d);
         if (fromTop) {
             sv.requestFocus();
             sv.post(new Runnable() {
@@ -388,8 +431,52 @@ final class Ui {
             });
         } else {
             ok.requestFocus();
+            topFirst(sv, ok);
         }
         return d;
+    }
+
+    /**
+     * חלון שהתוכן שלו גבוה מהמסך נפתח בהתחלה: המיקוד על הגלילה, והחיצים גוללים עד הכפתור.
+     * המיקוד על כפתור שבסוף גלל את החלון ישר לסופו (צילומים 39-40, 22.12.2026). focused = מה שקיבל מיקוד בפתיחה.
+     */
+    private void topFirst(final ScrollView sv, final View focused) {
+        sv.post(new Runnable() {
+            @Override public void run() {
+                if (sv.getChildCount() == 0 || sv.getHeight() == 0) return;
+                android.graphics.Rect r = new android.graphics.Rect(0, 0, focused.getWidth(), focused.getHeight());
+                try {
+                    sv.offsetDescendantRectToMyCoords(focused, r);
+                } catch (IllegalArgumentException e) {
+                    return;
+                }
+                r.offset(0, sv.getScrollY()); // המיקוד אולי כבר גלל
+                if (r.bottom <= sv.getHeight() + dp(4)) return; // הכל נראה כבר בפתיחה
+                sv.setFocusable(true);
+                sv.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+                sv.requestFocus();
+                sv.scrollTo(0, 0);
+            }
+        });
+    }
+
+    /**
+     * מציג דיאלוג רק אם המסך עדיין פתוח. תשובה שמגיעה מתהליכון רקע אחרי שהמסך נסגר (למשל ייבוא/ייצוא
+     * בהגדרות) גרמה ל-BadTokenException וסגרה את האפליקציה; עכשיו ההודעה פשוט לא מוצגת ונרשמת ביומן.
+     */
+    private void show(Dialog d) {
+        if (ctx instanceof android.app.Activity) {
+            android.app.Activity a = (android.app.Activity) ctx;
+            if (a.isFinishing() || (android.os.Build.VERSION.SDK_INT >= 17 && a.isDestroyed())) {
+                Files.log("דיאלוג לא הוצג - המסך כבר נסגר");
+                return;
+            }
+        }
+        try {
+            d.show();
+        } catch (android.view.WindowManager.BadTokenException e) {
+            Files.log("דיאלוג לא הוצג - המסך כבר נסגר: " + Files.why(e));
+        }
     }
 
     /** שאלה עם שני כפתורים (למשל "עדכן כעת" / "אחר כך"). */
@@ -398,7 +485,7 @@ final class Ui {
         TextView t = text(body, 15, onSurfaceVariant, false);
         t.setPadding(dp(16), 0, dp(16), dp(12));
         inner.addView(t);
-        ScrollView sv = new ScrollView(ctx);
+        final ScrollView sv = new ScrollView(ctx);
         sv.addView(inner);
         final Dialog d = base(title, sv);
         TextView ok = filled(yes);
@@ -421,8 +508,9 @@ final class Ui {
             }
         });
         inner.addView(pair(later, ok));
-        d.show();
+        show(d);
         ok.requestFocus();
+        topFirst(sv, ok);
         return d;
     }
 
@@ -440,6 +528,8 @@ final class Ui {
                 ((TextView) b).setGravity(Gravity.CENTER);
                 ((TextView) b).setSingleLine(false);
                 ((TextView) b).setMaxLines(2);
+                // שלושה כפתורים ומעלה: פחות ריפוד בצדדים, כדי שהמילים לא יישברו באמצע
+                if (rightToLeft.length >= 3) b.setPadding(dp(6), b.getPaddingTop(), dp(6), b.getPaddingBottom());
             }
             LinearLayout.LayoutParams p = lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             p.setMargins(i == rightToLeft.length - 1 ? 0 : dp(4), 0, i == 0 ? 0 : dp(4), 0);
@@ -478,7 +568,7 @@ final class Ui {
             wrap.addView(stop, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.START)); // ביטול - מימין
             inner.addView(wrap);
         }
-        p.dialog.show();
+        show(p.dialog);
         return p;
     }
 
@@ -523,17 +613,46 @@ final class Ui {
                     alt.run();
                 }
             });
-            inner.addView(pair(cancel, other, ok));
+            // שלושה כפתורים בשורה אחת נשברו באמצע מילה במסך צר ("שמיר/ה" - צילום 19): הכפתור הנוסף בשורה משלו
+            LinearLayout top = pair(other);
+            inner.addView(top);
+            inner.addView(pair(cancel, ok));
         } else {
             inner.addView(pair(cancel, ok));
         }
-        d.show();
+        // במקשים: חץ למטה או "סיום" מהשדה מגיעים לשמירה. בלי זה המיקוד עבר ל"ביטול", שמתחת לתחילת הטקסט (צילום 2, 22.12.2026)
+        final TextView save = ok;
+        if (Build.VERSION.SDK_INT >= 17) {
+            save.setId(View.generateViewId());
+            e.setNextFocusDownId(save.getId());
+        }
+        e.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        e.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            @Override public boolean onEditorAction(TextView v, int id, android.view.KeyEvent k) {
+                if (k == null || k.getAction() == android.view.KeyEvent.ACTION_DOWN) {
+                    android.view.inputmethod.InputMethodManager im = (android.view.inputmethod.InputMethodManager)
+                            ctx.getSystemService(Context.INPUT_METHOD_SERVICE);
+                    if (im != null) im.hideSoftInputFromWindow(e.getWindowToken(), 0);
+                    save.requestFocus();
+                }
+                return true;
+            }
+        });
+        show(d);
         e.requestFocus();
         return d;
     }
 
     /** רשימה ארוכה (למשל כל האפליקציות) עם שדה סינון מעליה. מוצגות עד 150 שורות מתאימות. */
     Dialog pick(String title, final String[] items, final OnChoose cb) {
+        return pick(title, items, cb, false);
+    }
+
+    /**
+     * searchOnly: חלון חיפוש - מתחת לשדה לא מופיע כלום עד שמקלידים ויש התאמות
+     * (21.12.2026: בחיפוש בהגדרות הופיעה כל רשימת ההגדרות לפני שהוקלד משהו).
+     */
+    Dialog pick(String title, final String[] items, final OnChoose cb, final boolean searchOnly) {
         LinearLayout inner = column();
         final android.widget.EditText filter = new android.widget.EditText(ctx);
         filter.setSingleLine(true);
@@ -553,6 +672,7 @@ final class Ui {
             @Override public void run() {
                 list.removeAllViews();
                 String q = filter.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
+                if (searchOnly && q.length() == 0) return;
                 int shown = 0;
                 for (int i = 0; i < items.length && shown < 150; i++) {
                     if (q.length() > 0 && !items[i].toLowerCase(java.util.Locale.ROOT).contains(q)) continue;
@@ -586,35 +706,82 @@ final class Ui {
             @Override public void afterTextChanged(android.text.Editable e) { fill.run(); }
         });
         fill.run();
-        d.show();
+        show(d);
         // במקשים: המיקוד מתחיל ברשימה (חץ למעלה = הסינון); במגע - אפשר להקליד מיד
-        View first = list.getChildCount() > 0 && list.getChildAt(0).isFocusable() ? list.getChildAt(0) : filter;
+        View first = !searchOnly && list.getChildCount() > 0 && list.getChildAt(0).isFocusable() ? list.getChildAt(0) : filter;
         first.requestFocus();
         return d;
     }
 
+    /** כפתור לכל רוחב החלון, עם טקסט מיושר לימין (נושא, שאלה). */
+    View wide(String label, final Runnable go) {
+        TextView b = text(label, 17, onSurface, false);
+        b.setFocusable(true);
+        b.setClickable(true);
+        b.setMinHeight(dp(48));
+        b.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        b.setPadding(dp(16), dp(8), dp(16), dp(8));
+        b.setBackgroundDrawable(ghost(16));
+        b.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { go.run(); }
+        });
+        return b;
+    }
+
+    /** מה שבמירכאות (בקשה לדוגמה) - מודגש בצבע. */
+    CharSequence quoted(String s) {
+        android.text.SpannableString out = new android.text.SpannableString(s);
+        java.util.regex.Matcher m = QUOTED.matcher(s);
+        while (m.find()) {
+            out.setSpan(new android.text.style.ForegroundColorSpan(onSurface), m.start(1), m.end(1), 0);
+            out.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), m.start(1), m.end(1), 0);
+        }
+        return out;
+    }
+
+    /** מירכאות פותחות (אחרי רווח) עד סוגרות (לפני רווח/פיסוק) - לא גרשיים בתוך מילה (רמב"ם). */
+    static final java.util.regex.Pattern QUOTED = java.util.regex.Pattern.compile(
+            "(?<![\\p{L}\\p{N}])(\"[^\"]*(?:(?<=\\p{L})\"(?=\\p{L})[^\"]*)*\")(?!\\p{L})");
+
     /** חלון עם תוכן חופשי (שורות שנבנו בקוד) וכפתור סגירה, עם גלילה. */
     Dialog sheet(String title, LinearLayout inner) {
-        ScrollView sv = new ScrollView(ctx);
+        return sheet(title, inner, null, null);
+    }
+
+    /** bottom - כפתורים משלו במקום "סגירה" (או null); focus - השורה שמקבלת מיקוד, או null לראשונה. */
+    Dialog sheet(String title, LinearLayout inner, View bottom, View focus) {
+        final ScrollView sv = new ScrollView(ctx);
         sv.addView(inner);
         final Dialog d = base(title, sv);
-        TextView ok = filled("סגירה");
-        ok.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { d.dismiss(); }
-        });
-        FrameLayout wrap = new FrameLayout(ctx);
-        wrap.setPadding(dp(16), dp(4), dp(16), dp(4));
-        wrap.addView(ok, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END));
-        inner.addView(wrap);
-        d.show();
+        View last = bottom;
+        if (bottom == null) {
+            TextView ok = filled("סגירה");
+            ok.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { d.dismiss(); }
+            });
+            FrameLayout wrap = new FrameLayout(ctx);
+            wrap.setPadding(dp(16), dp(4), dp(16), dp(4));
+            wrap.addView(ok, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END));
+            inner.addView(wrap);
+            last = ok;
+        } else {
+            inner.addView(bottom);
+        }
+        show(d);
+        if (focus != null) {
+            focus.requestFocus();
+            return d;
+        }
         // מיקוד ראשון למעלה (ולא בכפתור הסגירה שבסוף), כדי שהחלון לא ייפתח גלול לסוף
         View first = firstFocusable(inner);
-        (first != null ? first : ok).requestFocus();
+        (first != null ? first : last).requestFocus();
+        topFirst(sv, first != null ? first : last);
         return d;
     }
 
     private static View firstFocusable(View v) {
-        if (v.isFocusable() && v.getVisibility() == View.VISIBLE) return v;
+        if (v.getVisibility() != View.VISIBLE) return null; // גם הילדים של קבוצה מוסתרת לא מקבלים פוקוס
+        if (v.isFocusable()) return v;
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;
             for (int i = 0; i < g.getChildCount(); i++) {

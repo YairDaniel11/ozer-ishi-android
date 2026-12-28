@@ -36,4 +36,28 @@ public class WikiTest {
         assertEquals(1, p.size());
         assertEquals("זו פסקה ראשונה ארוכה מספיק כדי להיכלל בתוצאה.", p.get(0));
     }
+
+    @Test
+    public void categoryNoteIsNotTheDefinition() {
+        // כמו "מים" בוויקימילון: הפסקה היחידה היא הערה על הקטגוריה, וההגדרה ברשימה
+        String html = "<p>הקטגוריה \"מים\" בוויקימילון כוללת עוד ערכים רבים.</p><ol><li>נוזל שקוף בלי טעם וריח.</li></ol>";
+        List<String> p = Wiki.paragraphs(html);
+        assertEquals(1, p.size());
+        assertEquals("נוזל שקוף בלי טעם וריח.", p.get(0));
+    }
+
+    /** מילון כלי קודש בגרסה החדשה: בלי פסקאות ובלי רשימה ממוספרת. */
+    @Test public void kleiKodeshDictionary() {
+        String one = "<body><h1>ריספק</h1><div class='sense'><span>מרכבה</span><div class='src'>מקור: מילון ארמי עברי</div></div>"
+                + "<h3>קישורים</h3><ul class='links'><li><span class='kind'>נרדף</span>: מרכבה</li></ul></body>";
+        assertEquals("[מרכבה (מילון ארמי עברי)]", Wiki.paragraphs(one).toString());
+        String two = "<div class='sense'><span>א</span></div><div class=\"sense\"><span>ב</span><div class=\"src\">מקור: מילון</div></div>";
+        assertEquals("[1. א, 2. ב (מילון)]", Wiki.paragraphs(two).toString());
+    }
+
+    /** שורות ניווט של אתרי ויקי אינן תוכן. */
+    @Test public void navigationIsNotText() {
+        String h = "<p>&lt; הקודם · הבא &gt;מעבר לתחתית הדף ועוד קצת</p><p>וישא איוב את קולו ויאמר אל רעיו הבאים אליו</p>";
+        assertEquals("[וישא איוב את קולו ויאמר אל רעיו הבאים אליו]", Wiki.paragraphs(h).toString());
+    }
 }

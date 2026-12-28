@@ -34,6 +34,7 @@ final class Phone {
         final long id;
         final String title, artist, path;
         int score;
+        int miss; // מילים מהבקשה שאין בשיר
 
         Song(long id, String title, String artist, String path) {
             this.id = id;
@@ -83,7 +84,7 @@ final class Phone {
         // אמן שלא רשום בשדה האמן (הרבה קבצים: "איתי לוי - מתגעגע" עם אמן <unknown> או באנגלית) - לפי שם השיר והקובץ
         if (by == BY_ARTIST && out.isEmpty()) {
             for (Indexed e : all) {
-                if (allWords(qw, e.title) || allWords(qw, e.file)) out.add(new Song(e.id, e.title, e.artist, e.path));
+                if (allWords(qw, e.title) || allWords(qw, e.file) || e.folder != null && allWords(qw, e.folder)) out.add(new Song(e.id, e.title, e.artist, e.path));
             }
             // name[0] נשאר ריק: הנגן לא יכיר אמן כזה, אז הרשימה מושמעת בתוך העוזר
         }
@@ -91,6 +92,73 @@ final class Phone {
             @Override public int compare(Song a, Song b) { return a.path.compareTo(b.path); }
         });
         if (by == BY_ALL) java.util.Collections.shuffle(out);
+        return out;
+    }
+
+    /** רק שירים שהקובץ שלהם קיים: אחרי העברה או מחיקה מאגר המדיה עוד מחזיק את הישנים. עד 300 נבדקים. */
+    static List<Song> present(List<Song> l) {
+        if (testSongs != null) return l;
+        List<Song> out = new ArrayList<>();
+        int i = 0;
+        for (Song s : l) if (i++ >= 300 || new java.io.File(s.path).isFile()) out.add(s);
+        return out;
+    }
+
+    /** המזהה של השיר במאגר המדיה עכשיו (סריקה מחליפה מזהים, ואז הנגן לא מוצא את הקובץ). */
+    static long freshId(Context c, Song s) {
+        if (testSongs != null) return s.id;
+        android.database.Cursor q = null;
+        try {
+            q = c.getContentResolver().query(android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, new String[]{"_id"}, "_data=?", new String[]{s.path}, null);
+            if (q != null && q.moveToFirst()) return q.getLong(0);
+        } catch (Throwable ignored) {
+        } finally {
+            if (q != null) q.close();
+        }
+        return s.id;
+    }
+
+    private static String namedPath, named;
+
+    /** "שיר - זמר" לפי הקובץ, כשהאינדקס כבר נבנה. null = לא ידוע (הקלטה, או שיר חדש). */
+    static String songName(String path) {
+        if (path.equals(namedPath)) return named;
+        List<Indexed> l = songIndex;
+        if (l == null) return null;
+        String n = null;
+        for (Indexed x : l) if (path.equals(x.path)) {
+            boolean by = x.artist != null && x.artist.length() > 0 && !x.artist.startsWith("<");
+            n = x.title + (by ? " - " + x.artist : "");
+            break;
+        }
+        named = n;
+        namedPath = path;
+        return n;
+    }
+
+    private static List<App> players;
+    private static long playersAt;
+
+    /** האפליקציות שפותחות קובץ שמע, בשמות שלהן. */
+    static synchronized List<App> players(Context c) {
+        List<App> out = new ArrayList<>();
+        if (testApps != null) {
+            for (App a : apps(c)) if (a.pkg.contains("player")) out.add(a);
+            return out;
+        }
+        if (players != null && System.currentTimeMillis() - playersAt < 5 * 60 * 1000L) return players;
+        try {
+            PackageManager pm = c.getPackageManager();
+            Intent v = new Intent(Intent.ACTION_VIEW).setDataAndType(android.net.Uri.parse("content://media/external/audio/media/1"), "audio/*");
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            for (ResolveInfo r : pm.queryIntentActivities(v, 0)) {
+                String p = r.activityInfo.packageName;
+                if (!p.equals(c.getPackageName()) && seen.add(p)) out.add(new App(NowPlaying.label(c, p), p, r.activityInfo.name));
+            }
+        } catch (Throwable ignored) {
+        }
+        players = out;
+        playersAt = System.currentTimeMillis();
         return out;
     }
 
@@ -116,6 +184,8 @@ final class Phone {
         final long id;
         final String title, artist, path, titleKey, album, folder, file;
         final String[] hay;
+        /** מתי נוסף לטלפון (שניות). */
+        int added;
 
         Indexed(long id, String title, String artist, String path, String titleKey, String[] hay, String album) {
             this.id = id;
@@ -135,14 +205,15 @@ final class Phone {
      * אינדקס השירים נשמר בזיכרון ונבנה מחדש רק כשמאגר המדיה משתנה. קודם כל חיפוש עבר על כל השירים וקיפל
      * כל מילה מחדש - בטלפון חלש עם הרבה שירים זה לקח דקות (מהפורום, 10.12.2026).
      */
-    private static List<Indexed> songIndex;
+    private static volatile List<Indexed> songIndex;
+    private static volatile boolean songsBuilding;
     private static volatile boolean songsDirty = true;
     private static boolean songsWatching;
     private static final Object SONG_LOCK = new Object();
 
     private static List<Indexed> songIndex(Context c) {
         synchronized (SONG_LOCK) {
-            if (!songsWatching) {
+            if (!songsWatching && testSongs == null) {
                 songsWatching = true;
                 try {
                     c.getApplicationContext().getContentResolver().registerContentObserver(
@@ -156,11 +227,56 @@ final class Phone {
             }
             if (songIndex != null && !songsDirty) return songIndex;
             songsDirty = false;
+            songsBuilding = true;
+            try {
+                return buildIndex(c);
+            } finally {
+                songsBuilding = false;
+            }
+        }
+    }
+
+    /** לבדיקות: שירים מדומים {אמן, שם, תיקייה}, ואפליקציות מדומות {שם, חבילה}. null = הטלפון האמיתי. */
+    static String[][] testSongs, testApps;
+
+    static void resetSongs() {
+        synchronized (SONG_LOCK) {
+            songIndex = null;
+            songsDirty = true;
+        }
+    }
+
+    private static Indexed indexed(long id, String title, String artist, String album, String path) {
+        String file = new java.io.File(path).getName().replaceFirst("\\.[^.]+$", "");
+        if (title == null || title.length() == 0) title = file;
+        List<String> hay = new ArrayList<>();
+        for (String part : new String[]{title, artist, album, file}) {
+            if (part == null) continue;
+            for (String w : Commands.tokens(part)) {
+                String k = Commands.key1(w);
+                if (!hay.contains(k)) hay.add(k);
+            }
+        }
+        return new Indexed(id, title, artist, path, Commands.key(title), hay.toArray(new String[0]), album);
+    }
+
+    private static List<Indexed> buildIndex(Context c) {
+        if (testSongs != null) {
+            List<Indexed> list = new ArrayList<>();
+            for (int i = 0; i < testSongs.length; i++) {
+                String[] s = testSongs[i];
+                list.add(indexed(i + 1, s[1], s[0], s[2], "/sdcard/Music/" + s[2] + "/" + s[1] + ".mp3"));
+            }
+            songIndex = list;
+            return list;
+        }
+        {
             long t0 = System.currentTimeMillis();
             List<Indexed> list = new ArrayList<>();
             String[] cols = {android.provider.MediaStore.Audio.Media._ID, android.provider.MediaStore.Audio.Media.TITLE,
                     android.provider.MediaStore.Audio.Media.ARTIST, android.provider.MediaStore.Audio.Media.ALBUM,
-                    android.provider.MediaStore.Audio.Media.DATA};
+                    android.provider.MediaStore.Audio.Media.DATA,
+                    android.provider.MediaStore.Audio.Media.DATE_ADDED};
             Cursor cur = c.getContentResolver().query(android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cols,
                     android.provider.MediaStore.Audio.Media.DURATION + ">20000", null, null);
             if (cur == null) {
@@ -171,17 +287,9 @@ final class Phone {
                 while (cur.moveToNext()) {
                     String title = cur.getString(1), artist = cur.getString(2), album = cur.getString(3), path = cur.getString(4);
                     if (path == null) continue;
-                    String file = new java.io.File(path).getName().replaceFirst("\\.[^.]+$", "");
-                    if (title == null || title.length() == 0) title = file;
-                    List<String> hay = new ArrayList<>();
-                    for (String part : new String[]{title, artist, album, file}) {
-                        if (part == null) continue;
-                        for (String w : Commands.tokens(part)) {
-                            String k = Commands.key1(w);
-                            if (!hay.contains(k)) hay.add(k);
-                        }
-                    }
-                    list.add(new Indexed(cur.getLong(0), title, artist, path, Commands.key(title), hay.toArray(new String[0]), album));
+                    Indexed x = indexed(cur.getLong(0), title, artist, album, path);
+                    x.added = (int) cur.getLong(5);
+                    list.add(x);
                 }
             } finally {
                 cur.close();
@@ -194,23 +302,165 @@ final class Phone {
 
     /** בונה את אינדקס השירים ברקע (בפתיחת האפליקציה), כדי שהבקשה הראשונה לשיר תהיה מהירה. */
     static void warmSongs(final Context c) {
+        if (testSongs != null) {
+            songIndex(c);
+            return;
+        }
         String perm = Build.VERSION.SDK_INT >= 33 ? "android.permission.READ_MEDIA_AUDIO"
                 : android.Manifest.permission.READ_EXTERNAL_STORAGE;
         if (Build.VERSION.SDK_INT >= 23 && c.checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED) return;
+        if (songsBuilding) return;
         Thread th = new Thread(new Runnable() {
             @Override public void run() {
                 try {
                     songIndex(c);
+                    songsWarming = false;
+                    Meaning.warm(c); // החיפוש לפי צליל מוכן לפני הבקשה הראשונה
                 } catch (Throwable t) {
                     Files.log("בניית אינדקס שירים נכשלה: " + t);
+                } finally {
+                    songsWarming = false;
                 }
             }
         }, "song-index");
         th.setPriority(Thread.MIN_PRIORITY);
+        songsWarming = true;
         th.start();
     }
 
+    private static final java.util.regex.Pattern TRACK = java.util.regex.Pattern.compile("^\\d{1,3}[\\s.\\-_]+"),
+            BRACKETS = java.util.regex.Pattern.compile("[(\\[][^)\\]]*[)\\]]"), SPACES = java.util.regex.Pattern.compile("\\s+");
+
+    private static String bare(String title) {
+        String s = title;
+        if (s.length() > 0 && Character.isDigit(s.charAt(0))) s = TRACK.matcher(s).replaceFirst("");
+        if (s.indexOf('(') >= 0 || s.indexOf('[') >= 0) s = BRACKETS.matcher(s).replaceAll(" ");
+        return (s.indexOf("  ") >= 0 ? SPACES.matcher(s).replaceAll(" ") : s).trim();
+    }
+
+    private static List<Indexed> namesOf;
+    private static List<String[]> names;
+
+    /**
+     * בקשה מיד בפתיחה: האינדקס נבנה ברקע, וזמר או שיר עוד לא מוכרים. מחכה לו קצת, לא מהתהליכון הראשי.
+     * true = האינדקס מוכן עכשיו.
+     */
+    static boolean awaitSongs(long ms) {
+        if (songIndex != null) return true;
+        if (testSongs != null || android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) return false;
+        long end = System.currentTimeMillis() + ms;
+        while (songIndex == null && System.currentTimeMillis() < end) {
+            try {
+                Thread.sleep(40);
+            } catch (InterruptedException e) {
+                return false;
+            }
+            if (songIndex == null && !songsWarming && !songsBuilding) return false; // אין הרשאה, או שהבנייה נכשלה
+        }
+        return songIndex != null;
+    }
+
+    static volatile boolean songsWarming;
+
+    /** האינדקס כבר בזיכרון (בלי לבנות אותו). */
+    static boolean songsReady() {
+        return songIndex != null;
+    }
+
+    /**
+     * {שם השיר, אמן, אמן משם הקובץ, תיקייה} לכל שיר, מהאינדקס שכבר בזיכרון; אותו אובייקט כל עוד האינדקס לא השתנה.
+     * null = האינדקס עוד לא נבנה (הבנייה מתחילה ברקע).
+     */
+    static synchronized List<String[]> songNames(Context c) {
+        List<Indexed> idx = songIndex;
+        if (songsDirty || idx == null) warmSongs(c);
+        idx = songIndex;
+        if (idx == null) return null;
+        if (idx == namesOf) return names;
+        List<String[]> out = new ArrayList<>(idx.size());
+        for (Indexed e : idx) {
+            // "איתי לוי - מתגעגע" בלי שדה אמן: האמן הוא החלק הראשון
+            String title = e.title, by = null;
+            int dash = title.indexOf(" - ");
+            if (dash > 1 && dash < title.length() - 4) {
+                by = title.substring(0, dash).trim();
+                title = title.substring(dash + 3).trim();
+            }
+            // "03 - אשרי האיש (קליפ רשמי)": בלי מספר הרצועה ובלי הסוגריים
+            String bare = bare(title);
+            if (bare.length() > 1) title = bare;
+            if (by != null && by.matches("\\d+")) by = null;
+            boolean unknown = e.artist == null || e.artist.startsWith("<");
+            out.add(new String[]{title, unknown ? by : e.artist, by, e.folder});
+        }
+        namesOf = idx;
+        return names = out;
+    }
+
+    /** שמות השירים לרמזים של ההכתבה: מה שהושמע מהעוזר, ואחריו מה שנוסף לאחרונה. */
+    static List<String> songHints(Context c) {
+        List<Indexed> idx = songIndex;
+        List<String> out = new ArrayList<>(played(c));
+        if (idx == null) return out;
+        idx = new ArrayList<>(idx);
+        java.util.Collections.sort(idx, new java.util.Comparator<Indexed>() {
+            @Override public int compare(Indexed a, Indexed b) { return a.added == b.added ? 0 : a.added > b.added ? -1 : 1; }
+        });
+        for (int i = 0; i < idx.size() && i < 6000; i++) {
+            String t = idx.get(i).title;
+            int dash = t.indexOf(" - ");
+            if (dash > 1 && dash < t.length() - 4) t = t.substring(dash + 3);
+            out.add(bare(t));
+        }
+        return out;
+    }
+
+    private static final int PLAYED = 200;
+
+    private static synchronized List<String> played(Context c) {
+        List<String> out = new ArrayList<>();
+        if (testSongs != null) return out;
+        java.io.File f = new java.io.File(c.getFilesDir(), "songs-played.txt");
+        if (!f.exists()) return out;
+        try {
+            for (String l : Files.readUtf8(f).split("\n")) if (l.length() > 0) out.add(l);
+        } catch (Exception e) {
+            Files.log("השירים האחרונים: " + Files.why(e));
+        }
+        return out;
+    }
+
+    /** שיר שהושמע מהעוזר עולה לראש הרשימה של הרמזים. */
+    static synchronized void addPlayed(Context c, String title) {
+        if (testSongs != null || title == null) return;
+        String t = title.replace('\n', ' ').trim();
+        List<String> l = played(c);
+        l.remove(t);
+        l.add(0, t);
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < l.size() && i < PLAYED; i++) b.append(l.get(i)).append('\n');
+        try {
+            Files.writeUtf8(new java.io.File(c.getFilesDir(), "songs-played.txt"), b.toString(), false);
+        } catch (Exception e) {
+            Files.log("השירים האחרונים: " + Files.why(e));
+        }
+    }
+
     static List<Song> songs(Context c, String query, int max) {
+        return score(songIndex(c), query, max);
+    }
+
+    /**
+     * חיפוש בלי לחכות: באינדקס שכבר בזיכרון, גם אם הוא קצת ישן (ובונה אותו מחדש ברקע אם צריך).
+     * null = עדיין אין אינדקס. "לא הבנתי" חיכה 8 שניות לחיפוש שירים בכל בקשה (מהיומן, 16.12.2026).
+     */
+    static List<Song> songsQuick(Context c, String query, int max) {
+        List<Indexed> idx = songIndex;
+        if (songsDirty || idx == null) warmSongs(c);
+        return idx == null ? null : score(idx, query, max);
+    }
+
+    private static List<Song> score(List<Indexed> index, String query, int max) {
         List<String> qw = new ArrayList<>();
         for (String w : Commands.tokens(query)) {
             String k = Commands.key1(w);
@@ -220,7 +470,7 @@ final class Phone {
         if (qw.isEmpty()) return out;
         String qKey = Commands.key(query);
         int allowMiss = qw.size() >= 3 ? 1 : 0; // שם שנשמע לא נכון ("סלסון" במקום "ששון") - מילה אחת יכולה לחסור
-        for (Indexed e : songIndex(c)) {
+        for (Indexed e : index) {
             int score = 0, miss = 0;
             for (String q : qw) {
                 int best = 0;
@@ -236,6 +486,7 @@ final class Phone {
             if (e.titleKey.equals(qKey)) score += 5; // שם השיר בדיוק
             Song s = new Song(e.id, e.title, e.artist, e.path);
             s.score = score;
+            s.miss = miss;
             out.add(s);
         }
         java.util.Collections.sort(out, new java.util.Comparator<Song>() {
@@ -243,6 +494,28 @@ final class Phone {
         });
         while (out.size() > max) out.remove(out.size() - 1);
         return out;
+    }
+
+    /**
+     * המשפט הוא שם השיר, או הזמר והשיר, ולא יותר: "איתי לוי מתגעגע". בלי זה כל משפט רגיל דומה לשיר כלשהו
+     * כשיש בטלפון אלפי שירים.
+     */
+    static boolean named(Song s, String query) {
+        List<String> q = new ArrayList<>(), title = new ArrayList<>(), by = new ArrayList<>();
+        for (String w : Commands.tokens(query)) if (!w.equals("של") && !w.equals("את")) q.add(Commands.key1(w));
+        for (String w : Commands.tokens(s.title.replaceAll("[(\\[][^)\\]]*[)\\]]", " "))) if (!w.equals("של") && !w.equals("את") && !w.matches("\\d+")) title.add(Commands.key1(w));
+        if (s.artist != null && !s.artist.startsWith("<")) for (String w : Commands.tokens(s.artist)) by.add(Commands.key1(w));
+        if (title.isEmpty() || q.size() > title.size() + by.size()) return false;
+        int ofTitle = 0, ofBy = 0;
+        for (String w : title) if (has(q, w)) ofTitle++;
+        for (String w : by) if (!has(title, w) && has(q, w)) ofBy++;
+        for (String w : q) if (!has(title, w) && !has(by, w)) return false;
+        return ofTitle == title.size() ? title.size() > 1 || ofBy > 0 : ofBy > 0 && ofTitle > 0;
+    }
+
+    private static boolean has(List<String> l, String w) {
+        for (String x : l) if (x.equals(w) || w.length() >= 4 && x.length() >= 4 && Commands.within1(x, w)) return true;
+        return false;
     }
 
     static final class Call {
@@ -384,8 +657,19 @@ final class Phone {
             {"מקליט", "recorder"}, {"רשמקול", "recorder"}, {"פנס", "flashlight"}, {"מצפן", "compass"}, {"מזג אוויר", "weather"},
             {"הקלטות", "recorder"}, {"וידאו", "video"}, {"פתקים", "notes"}, {"מקלדת", "keyboard"}};
 
+    /** האם מותקנת אפליקציה בשם החבילה הזה, לפי הטלפון המדומה של הבדיקות; null = לשאול את המערכת. */
+    static Boolean testHas(String pkg) {
+        if (testApps == null) return null;
+        for (String[] a : testApps) if (a[1].equals(pkg)) return true;
+        return false;
+    }
+
     static List<App> apps(Context c) {
         List<App> out = new ArrayList<>();
+        if (testApps != null) {
+            for (String[] a : testApps) out.add(new App(a[0], a[1], a[1] + ".Main"));
+            return out;
+        }
         PackageManager pm = c.getPackageManager();
         Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
         for (ResolveInfo r : pm.queryIntentActivities(i, 0)) {
@@ -403,6 +687,13 @@ final class Phone {
         for (String[] a : ALIASES) {
             String k = Contacts.norm(a[0]);
             if (q.equals(k) || q.equals("ה" + k)) alias = a[1];
+        }
+        // "פתח מוזיקה" / "פתח נגן": הנגן שנבחר בהגדרות, לא נגן המערכת
+        if ("music".equals(alias)) {
+            String chosen = Prefs.musicApp(c);
+            if (chosen.length() > 0) {
+                for (App a : apps(c)) if (a.pkg.equals(chosen)) return a;
+            }
         }
         App best = null;
         int bestScore = 0;

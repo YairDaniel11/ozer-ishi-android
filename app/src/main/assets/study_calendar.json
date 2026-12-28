@@ -1,0 +1,1930 @@
+{
+ "source": "Amud Yomi: computed (Dirshu cycle from 16 Oct 2023, one amud/day, verified vs Hebcal \"Amud HaYomi (Dirshu)\" and Dirshu luach 5787). Daf HaYomi B'Halacha: Hebcal @hebcal/learning 6.13.2 dirshuDafHalacha table (transcribed from Dirshu luachs) through 2027-08-31; 2027-09-01..2027-09-18 from Dirshu luach 5787 PDF (files.dirshu.co.il); Friday/Shabbat = weekly chazarah; empty = not available.",
+ "schedule": [
+  {
+   "gregorianDate": "2026-09-12",
+   "amud_yomi": "יומא ע.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תל\"ג ד' - תל\"ד ד'"
+  },
+  {
+   "gregorianDate": "2026-09-13",
+   "amud_yomi": "יומא ע:",
+   "daf_yomi_halacha": "משנ\"ב תל\"ה - תל\"ו א' (דף ז:)"
+  },
+  {
+   "gregorianDate": "2026-09-14",
+   "amud_yomi": "יומא עא.",
+   "daf_yomi_halacha": "משנ\"ב תל\"ו א' (דף ח.)"
+  },
+  {
+   "gregorianDate": "2026-09-15",
+   "amud_yomi": "יומא עא:",
+   "daf_yomi_halacha": "משנ\"ב תל\"ו ב'-ג' (דף ח:)"
+  },
+  {
+   "gregorianDate": "2026-09-16",
+   "amud_yomi": "יומא עב.",
+   "daf_yomi_halacha": "משנ\"ב תל\"ז א' (דף ט.)"
+  },
+  {
+   "gregorianDate": "2026-09-17",
+   "amud_yomi": "יומא עב:",
+   "daf_yomi_halacha": "משנ\"ב תל\"ז ב'-ד' (דף ט:)"
+  },
+  {
+   "gregorianDate": "2026-09-18",
+   "amud_yomi": "יומא עג.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תל\"ה - תל\"ז ד'"
+  },
+  {
+   "gregorianDate": "2026-09-19",
+   "amud_yomi": "יומא עג:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תל\"ה - תל\"ז ד'"
+  },
+  {
+   "gregorianDate": "2026-09-20",
+   "amud_yomi": "יומא עד.",
+   "daf_yomi_halacha": "משנ\"ב תל\"ח (דף י.)"
+  },
+  {
+   "gregorianDate": "2026-09-21",
+   "amud_yomi": "יומא עד:",
+   "daf_yomi_halacha": "משנ\"ב תל\"ט (דף י:)"
+  },
+  {
+   "gregorianDate": "2026-09-22",
+   "amud_yomi": "יומא עה.",
+   "daf_yomi_halacha": "משנ\"ב ת\"מ א' (דף יא.)"
+  },
+  {
+   "gregorianDate": "2026-09-23",
+   "amud_yomi": "יומא עה:",
+   "daf_yomi_halacha": "משנ\"ב ת\"מ ב' (דף יא:)"
+  },
+  {
+   "gregorianDate": "2026-09-24",
+   "amud_yomi": "יומא עו.",
+   "daf_yomi_halacha": "משנ\"ב ת\"מ ג'-ד' (דף יב.)"
+  },
+  {
+   "gregorianDate": "2026-09-25",
+   "amud_yomi": "יומא עו:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תל\"ח - ת\"מ ד'"
+  },
+  {
+   "gregorianDate": "2026-09-26",
+   "amud_yomi": "יומא עז.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תל\"ח - ת\"מ ד'"
+  },
+  {
+   "gregorianDate": "2026-09-27",
+   "amud_yomi": "יומא עז:",
+   "daf_yomi_halacha": "משנ\"ב תמ\"א א' (דף יב:)"
+  },
+  {
+   "gregorianDate": "2026-09-28",
+   "amud_yomi": "יומא עח.",
+   "daf_yomi_halacha": "משנ\"ב תמ\"א ב' (דף יג.)"
+  },
+  {
+   "gregorianDate": "2026-09-29",
+   "amud_yomi": "יומא עח:",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ב א' (דף יג:)"
+  },
+  {
+   "gregorianDate": "2026-09-30",
+   "amud_yomi": "יומא עט.",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ב ב' (דף יד.)"
+  },
+  {
+   "gregorianDate": "2026-10-01",
+   "amud_yomi": "יומא עט:",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ב ג'-ד' (דף יד:)"
+  },
+  {
+   "gregorianDate": "2026-10-02",
+   "amud_yomi": "יומא פ.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תמ\"א א' - תמ\"ב ד'"
+  },
+  {
+   "gregorianDate": "2026-10-03",
+   "amud_yomi": "יומא פ:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תמ\"א א' - תמ\"ב ד'"
+  },
+  {
+   "gregorianDate": "2026-10-04",
+   "amud_yomi": "יומא פא.",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ב ה'-ז' (דף טו.)"
+  },
+  {
+   "gregorianDate": "2026-10-05",
+   "amud_yomi": "יומא פא:",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ב ח'-ט' (דף טו:)"
+  },
+  {
+   "gregorianDate": "2026-10-06",
+   "amud_yomi": "יומא פב.",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ב י'-י\"א (דף טז.)"
+  },
+  {
+   "gregorianDate": "2026-10-07",
+   "amud_yomi": "יומא פב:",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ג א' (דף טז:)"
+  },
+  {
+   "gregorianDate": "2026-10-08",
+   "amud_yomi": "יומא פג.",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ג ב' (דף יז.)"
+  },
+  {
+   "gregorianDate": "2026-10-09",
+   "amud_yomi": "יומא פג:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תמ\"ב ה' - תמ\"ג ב'"
+  },
+  {
+   "gregorianDate": "2026-10-10",
+   "amud_yomi": "יומא פד.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תמ\"ב ה' - תמ\"ג ב'"
+  },
+  {
+   "gregorianDate": "2026-10-11",
+   "amud_yomi": "יומא פד:",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ג ג' (דף יז:)"
+  },
+  {
+   "gregorianDate": "2026-10-12",
+   "amud_yomi": "יומא פה.",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ד א' (דף יח.)"
+  },
+  {
+   "gregorianDate": "2026-10-13",
+   "amud_yomi": "יומא פה:",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ד ב'-ד' (דף יח:)"
+  },
+  {
+   "gregorianDate": "2026-10-14",
+   "amud_yomi": "יומא פו.",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ד ה'-ז' (דף יט.)"
+  },
+  {
+   "gregorianDate": "2026-10-15",
+   "amud_yomi": "יומא פו:",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ד ז'-ח' (דף יט:)"
+  },
+  {
+   "gregorianDate": "2026-10-16",
+   "amud_yomi": "יומא פז.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תמ\"ג ג' - תמ\"ד ח'"
+  },
+  {
+   "gregorianDate": "2026-10-17",
+   "amud_yomi": "יומא פז:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תמ\"ג ג' - תמ\"ד ח'"
+  },
+  {
+   "gregorianDate": "2026-10-18",
+   "amud_yomi": "יומא פח.",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ה א' (דף כ.)"
+  },
+  {
+   "gregorianDate": "2026-10-19",
+   "amud_yomi": "סוכה ב.",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ה ב' (דף כ:)"
+  },
+  {
+   "gregorianDate": "2026-10-20",
+   "amud_yomi": "סוכה ב:",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ה ג' - תמ\"ו א' (דף כא.)"
+  },
+  {
+   "gregorianDate": "2026-10-21",
+   "amud_yomi": "סוכה ג.",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ו ב'-ד' (דף כא:)"
+  },
+  {
+   "gregorianDate": "2026-10-22",
+   "amud_yomi": "סוכה ג:",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ז א' (דף כב.)"
+  },
+  {
+   "gregorianDate": "2026-10-23",
+   "amud_yomi": "סוכה ד.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תמ\"ה א' - תמ\"ז א'"
+  },
+  {
+   "gregorianDate": "2026-10-24",
+   "amud_yomi": "סוכה ד:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תמ\"ה א' - תמ\"ז א'"
+  },
+  {
+   "gregorianDate": "2026-10-25",
+   "amud_yomi": "סוכה ה.",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ז א' (דף כב:)"
+  },
+  {
+   "gregorianDate": "2026-10-26",
+   "amud_yomi": "סוכה ה:",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ז ב' (דף כג.)"
+  },
+  {
+   "gregorianDate": "2026-10-27",
+   "amud_yomi": "סוכה ו.",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ז ג' (דף כג:)"
+  },
+  {
+   "gregorianDate": "2026-10-28",
+   "amud_yomi": "סוכה ו:",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ז ד' (דף כד.)"
+  },
+  {
+   "gregorianDate": "2026-10-29",
+   "amud_yomi": "סוכה ז.",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ז ה' (דף כד:)"
+  },
+  {
+   "gregorianDate": "2026-10-30",
+   "amud_yomi": "סוכה ז:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תמ\"ז א'-ה'"
+  },
+  {
+   "gregorianDate": "2026-10-31",
+   "amud_yomi": "סוכה ח.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תמ\"ז א'-ה'"
+  },
+  {
+   "gregorianDate": "2026-11-01",
+   "amud_yomi": "סוכה ח:",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ז ה' (דף כה.)"
+  },
+  {
+   "gregorianDate": "2026-11-02",
+   "amud_yomi": "סוכה ט.",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ז ה' (דף כה:)"
+  },
+  {
+   "gregorianDate": "2026-11-03",
+   "amud_yomi": "סוכה ט:",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ז ה' (דף כו.)"
+  },
+  {
+   "gregorianDate": "2026-11-04",
+   "amud_yomi": "סוכה י.",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ז ו'-ז' (דף כו:)"
+  },
+  {
+   "gregorianDate": "2026-11-05",
+   "amud_yomi": "סוכה י:",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ז ח' (דף כז.)"
+  },
+  {
+   "gregorianDate": "2026-11-06",
+   "amud_yomi": "סוכה יא.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תמ\"ז ה'-ח'"
+  },
+  {
+   "gregorianDate": "2026-11-07",
+   "amud_yomi": "סוכה יא:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תמ\"ז ה'-ח'"
+  },
+  {
+   "gregorianDate": "2026-11-08",
+   "amud_yomi": "סוכה יב.",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ז ט'-י' (דף כז:)"
+  },
+  {
+   "gregorianDate": "2026-11-09",
+   "amud_yomi": "סוכה יב:",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ז י\"א (דף כח.)"
+  },
+  {
+   "gregorianDate": "2026-11-10",
+   "amud_yomi": "סוכה יג.",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ז י\"א-י\"ב (דף כח:)"
+  },
+  {
+   "gregorianDate": "2026-11-11",
+   "amud_yomi": "סוכה יג:",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ח א'-ב' (דף כט.)"
+  },
+  {
+   "gregorianDate": "2026-11-12",
+   "amud_yomi": "סוכה יד.",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ח ג' (דף כט:)"
+  },
+  {
+   "gregorianDate": "2026-11-13",
+   "amud_yomi": "סוכה יד:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תמ\"ז ט' - תמ\"ח ג'"
+  },
+  {
+   "gregorianDate": "2026-11-14",
+   "amud_yomi": "סוכה טו.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תמ\"ז ט' - תמ\"ח ג'"
+  },
+  {
+   "gregorianDate": "2026-11-15",
+   "amud_yomi": "סוכה טו:",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ח ג' (דף ל.-לא.)"
+  },
+  {
+   "gregorianDate": "2026-11-16",
+   "amud_yomi": "סוכה טז.",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ח ג' (דף לא:)"
+  },
+  {
+   "gregorianDate": "2026-11-17",
+   "amud_yomi": "סוכה טז:",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ח ג' (דף לב.)"
+  },
+  {
+   "gregorianDate": "2026-11-18",
+   "amud_yomi": "סוכה יז.",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ח ג' (דף לב:)"
+  },
+  {
+   "gregorianDate": "2026-11-19",
+   "amud_yomi": "סוכה יז:",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ח ד' (דף לג.)"
+  },
+  {
+   "gregorianDate": "2026-11-20",
+   "amud_yomi": "סוכה יח.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תמ\"ח ג'-ד'"
+  },
+  {
+   "gregorianDate": "2026-11-21",
+   "amud_yomi": "סוכה יח:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תמ\"ח ג'-ד'"
+  },
+  {
+   "gregorianDate": "2026-11-22",
+   "amud_yomi": "סוכה יט.",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ח ה' (דף לג:)"
+  },
+  {
+   "gregorianDate": "2026-11-23",
+   "amud_yomi": "סוכה יט:",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ח ו'-ז' (דף לד.)"
+  },
+  {
+   "gregorianDate": "2026-11-24",
+   "amud_yomi": "סוכה כ.",
+   "daf_yomi_halacha": "משנ\"ב תמ\"ט (דף לד:)"
+  },
+  {
+   "gregorianDate": "2026-11-25",
+   "amud_yomi": "סוכה כ:",
+   "daf_yomi_halacha": "משנ\"ב ת\"נ א'-ג' (דף לה.)"
+  },
+  {
+   "gregorianDate": "2026-11-26",
+   "amud_yomi": "סוכה כא.",
+   "daf_yomi_halacha": "משנ\"ב ת\"נ ד'-ו' (דף לה:)"
+  },
+  {
+   "gregorianDate": "2026-11-27",
+   "amud_yomi": "סוכה כא:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תמ\"ח ה' - ת\"נ ו'"
+  },
+  {
+   "gregorianDate": "2026-11-28",
+   "amud_yomi": "סוכה כב.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תמ\"ח ה' - ת\"נ ו'"
+  },
+  {
+   "gregorianDate": "2026-11-29",
+   "amud_yomi": "סוכה כב:",
+   "daf_yomi_halacha": "משנ\"ב ת\"נ ו' (דף לו.)"
+  },
+  {
+   "gregorianDate": "2026-11-30",
+   "amud_yomi": "סוכה כג.",
+   "daf_yomi_halacha": "משנ\"ב ת\"נ ז' (דף לו:)"
+  },
+  {
+   "gregorianDate": "2026-12-01",
+   "amud_yomi": "סוכה כג:",
+   "daf_yomi_halacha": "משנ\"ב תנ\"א א' (דף לז.)"
+  },
+  {
+   "gregorianDate": "2026-12-02",
+   "amud_yomi": "סוכה כד.",
+   "daf_yomi_halacha": "משנ\"ב תנ\"א א'-ב' (דף לז:)"
+  },
+  {
+   "gregorianDate": "2026-12-03",
+   "amud_yomi": "סוכה כד:",
+   "daf_yomi_halacha": "משנ\"ב תנ\"א ג' (דף לח.)"
+  },
+  {
+   "gregorianDate": "2026-12-04",
+   "amud_yomi": "סוכה כה.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב ת\"נ ו' - תנ\"א ג'"
+  },
+  {
+   "gregorianDate": "2026-12-05",
+   "amud_yomi": "סוכה כה:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב ת\"נ ו' - תנ\"א ג'"
+  },
+  {
+   "gregorianDate": "2026-12-06",
+   "amud_yomi": "סוכה כו.",
+   "daf_yomi_halacha": "משנ\"ב תנ\"א ד'-ה' (דף לח:)"
+  },
+  {
+   "gregorianDate": "2026-12-07",
+   "amud_yomi": "סוכה כו:",
+   "daf_yomi_halacha": "משנ\"ב תנ\"א ו'-ט' (דף לט.)"
+  },
+  {
+   "gregorianDate": "2026-12-08",
+   "amud_yomi": "סוכה כז.",
+   "daf_yomi_halacha": "משנ\"ב תנ\"א י'-י\"א (דף לט:)"
+  },
+  {
+   "gregorianDate": "2026-12-09",
+   "amud_yomi": "סוכה כז:",
+   "daf_yomi_halacha": "משנ\"ב תנ\"א י\"ב (דף מ.)"
+  },
+  {
+   "gregorianDate": "2026-12-10",
+   "amud_yomi": "סוכה כח.",
+   "daf_yomi_halacha": "משנ\"ב תנ\"א י\"ג-י\"ד (דף מ:)"
+  },
+  {
+   "gregorianDate": "2026-12-11",
+   "amud_yomi": "סוכה כח:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תנ\"א ד'-י\"ד"
+  },
+  {
+   "gregorianDate": "2026-12-12",
+   "amud_yomi": "סוכה כט.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תנ\"א ד'-י\"ד"
+  },
+  {
+   "gregorianDate": "2026-12-13",
+   "amud_yomi": "סוכה כט:",
+   "daf_yomi_halacha": "משנ\"ב תנ\"א ט\"ו-ט\"ז (דף מא.)"
+  },
+  {
+   "gregorianDate": "2026-12-14",
+   "amud_yomi": "סוכה ל.",
+   "daf_yomi_halacha": "משנ\"ב תנ\"א י\"ז (דף מא:)"
+  },
+  {
+   "gregorianDate": "2026-12-15",
+   "amud_yomi": "סוכה ל:",
+   "daf_yomi_halacha": "משנ\"ב תנ\"א י\"ח (דף מב.)"
+  },
+  {
+   "gregorianDate": "2026-12-16",
+   "amud_yomi": "סוכה לא.",
+   "daf_yomi_halacha": "משנ\"ב תנ\"א י\"ט-כ\"א (דף מב:)"
+  },
+  {
+   "gregorianDate": "2026-12-17",
+   "amud_yomi": "סוכה לא:",
+   "daf_yomi_halacha": "משנ\"ב תנ\"א כ\"א (דף מג.)"
+  },
+  {
+   "gregorianDate": "2026-12-18",
+   "amud_yomi": "סוכה לב.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תנ\"א ט\"ו-כ\"א"
+  },
+  {
+   "gregorianDate": "2026-12-19",
+   "amud_yomi": "סוכה לב:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תנ\"א ט\"ו-כ\"א"
+  },
+  {
+   "gregorianDate": "2026-12-20",
+   "amud_yomi": "סוכה לג.",
+   "daf_yomi_halacha": "משנ\"ב תנ\"א כ\"ב (דף מג:)"
+  },
+  {
+   "gregorianDate": "2026-12-21",
+   "amud_yomi": "סוכה לג:",
+   "daf_yomi_halacha": "משנ\"ב תנ\"א כ\"ג-כ\"ד (דף מד.)"
+  },
+  {
+   "gregorianDate": "2026-12-22",
+   "amud_yomi": "סוכה לד.",
+   "daf_yomi_halacha": "משנ\"ב תנ\"א כ\"ה-כ\"ז (דף מד:)"
+  },
+  {
+   "gregorianDate": "2026-12-23",
+   "amud_yomi": "סוכה לד:",
+   "daf_yomi_halacha": "משנ\"ב תנ\"ב א' (דף מה.)"
+  },
+  {
+   "gregorianDate": "2026-12-24",
+   "amud_yomi": "סוכה לה.",
+   "daf_yomi_halacha": "משנ\"ב תנ\"ב א' (דף מה:)"
+  },
+  {
+   "gregorianDate": "2026-12-25",
+   "amud_yomi": "סוכה לה:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תנ\"א כ\"ב - תנ\"ב א'"
+  },
+  {
+   "gregorianDate": "2026-12-26",
+   "amud_yomi": "סוכה לו.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תנ\"א כ\"ב - תנ\"ב א'"
+  },
+  {
+   "gregorianDate": "2026-12-27",
+   "amud_yomi": "סוכה לו:",
+   "daf_yomi_halacha": "משנ\"ב תנ\"ב ב' (דף מו.)"
+  },
+  {
+   "gregorianDate": "2026-12-28",
+   "amud_yomi": "סוכה לז.",
+   "daf_yomi_halacha": "משנ\"ב תנ\"ב ג'-ז' (דף מו:)"
+  },
+  {
+   "gregorianDate": "2026-12-29",
+   "amud_yomi": "סוכה לז:",
+   "daf_yomi_halacha": "משנ\"ב תנ\"ג א' (דף מז.)"
+  },
+  {
+   "gregorianDate": "2026-12-30",
+   "amud_yomi": "סוכה לח.",
+   "daf_yomi_halacha": "משנ\"ב תנ\"ג ב'-ג' (דף מז:)"
+  },
+  {
+   "gregorianDate": "2026-12-31",
+   "amud_yomi": "סוכה לח:",
+   "daf_yomi_halacha": "משנ\"ב תנ\"ג ד' (דף מח.)"
+  },
+  {
+   "gregorianDate": "2027-01-01",
+   "amud_yomi": "סוכה לט.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תנ\"ב ב' - תנ\"ג ד'"
+  },
+  {
+   "gregorianDate": "2027-01-02",
+   "amud_yomi": "סוכה לט:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תנ\"ב ב' - תנ\"ג ד'"
+  },
+  {
+   "gregorianDate": "2027-01-03",
+   "amud_yomi": "סוכה מ.",
+   "daf_yomi_halacha": "משנ\"ב תנ\"ג ה' (דף מח:)"
+  },
+  {
+   "gregorianDate": "2027-01-04",
+   "amud_yomi": "סוכה מ:",
+   "daf_yomi_halacha": "משנ\"ב תנ\"ג ו'-ז' (דף מט.)"
+  },
+  {
+   "gregorianDate": "2027-01-05",
+   "amud_yomi": "סוכה מא.",
+   "daf_yomi_halacha": "משנ\"ב תנ\"ג ח'-ט' (דף מט:)"
+  },
+  {
+   "gregorianDate": "2027-01-06",
+   "amud_yomi": "סוכה מא:",
+   "daf_yomi_halacha": "משנ\"ב תנ\"ד א'-ב' (דף נ.)"
+  },
+  {
+   "gregorianDate": "2027-01-07",
+   "amud_yomi": "סוכה מב.",
+   "daf_yomi_halacha": "משנ\"ב תנ\"ד ג' (דף נ:)"
+  },
+  {
+   "gregorianDate": "2027-01-08",
+   "amud_yomi": "סוכה מב:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תנ\"ג ה' - תנ\"ד ג'"
+  },
+  {
+   "gregorianDate": "2027-01-09",
+   "amud_yomi": "סוכה מג.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תנ\"ג ה' - תנ\"ד ג'"
+  },
+  {
+   "gregorianDate": "2027-01-10",
+   "amud_yomi": "סוכה מג:",
+   "daf_yomi_halacha": "משנ\"ב תנ\"ד ד' (דף נא.)"
+  },
+  {
+   "gregorianDate": "2027-01-11",
+   "amud_yomi": "סוכה מד.",
+   "daf_yomi_halacha": "משנ\"ב תנ\"ה א' (דף נא:)"
+  },
+  {
+   "gregorianDate": "2027-01-12",
+   "amud_yomi": "סוכה מד:",
+   "daf_yomi_halacha": "משנ\"ב תנ\"ה א'-ב' (דף נב.)"
+  },
+  {
+   "gregorianDate": "2027-01-13",
+   "amud_yomi": "סוכה מה.",
+   "daf_yomi_halacha": "משנ\"ב תנ\"ה ג' (דף נב:)"
+  },
+  {
+   "gregorianDate": "2027-01-14",
+   "amud_yomi": "סוכה מה:",
+   "daf_yomi_halacha": "משנ\"ב תנ\"ה ד'-ו' (דף נג.)"
+  },
+  {
+   "gregorianDate": "2027-01-15",
+   "amud_yomi": "סוכה מו.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תנ\"ד ד' - תנ\"ה ו'"
+  },
+  {
+   "gregorianDate": "2027-01-16",
+   "amud_yomi": "סוכה מו:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תנ\"ד ד' - תנ\"ה ו'"
+  },
+  {
+   "gregorianDate": "2027-01-17",
+   "amud_yomi": "סוכה מז.",
+   "daf_yomi_halacha": "משנ\"ב תנ\"ו (דף נג:)"
+  },
+  {
+   "gregorianDate": "2027-01-18",
+   "amud_yomi": "סוכה מז:",
+   "daf_yomi_halacha": "משנ\"ב תנ\"ז א' (דף נד.)"
+  },
+  {
+   "gregorianDate": "2027-01-19",
+   "amud_yomi": "סוכה מח.",
+   "daf_yomi_halacha": "משנ\"ב תנ\"ז א' (דף נד:)"
+  },
+  {
+   "gregorianDate": "2027-01-20",
+   "amud_yomi": "סוכה מח:",
+   "daf_yomi_halacha": "משנ\"ב תנ\"ז ב' (דף נה.)"
+  },
+  {
+   "gregorianDate": "2027-01-21",
+   "amud_yomi": "סוכה מט.",
+   "daf_yomi_halacha": "משנ\"ב תנ\"ח (דף נה:)"
+  },
+  {
+   "gregorianDate": "2027-01-22",
+   "amud_yomi": "סוכה מט:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תנ\"ו - תנ\"ח"
+  },
+  {
+   "gregorianDate": "2027-01-23",
+   "amud_yomi": "סוכה נ.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תנ\"ו - תנ\"ח"
+  },
+  {
+   "gregorianDate": "2027-01-24",
+   "amud_yomi": "סוכה נ:",
+   "daf_yomi_halacha": "משנ\"ב תנ\"ט א' (דף נו.)"
+  },
+  {
+   "gregorianDate": "2027-01-25",
+   "amud_yomi": "סוכה נא.",
+   "daf_yomi_halacha": "משנ\"ב תנ\"ט ב' (דף נו:)"
+  },
+  {
+   "gregorianDate": "2027-01-26",
+   "amud_yomi": "סוכה נא:",
+   "daf_yomi_halacha": "משנ\"ב תנ\"ט ג'-ד' (דף נז.)"
+  },
+  {
+   "gregorianDate": "2027-01-27",
+   "amud_yomi": "סוכה נב.",
+   "daf_yomi_halacha": "משנ\"ב תנ\"ט ד'-ו' (דף נז:)"
+  },
+  {
+   "gregorianDate": "2027-01-28",
+   "amud_yomi": "סוכה נב:",
+   "daf_yomi_halacha": "משנ\"ב ת\"ס א' (דף נח.)"
+  },
+  {
+   "gregorianDate": "2027-01-29",
+   "amud_yomi": "סוכה נג.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תנ\"ט א' - ת\"ס א'"
+  },
+  {
+   "gregorianDate": "2027-01-30",
+   "amud_yomi": "סוכה נג:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תנ\"ט א' - ת\"ס א'"
+  },
+  {
+   "gregorianDate": "2027-01-31",
+   "amud_yomi": "סוכה נד.",
+   "daf_yomi_halacha": "משנ\"ב ת\"ס ב'-ג' (דף נח:)"
+  },
+  {
+   "gregorianDate": "2027-02-01",
+   "amud_yomi": "סוכה נד:",
+   "daf_yomi_halacha": "משנ\"ב ת\"ס ד'-ה' (דף נט.)"
+  },
+  {
+   "gregorianDate": "2027-02-02",
+   "amud_yomi": "סוכה נה.",
+   "daf_yomi_halacha": "משנ\"ב ת\"ס ו'-ז' (דף נט:)"
+  },
+  {
+   "gregorianDate": "2027-02-03",
+   "amud_yomi": "סוכה נה:",
+   "daf_yomi_halacha": "משנ\"ב תס\"א א' (דף ס.)"
+  },
+  {
+   "gregorianDate": "2027-02-04",
+   "amud_yomi": "סוכה נו.",
+   "daf_yomi_halacha": "משנ\"ב תס\"א ב' (דף ס:)"
+  },
+  {
+   "gregorianDate": "2027-02-05",
+   "amud_yomi": "סוכה נו:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב ת\"ס ב' - תס\"א ב'"
+  },
+  {
+   "gregorianDate": "2027-02-06",
+   "amud_yomi": "ביצה ב.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב ת\"ס ב' - תס\"א ב'"
+  },
+  {
+   "gregorianDate": "2027-02-07",
+   "amud_yomi": "ביצה ב:",
+   "daf_yomi_halacha": "משנ\"ב תס\"א ג' (דף סא.)"
+  },
+  {
+   "gregorianDate": "2027-02-08",
+   "amud_yomi": "ביצה ג.",
+   "daf_yomi_halacha": "משנ\"ב תס\"א ד'-ה' (דף סא:)"
+  },
+  {
+   "gregorianDate": "2027-02-09",
+   "amud_yomi": "ביצה ג:",
+   "daf_yomi_halacha": "משנ\"ב תס\"א ה' (דף סב.)"
+  },
+  {
+   "gregorianDate": "2027-02-10",
+   "amud_yomi": "ביצה ד.",
+   "daf_yomi_halacha": "משנ\"ב תס\"א ה' (דף סב:)"
+  },
+  {
+   "gregorianDate": "2027-02-11",
+   "amud_yomi": "ביצה ד:",
+   "daf_yomi_halacha": "משנ\"ב תס\"ב א'-ב' (דף סג.)"
+  },
+  {
+   "gregorianDate": "2027-02-12",
+   "amud_yomi": "ביצה ה.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תס\"א ג' - תס\"ב ב'"
+  },
+  {
+   "gregorianDate": "2027-02-13",
+   "amud_yomi": "ביצה ה:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תס\"א ג' - תס\"ב ב'"
+  },
+  {
+   "gregorianDate": "2027-02-14",
+   "amud_yomi": "ביצה ו.",
+   "daf_yomi_halacha": "משנ\"ב תס\"ב ג' (דף סג:)"
+  },
+  {
+   "gregorianDate": "2027-02-15",
+   "amud_yomi": "ביצה ו:",
+   "daf_yomi_halacha": "משנ\"ב תס\"ב ד'-ה' (דף סד.)"
+  },
+  {
+   "gregorianDate": "2027-02-16",
+   "amud_yomi": "ביצה ז.",
+   "daf_yomi_halacha": "משנ\"ב תס\"ב ו' (דף סד:)"
+  },
+  {
+   "gregorianDate": "2027-02-17",
+   "amud_yomi": "ביצה ז:",
+   "daf_yomi_halacha": "משנ\"ב תס\"ב ז' - תס\"ג א' (דף סה.)"
+  },
+  {
+   "gregorianDate": "2027-02-18",
+   "amud_yomi": "ביצה ח.",
+   "daf_yomi_halacha": "משנ\"ב תס\"ג ב' - תס\"ד (דף סה:)"
+  },
+  {
+   "gregorianDate": "2027-02-19",
+   "amud_yomi": "ביצה ח:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תס\"ב ג' - תס\"ד"
+  },
+  {
+   "gregorianDate": "2027-02-20",
+   "amud_yomi": "ביצה ט.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תס\"ב ג' - תס\"ד"
+  },
+  {
+   "gregorianDate": "2027-02-21",
+   "amud_yomi": "ביצה ט:",
+   "daf_yomi_halacha": "משנ\"ב תס\"ה א'-ב' (דף סו.)"
+  },
+  {
+   "gregorianDate": "2027-02-22",
+   "amud_yomi": "ביצה י.",
+   "daf_yomi_halacha": "משנ\"ב תס\"ה ג' (דף סו:)"
+  },
+  {
+   "gregorianDate": "2027-02-23",
+   "amud_yomi": "ביצה י:",
+   "daf_yomi_halacha": "משנ\"ב תס\"ו א'-ב' (דף סז.)"
+  },
+  {
+   "gregorianDate": "2027-02-24",
+   "amud_yomi": "ביצה יא.",
+   "daf_yomi_halacha": "משנ\"ב תס\"ו ג'-ד' (דף סז:)"
+  },
+  {
+   "gregorianDate": "2027-02-25",
+   "amud_yomi": "ביצה יא:",
+   "daf_yomi_halacha": "משנ\"ב תס\"ו ד' (דף סח.)"
+  },
+  {
+   "gregorianDate": "2027-02-26",
+   "amud_yomi": "ביצה יב.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תס\"ה א' - תס\"ו ד'"
+  },
+  {
+   "gregorianDate": "2027-02-27",
+   "amud_yomi": "ביצה יב:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תס\"ה א' - תס\"ו ד'"
+  },
+  {
+   "gregorianDate": "2027-02-28",
+   "amud_yomi": "ביצה יג.",
+   "daf_yomi_halacha": "משנ\"ב תס\"ו ד'-ה' (דף סח:)"
+  },
+  {
+   "gregorianDate": "2027-03-01",
+   "amud_yomi": "ביצה יג:",
+   "daf_yomi_halacha": "משנ\"ב תס\"ו ו' - תס\"ז א' (דף סט.)"
+  },
+  {
+   "gregorianDate": "2027-03-02",
+   "amud_yomi": "ביצה יד.",
+   "daf_yomi_halacha": "משנ\"ב תס\"ז ב' (דף סט:)"
+  },
+  {
+   "gregorianDate": "2027-03-03",
+   "amud_yomi": "ביצה יד:",
+   "daf_yomi_halacha": "משנ\"ב תס\"ז ג'-ד' (דף ע.)"
+  },
+  {
+   "gregorianDate": "2027-03-04",
+   "amud_yomi": "ביצה טו.",
+   "daf_yomi_halacha": "משנ\"ב תס\"ז ה'-ח' (דף ע:)"
+  },
+  {
+   "gregorianDate": "2027-03-05",
+   "amud_yomi": "ביצה טו:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תס\"ו ד' - תס\"ז ח'"
+  },
+  {
+   "gregorianDate": "2027-03-06",
+   "amud_yomi": "ביצה טז.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תס\"ו ד' - תס\"ז ח'"
+  },
+  {
+   "gregorianDate": "2027-03-07",
+   "amud_yomi": "ביצה טז:",
+   "daf_yomi_halacha": "משנ\"ב תס\"ז ח' (דף עא.)"
+  },
+  {
+   "gregorianDate": "2027-03-08",
+   "amud_yomi": "ביצה יז.",
+   "daf_yomi_halacha": "משנ\"ב תס\"ז ח'-ט' (דף עא:)"
+  },
+  {
+   "gregorianDate": "2027-03-09",
+   "amud_yomi": "ביצה יז:",
+   "daf_yomi_halacha": "משנ\"ב תס\"ז י' (דף עב.)"
+  },
+  {
+   "gregorianDate": "2027-03-10",
+   "amud_yomi": "ביצה יח.",
+   "daf_yomi_halacha": "משנ\"ב תס\"ז י\"א (דף עב:)"
+  },
+  {
+   "gregorianDate": "2027-03-11",
+   "amud_yomi": "ביצה יח:",
+   "daf_yomi_halacha": "משנ\"ב תס\"ז י\"ב (דף עג.)"
+  },
+  {
+   "gregorianDate": "2027-03-12",
+   "amud_yomi": "ביצה יט.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תס\"ז ח'-י\"ב"
+  },
+  {
+   "gregorianDate": "2027-03-13",
+   "amud_yomi": "ביצה יט:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תס\"ז ח'-י\"ב"
+  },
+  {
+   "gregorianDate": "2027-03-14",
+   "amud_yomi": "ביצה כ.",
+   "daf_yomi_halacha": "משנ\"ב תס\"ז י\"ב (דף עג:)"
+  },
+  {
+   "gregorianDate": "2027-03-15",
+   "amud_yomi": "ביצה כ:",
+   "daf_yomi_halacha": "משנ\"ב תס\"ז י\"ג (דף עד.)"
+  },
+  {
+   "gregorianDate": "2027-03-16",
+   "amud_yomi": "ביצה כא.",
+   "daf_yomi_halacha": "משנ\"ב תס\"ז י\"ד (דף עד:)"
+  },
+  {
+   "gregorianDate": "2027-03-17",
+   "amud_yomi": "ביצה כא:",
+   "daf_yomi_halacha": "משנ\"ב תס\"ז י\"ד (דף עה.)"
+  },
+  {
+   "gregorianDate": "2027-03-18",
+   "amud_yomi": "ביצה כב.",
+   "daf_yomi_halacha": "משנ\"ב תס\"ז י\"ד (דף עה:)"
+  },
+  {
+   "gregorianDate": "2027-03-19",
+   "amud_yomi": "ביצה כב:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תס\"ז י\"ב-י\"ד"
+  },
+  {
+   "gregorianDate": "2027-03-20",
+   "amud_yomi": "ביצה כג.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תס\"ז י\"ב-י\"ד"
+  },
+  {
+   "gregorianDate": "2027-03-21",
+   "amud_yomi": "ביצה כג:",
+   "daf_yomi_halacha": "משנ\"ב תס\"ז ט\"ו-ט\"ז (דף עו.)"
+  },
+  {
+   "gregorianDate": "2027-03-22",
+   "amud_yomi": "ביצה כד.",
+   "daf_yomi_halacha": "משנ\"ב תס\"ח א'-ג' (דף עו:)"
+  },
+  {
+   "gregorianDate": "2027-03-23",
+   "amud_yomi": "ביצה כד:",
+   "daf_yomi_halacha": "משנ\"ב תס\"ח ד' (דף עז.)"
+  },
+  {
+   "gregorianDate": "2027-03-24",
+   "amud_yomi": "ביצה כה.",
+   "daf_yomi_halacha": "משנ\"ב תס\"ח ה'-י' (דף עז:)"
+  },
+  {
+   "gregorianDate": "2027-03-25",
+   "amud_yomi": "ביצה כה:",
+   "daf_yomi_halacha": "משנ\"ב תס\"ט (דף עח.)"
+  },
+  {
+   "gregorianDate": "2027-03-26",
+   "amud_yomi": "ביצה כו.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תס\"ז ט\"ו - תס\"ט"
+  },
+  {
+   "gregorianDate": "2027-03-27",
+   "amud_yomi": "ביצה כו:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תס\"ז ט\"ו - תס\"ט"
+  },
+  {
+   "gregorianDate": "2027-03-28",
+   "amud_yomi": "ביצה כז.",
+   "daf_yomi_halacha": "משנ\"ב ת\"ע (דף עח:)"
+  },
+  {
+   "gregorianDate": "2027-03-29",
+   "amud_yomi": "ביצה כז:",
+   "daf_yomi_halacha": "משנ\"ב תע\"א א' (דף עט.)"
+  },
+  {
+   "gregorianDate": "2027-03-30",
+   "amud_yomi": "ביצה כח.",
+   "daf_yomi_halacha": "משנ\"ב תע\"א ב'-ג' (דף עט:)"
+  },
+  {
+   "gregorianDate": "2027-03-31",
+   "amud_yomi": "ביצה כח:",
+   "daf_yomi_halacha": "משנ\"ב תע\"ב א'-ד' (דף פ.)"
+  },
+  {
+   "gregorianDate": "2027-04-01",
+   "amud_yomi": "ביצה כט.",
+   "daf_yomi_halacha": "משנ\"ב תע\"ב ה'-ז' (דף פ:)"
+  },
+  {
+   "gregorianDate": "2027-04-02",
+   "amud_yomi": "ביצה כט:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב ת\"ע - תע\"ב ז'"
+  },
+  {
+   "gregorianDate": "2027-04-03",
+   "amud_yomi": "ביצה ל.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב ת\"ע - תע\"ב ז'"
+  },
+  {
+   "gregorianDate": "2027-04-04",
+   "amud_yomi": "ביצה ל:",
+   "daf_yomi_halacha": "משנ\"ב תע\"ב ח'-ט' (דף פא.)"
+  },
+  {
+   "gregorianDate": "2027-04-05",
+   "amud_yomi": "ביצה לא.",
+   "daf_yomi_halacha": "משנ\"ב תע\"ב י'-ט\"ז (דף פא:)"
+  },
+  {
+   "gregorianDate": "2027-04-06",
+   "amud_yomi": "ביצה לא:",
+   "daf_yomi_halacha": "משנ\"ב תע\"ג א' (דף פב.)"
+  },
+  {
+   "gregorianDate": "2027-04-07",
+   "amud_yomi": "ביצה לב.",
+   "daf_yomi_halacha": "משנ\"ב תע\"ג ב'-ג' (דף פב:)"
+  },
+  {
+   "gregorianDate": "2027-04-08",
+   "amud_yomi": "ביצה לב:",
+   "daf_yomi_halacha": "משנ\"ב תע\"ג ד' (דף פג.)"
+  },
+  {
+   "gregorianDate": "2027-04-09",
+   "amud_yomi": "ביצה לג.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תע\"ב ח' - תע\"ג ד'"
+  },
+  {
+   "gregorianDate": "2027-04-10",
+   "amud_yomi": "ביצה לג:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תע\"ב ח' - תע\"ג ד'"
+  },
+  {
+   "gregorianDate": "2027-04-11",
+   "amud_yomi": "ביצה לד.",
+   "daf_yomi_halacha": "משנ\"ב תע\"ג ה' (דף פג:)"
+  },
+  {
+   "gregorianDate": "2027-04-12",
+   "amud_yomi": "ביצה לד:",
+   "daf_yomi_halacha": "משנ\"ב תע\"ג ה' (דף פד.)"
+  },
+  {
+   "gregorianDate": "2027-04-13",
+   "amud_yomi": "ביצה לה.",
+   "daf_yomi_halacha": "משנ\"ב תע\"ג ו' (דף פד:)"
+  },
+  {
+   "gregorianDate": "2027-04-14",
+   "amud_yomi": "ביצה לה:",
+   "daf_yomi_halacha": "משנ\"ב תע\"ג ז' - תע\"ד (דף פה.)"
+  },
+  {
+   "gregorianDate": "2027-04-15",
+   "amud_yomi": "ביצה לו.",
+   "daf_yomi_halacha": "משנ\"ב תע\"ה א' (דף פה:)"
+  },
+  {
+   "gregorianDate": "2027-04-16",
+   "amud_yomi": "ביצה לו:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תע\"ג ה' - תע\"ה א'"
+  },
+  {
+   "gregorianDate": "2027-04-17",
+   "amud_yomi": "ביצה לז.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תע\"ג ה' - תע\"ה א'"
+  },
+  {
+   "gregorianDate": "2027-04-18",
+   "amud_yomi": "ביצה לז:",
+   "daf_yomi_halacha": "משנ\"ב תע\"ה א' (דף פו.)"
+  },
+  {
+   "gregorianDate": "2027-04-19",
+   "amud_yomi": "ביצה לח.",
+   "daf_yomi_halacha": "משנ\"ב תע\"ה ב'-ד' (דף פו:)"
+  },
+  {
+   "gregorianDate": "2027-04-20",
+   "amud_yomi": "ביצה לח:",
+   "daf_yomi_halacha": "משנ\"ב תע\"ה ה'-ז' (דף פז.)"
+  },
+  {
+   "gregorianDate": "2027-04-21",
+   "amud_yomi": "ביצה לט.",
+   "daf_yomi_halacha": "משנ\"ב תע\"ו (דף פז:)"
+  },
+  {
+   "gregorianDate": "2027-04-22",
+   "amud_yomi": "ביצה לט:",
+   "daf_yomi_halacha": "משנ\"ב תע\"ז (דף פח.)"
+  },
+  {
+   "gregorianDate": "2027-04-23",
+   "amud_yomi": "ביצה מ.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תע\"ה א' - תע\"ז"
+  },
+  {
+   "gregorianDate": "2027-04-24",
+   "amud_yomi": "ביצה מ:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תע\"ה א' - תע\"ז"
+  },
+  {
+   "gregorianDate": "2027-04-25",
+   "amud_yomi": "ראש השנה ב.",
+   "daf_yomi_halacha": "משנ\"ב תע\"ח - תע\"ט א' (דף פח:)"
+  },
+  {
+   "gregorianDate": "2027-04-26",
+   "amud_yomi": "ראש השנה ב:",
+   "daf_yomi_halacha": "משנ\"ב תע\"ט א' - ת\"פ א' (דף פט.)"
+  },
+  {
+   "gregorianDate": "2027-04-27",
+   "amud_yomi": "ראש השנה ג.",
+   "daf_yomi_halacha": "משנ\"ב ת\"פ א' - תפ\"א (דף פט:)"
+  },
+  {
+   "gregorianDate": "2027-04-28",
+   "amud_yomi": "ראש השנה ג:",
+   "daf_yomi_halacha": "משנ\"ב תפ\"ב א' (דף צ.)"
+  },
+  {
+   "gregorianDate": "2027-04-29",
+   "amud_yomi": "ראש השנה ד.",
+   "daf_yomi_halacha": "משנ\"ב תפ\"ב א' (דף צ:)"
+  },
+  {
+   "gregorianDate": "2027-04-30",
+   "amud_yomi": "ראש השנה ד:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תע\"ח - תפ\"ב א'"
+  },
+  {
+   "gregorianDate": "2027-05-01",
+   "amud_yomi": "ראש השנה ה.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תע\"ח - תפ\"ב א'"
+  },
+  {
+   "gregorianDate": "2027-05-02",
+   "amud_yomi": "ראש השנה ה:",
+   "daf_yomi_halacha": "משנ\"ב תפ\"ג (דף צא.)"
+  },
+  {
+   "gregorianDate": "2027-05-03",
+   "amud_yomi": "ראש השנה ו.",
+   "daf_yomi_halacha": "משנ\"ב תפ\"ד - תפ\"ה (דף צא:)"
+  },
+  {
+   "gregorianDate": "2027-05-04",
+   "amud_yomi": "ראש השנה ו:",
+   "daf_yomi_halacha": "משנ\"ב תפ\"ו (דף צב.)"
+  },
+  {
+   "gregorianDate": "2027-05-05",
+   "amud_yomi": "ראש השנה ז.",
+   "daf_yomi_halacha": "משנ\"ב תפ\"ז א' (דף צב:)"
+  },
+  {
+   "gregorianDate": "2027-05-06",
+   "amud_yomi": "ראש השנה ז:",
+   "daf_yomi_halacha": "משנ\"ב תפ\"ז ב'-ד' (דף צג.)"
+  },
+  {
+   "gregorianDate": "2027-05-07",
+   "amud_yomi": "ראש השנה ח.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תפ\"ג - תפ\"ז ד'"
+  },
+  {
+   "gregorianDate": "2027-05-08",
+   "amud_yomi": "ראש השנה ח:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תפ\"ג - תפ\"ז ד'"
+  },
+  {
+   "gregorianDate": "2027-05-09",
+   "amud_yomi": "ראש השנה ט.",
+   "daf_yomi_halacha": "משנ\"ב תפ\"ח (דף צג:)"
+  },
+  {
+   "gregorianDate": "2027-05-10",
+   "amud_yomi": "ראש השנה ט:",
+   "daf_yomi_halacha": "משנ\"ב תפ\"ט א' (דף צד.)"
+  },
+  {
+   "gregorianDate": "2027-05-11",
+   "amud_yomi": "ראש השנה י.",
+   "daf_yomi_halacha": "משנ\"ב תפ\"ט א' (דף צד:)"
+  },
+  {
+   "gregorianDate": "2027-05-12",
+   "amud_yomi": "ראש השנה י:",
+   "daf_yomi_halacha": "משנ\"ב תפ\"ט ב' (דף צה.)"
+  },
+  {
+   "gregorianDate": "2027-05-13",
+   "amud_yomi": "ראש השנה יא.",
+   "daf_yomi_halacha": "משנ\"ב תפ\"ט ג'-ד' (דף צה:)"
+  },
+  {
+   "gregorianDate": "2027-05-14",
+   "amud_yomi": "ראש השנה יא:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תפ\"ח - תפ\"ט ד'"
+  },
+  {
+   "gregorianDate": "2027-05-15",
+   "amud_yomi": "ראש השנה יב.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תפ\"ח - תפ\"ט ד'"
+  },
+  {
+   "gregorianDate": "2027-05-16",
+   "amud_yomi": "ראש השנה יב:",
+   "daf_yomi_halacha": "משנ\"ב תפ\"ט ה'-ז' (דף צו.)"
+  },
+  {
+   "gregorianDate": "2027-05-17",
+   "amud_yomi": "ראש השנה יג.",
+   "daf_yomi_halacha": "משנ\"ב תפ\"ט ח'-ט' (דף צו:)"
+  },
+  {
+   "gregorianDate": "2027-05-18",
+   "amud_yomi": "ראש השנה יג:",
+   "daf_yomi_halacha": "משנ\"ב תפ\"ט י' (דף צז.)"
+  },
+  {
+   "gregorianDate": "2027-05-19",
+   "amud_yomi": "ראש השנה יד.",
+   "daf_yomi_halacha": "משנ\"ב ת\"צ א'-ה' (דף צז:)"
+  },
+  {
+   "gregorianDate": "2027-05-20",
+   "amud_yomi": "ראש השנה יד:",
+   "daf_yomi_halacha": "משנ\"ב ת\"צ ו'-ט' (דף צח.)"
+  },
+  {
+   "gregorianDate": "2027-05-21",
+   "amud_yomi": "ראש השנה טו.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תפ\"ט ה' - ת\"צ ט'"
+  },
+  {
+   "gregorianDate": "2027-05-22",
+   "amud_yomi": "ראש השנה טו:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תפ\"ט ה' - ת\"צ ט'"
+  },
+  {
+   "gregorianDate": "2027-05-23",
+   "amud_yomi": "ראש השנה טז.",
+   "daf_yomi_halacha": "משנ\"ב תצ\"א - תצ\"ב (דף צח:)"
+  },
+  {
+   "gregorianDate": "2027-05-24",
+   "amud_yomi": "ראש השנה טז:",
+   "daf_yomi_halacha": "משנ\"ב תצ\"ג א'-ב' (דף צט.)"
+  },
+  {
+   "gregorianDate": "2027-05-25",
+   "amud_yomi": "ראש השנה יז.",
+   "daf_yomi_halacha": "משנ\"ב תצ\"ג ג'-ד' (דף צט:)"
+  },
+  {
+   "gregorianDate": "2027-05-26",
+   "amud_yomi": "ראש השנה יז:",
+   "daf_yomi_halacha": "משנ\"ב תצ\"ד א' (דף ק.)"
+  },
+  {
+   "gregorianDate": "2027-05-27",
+   "amud_yomi": "ראש השנה יח.",
+   "daf_yomi_halacha": "משנ\"ב תצ\"ד ב'-ג' (דף ק:)"
+  },
+  {
+   "gregorianDate": "2027-05-28",
+   "amud_yomi": "ראש השנה יח:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תצ\"א - תצ\"ד ג'"
+  },
+  {
+   "gregorianDate": "2027-05-29",
+   "amud_yomi": "ראש השנה יט.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תצ\"א - תצ\"ד ג'"
+  },
+  {
+   "gregorianDate": "2027-05-30",
+   "amud_yomi": "ראש השנה יט:",
+   "daf_yomi_halacha": "משנ\"ב תצ\"ד ג' (דף קא.)"
+  },
+  {
+   "gregorianDate": "2027-05-31",
+   "amud_yomi": "ראש השנה כ.",
+   "daf_yomi_halacha": "משנ\"ב תצ\"ה א' (דף קא:)"
+  },
+  {
+   "gregorianDate": "2027-06-01",
+   "amud_yomi": "ראש השנה כ:",
+   "daf_yomi_halacha": "משנ\"ב תצ\"ה ב'-ד' (דף קב.)"
+  },
+  {
+   "gregorianDate": "2027-06-02",
+   "amud_yomi": "ראש השנה כא.",
+   "daf_yomi_halacha": "משנ\"ב תצ\"ה ד' (דף קב:)"
+  },
+  {
+   "gregorianDate": "2027-06-03",
+   "amud_yomi": "ראש השנה כא:",
+   "daf_yomi_halacha": "משנ\"ב תצ\"ו א'-ב' (דף קג.)"
+  },
+  {
+   "gregorianDate": "2027-06-04",
+   "amud_yomi": "ראש השנה כב.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תצ\"ד ג' - תצ\"ו ב'"
+  },
+  {
+   "gregorianDate": "2027-06-05",
+   "amud_yomi": "ראש השנה כב:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תצ\"ד ג' - תצ\"ו ב'"
+  },
+  {
+   "gregorianDate": "2027-06-06",
+   "amud_yomi": "ראש השנה כג.",
+   "daf_yomi_halacha": "משנ\"ב תצ\"ו ג' (דף קג:)"
+  },
+  {
+   "gregorianDate": "2027-06-07",
+   "amud_yomi": "ראש השנה כג:",
+   "daf_yomi_halacha": "משנ\"ב תצ\"ז א'-ב' (דף קד.)"
+  },
+  {
+   "gregorianDate": "2027-06-08",
+   "amud_yomi": "ראש השנה כד.",
+   "daf_yomi_halacha": "משנ\"ב תצ\"ז ג'-ה' (דף קד:)"
+  },
+  {
+   "gregorianDate": "2027-06-09",
+   "amud_yomi": "ראש השנה כד:",
+   "daf_yomi_halacha": "משנ\"ב תצ\"ז ו'-ז' (דף קה.)"
+  },
+  {
+   "gregorianDate": "2027-06-10",
+   "amud_yomi": "ראש השנה כה.",
+   "daf_yomi_halacha": "משנ\"ב תצ\"ז ח'-י\"א (דף קה:)"
+  },
+  {
+   "gregorianDate": "2027-06-11",
+   "amud_yomi": "ראש השנה כה:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תצ\"ו ג' - תצ\"ז י\"א"
+  },
+  {
+   "gregorianDate": "2027-06-12",
+   "amud_yomi": "ראש השנה כו.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תצ\"ו ג' - תצ\"ז י\"א"
+  },
+  {
+   "gregorianDate": "2027-06-13",
+   "amud_yomi": "ראש השנה כו:",
+   "daf_yomi_halacha": "משנ\"ב תצ\"ז י\"ב-ט\"ו (דף קו.)"
+  },
+  {
+   "gregorianDate": "2027-06-14",
+   "amud_yomi": "ראש השנה כז.",
+   "daf_yomi_halacha": "משנ\"ב תצ\"ז ט\"ז-י\"ז (דף קו:)"
+  },
+  {
+   "gregorianDate": "2027-06-15",
+   "amud_yomi": "ראש השנה כז:",
+   "daf_yomi_halacha": "משנ\"ב תצ\"ח א'-ג' (דף קז.)"
+  },
+  {
+   "gregorianDate": "2027-06-16",
+   "amud_yomi": "ראש השנה כח.",
+   "daf_yomi_halacha": "משנ\"ב תצ\"ח ד'-ה' (דף קז:)"
+  },
+  {
+   "gregorianDate": "2027-06-17",
+   "amud_yomi": "ראש השנה כח:",
+   "daf_yomi_halacha": "משנ\"ב תצ\"ח ו' (דף קח.)"
+  },
+  {
+   "gregorianDate": "2027-06-18",
+   "amud_yomi": "ראש השנה כט.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תצ\"ז י\"ב - תצ\"ח ו'"
+  },
+  {
+   "gregorianDate": "2027-06-19",
+   "amud_yomi": "ראש השנה כט:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תצ\"ז י\"ב - תצ\"ח ו'"
+  },
+  {
+   "gregorianDate": "2027-06-20",
+   "amud_yomi": "ראש השנה ל.",
+   "daf_yomi_halacha": "משנ\"ב תצ\"ח ז'-ח' (דף קח:)"
+  },
+  {
+   "gregorianDate": "2027-06-21",
+   "amud_yomi": "ראש השנה ל:",
+   "daf_yomi_halacha": "משנ\"ב תצ\"ח ט'-י' (דף קט.)"
+  },
+  {
+   "gregorianDate": "2027-06-22",
+   "amud_yomi": "ראש השנה לא.",
+   "daf_yomi_halacha": "משנ\"ב תצ\"ח י\"א-י\"ג (דף קט:)"
+  },
+  {
+   "gregorianDate": "2027-06-23",
+   "amud_yomi": "ראש השנה לא:",
+   "daf_yomi_halacha": "משנ\"ב תצ\"ח י\"ד-ט\"ו (דף קי.)"
+  },
+  {
+   "gregorianDate": "2027-06-24",
+   "amud_yomi": "ראש השנה לב.",
+   "daf_yomi_halacha": "משנ\"ב תצ\"ח ט\"ז (דף קי:)"
+  },
+  {
+   "gregorianDate": "2027-06-25",
+   "amud_yomi": "ראש השנה לב:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תצ\"ח ז'-ט\"ז"
+  },
+  {
+   "gregorianDate": "2027-06-26",
+   "amud_yomi": "ראש השנה לג.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תצ\"ח ז'-ט\"ז"
+  },
+  {
+   "gregorianDate": "2027-06-27",
+   "amud_yomi": "ראש השנה לג:",
+   "daf_yomi_halacha": "משנ\"ב תצ\"ח י\"ח (דף קיא.)"
+  },
+  {
+   "gregorianDate": "2027-06-28",
+   "amud_yomi": "ראש השנה לד.",
+   "daf_yomi_halacha": "משנ\"ב תצ\"ח י\"ט - תצ\"ט ב' (דף קיא:)"
+  },
+  {
+   "gregorianDate": "2027-06-29",
+   "amud_yomi": "ראש השנה לד:",
+   "daf_yomi_halacha": "משנ\"ב תצ\"ט ג'-ד' (דף קיב.)"
+  },
+  {
+   "gregorianDate": "2027-06-30",
+   "amud_yomi": "ראש השנה לה.",
+   "daf_yomi_halacha": "משנ\"ב תצ\"ט ה' - ת\"ק א' (דף קיב:)"
+  },
+  {
+   "gregorianDate": "2027-07-01",
+   "amud_yomi": "תענית ב.",
+   "daf_yomi_halacha": "משנ\"ב ת\"ק ב'-ג' (דף קיג.)"
+  },
+  {
+   "gregorianDate": "2027-07-02",
+   "amud_yomi": "תענית ב:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תצ\"ח י\"ח - ת\"ק ג'"
+  },
+  {
+   "gregorianDate": "2027-07-03",
+   "amud_yomi": "תענית ג.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תצ\"ח י\"ח - ת\"ק ג'"
+  },
+  {
+   "gregorianDate": "2027-07-04",
+   "amud_yomi": "תענית ג:",
+   "daf_yomi_halacha": "משנ\"ב ת\"ק ד'-ה' (דף קיג:)"
+  },
+  {
+   "gregorianDate": "2027-07-05",
+   "amud_yomi": "תענית ד.",
+   "daf_yomi_halacha": "משנ\"ב ת\"ק ו' (דף קיד.)"
+  },
+  {
+   "gregorianDate": "2027-07-06",
+   "amud_yomi": "תענית ד:",
+   "daf_yomi_halacha": "משנ\"ב תק\"א א'-ג' (דף קיד:)"
+  },
+  {
+   "gregorianDate": "2027-07-07",
+   "amud_yomi": "תענית ה.",
+   "daf_yomi_halacha": "משנ\"ב תק\"א ד'-ו' (דף קטו.)"
+  },
+  {
+   "gregorianDate": "2027-07-08",
+   "amud_yomi": "תענית ה:",
+   "daf_yomi_halacha": "משנ\"ב תק\"א ז' (דף קטו:)"
+  },
+  {
+   "gregorianDate": "2027-07-09",
+   "amud_yomi": "תענית ו.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב ת\"ק ד' - תק\"א ז'"
+  },
+  {
+   "gregorianDate": "2027-07-10",
+   "amud_yomi": "תענית ו:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב ת\"ק ד' - תק\"א ז'"
+  },
+  {
+   "gregorianDate": "2027-07-11",
+   "amud_yomi": "תענית ז.",
+   "daf_yomi_halacha": "משנ\"ב תק\"ב א'-ב' (דף קטז.)"
+  },
+  {
+   "gregorianDate": "2027-07-12",
+   "amud_yomi": "תענית ז:",
+   "daf_yomi_halacha": "משנ\"ב תק\"ב ג'-ד' (דף קטז:)"
+  },
+  {
+   "gregorianDate": "2027-07-13",
+   "amud_yomi": "תענית ח.",
+   "daf_yomi_halacha": "משנ\"ב תק\"ג א' (דף קיז.)"
+  },
+  {
+   "gregorianDate": "2027-07-14",
+   "amud_yomi": "תענית ח:",
+   "daf_yomi_halacha": "משנ\"ב תק\"ג א' - תק\"ד א' (דף קיז:)"
+  },
+  {
+   "gregorianDate": "2027-07-15",
+   "amud_yomi": "תענית ט.",
+   "daf_yomi_halacha": "משנ\"ב תק\"ד א'-ב' (דף קיח.)"
+  },
+  {
+   "gregorianDate": "2027-07-16",
+   "amud_yomi": "תענית ט:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תק\"ב א' - תק\"ד ב'"
+  },
+  {
+   "gregorianDate": "2027-07-17",
+   "amud_yomi": "תענית י.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תק\"ב א' - תק\"ד ב'"
+  },
+  {
+   "gregorianDate": "2027-07-18",
+   "amud_yomi": "תענית י:",
+   "daf_yomi_halacha": "משנ\"ב תק\"ד ג'-ד' (דף קיח:)"
+  },
+  {
+   "gregorianDate": "2027-07-19",
+   "amud_yomi": "תענית יא.",
+   "daf_yomi_halacha": "משנ\"ב תק\"ה א' (דף קיט.)"
+  },
+  {
+   "gregorianDate": "2027-07-20",
+   "amud_yomi": "תענית יא:",
+   "daf_yomi_halacha": "משנ\"ב תק\"ה א' (דף קיט:)"
+  },
+  {
+   "gregorianDate": "2027-07-21",
+   "amud_yomi": "תענית יב.",
+   "daf_yomi_halacha": "משנ\"ב תק\"ו א'-ב' (דף קכ.)"
+  },
+  {
+   "gregorianDate": "2027-07-22",
+   "amud_yomi": "תענית יב:",
+   "daf_yomi_halacha": "משנ\"ב תק\"ו ג' (דף קכ:)"
+  },
+  {
+   "gregorianDate": "2027-07-23",
+   "amud_yomi": "תענית יג.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תק\"ד ג' - תק\"ו ג'"
+  },
+  {
+   "gregorianDate": "2027-07-24",
+   "amud_yomi": "תענית יג:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תק\"ד ג' - תק\"ו ג'"
+  },
+  {
+   "gregorianDate": "2027-07-25",
+   "amud_yomi": "תענית יד.",
+   "daf_yomi_halacha": "משנ\"ב תק\"ו ג'-ד' (דף קכא.)"
+  },
+  {
+   "gregorianDate": "2027-07-26",
+   "amud_yomi": "תענית יד:",
+   "daf_yomi_halacha": "משנ\"ב תק\"ו ה'-ט' (דף קכא:)"
+  },
+  {
+   "gregorianDate": "2027-07-27",
+   "amud_yomi": "תענית טו.",
+   "daf_yomi_halacha": "משנ\"ב תק\"ז א'-ב' (דף קכב.)"
+  },
+  {
+   "gregorianDate": "2027-07-28",
+   "amud_yomi": "תענית טו:",
+   "daf_yomi_halacha": "משנ\"ב תק\"ז ג'-ד' (דף קכב:)"
+  },
+  {
+   "gregorianDate": "2027-07-29",
+   "amud_yomi": "תענית טז.",
+   "daf_yomi_halacha": "משנ\"ב תק\"ז ד' (דף קכג.)"
+  },
+  {
+   "gregorianDate": "2027-07-30",
+   "amud_yomi": "תענית טז:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תק\"ו ג' - תק\"ז ד'"
+  },
+  {
+   "gregorianDate": "2027-07-31",
+   "amud_yomi": "תענית יז.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תק\"ו ג' - תק\"ז ד'"
+  },
+  {
+   "gregorianDate": "2027-08-01",
+   "amud_yomi": "תענית יז:",
+   "daf_yomi_halacha": "משנ\"ב תק\"ז ה'-ו' (דף קכג:)"
+  },
+  {
+   "gregorianDate": "2027-08-02",
+   "amud_yomi": "תענית יח.",
+   "daf_yomi_halacha": "משנ\"ב תק\"ז ז' (דף קכד.)"
+  },
+  {
+   "gregorianDate": "2027-08-03",
+   "amud_yomi": "תענית יח:",
+   "daf_yomi_halacha": "משנ\"ב תק\"ח - תק\"ט א' (דף קכד:)"
+  },
+  {
+   "gregorianDate": "2027-08-04",
+   "amud_yomi": "תענית יט.",
+   "daf_yomi_halacha": "משנ\"ב תק\"ט א'-ב' (דף קכה.)"
+  },
+  {
+   "gregorianDate": "2027-08-05",
+   "amud_yomi": "תענית יט:",
+   "daf_yomi_halacha": "משנ\"ב תק\"ט ג'-ה' (דף קכה:)"
+  },
+  {
+   "gregorianDate": "2027-08-06",
+   "amud_yomi": "תענית כ.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תק\"ז ה' - תק\"ט ה'"
+  },
+  {
+   "gregorianDate": "2027-08-07",
+   "amud_yomi": "תענית כ:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תק\"ז ה' - תק\"ט ה'"
+  },
+  {
+   "gregorianDate": "2027-08-08",
+   "amud_yomi": "תענית כא.",
+   "daf_yomi_halacha": "משנ\"ב תק\"ט ו' - תק\"י א' (דף קכו.)"
+  },
+  {
+   "gregorianDate": "2027-08-09",
+   "amud_yomi": "תענית כא:",
+   "daf_yomi_halacha": "משנ\"ב תק\"י ב'-ג' (דף קכו:)"
+  },
+  {
+   "gregorianDate": "2027-08-10",
+   "amud_yomi": "תענית כב.",
+   "daf_yomi_halacha": "משנ\"ב תק\"י ד'-ז' (דף קכז.)"
+  },
+  {
+   "gregorianDate": "2027-08-11",
+   "amud_yomi": "תענית כב:",
+   "daf_yomi_halacha": "משנ\"ב תק\"י ח' - תקי\"א א' (דף קכז:)"
+  },
+  {
+   "gregorianDate": "2027-08-12",
+   "amud_yomi": "תענית כג.",
+   "daf_yomi_halacha": "משנ\"ב תקי\"א ב' (דף קכח.)"
+  },
+  {
+   "gregorianDate": "2027-08-13",
+   "amud_yomi": "תענית כג:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תק\"ט ו' - תקי\"א ב'"
+  },
+  {
+   "gregorianDate": "2027-08-14",
+   "amud_yomi": "תענית כד.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תק\"ט ו' - תקי\"א ב'"
+  },
+  {
+   "gregorianDate": "2027-08-15",
+   "amud_yomi": "תענית כד:",
+   "daf_yomi_halacha": "משנ\"ב תקי\"א ב'-ג' (דף קכח:)"
+  },
+  {
+   "gregorianDate": "2027-08-16",
+   "amud_yomi": "תענית כה.",
+   "daf_yomi_halacha": "משנ\"ב תקי\"א ד' (דף קכט.)"
+  },
+  {
+   "gregorianDate": "2027-08-17",
+   "amud_yomi": "תענית כה:",
+   "daf_yomi_halacha": "משנ\"ב תקי\"ב א' (דף קכט:)"
+  },
+  {
+   "gregorianDate": "2027-08-18",
+   "amud_yomi": "תענית כו.",
+   "daf_yomi_halacha": "משנ\"ב תקי\"ב א'-ב' (דף קל.)"
+  },
+  {
+   "gregorianDate": "2027-08-19",
+   "amud_yomi": "תענית כו:",
+   "daf_yomi_halacha": "משנ\"ב תקי\"ב ג' - תקי\"ג ב' (דף קל:)"
+  },
+  {
+   "gregorianDate": "2027-08-20",
+   "amud_yomi": "תענית כז.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תקי\"א ב' - תקי\"ג ב'"
+  },
+  {
+   "gregorianDate": "2027-08-21",
+   "amud_yomi": "תענית כז:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תקי\"א ב' - תקי\"ג ב'"
+  },
+  {
+   "gregorianDate": "2027-08-22",
+   "amud_yomi": "תענית כח.",
+   "daf_yomi_halacha": "משנ\"ב תקי\"ג ג'-ה' (דף קלא.)"
+  },
+  {
+   "gregorianDate": "2027-08-23",
+   "amud_yomi": "תענית כח:",
+   "daf_yomi_halacha": "משנ\"ב תקי\"ג ו'-ז' (דף קלא:)"
+  },
+  {
+   "gregorianDate": "2027-08-24",
+   "amud_yomi": "תענית כט.",
+   "daf_yomi_halacha": "משנ\"ב תקי\"ג ח' - תקי\"ד א' (דף קלב.)"
+  },
+  {
+   "gregorianDate": "2027-08-25",
+   "amud_yomi": "תענית כט:",
+   "daf_yomi_halacha": "משנ\"ב תקי\"ד ב' (דף קלב:)"
+  },
+  {
+   "gregorianDate": "2027-08-26",
+   "amud_yomi": "תענית ל.",
+   "daf_yomi_halacha": "משנ\"ב תקי\"ד ג' (דף קלג.)"
+  },
+  {
+   "gregorianDate": "2027-08-27",
+   "amud_yomi": "תענית ל:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תקי\"ג ג' - תקי\"ד ג'"
+  },
+  {
+   "gregorianDate": "2027-08-28",
+   "amud_yomi": "תענית לא.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תקי\"ג ג' - תקי\"ד ג'"
+  },
+  {
+   "gregorianDate": "2027-08-29",
+   "amud_yomi": "מגילה ב.",
+   "daf_yomi_halacha": "משנ\"ב תקי\"ד ד'-ה' (דף קלג:)"
+  },
+  {
+   "gregorianDate": "2027-08-30",
+   "amud_yomi": "מגילה ב:",
+   "daf_yomi_halacha": "משנ\"ב תקי\"ד ו'-ז' (דף קלד.)"
+  },
+  {
+   "gregorianDate": "2027-08-31",
+   "amud_yomi": "מגילה ג.",
+   "daf_yomi_halacha": "משנ\"ב תקי\"ד ח'-י\"א (דף קלד:)"
+  },
+  {
+   "gregorianDate": "2027-09-01",
+   "amud_yomi": "מגילה ג:",
+   "daf_yomi_halacha": "משנ\"ב הקדמה (דף קלה.)"
+  },
+  {
+   "gregorianDate": "2027-09-02",
+   "amud_yomi": "מגילה ד.",
+   "daf_yomi_halacha": "משנ\"ב תקט\"ו א' (דף קלה:)"
+  },
+  {
+   "gregorianDate": "2027-09-03",
+   "amud_yomi": "מגילה ד:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תקי\"ד ד' - תקט\"ו א'"
+  },
+  {
+   "gregorianDate": "2027-09-04",
+   "amud_yomi": "מגילה ה.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תקי\"ד ד' - תקט\"ו א'"
+  },
+  {
+   "gregorianDate": "2027-09-05",
+   "amud_yomi": "מגילה ה:",
+   "daf_yomi_halacha": "משנ\"ב תקט\"ו א' (דף קלו.)"
+  },
+  {
+   "gregorianDate": "2027-09-06",
+   "amud_yomi": "מגילה ו.",
+   "daf_yomi_halacha": "משנ\"ב תקט\"ו א' (דף קלו:)"
+  },
+  {
+   "gregorianDate": "2027-09-07",
+   "amud_yomi": "מגילה ו:",
+   "daf_yomi_halacha": "משנ\"ב תקט\"ו ב'-ג' (דף קלז.)"
+  },
+  {
+   "gregorianDate": "2027-09-08",
+   "amud_yomi": "מגילה ז.",
+   "daf_yomi_halacha": "משנ\"ב תקט\"ו ד' (דף קלז:)"
+  },
+  {
+   "gregorianDate": "2027-09-09",
+   "amud_yomi": "מגילה ז:",
+   "daf_yomi_halacha": "משנ\"ב תקט\"ו ה' (דף קלח.)"
+  },
+  {
+   "gregorianDate": "2027-09-10",
+   "amud_yomi": "מגילה ח.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תקט\"ו א'-ה'"
+  },
+  {
+   "gregorianDate": "2027-09-11",
+   "amud_yomi": "מגילה ח:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תקט\"ו א'-ה'"
+  },
+  {
+   "gregorianDate": "2027-09-12",
+   "amud_yomi": "מגילה ט.",
+   "daf_yomi_halacha": "משנ\"ב תקט\"ו ו'-ח' (דף קלח:)"
+  },
+  {
+   "gregorianDate": "2027-09-13",
+   "amud_yomi": "מגילה ט:",
+   "daf_yomi_halacha": "משנ\"ב תקט\"ו ט' (דף קלט.)"
+  },
+  {
+   "gregorianDate": "2027-09-14",
+   "amud_yomi": "מגילה י.",
+   "daf_yomi_halacha": "משנ\"ב תקט\"ז (דף קלט:)"
+  },
+  {
+   "gregorianDate": "2027-09-15",
+   "amud_yomi": "מגילה י:",
+   "daf_yomi_halacha": "משנ\"ב תקי\"ז (דף קמ.)"
+  },
+  {
+   "gregorianDate": "2027-09-16",
+   "amud_yomi": "מגילה יא.",
+   "daf_yomi_halacha": "משנ\"ב תקי\"ח א' (דף קמ:)"
+  },
+  {
+   "gregorianDate": "2027-09-17",
+   "amud_yomi": "מגילה יא:",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תקט\"ו ו' - תקי\"ח א'"
+  },
+  {
+   "gregorianDate": "2027-09-18",
+   "amud_yomi": "מגילה יב.",
+   "daf_yomi_halacha": "חזרה: משנ\"ב תקט\"ו ו' - תקי\"ח א'"
+  },
+  {
+   "gregorianDate": "2027-09-19",
+   "amud_yomi": "מגילה יב:",
+   "daf_yomi_halacha": ""
+  },
+  {
+   "gregorianDate": "2027-09-20",
+   "amud_yomi": "מגילה יג.",
+   "daf_yomi_halacha": ""
+  },
+  {
+   "gregorianDate": "2027-09-21",
+   "amud_yomi": "מגילה יג:",
+   "daf_yomi_halacha": ""
+  },
+  {
+   "gregorianDate": "2027-09-22",
+   "amud_yomi": "מגילה יד.",
+   "daf_yomi_halacha": ""
+  },
+  {
+   "gregorianDate": "2027-09-23",
+   "amud_yomi": "מגילה יד:",
+   "daf_yomi_halacha": ""
+  },
+  {
+   "gregorianDate": "2027-09-24",
+   "amud_yomi": "מגילה טו.",
+   "daf_yomi_halacha": ""
+  },
+  {
+   "gregorianDate": "2027-09-25",
+   "amud_yomi": "מגילה טו:",
+   "daf_yomi_halacha": ""
+  },
+  {
+   "gregorianDate": "2027-09-26",
+   "amud_yomi": "מגילה טז.",
+   "daf_yomi_halacha": ""
+  },
+  {
+   "gregorianDate": "2027-09-27",
+   "amud_yomi": "מגילה טז:",
+   "daf_yomi_halacha": ""
+  },
+  {
+   "gregorianDate": "2027-09-28",
+   "amud_yomi": "מגילה יז.",
+   "daf_yomi_halacha": ""
+  },
+  {
+   "gregorianDate": "2027-09-29",
+   "amud_yomi": "מגילה יז:",
+   "daf_yomi_halacha": ""
+  },
+  {
+   "gregorianDate": "2027-09-30",
+   "amud_yomi": "מגילה יח.",
+   "daf_yomi_halacha": ""
+  },
+  {
+   "gregorianDate": "2027-10-01",
+   "amud_yomi": "מגילה יח:",
+   "daf_yomi_halacha": ""
+  }
+ ]
+}

@@ -16,15 +16,22 @@
 #include <ctime>
 #include <fcntl.h>
 #include <sys/mman.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #include <string>
+#include <unordered_map>
+#include <utility>
 #include <vector>
 #include "onnxruntime_c_api.h"
+#include "fbank.h"
+#include "beam.h"
 
 #define LOG_TAG "OzerAsr"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
 
 namespace {
+
+using namespace ozerasr;
 
 const OrtApi* Api() {
     static const OrtApi* api = OrtGetApiBase()->GetApi(ORT_API_VERSION);
@@ -54,119 +61,6 @@ std::string JStr(JNIEnv* env, jstring s) {
     return out;
 }
 
-// ---------- fbank (kaldi) ----------
-
-const double kPi = 3.14159265358979323846;
-const int kSr = 16000, kWin = 400, kShift = 160, kFft = 512, kMel = 80;
-
-double MelScale(double f) { return 1127.0 * std::log(1.0 + f / 700.0); }
-
-struct Fbank {
-    std::vector<float> povey;            // kWin
-    std::vector<float> bank;             // kMel * (kFft/2)
-    std::vector<int> binLo, binHi;       // לכל פילטר: [lo, hi) - התדרים שמשקלם אינו אפס
-    std::vector<float> cosT, sinT;       // twiddles kFft/2
-    std::vector<int> rev;                // bit reversal kFft
-
-    Fbank() {
-        povey.resize(kWin);
-        for (int i = 0; i < kWin; ++i)
-            povey[i] = static_cast<float>(std::pow(0.5 - 0.5 * std::cos(2.0 * kPi * i / (kWin - 1)), 0.85));
-        const int nb = kFft / 2;
-        bank.assign(static_cast<size_t>(kMel) * nb, 0.f);
-        const double ml = MelScale(20.0), mh = MelScale(kSr / 2.0 - 400.0);
-        const double dm = (mh - ml) / (kMel + 1);
-        for (int b = 0; b < kMel; ++b) {
-            const double l = ml + b * dm, c = ml + (b + 1) * dm, r = ml + (b + 2) * dm;
-            for (int i = 0; i < nb; ++i) {
-                const double m = MelScale(static_cast<double>(kSr) / kFft * i);
-                if (m > l && m < r)
-                    bank[static_cast<size_t>(b) * nb + i] =
-                            static_cast<float>(m <= c ? (m - l) / (c - l) : (r - m) / (r - c));
-            }
-        }
-        // לכל פילטר רק טווח קטן של תדרים אינו אפס - שומרים את הטווח כדי לא לעבור על כל 256 התדרים
-        binLo.assign(kMel, 0);
-        binHi.assign(kMel, 0);
-        for (int b = 0; b < kMel; ++b) {
-            const float* w = &bank[static_cast<size_t>(b) * nb];
-            int lo = 0, hi = nb;
-            while (lo < nb && w[lo] == 0.f) ++lo;
-            while (hi > lo && w[hi - 1] == 0.f) --hi;
-            binLo[b] = lo;
-            binHi[b] = hi;
-        }
-        cosT.resize(nb); sinT.resize(nb);
-        for (int i = 0; i < nb; ++i) {
-            cosT[i] = static_cast<float>(std::cos(-2.0 * kPi * i / kFft));
-            sinT[i] = static_cast<float>(std::sin(-2.0 * kPi * i / kFft));
-        }
-        rev.resize(kFft);
-        int bits = 0;
-        while ((1 << bits) < kFft) ++bits;
-        for (int i = 0; i < kFft; ++i) {
-            int r = 0;
-            for (int k = 0; k < bits; ++k) if (i & (1 << k)) r |= 1 << (bits - 1 - k);
-            rev[i] = r;
-        }
-    }
-
-    // פריים i מתוך wav[0..n): out[kMel]
-    void Frame(const float* wav, int n, int i, float* out) const {
-        float x[kWin];
-        const int st = i * kShift + kShift / 2 - kWin / 2;
-        double mean = 0;
-        for (int j = 0; j < kWin; ++j) {
-            int s = st + j;
-            if (s < 0) s = -s - 1;
-            if (s >= n) s = 2 * n - 1 - s;
-            if (s < 0) s = 0;  // הגנה לקלט קצר מאוד
-            x[j] = wav[s];
-            mean += x[j];
-        }
-        mean /= kWin;
-        for (int j = 0; j < kWin; ++j) x[j] -= static_cast<float>(mean);
-        for (int j = kWin - 1; j > 0; --j) x[j] -= 0.97f * x[j - 1];
-        x[0] -= 0.97f * x[0];
-        float re[kFft], im[kFft];
-        for (int j = 0; j < kFft; ++j) {
-            const int r = rev[j];
-            re[j] = r < kWin ? x[r] * povey[r] : 0.f;
-            im[j] = 0.f;
-        }
-        for (int len = 2; len <= kFft; len <<= 1) {
-            const int half = len >> 1, step = kFft / len;
-            for (int s = 0; s < kFft; s += len) {
-                for (int k = 0; k < half; ++k) {
-                    const float wr = cosT[k * step], wi = sinT[k * step];
-                    const int a = s + k, b = a + half;
-                    const float tr = re[b] * wr - im[b] * wi;
-                    const float ti = re[b] * wi + im[b] * wr;
-                    re[b] = re[a] - tr; im[b] = im[a] - ti;
-                    re[a] += tr; im[a] += ti;
-                }
-            }
-        }
-        const int nb = kFft / 2;
-        float pw[kFft / 2];
-        for (int k = 0; k < nb; ++k) pw[k] = re[k] * re[k] + im[k] * im[k];
-        const float eps = 1.1920929e-07f;  // FLT_EPSILON
-        for (int b = 0; b < kMel; ++b) {
-            const float* w = &bank[static_cast<size_t>(b) * nb];
-            double e = 0;
-            for (int k = binLo[b]; k < binHi[b]; ++k) e += w[k] * pw[k];
-            out[b] = std::log(std::max(static_cast<float>(e), eps));
-        }
-    }
-
-    static int FramesReady(int n, bool finished) {
-        int nf = (n + kShift / 2) / kShift;
-        if (finished) return nf;
-        while (nf > 0 && (nf - 1) * kShift + kShift / 2 - kWin / 2 + kWin > n) --nf;
-        return nf;
-    }
-};
-
 // ---------- model ----------
 
 struct TensorSpec {
@@ -187,12 +81,28 @@ struct Asr {
 
     // מצב זרם
     std::vector<OrtValue*> states;
-    std::vector<float> wav;
-    std::vector<float> feats;            // numFrames * kMel
-    int numFrames = 0, processed = 0;
-    bool finished = false;
+    FeatStream fs;                       // שמע ופריימים - רק מה שעוד נחוץ (זיכרון קבוע בכל אורך)
+    int64_t processed = 0;               // הפריים הראשון של חלון ה-encoder הבא
+    int64_t lastTokenFrame = -1;         // הפריים (בקצב הקלט, 10ms) שבו נפלט הטוקן האחרון; -1 = אין
     std::vector<int64_t> hyp;            // מתחיל ב-2 blanks (context_size=2)
-    std::vector<float> decOut;
+    std::vector<float> decOut;           // בגודל joinerDim תמיד (jDec מצביע עליו)
+    // joiner: קלטים ופלט שנוצרים פעם אחת (במקום 3 הקצאות לכל פריים של encoder_out)
+    std::vector<float> encFrame, logits;
+    OrtValue* jEnc = nullptr;
+    OrtValue* jDec = nullptr;
+    OrtValue* jLogit = nullptr;
+    bool joinerPrealloc = true;          // false אם ה-joiner לא קיבל פלט מוקצה מראש (נופלים לדרך הישנה)
+    // decoder: הפלט תלוי רק בשני הטוקנים האחרונים, לכן שומרים תוצאות (עד kDecCache זוגות)
+    std::unordered_map<uint64_t, std::vector<float>> decCache;
+    int decRuns = 0, decHits = 0;
+    // מודל בפורמט ORT שנטען ישירות מהמיפוי: המיפוי חייב להישאר כל עוד ה-session קיים
+    std::vector<std::pair<void*, size_t>> maps;
+    // הטיה לשמות ולפקודות (Native.asrSetHotwords): beam > 1 וגרף לא ריק -> modified beam search, אחרת greedy
+    ContextGraph ctx;
+    int beam = 1;
+    std::vector<Hyp> hyps;
+    std::vector<std::vector<float>> beamLp;   // log-softmax לכל השערה בפריים הנוכחי
+    bool Beam() const { return beam > 1 && !ctx.Empty(); }
     // מדידות
     int chunks = 0;
     int64_t encNs = 0, decodeNs = 0, maxChunkNs = 0, featNs = 0;
@@ -205,6 +115,32 @@ Asr* FromHandle(jlong h) { return reinterpret_cast<Asr*>(static_cast<intptr_t>(h
 std::string g_cacheDir;
 int g_cacheHits = 0, g_cacheSaved = 0;
 
+// ניסויים למדידה במכשיר (Native.asrSetFlags, לפני הטעינה). 0 = כמו קודם.
+const int kFlagEncMemPattern = 1;   // memory pattern ל-encoder בלבד (פחות הקצאות בכל חלון, יותר זיכרון קבוע)
+const int kFlagNoPrepack = 2;       // session.disable_prepacking: בלי עותק "ארוז" של המשקלים (פחות זיכרון, אולי איטי)
+int g_flags = 0;
+const size_t kDecCache = 512;
+
+// מה נפתח עכשיו (הטעינה רצה בתהליכון אחד): encoder? ומודל בפורמט ORT שנשאר ממופה?
+struct Opening {
+    bool encoder = false;
+    bool ortBytes = false;
+} g_opening;
+
+// מודל בפורמט ORT (במקום ONNX): בבתים 4-8 מופיע "ORTM" (flatbuffers file identifier)
+bool IsOrtFormat(const void* data, size_t len) {
+    return data != nullptr && len >= 8 && std::memcmp(static_cast<const char*>(data) + 4, "ORTM", 4) == 0;
+}
+
+bool IsOrtFile(const std::string& path) {
+    char b[8];
+    FILE* f = fopen(path.c_str(), "rb");
+    if (f == nullptr) return false;
+    const bool ok = fread(b, 1, 8, f) == 8;
+    fclose(f);
+    return ok && IsOrtFormat(b, 8);
+}
+
 // data != nullptr: המודל מהזיכרון (אזור ממופה מתוך ה-APK); אחרת מהנתיב.
 // save != "": לשמור לשם את המודל אחרי האופטימיזציה.
 OrtSession* CreateWith(const std::string& path, const void* data, size_t len, int threads,
@@ -216,7 +152,13 @@ OrtSession* CreateWith(const std::string& path, const void* data, size_t len, in
         Ok(Api()->SetInterOpNumThreads(so, 1)) &&
         Ok(Api()->SetSessionGraphOptimizationLevel(so, level)) &&
         Ok(Api()->DisableCpuMemArena(so)) &&
-        Ok(Api()->DisableMemPattern(so)) &&
+        Ok((g_opening.encoder && (g_flags & kFlagEncMemPattern)) ? Api()->EnableMemPattern(so)
+                                                                 : Api()->DisableMemPattern(so)) &&
+        (!(g_flags & kFlagNoPrepack) || Ok(Api()->AddSessionConfigEntry(so, "session.disable_prepacking", "1"))) &&
+        // פורמט ORT ממופה: המשקלים נקראים ישירות מהמיפוי (דפים של הקובץ, שהמערכת יכולה לפנות) בלי עותק
+        (!g_opening.ortBytes ||
+         (Ok(Api()->AddSessionConfigEntry(so, "session.use_ort_model_bytes_directly", "1")) &&
+          Ok(Api()->AddSessionConfigEntry(so, "session.use_ort_model_bytes_for_initializers", "1")))) &&
         (save.empty() || Ok(Api()->SetOptimizedModelFilePath(so, save.c_str())))) {
         bool ok = data != nullptr
                 ? Ok(Api()->CreateSessionFromArray(g_asrEnv, data, len, so, &s))
@@ -233,7 +175,10 @@ OrtSession* CreateWith(const std::string& path, const void* data, size_t len, in
 bool Exists(const std::string& p) { return access(p.c_str(), R_OK) == 0; }
 
 OrtSession* OpenSessionImpl(const std::string& path, const void* data, size_t len, int threads) {
-    if (g_cacheDir.empty()) return CreateWith(path, data, len, threads, ORT_ENABLE_ALL, "");
+    // פורמט ORT כבר עבר אופטימיזציה בבנייה - אין מה לשמור במטמון
+    if (g_cacheDir.empty() || g_opening.ortBytes || IsOrtFormat(data, len)) {
+        return CreateWith(path, data, len, threads, ORT_ENABLE_ALL, "");
+    }
     // "encoder", ".../encoder.int8.onnx" -> "encoder"
     std::string name = path.substr(path.find_last_of('/') == std::string::npos ? 0 : path.find_last_of('/') + 1);
     name = name.substr(0, name.find('.'));
@@ -266,7 +211,8 @@ OrtSession* OpenSession(const std::string& path, int threads) {
 
 // מודל שארוז ב-APK בלי דחיסה (noCompress): ממפים רק את האזור שלו לקריאה, יוצרים ממנו session
 // ומשחררים את המיפוי (ORT מעתיק את מה שהוא צריך בזמן היצירה). כך אין עותק נוסף של המודל באחסון.
-OrtSession* OpenSessionAt(int fd, int64_t off, int64_t len, const std::string& name, int threads) {
+// מודל בפורמט ORT: המיפוי נשאר (a->maps) וה-session משתמש בו ישירות - בלי עותק בזיכרון.
+OrtSession* OpenSessionAt(Asr* a, int fd, int64_t off, int64_t len, const std::string& name, int threads) {
     if (off < 0 || len <= 0) { g_asrError = name + ": bad offset"; return nullptr; }
     long pg = sysconf(_SC_PAGESIZE);
     if (pg <= 0) pg = 4096;
@@ -278,8 +224,27 @@ OrtSession* OpenSessionAt(int fd, int64_t off, int64_t len, const std::string& n
         g_asrError = name + ": mmap failed: " + std::strerror(errno);
         return nullptr;
     }
-    OrtSession* s = OpenSessionImpl(name, static_cast<const char*>(p) + delta, static_cast<size_t>(len), threads);
-    munmap(p, mapLen);
+    const char* data = static_cast<const char*>(p) + delta;
+    // משקלים ישירות מהמיפוי רק כשהם מיושרים (ב-APK קבצים לא דחוסים מיושרים ל-4 בתים בלבד);
+    // אחרת ORT מעתיק כרגיל - פורמט ORT עדיין חוסך את פענוח ה-protobuf והאופטימיזציה.
+    g_opening.ortBytes = IsOrtFormat(data, static_cast<size_t>(len)) && reinterpret_cast<uintptr_t>(data) % 16 == 0;
+    OrtSession* s = OpenSessionImpl(name, data, static_cast<size_t>(len), threads);
+    if (s != nullptr && g_opening.ortBytes) a->maps.emplace_back(p, mapLen);
+    else munmap(p, mapLen);
+    g_opening.ortBytes = false;
+    return s;
+}
+
+// מתיקייה: ONNX נטען מהנתיב כרגיל; פורמט ORT - ממופה כמו מה-APK (בלי עותק בזיכרון)
+OrtSession* OpenSessionPath(Asr* a, const std::string& path, int threads) {
+    if (!IsOrtFile(path)) return OpenSession(path, threads);
+    int fd = open(path.c_str(), O_RDONLY);
+    if (fd < 0) { g_asrError = path + ": open failed: " + std::strerror(errno); return nullptr; }
+    struct stat st;
+    OrtSession* s = nullptr;
+    if (fstat(fd, &st) == 0 && st.st_size > 0) s = OpenSessionAt(a, fd, 0, st.st_size, path, threads);
+    else g_asrError = path + ": stat failed";
+    close(fd);
     return s;
 }
 
@@ -346,8 +311,17 @@ void ReleaseStates(Asr* a) {
     a->states.clear();
 }
 
-bool RunDecoder(Asr* a) {
-    int64_t y[2] = {a->hyp[a->hyp.size() - 2], a->hyp[a->hyp.size() - 1]};
+// פלט ה-decoder לשני הטוקנים האחרונים (y0, y1) אל a->decOut, דרך המטמון
+bool DecoderFor(Asr* a, int64_t y0, int64_t y1) {
+    int64_t y[2] = {y0, y1};
+    const uint64_t key = (static_cast<uint64_t>(y[0]) << 32) ^ static_cast<uint64_t>(y[1] & 0xffffffff);
+    auto hit = a->decCache.find(key);
+    if (hit != a->decCache.end()) {
+        std::copy(hit->second.begin(), hit->second.end(), a->decOut.begin());
+        a->decHits++;
+        return true;
+    }
+    a->decRuns++;
     int64_t shape[2] = {1, 2};
     OrtValue* in = nullptr;
     OrtValue* out = nullptr;
@@ -359,22 +333,33 @@ bool RunDecoder(Asr* a) {
     if (ok) {
         float* d = nullptr;
         ok = Ok(Api()->GetTensorMutableData(out, reinterpret_cast<void**>(&d)));
-        if (ok) a->decOut.assign(d, d + a->joinerDim);
+        if (ok) {
+            // decOut לא משנה גודל: jDec מצביע על הזיכרון שלו
+            std::copy(d, d + a->joinerDim, a->decOut.begin());
+            if (a->decCache.size() >= kDecCache) a->decCache.clear();
+            a->decCache.emplace(key, a->decOut);
+        }
     }
     if (out) Api()->ReleaseValue(out);
     if (in) Api()->ReleaseValue(in);
     return ok;
 }
 
+bool RunDecoder(Asr* a) {
+    return DecoderFor(a, a->hyp[a->hyp.size() - 2], a->hyp[a->hyp.size() - 1]);
+}
+
 bool ResetStream(Asr* a) {
     ReleaseStates(a);
-    a->wav.clear();
-    a->feats.clear();
-    a->numFrames = a->processed = 0;
-    a->finished = false;
+    a->fs.Reset();
+    a->processed = 0;
+    a->lastTokenFrame = -1;
     a->hyp.assign(2, 0);
     a->chunks = 0;
     a->encNs = a->decodeNs = a->maxChunkNs = a->featNs = 0;
+    a->decRuns = a->decHits = 0;
+    a->hyps.assign(1, Hyp());
+    a->hyps[0].ys.assign(2, 0);
     OrtAllocator* alloc = nullptr;
     if (!Ok(Api()->GetAllocatorWithDefaultOptions(&alloc))) return false;
     for (size_t i = 1; i < a->encIn.size(); ++i) {
@@ -395,12 +380,85 @@ bool ResetStream(Asr* a) {
     return RunDecoder(a);
 }
 
+// קלטים ופלט קבועים ל-joiner. אחרי קריאת המטא-דאטה (joinerDim, vocab), לפני ResetStream.
+bool PrepareJoiner(Asr* a) {
+    a->decOut.assign(a->joinerDim, 0.f);
+    a->encFrame.assign(a->joinerDim, 0.f);
+    a->logits.assign(a->vocab, 0.f);
+    int64_t jShape[2] = {1, a->joinerDim}, lShape[2] = {1, a->vocab};
+    return Ok(Api()->CreateTensorWithDataAsOrtValue(a->mem, a->encFrame.data(), a->joinerDim * sizeof(float),
+                                                    jShape, 2, ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &a->jEnc)) &&
+           Ok(Api()->CreateTensorWithDataAsOrtValue(a->mem, a->decOut.data(), a->joinerDim * sizeof(float),
+                                                    jShape, 2, ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &a->jDec)) &&
+           Ok(Api()->CreateTensorWithDataAsOrtValue(a->mem, a->logits.data(), a->vocab * sizeof(float),
+                                                    lShape, 2, ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &a->jLogit));
+}
+
+// joiner על פריים אחד של encoder_out מול פלט ה-decoder שב-a->decOut; מחזיר את ה-logits (בגודל vocab)
+const float* JoinerLogits(Asr* a, const float* frame) {
+    const char* jIn[2] = {"encoder_out", "decoder_out"};
+    const char* jOut = "logit";
+    std::copy(frame, frame + a->joinerDim, a->encFrame.begin());
+    const OrtValue* in[2] = {a->jEnc, a->jDec};
+    OrtValue* lg = nullptr;
+    if (a->joinerPrealloc) {
+        lg = a->jLogit; // פלט מוקצה מראש: ORT כותב לתוך logits
+        if (Ok(Api()->Run(a->joi, nullptr, jIn, in, 2, &jOut, 1, &lg)) && lg == a->jLogit) return a->logits.data();
+        LOGI("joiner: preallocated output failed (%s), using allocated output", g_asrError.c_str());
+        g_asrError.clear();
+        if (lg != nullptr && lg != a->jLogit) Api()->ReleaseValue(lg);
+        a->joinerPrealloc = false;
+    }
+    lg = nullptr;
+    if (!Ok(Api()->Run(a->joi, nullptr, jIn, in, 2, &jOut, 1, &lg))) return nullptr;
+    float* d = nullptr;
+    if (!Ok(Api()->GetTensorMutableData(lg, reinterpret_cast<void**>(&d)))) { Api()->ReleaseValue(lg); return nullptr; }
+    std::copy(d, d + a->vocab, a->logits.begin());
+    Api()->ReleaseValue(lg);
+    return a->logits.data();
+}
+
+// greedy: best = הטוקן עם הציון הגבוה (0 = blank)
+bool Joiner(Asr* a, const float* frame, int* best) {
+    const float* l = JoinerLogits(a, frame);
+    if (l == nullptr) return false;
+    int b = 0;
+    for (int k = 1; k < a->vocab; ++k) if (l[k] > l[b]) b = k;
+    *best = b;
+    return true;
+}
+
+// beam: joiner לכל השערה (עם פלט ה-decoder שלה), ואז צעד אחד של modified beam search
+bool BeamFrame(Asr* a, const float* frame, int64_t inputFrame) {
+    const size_t n = a->hyps.size();
+    if (a->beamLp.size() < n) a->beamLp.resize(n);
+    std::vector<const float*> ptrs(n);
+    for (size_t i = 0; i < n; ++i) {
+        const std::vector<int64_t>& ys = a->hyps[i].ys;
+        if (!DecoderFor(a, ys[ys.size() - 2], ys[ys.size() - 1])) return false;
+        const float* l = JoinerLogits(a, frame);
+        if (l == nullptr) return false;
+        a->beamLp[i].assign(l, l + a->vocab);
+        LogSoftmax(a->beamLp[i].data(), a->vocab);
+        ptrs[i] = a->beamLp[i].data();
+    }
+    BeamStep(a->ctx, a->hyps, ptrs, a->vocab, a->beam, inputFrame);
+    return true;
+}
+
+// אחרי חלון ב-beam: ההשערה הטובה נחשפת כמו ב-greedy (hyp, lastTokenFrame)
+void BeamPublish(Asr* a, bool final) {
+    const Hyp& b = BestHyp(a->ctx, a->hyps, final);
+    a->hyp = b.ys;
+    a->lastTokenFrame = b.lastFrame;
+}
+
 // מריץ את ה-encoder על חלון אחד ומפענח
 bool RunChunk(Asr* a) {
     const int64_t t0 = NowNs();
     int64_t xShape[3] = {1, a->T, kMel};
     OrtValue* x = nullptr;
-    if (!Ok(Api()->CreateTensorWithDataAsOrtValue(a->mem, &a->feats[static_cast<size_t>(a->processed) * kMel],
+    if (!Ok(Api()->CreateTensorWithDataAsOrtValue(a->mem, const_cast<float*>(a->fs.FrameAt(a->processed)),
                                                   static_cast<size_t>(a->T) * kMel * sizeof(float), xShape, 3,
                                                   ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &x))) return false;
     std::vector<const char*> inNames, outNames;
@@ -433,31 +491,22 @@ bool RunChunk(Asr* a) {
     if (info) Api()->ReleaseTensorTypeAndShapeInfo(info);
     if (ok && dims[2] != a->joinerDim) { g_asrError = "encoder_out dim mismatch"; ok = false; }
 
-    int64_t jShape[2] = {1, a->joinerDim};
-    const char* jIn[2] = {"encoder_out", "decoder_out"};
-    const char* jOut = "logit";
+    const bool beam = a->Beam();
     for (int64_t t = 0; ok && t < dims[1]; ++t) {
-        OrtValue* jv[2] = {nullptr, nullptr};
-        OrtValue* lg = nullptr;
-        ok = Ok(Api()->CreateTensorWithDataAsOrtValue(a->mem, e + t * a->joinerDim, a->joinerDim * sizeof(float),
-                                                      jShape, 2, ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &jv[0])) &&
-             Ok(Api()->CreateTensorWithDataAsOrtValue(a->mem, a->decOut.data(), a->joinerDim * sizeof(float),
-                                                      jShape, 2, ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &jv[1])) &&
-             Ok(Api()->Run(a->joi, nullptr, jIn, jv, 2, &jOut, 1, &lg));
-        int best = 0;
-        if (ok) {
-            float* l = nullptr;
-            ok = Ok(Api()->GetTensorMutableData(lg, reinterpret_cast<void**>(&l)));
-            if (ok) for (int k = 1; k < a->vocab; ++k) if (l[k] > l[best]) best = k;
+        const int64_t frame = a->processed + t * a->chunkShift / dims[1];
+        if (beam) {
+            ok = BeamFrame(a, e + t * a->joinerDim, frame);
+            continue;
         }
-        if (lg) Api()->ReleaseValue(lg);
-        if (jv[0]) Api()->ReleaseValue(jv[0]);
-        if (jv[1]) Api()->ReleaseValue(jv[1]);
+        int best = 0;
+        ok = Joiner(a, e + t * a->joinerDim, &best);
         if (ok && best != 0) {
+            a->lastTokenFrame = frame;
             a->hyp.push_back(best);
             ok = RunDecoder(a);
         }
     }
+    if (ok && beam) BeamPublish(a, false);
     Api()->ReleaseValue(eo);
     const int64_t t2 = NowNs();
     a->processed += a->chunkShift;
@@ -470,17 +519,41 @@ bool RunChunk(Asr* a) {
 
 bool Pump(Asr* a) {
     const int64_t t0 = NowNs();
-    const int n = static_cast<int>(a->wav.size());
-    const int ready = Fbank::FramesReady(n, a->finished);
-    if (ready > a->numFrames) {
-        a->feats.resize(static_cast<size_t>(ready) * kMel);
-        for (int i = a->numFrames; i < ready; ++i) a->fb.Frame(a->wav.data(), n, i, &a->feats[static_cast<size_t>(i) * kMel]);
-        a->numFrames = ready;
-    }
+    a->fs.Compute(a->fb);
     a->featNs += NowNs() - t0;
-    while (a->processed + a->T < a->numFrames) {
+    while (a->processed + a->T < a->fs.numFrames) {
         if (!RunChunk(a)) return false;
     }
+    a->fs.DropBefore(a->processed);
+    return true;
+}
+
+// כמה פריימים אחרי סוף הדיבור עוד צריכים לעבור ב-encoder: הטוקן של המילה האחרונה נפלט
+// לפעמים קצת אחרי סופה האקוסטי. 0.4 שניה - שמרני; לבדוק ב"גשר" שה-WER לא נפגע.
+const int64_t kTailFrames = 40;
+
+// סיום מהיר: speechEnd = הדגימה שבה הדיבור נגמר (אינדקס גלובלי). מריצים רק את החלונות שמכסים
+// את הדיבור ועוד kTailFrames, ומרפדים בשקט רק כמה שחסר לחלון האחרון (אם בכלל) - במקום 1.5
+// שניות ריפוד קבוע ועוד חלון או שניים על שקט בלבד. אם החלון האחרון שנדרש כבר רץ - מסיימים מיד.
+bool Finish(Asr* a, int64_t speechEnd) {
+    const int64_t t0 = NowNs();
+    int64_t need = speechEnd / kShift + kTailFrames;
+    if (a->lastTokenFrame >= 0 && need < a->lastTokenFrame + kTailFrames) need = a->lastTokenFrame + kTailFrames;
+    if (a->processed < need) {
+        // החלון האחרון שצריך מתחיל ב-lastStart, וצריך פריימים עד lastStart + T (כולל)
+        const int64_t chunks = (need - a->processed + a->chunkShift - 1) / a->chunkShift;
+        const int64_t lastStart = a->processed + (chunks - 1) * a->chunkShift;
+        const int64_t frames = lastStart + a->T + 1;
+        a->fs.AppendSilence(frames * kShift - kShift / 2 - a->fs.total);
+    }
+    a->fs.finished = true;
+    a->fs.Compute(a->fb);
+    a->featNs += NowNs() - t0;
+    while (a->processed < need && a->processed + a->T < a->fs.numFrames) {
+        if (!RunChunk(a)) return false;
+    }
+    a->fs.DropBefore(a->processed);
+    if (a->Beam()) BeamPublish(a, true);
     return true;
 }
 
@@ -490,7 +563,12 @@ void FreeAsr(Asr* a) {
     if (a->enc) Api()->ReleaseSession(a->enc);
     if (a->dec) Api()->ReleaseSession(a->dec);
     if (a->joi) Api()->ReleaseSession(a->joi);
+    if (a->jEnc) Api()->ReleaseValue(a->jEnc);
+    if (a->jDec) Api()->ReleaseValue(a->jDec);
+    if (a->jLogit) Api()->ReleaseValue(a->jLogit);
     if (a->mem) Api()->ReleaseMemoryInfo(a->mem);
+    // אחרי שחרור ה-sessions: מודלים בפורמט ORT השתמשו במיפוי עצמו
+    for (const auto& m : a->maps) munmap(m.first, m.second);
     delete a;
 }
 
@@ -513,9 +591,10 @@ jlong FinishLoad(Asr* a, bool ok) {
             ok = false;
         }
     }
-    if (ok) ok = ResetStream(a);
+    if (ok) ok = PrepareJoiner(a) && ResetStream(a);
     if (!ok) { FreeAsr(a); return 0; }
-    LOGI("asr loaded: T=%d shift=%d vocab=%d states=%zu", a->T, a->chunkShift, a->vocab, a->states.size());
+    LOGI("asr loaded: T=%d shift=%d vocab=%d states=%zu flags=%d ort-format-maps=%zu", a->T, a->chunkShift, a->vocab,
+         a->states.size(), g_flags, a->maps.size());
     return static_cast<jlong>(reinterpret_cast<intptr_t>(a));
 }
 
@@ -535,6 +614,12 @@ Java_il_ozerishi_Native_asrSetCache(JNIEnv* env, jclass, jstring jdir) {
     g_cacheHits = g_cacheSaved = 0;
 }
 
+/** ניסויים למדידה (סיביות kFlag*), לפני asrLoad/asrLoadApk. 0 = כמו קודם. */
+JNIEXPORT void JNICALL
+Java_il_ozerishi_Native_asrSetFlags(JNIEnv*, jclass, jint flags) {
+    g_flags = flags;
+}
+
 /** כמה מודלים נטענו מהמטמון * 10 + כמה נשמרו אליו בטעינה האחרונה. */
 JNIEXPORT jint JNICALL
 Java_il_ozerishi_Native_asrCacheInfo(JNIEnv*, jclass) {
@@ -548,9 +633,11 @@ Java_il_ozerishi_Native_asrLoad(JNIEnv* env, jclass, jstring jdir, jint threads)
     const std::string dir = JStr(env, jdir);
     Asr* a = new Asr();
     bool ok = Ok(Api()->CreateCpuMemoryInfo(OrtArenaAllocator, OrtMemTypeDefault, &a->mem));
-    if (ok) ok = (a->enc = OpenSession(dir + "/encoder.int8.onnx", threads)) != nullptr;
-    if (ok) ok = (a->dec = OpenSession(dir + "/decoder.int8.onnx", 1)) != nullptr;
-    if (ok) ok = (a->joi = OpenSession(dir + "/joiner.int8.onnx", 1)) != nullptr;
+    g_opening.encoder = true;
+    if (ok) ok = (a->enc = OpenSessionPath(a, dir + "/encoder.int8.onnx", threads)) != nullptr;
+    g_opening.encoder = false;
+    if (ok) ok = (a->dec = OpenSessionPath(a, dir + "/decoder.int8.onnx", 1)) != nullptr;
+    if (ok) ok = (a->joi = OpenSessionPath(a, dir + "/joiner.int8.onnx", 1)) != nullptr;
     return FinishLoad(a, ok);
 }
 
@@ -574,9 +661,11 @@ Java_il_ozerishi_Native_asrLoadApk(JNIEnv* env, jclass, jstring japk, jlongArray
     }
     Asr* a = new Asr();
     bool ok = Ok(Api()->CreateCpuMemoryInfo(OrtArenaAllocator, OrtMemTypeDefault, &a->mem));
-    if (ok) ok = (a->enc = OpenSessionAt(fd, off[0], len[0], "encoder", threads)) != nullptr;
-    if (ok) ok = (a->dec = OpenSessionAt(fd, off[1], len[1], "decoder", 1)) != nullptr;
-    if (ok) ok = (a->joi = OpenSessionAt(fd, off[2], len[2], "joiner", 1)) != nullptr;
+    g_opening.encoder = true;
+    if (ok) ok = (a->enc = OpenSessionAt(a, fd, off[0], len[0], "encoder", threads)) != nullptr;
+    g_opening.encoder = false;
+    if (ok) ok = (a->dec = OpenSessionAt(a, fd, off[1], len[1], "decoder", 1)) != nullptr;
+    if (ok) ok = (a->joi = OpenSessionAt(a, fd, off[2], len[2], "joiner", 1)) != nullptr;
     close(fd);
     return FinishLoad(a, ok);
 }
@@ -594,19 +683,34 @@ Java_il_ozerishi_Native_asrAccept(JNIEnv* env, jclass, jlong h, jshortArray jpcm
     g_asrError.clear();
     Asr* a = FromHandle(h);
     if (!a) { g_asrError = "no asr"; return JNI_FALSE; }
-    if (a->finished) return JNI_TRUE;
+    if (a->fs.finished) return JNI_TRUE;
     if (jpcm != nullptr && n > 0) {
         std::vector<jshort> buf(static_cast<size_t>(n));
         env->GetShortArrayRegion(jpcm, 0, n, buf.data());
-        const size_t old = a->wav.size();
-        a->wav.resize(old + static_cast<size_t>(n));
-        for (int i = 0; i < n; ++i) a->wav[old + i] = buf[i] / 32768.0f;
+        a->fs.Append(buf.data(), n);
     }
     if (fin) {
-        a->wav.resize(a->wav.size() + static_cast<size_t>(kSr) * 3 / 2, 0.f);
-        a->finished = true;
+        a->fs.AppendSilence(static_cast<int64_t>(kSr) * 3 / 2);
+        a->fs.finished = true;
     }
-    return Pump(a) ? JNI_TRUE : JNI_FALSE;
+    if (!Pump(a)) return JNI_FALSE;
+    if (fin && a->Beam()) BeamPublish(a, true);
+    return JNI_TRUE;
+}
+
+/**
+ * סיום אחרי שקט: trailing = כמה דגימות שקט יש בסוף מה שכבר נשלח (המיקרופון עצר בגלל שקט).
+ * trailing < 0: סוף הדיבור לפי הטוקן האחרון (סוף דיבור לפי המודל). ראו Finish.
+ */
+JNIEXPORT jboolean JNICALL
+Java_il_ozerishi_Native_asrFinish(JNIEnv*, jclass, jlong h, jint trailing) {
+    g_asrError.clear();
+    Asr* a = FromHandle(h);
+    if (!a) { g_asrError = "no asr"; return JNI_FALSE; }
+    if (a->fs.finished) return JNI_TRUE;
+    int64_t end = trailing >= 0 ? a->fs.total - trailing : (a->lastTokenFrame + 1) * kShift;
+    if (end < 0) end = 0;
+    return Finish(a, end) ? JNI_TRUE : JNI_FALSE;
 }
 
 /** הטוקנים שזוהו עד עכשיו (בלי ה-blanks ההתחלתיים). */
@@ -623,22 +727,72 @@ Java_il_ozerishi_Native_asrTokens(JNIEnv* env, jclass, jlong h) {
     return out;
 }
 
-/** {חלונות, ms encoder, ms פענוח, ms חלון מקסימלי, ms מאפיינים, דגימות} */
+/** {חלונות, ms encoder, ms פענוח, ms חלון מקסימלי, ms מאפיינים, דגימות, פריים הטוקן האחרון (-1), פריימים שעובדו,
+ *   הרצות decoder, פגיעות במטמון ה-decoder, גודל ה-beam (1 = greedy), ביטויים בגרף ההקשר} */
 JNIEXPORT jlongArray JNICALL
 Java_il_ozerishi_Native_asrStats(JNIEnv* env, jclass, jlong h) {
     Asr* a = FromHandle(h);
-    jlong v[6] = {0, 0, 0, 0, 0, 0};
+    jlong v[12] = {0, 0, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0};
     if (a) {
         v[0] = a->chunks;
         v[1] = a->encNs / 1000000;
         v[2] = a->decodeNs / 1000000;
         v[3] = a->maxChunkNs / 1000000;
         v[4] = a->featNs / 1000000;
-        v[5] = static_cast<jlong>(a->wav.size());
+        v[5] = static_cast<jlong>(a->fs.total);
+        v[6] = static_cast<jlong>(a->lastTokenFrame);
+        v[7] = static_cast<jlong>(a->processed);
+        v[8] = a->decRuns;
+        v[9] = a->decHits;
+        v[10] = a->Beam() ? a->beam : 1;
+        v[11] = a->ctx.phrases;
     }
-    jlongArray out = env->NewLongArray(6);
-    if (out) env->SetLongArrayRegion(out, 0, 6, v);
+    jlongArray out = env->NewLongArray(12);
+    if (out) env->SetLongArrayRegion(out, 0, 12, v);
     return out;
+}
+
+/**
+ * ביטויים להטיה (שמות, פקודות): flat = כל הטוקנים ברצף, lens = אורך כל ביטוי. boost לכל טוקן, beam = רוחב החיפוש.
+ * beam <= 1 או אין ביטויים -> greedy כמו קודם. נכנס לתוקף מההקלטה הבאה (asrReset); לקרוא בין הקלטות.
+ */
+JNIEXPORT jboolean JNICALL
+Java_il_ozerishi_Native_asrSetHotwords(JNIEnv* env, jclass, jlong h, jintArray jflat, jintArray jlens, jintArray jstarts,
+                                       jfloat boost, jfloat gate, jint beam) {
+    g_asrError.clear();
+    Asr* a = FromHandle(h);
+    if (!a) { g_asrError = "no asr"; return JNI_FALSE; }
+    std::vector<std::vector<int>> list;
+    if (jflat != nullptr && jlens != nullptr) {
+        const jsize nf = env->GetArrayLength(jflat), nl = env->GetArrayLength(jlens);
+        std::vector<jint> flat(static_cast<size_t>(nf)), lens(static_cast<size_t>(nl));
+        if (nf > 0) env->GetIntArrayRegion(jflat, 0, nf, flat.data());
+        if (nl > 0) env->GetIntArrayRegion(jlens, 0, nl, lens.data());
+        size_t pos = 0;
+        for (jint len : lens) {
+            if (len <= 0 || pos + static_cast<size_t>(len) > flat.size()) break;
+            std::vector<int> p;
+            for (jint i = 0; i < len; ++i) {
+                const int t = flat[pos + static_cast<size_t>(i)];
+                if (t > 0 && t < a->vocab) p.push_back(t);
+            }
+            pos += static_cast<size_t>(len);
+            if (static_cast<jint>(p.size()) == len) list.push_back(p);
+        }
+    }
+    a->ctx.starts.clear();
+    if (jstarts != nullptr) {
+        const jsize n = env->GetArrayLength(jstarts);
+        std::vector<jint> st(static_cast<size_t>(n));
+        if (n > 0) env->GetIntArrayRegion(jstarts, 0, n, st.data());
+        a->ctx.starts.assign(static_cast<size_t>(a->vocab), 0);
+        for (jint t : st) if (t > 0 && t < a->vocab) a->ctx.starts[static_cast<size_t>(t)] = 1;
+    }
+    a->ctx.gate = gate;
+    a->ctx.Build(list, boost > 0 ? boost : 0.f);
+    a->beam = beam > 1 ? std::min(beam, 16) : 1;
+    LOGI("hotwords: %d phrases, %zu nodes, beam %d, boost %.2f", a->ctx.phrases, a->ctx.nodes.size(), a->beam, boost);
+    return JNI_TRUE;
 }
 
 JNIEXPORT jstring JNICALL

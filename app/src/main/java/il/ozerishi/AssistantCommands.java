@@ -22,7 +22,7 @@ abstract class AssistantCommands extends AssistantTools {
     static final long NAMING_MS = 5 * 60 * 1000L;
 
     static final String SAY = "(כשאני אומר|כשאני אומרת|כשאני אגיד|כשאגיד|כשאומר|אם אני אומר|אם אני אומרת|אם אגיד|ברגע שאני אומר|ברגע שאני אומרת)";
-    static final String RUN_VERBS = "(תפעיל|הפעל|תפעילי|הפעילי|תפתח|פתח|תפתחי|פתחי|תעשה|עשה|תעשי|עשי|תבצע|בצע|תבצעי|בצעי|תריץ|הרץ|תריצי|הריצי)";
+    static final String RUN_VERBS = "(תפעיל|הפעל|תפעילי|הפעילי|תפתח|פתח|תפתחי|פתחי|נפתח|תתקשר|התקשר|תתקשרי|התקשרי|תחייג|חייג|תחייגי|חייגי|תשלח|שלח|תשלחי|שלחי|תעשה|עשה|תעשי|עשי|תבצע|בצע|תבצעי|בצעי|תריץ|הרץ|תריצי|הריצי)";
     static final Pattern WHEN_I_SAY = Pattern.compile("^" + SAY + "( לך)? (.+?) (אז )?" + RUN_VERBS + "( לי)?( את)? (.+)$");
     static final Pattern LIST_CMDS = Pattern.compile(
             "^(מה |הצג |תציג |תראה |הראה |תקריא |הקרא |אילו |איזה )?(לי )?(את )?(ה)?(פקודות|פקודות קוליות|פקודות מיוחדות)( שלי| שיש לי| שהגדרתי| יש לי| יש)?$");
@@ -31,9 +31,9 @@ abstract class AssistantCommands extends AssistantTools {
     static final Pattern ADD_NAME = Pattern.compile("^(תן|תני|הוסף|תוסיף|הוסיפי|תוסיפי|קבע|תקבע)( עוד)? (שם|שם נוסף|שם חדש) (לפקודה|לפקודת|ל)\\s*(.+)$");
     static final Pattern DEL_CMD = Pattern.compile("^(מחק|תמחק|מחקי|תמחקי|בטל|תבטל|הסר|תסיר)( את)? (ה)?פקודה (.+)$");
     static final Pattern DEL_NAME = Pattern.compile("^(מחק|תמחק|מחקי|תמחקי|הסר|תסיר)( את)? (ה)?שם (.+)$");
-    static final Pattern MACRO_RUN = Pattern.compile("^(הפעל|תפעיל|הפעילי|תפעילי|הרץ|תריץ|הריצי|תריצי)( לי)?( את)? (ה)?מאקרו (.+)$");
+    static final Pattern MACRO_RUN = Pattern.compile("^(הפעל|תפעיל|הפעילי|תפעילי|הרץ|תריץ|הריצי|תריצי)( לי)?( את)? (ה)?מא?קרו (.+)$");
     /** "מאקרו לילה" בלי פועל: רק עד שלוש מילים, ולא "המאקרו לא עובד" / "מאקרו לא...". */
-    static final Pattern MACRO_BARE = Pattern.compile("^מאקרו (?!לא(?: |$))(\\S+(?: \\S+){0,2})$");
+    static final Pattern MACRO_BARE = Pattern.compile("^מא?קרו (?!לא(?: |$))(\\S+(?: \\S+){0,2})$");
 
     @Override
     boolean wantsListen() {
@@ -69,7 +69,7 @@ abstract class AssistantCommands extends AssistantTools {
             Reply r;
             if (all.isEmpty()) {
                 r = new Reply("עוד אין תיקוני שמיעה. אם אני שומע מילה לא נכון שוב ושוב, אפשר לומר למשל: "
-                        + "\"כשאתה שומע מרחק התכוונתי למחק\", או להוסיף בהגדרות > תיקוני שמיעה.");
+                        + "\"כשאתה שומע מרחק התכוונתי למחק\", או להוסיף בהגדרות > הכתבה > תיקוני שמיעה.");
             } else {
                 StringBuilder sb = new StringBuilder();
                 for (HearingFixes.Fix x : all) sb.append("• ").append(x.heard).append(" - ").append(x.meant).append('\n');
@@ -85,11 +85,17 @@ abstract class AssistantCommands extends AssistantTools {
             if (t.matches("^(הוסף |תוסיף )?(ה)?תיקון שמיעה( חדש)?$")) {
                 Reply r = new Reply("כדי שאבין מילה שאני שומע לא נכון, אפשר לומר למשל:\n"
                         + "• \"תיקון שמיעה: מרחק זה מחק\"\n• \"כשאתה שומע מרחק התכוונתי למחק\"\n"
-                        + "או להוסיף בהגדרות > תיקוני שמיעה.");
+                        + "או להוסיף בהגדרות > הכתבה > תיקוני שמיעה.");
                 r.title = "תיקון שמיעה";
                 return r;
             }
             return null;
+        }
+        if (HearingFixes.notAFix(f)) {
+            Reply r = new Reply("לא שמרתי את זה כתיקון שמיעה: הוא היה מחליף את המילה \"" + f.heard + "\" בכל משפט."
+                    + " תיקון שמיעה הוא מילה שאני שומע לא נכון, למשל: \"כשאתה שומע מרחק התכוונתי למחק\".");
+            r.title = "תיקון שמיעה";
+            return r;
         }
         String err = HearingFixes.add(ctx, f.heard, f.meant);
         Reply r;
@@ -97,7 +103,7 @@ abstract class AssistantCommands extends AssistantTools {
             r = fail(err);
         } else {
             r = new Reply("נשמר: כשאשמע \"" + f.heard + "\" אבין \"" + f.meant + "\". "
-                    + "אפשר לשנות או למחוק בהגדרות > תיקוני שמיעה.");
+                    + "אפשר לשנות או למחוק בהגדרות > הכתבה > תיקוני שמיעה.");
             Files.log("תיקון שמיעה נוסף: " + f.heard + " => " + f.meant);
         }
         r.title = "תיקון שמיעה";
@@ -107,6 +113,18 @@ abstract class AssistantCommands extends AssistantTools {
 
     Intent hearingIntent() {
         return new Intent(ctx, SettingsActivity.class).putExtra(SettingsActivity.EXTRA_OPEN, SettingsActivity.OPEN_HEARING);
+    }
+
+    /** "תבדוק אם יש עדכון", "עדכן את העוזר": אותה בדיקה כמו בהגדרות. ההתקנה עצמה רק אחרי אישור שם. */
+    static final String UPDATE_RX = "^(?:(?:תבדוק|בדוק|תבדקי|בדקי|לבדוק)(?: לי)? (?:אם )?(?:(?:יש|קיים|יצא|יצאה) )?(?:עדכון|עדכונים|גרסה חדשה|עדכון גרסה)(?: חדש| חדשים)?(?: (?:לעוזר|לאפליקציה|של העוזר|בעוזר)(?: האישי| אישי)?)?"
+            + "|(?:יש|יצא|יצאה)(?: לך)? (?:עדכון|עדכונים|גרסה חדשה)(?: חדש| חדשים)?(?: (?:לעוזר|של העוזר)(?: האישי| אישי)?)?"
+            + "|(?:עדכן|תעדכן|לעדכן|תעדכני) (?:את העוזר(?: האישי)?|את עצמך|את עוזר אישי|גרסה)|עדכון גרסה|עדכון העוזר)$";
+
+    Reply updateAsk(String t) {
+        if (!t.replaceAll("[?.!,]+", "").trim().matches(UPDATE_RX)) return null;
+        Reply r = new Reply("בודק אם יש גרסה חדשה.");
+        r.title = "עדכון גרסה";
+        return r.act(Action.Kind.INTENT, null, uri(new Intent(ctx, SettingsActivity.class).putExtra(SettingsActivity.EXTRA_OPEN, SettingsActivity.OPEN_UPDATE)));
     }
 
     Intent settingsIntent() {
@@ -181,6 +199,27 @@ abstract class AssistantCommands extends AssistantTools {
 
     // ---------- זיהוי והפעלה ----------
 
+    /** הפעלת מאקרו שנבנה בהגדרות לפי השם, והרשימה שלהם. null = לא קשור למאקרו. */
+    Reply macros(String t) {
+        List<Macros.Macro> all = MacroRunner.load(ctx);
+        if (Macros.LIST.matcher(t).matches()) {
+            StringBuilder sb = new StringBuilder();
+            for (Macros.Macro m : all) sb.append("• ").append(m.name).append(" - ").append(m.when()).append(m.on ? "" : " (כבוי)").append('\n');
+            Reply r = new Reply(all.isEmpty() ? "עוד אין מאקרו. מאקרו הוא כמה פעולות ברצף, שפועלות לבד או כשאומרים את השם שלו." : sb.toString().trim());
+            r.title = all.isEmpty() ? "המאקרו שלי" : "המאקרו שלי (" + all.size() + ")";
+            r.speech = all.isEmpty() ? r.text : all.size() == 1 ? "יש מאקרו אחד: " + all.get(0).name : "יש " + all.size() + " מאקרו.";
+            return r.act(Action.Kind.INTENT, all.isEmpty() ? "מאקרו חדש" : "עריכה והוספה",
+                    uri(new Intent(ctx, SettingsActivity.class).putExtra(SettingsActivity.EXTRA_OPEN, SettingsActivity.OPEN_MACROS)));
+        }
+        if (all.isEmpty()) return null;
+        Macros.Macro m = Macros.named(all, t);
+        if (m == null) return null;
+        if (!MacroRunner.start(ctx, m, "")) return fail("המאקרו \"" + m.name + "\" הופעל כמה פעמים בדקה האחרונה, ולכן עצרתי אותו.");
+        Reply r = new Reply("מפעיל: " + m.name);
+        r.speech = "";
+        return r;
+    }
+
     /** ניהול הפקודות בקול, או פקודה שנאמרה בשמה (או "הפעל מאקרו X"). null = לא קשור לפקודות. */
     Reply commands(String t) {
         Matcher m;
@@ -190,8 +229,11 @@ abstract class AssistantCommands extends AssistantTools {
         if (NEW_CMD.matcher(t).matches()) return newCommandHelp();
         if ((m = WHEN_I_SAY.matcher(t)).find()) {
             boolean justDo = m.group(5).matches("^(תעשה|עשה|תעשי|עשי|תבצע|בצע|תבצעי|בצעי)$");
+            // "תתקשר ל..." / "תשלח ..." - תמיד בקשה לעוזר כמו שנאמרה, בלי חיפוש אפליקציה
+            boolean call = m.group(5).matches("^(תתקשר|התקשר|תתקשרי|התקשרי|תחייג|חייג|תחייגי|חייגי|תשלח|שלח|תשלחי|שלחי)$");
             // בקשה לעוזר נשמרת כמו שנאמרה ("תפעיל לי טיימר..."), חוץ מ"תעשה/תבצע" שלפניה
-            return createFromChat(m.group(3), m.group(8), justDo ? m.group(8) : t.substring(m.start(5)), justDo);
+            String req = justDo ? m.group(8) : t.substring(m.start(5)).replaceFirst("^נפתח", "תפתח");
+            return createFromChat(m.group(3), m.group(8), req, justDo || call);
         }
         if (t.matches("^" + SAY + " .*")) {
             Reply r = new Reply("כדי להגדיר פקודה אפשר לומר למשל:\n• \"כשאני אומר רדיו תפתח את אפליקציית הרדיו\"\n"
@@ -250,7 +292,7 @@ abstract class AssistantCommands extends AssistantTools {
 
     Reply runApp(Commands.Cmd c) {
         String[] pc = Commands.component(c.target);
-        if (pc == null) return fail("הפקודה פגומה. אפשר למחוק אותה ולהוסיף מחדש בהגדרות > פקודות שלי.");
+        if (pc == null) return fail("הפקודה פגומה. אפשר למחוק אותה ולהוסיף מחדש בהגדרות > פקודות ומאקרו > פקודות שלי.");
         android.content.pm.PackageManager pm = ctx.getPackageManager();
         Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClassName(pc[0], pc[1])
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -265,7 +307,7 @@ abstract class AssistantCommands extends AssistantTools {
 
     Reply runActivity(Commands.Cmd c) {
         String[] pc = Commands.component(c.target);
-        if (pc == null) return fail("הפקודה פגומה. אפשר למחוק אותה ולהוסיף מחדש בהגדרות > פקודות שלי.");
+        if (pc == null) return fail("הפקודה פגומה. אפשר למחוק אותה ולהוסיף מחדש בהגדרות > פקודות ומאקרו > פקודות שלי.");
         Intent i = new Intent(Intent.ACTION_MAIN).setClassName(pc[0], pc[1]).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         return new Reply("פותח את " + c.label).act(Action.Kind.INTENT, null, uri(i));
     }
@@ -277,24 +319,40 @@ abstract class AssistantCommands extends AssistantTools {
         } catch (Throwable e) {
             i = null;
         }
-        if (i == null) return fail("קיצור הדרך פגום. אפשר למחוק אותו ולהוסיף מחדש בהגדרות > פקודות שלי.");
+        if (i == null) return fail("קיצור הדרך פגום. אפשר למחוק אותו ולהוסיף מחדש בהגדרות > פקודות ומאקרו > פקודות שלי.");
         if (Intent.ACTION_CALL.equals(i.getAction()) && !granted(android.Manifest.permission.CALL_PHONE)) {
             return needPerm("כדי לחייג מקיצור הדרך צריך הרשאת חיוג.", c.name(), android.Manifest.permission.CALL_PHONE);
         }
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        return new Reply("מפעיל את " + c.label).act(Action.Kind.INTENT, null, uri(i));
+        // קיצור דרך של איש קשר: "מתקשר ל..." ולא "מפעיל את..." (צילום 26)
+        boolean call = Intent.ACTION_CALL.equals(i.getAction()) || Intent.ACTION_DIAL.equals(i.getAction())
+                || "android.intent.action.CALL_PRIVILEGED".equals(i.getAction())
+                || i.getData() != null && "tel".equals(i.getData().getScheme());
+        String label = c.label.replaceFirst("^(התקשר|תתקשר|חייג|שיחה)\\s*(ל|אל\\s+|ל-)?", "").trim();
+        if (label.length() == 0) label = c.label;
+        Reply r = new Reply(call ? "מתקשר ל" + label : "מפעיל את " + c.label).act(Action.Kind.INTENT, null, uri(i));
+        if (call) r.speech = "מתקשר ל" + label;
+        return r;
     }
 
     /** בקשה לעוזר בשם אחר. המילים שאחרי השם (אם מותר) מצטרפות בסוף הבקשה. */
     Reply runRequest(Commands.Cmd c, String rest) {
         if (commandDepth >= 3 || runningCmds.contains(c.id)) {
-            return fail("הפקודה \"" + c.name() + "\" מפעילה פקודות בלולאה. אפשר לתקן בהגדרות > פקודות שלי.");
+            return fail("הפקודה \"" + c.name() + "\" מפעילה פקודות בלולאה. אפשר לתקן בהגדרות > פקודות ומאקרו > פקודות שלי.");
         }
         String req = (c.target + (rest.length() > 0 ? " " + rest : "")).trim();
         commandDepth++;
         runningCmds.add(c.id);
         try {
-            return handleInner(req, normalize(req));
+            Reply r = handleInner(req, normalize(req));
+            if (r != null && r.notUnderstood) {
+                // לא מציעים את הפקודה עצמה כ"אולי התכוונת" - זה נכנס ללולאה (מהיומן: "לילה טוב")
+                Reply bad = fail("הפקודה \"" + c.name() + "\" שולחת את הבקשה \"" + req
+                        + "\", ואותה לא הבנתי. אפשר לתקן את הפקודה בהגדרות > פקודות ומאקרו > פקודות שלי.");
+                bad.notUnderstood = true;
+                return bad;
+            }
+            return r;
         } finally {
             commandDepth--;
             runningCmds.remove(Long.valueOf(c.id));
@@ -331,7 +389,7 @@ abstract class AssistantCommands extends AssistantTools {
     Reply listCommands() {
         List<Commands.Cmd> all = commandList();
         if (all.isEmpty()) {
-            Reply r = new Reply("עוד אין פקודות משלך. אפשר להוסיף בהגדרות > פקודות שלי (אפליקציה, קיצור דרך, מסך באפליקציה, "
+            Reply r = new Reply("עוד אין פקודות משלך. אפשר להוסיף בהגדרות > פקודות ומאקרו > פקודות שלי (אפליקציה, קיצור דרך, מסך באפליקציה, "
                     + "מאקרו של מאקרו דרואיד או בקשה), או לומר למשל: \"כשאני אומר רדיו תפתח את אפליקציית הרדיו\".");
             r.title = "הפקודות שלי";
             r.act(Action.Kind.INTENT, "הוספה בהגדרות", uri(settingsIntent()));
@@ -357,7 +415,7 @@ abstract class AssistantCommands extends AssistantTools {
 
     Reply newCommandHelp() {
         Reply r = new Reply("פקודה = שם שאתה בוחר, שמפעיל אפליקציה, קיצור דרך, מסך באפליקציה, מאקרו של מאקרו דרואיד או בקשה לעוזר.\n"
-                + "בהגדרות > פקודות שלי בוחרים מה להפעיל, ואז מקלידים או אומרים את השם.\n"
+                + "בהגדרות > פקודות ומאקרו > פקודות שלי בוחרים מה להפעיל, ואז מקלידים או אומרים את השם.\n"
                 + "אפשר גם לומר: \"כשאני אומר רדיו תפתח את אפליקציית הרדיו\".");
         r.title = "פקודה חדשה";
         r.speech = "אפשר להוסיף פקודה בהגדרות, בפקודות שלי. או לומר למשל: כשאני אומר רדיו, תפתח את אפליקציית הרדיו.";
@@ -375,7 +433,7 @@ abstract class AssistantCommands extends AssistantTools {
         Commands.Cmd c = new Commands.Cmd();
         Matcher m;
         String appName = null; // לא null = חיפשנו אפליקציה בשם הזה
-        if ((m = Pattern.compile("^(ה)?מאקרו (.+)$").matcher(what)).find()) {
+        if ((m = Pattern.compile("^(ה)?מא?קרו (.+)$").matcher(what)).find()) {
             c.type = Commands.MACRO;
             c.target = c.label = unquote(m.group(2));
         } else {
@@ -412,7 +470,7 @@ abstract class AssistantCommands extends AssistantTools {
         if (Commands.add(ctx, c) == null) return fail("אפשר לשמור עד " + Commands.MAX_COMMANDS + " פקודות.");
         String noApp = appName != null && c.type == Commands.REQUEST
                 ? "לא מצאתי אפליקציה בשם \"" + appName + "\", אז זו תהיה בקשה לעוזר.\n" : "";
-        Reply r = new Reply(noApp + "מעכשיו, כשתגיד \"" + name + "\" - " + c.action() + ".\nאפשר לשנות ולמחוק בהגדרות > פקודות שלי.");
+        Reply r = new Reply(noApp + "מעכשיו, כשתגיד \"" + name + "\" - " + c.action() + ".\nאפשר לשנות ולמחוק בהגדרות > פקודות ומאקרו > פקודות שלי.");
         r.title = "פקודה חדשה";
         r.speech = (noApp.length() > 0 ? "לא מצאתי אפליקציה בשם " + appName + ", אז זו תהיה בקשה. " : "בסדר. ")
                 + "מעכשיו כשתגיד " + name + ", " + c.action() + ".";
@@ -430,11 +488,11 @@ abstract class AssistantCommands extends AssistantTools {
                 ? Commands.newest(all) : Commands.byName(all, q);
         if (c == null) {
             if (!explicit) return null;
-            return fail(all.isEmpty() ? "עוד אין פקודות. אפשר להוסיף בהגדרות > פקודות שלי."
+            return fail(all.isEmpty() ? "עוד אין פקודות. אפשר להוסיף בהגדרות > פקודות ומאקרו > פקודות שלי."
                     : "לא מצאתי פקודה בשם \"" + q + "\". אפשר לומר \"הפקודות שלי\".");
         }
         if (c.names.size() >= Commands.MAX_NAMES) {
-            return fail("לפקודה הזו כבר יש " + Commands.MAX_NAMES + " שמות. אפשר למחוק שם בהגדרות > פקודות שלי.");
+            return fail("לפקודה הזו כבר יש " + Commands.MAX_NAMES + " שמות. אפשר למחוק שם בהגדרות > פקודות ומאקרו > פקודות שלי.");
         }
         return startNaming(c);
     }

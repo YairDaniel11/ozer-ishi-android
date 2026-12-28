@@ -12,6 +12,12 @@ import java.util.regex.Pattern;
 
 /** בסיס העוזר: מבני התשובה, המצב המשותף ועזרים. הפיצול לשכבות - רק לקריאוּת (ראה Assistant). */
 abstract class AssistantBase {
+    /** לבדיקות בלבד: מה הובן (פעולה ונושא), כשהביצוע עצמו לא אפשרי בלי טלפון. null = כבוי. */
+    static List<String> testTrace;
+
+    static void trace(String what, String about) {
+        if (testTrace != null) testTrace.add(what + "|" + about);
+    }
 
     /** פעולה שאפשר לבצע מתוך תשובה (כפתור). */
     static final class Action {
@@ -23,13 +29,19 @@ abstract class AssistantBase {
             /** arg = נתיב קובץ */ VIEW,
             /** arg = start / stop */ MEMO,
             /** arg = נתיב, או ריק לעצירה */ PLAY,
+            /** arg = SongList.arg: חלון עם כל השירים, לבחירה */ SONGS,
             LOCATE,
-            /** arg = אינדקס עיר */ CITY
+            /** arg = אינדקס עיר */ CITY,
+            /** "נסה שוב" אחרי שגיאה בהכתבה: מתחיל להקשיב שוב (ואם המודל לא נטען - מנסה לטעון) */ LISTEN,
+            /** arg = הבקשה שלא הובנה - מוחזרת לשדה ההקלדה לתיקון */ EDIT
         }
 
         final Kind kind;
         final String label;
         final String arg;
+        /** המילים שחיפשו, להדגשה בצהוב בתוך label מהתו markFrom (הציטוט, בלי שם הספר). null = בלי. */
+        String mark;
+        int markFrom;
 
         Action(Kind k, String label, String arg) {
             kind = k;
@@ -48,6 +60,8 @@ abstract class AssistantBase {
         /** רשימת בחירה (למשל כמה אנשי קשר דומים). */
         final List<Action> choices = new ArrayList<>();
         boolean error;
+        /** הבקשה הובנה בוודאות, גם אם נכשלה: לא מחפשים לה פירוש אחר (סירוב של "שמירת סדרים" נרשם כפתק). */
+        boolean sure;
         /** המשך של התשובה הקודמת (ערך באנציקלופדיה) - מצורף לאותו כרטיס. */
         boolean append;
         /** בצירוף לכרטיס: שורה חדשה בלבד, בלי שורה ריקה (מצב רשימה). */
@@ -56,6 +70,17 @@ abstract class AssistantBase {
         String sep;
         /** הצעות שאפשר לבחור בקול ("הראשון", "השני", "כן") - כמו choices, אבל מוצגות ככפתורים (למשל "לא הבנתי"). */
         List<Action> offer;
+        /** תשובת "לא הבנתי את הבקשה" (לא נשמר בהיסטוריה) - להצעת תיקון שמיעה אם הבקשה הבאה מוקלדת. */
+        boolean notUnderstood;
+        /** מאיפה בקוד נוצרה התשובה (ליומן האבחון). */
+        final String origin = Diag.origin(); // efrul-port: diag
+        // efrul-port: design - תצוגה בלבד (המראה החדש); בלעדיהם הכרטיס מוצג כרגיל מ-title/text
+        /** ערך בולט וגדול בכרטיס (שעה, אחוז, תוצאה). */
+        String hero;
+        /** במראה החדש, כשיש hero: השורה שמתחתיו במקום text (null = text). */
+        String heroNote;
+        /** שורות מסודרות (מסלול, יציאות); במראה החדש מוצגות במקום text. */
+        final List<CardRow> rows = new ArrayList<>();
 
         Reply(String text) {
             this.text = text;
@@ -68,6 +93,11 @@ abstract class AssistantBase {
 
         /** לכפתור "הקרא": גם כשההקראה האוטומטית ריקה בכוונה (שורות רשימה/הכתבה). */
         String readText() {
+            // הטקסט כולל סוגריים ("מחפש מיקום (עד דקה וחצי...)", שם שיר "(קליף רשמי)") וההקראה הקצרה בלעדיהם:
+            // "הקרא" מקריא את כל מה שעל המסך
+            if (speech != null && text != null && text.indexOf('(') >= 0 && speech.indexOf('(') < 0 && speech.length() < text.length()) {
+                return title != null ? title + ". " + text : text;
+            }
             String s = speakText();
             if (s != null && s.trim().length() > 0) return s;
             return title != null ? title + ". " + text : text;
@@ -75,6 +105,13 @@ abstract class AssistantBase {
 
         Reply act(Action.Kind k, String label, String arg) {
             actions.add(new Action(k, label, arg));
+            return this;
+        }
+
+        /** efrul-port: design - ערך בולט, והשורה שמתחתיו במראה החדש (note = null - הטקסט הרגיל). */
+        Reply hero(String value, String note) {
+            hero = value;
+            heroNote = note;
             return this;
         }
     }
@@ -91,8 +128,16 @@ abstract class AssistantBase {
     String pendingCallName;
     boolean pendingClearNotes;
     String pendingSmsNumber, pendingSmsName, pendingSmsText;
+    String pendingWhatsApp; // efrul-port: whatsapp - החבילה של וואטסאפ כשההודעה הממתינה היא לוואטסאפ
     boolean pendingClearReminders;
     Contacts.Person lastPerson;
+    long lastPersonAt;
+    /** התשובה הקודמת הייתה על שירים של {@link #lastArtist}. */
+    boolean afterMusic;
+    /** הזמר של רשימת השירים האחרונה שהושמעה בתוך העוזר, והשיר הבודד האחרון (הנתיב). */
+    String listOf, lastSong;
+    /** "עוד שירים שלו": הרשימה מתחילה אחרי השיר שכבר הושמע. */
+    boolean more;
     Phone.Call lastCaller;
     Phone.Sms lastSms;
     long stopwatchStart;
@@ -105,6 +150,13 @@ abstract class AssistantBase {
     boolean dictMode;
     /** שינוי עוצמה אחרון - כדי ש"תגביה"/"עוד קצת"/"פחות" מיד אחריו ימשיכו אותו. */
     long volumeAt;
+    /** שאלת המשך של העוזר ("מתי להזכיר?") - הבקשה שאליה התשובה תצורף, ומתי נשאלה. */
+    String askStem;
+    char askKind;
+    long askAt;
+    /** הזמר שהושמע לאחרונה ("עוד שירים שלו"), ומתי. */
+    String lastArtist;
+    long lastArtistAt;
     int volumeDir;
     boolean volumeRing;
     /** "המשך הכתבה": הקובץ שאליו נשמור (null = קובץ חדש). */
@@ -145,12 +197,57 @@ abstract class AssistantBase {
 
     // ---------- נרמול ----------
 
+    /** "קריאת שמע שעל המיטה תפתח", "רשימת הקניות תפתח לי": הפועל עובר להתחלה, כמו שהכללים מכירים. */
+    static String front(String t) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(\\S+ .*?),? (פתח|תפתח|תפתחי|פתחי)(?: (?:לי|לנו|בבקשה|אותו|אותה))*$").matcher(t);
+        return m.find() && !Lexicon.verbForm(m.group(1).split(" ")[0]) ? m.group(2) + " " + m.group(1) : t;
+    }
+
     static String normalize(String s) {
         String t = s.replace('׳', '\'').replace('״', '"').replace('״', '"').replace('׳', '\'');
         t = t.replaceAll("(?i)(אס\\.? ?אם\\.? ?אס|אסאמאס|אס אמ אס|אסמס|s\\.?m\\.?s)", "סמס");
         t = t.replaceAll("[?!,.:;]+(\\s|$)", " ");
         t = t.replaceAll("\\s+", " ").trim();
-        return heardFixes(t);
+        return polite(heardFixes(front(t)));
+    }
+
+    // efrul-port: understanding - פנייה ברבים ("תתקשרו לאמא") ובקשה מנומסת ("אפשר בבקשה להוסיף חלב") -> הציווי שהכללים מכירים
+    private static final String[][] VERBS = {
+            {"תתקשר", "להתקשר"}, {"תחייג", "לחייג"}, {"תצלצל", "לצלצל"}, {"תטלפן", "לטלפן"}, {"תוסיף", "להוסיף"}, {"תרשום", "לרשום"},
+            {"תשים", "לשים"}, {"תכניס", "להכניס"}, {"תציג", "להציג"}, {"תראה", "להראות"}, {"תקריא", "להקריא"}, {"תכתוב", "לכתוב"},
+            {"תשמור", "לשמור"}, {"תדליק", "להדליק"}, {"תכבה", "לכבות"}, {"תפעיל", "להפעיל"}, {"תפתח", "לפתוח"}, {"תמחק", "למחוק"},
+            {"תעצור", "לעצור"}, {"תגביר", "להגביר"}, {"תנמיך", "להנמיך"}, {"תקבע", "לקבוע"}, {"תזכיר", "להזכיר"}, {"תשלח", "לשלוח"},
+            {"תנגן", "לנגן"}, {"תצלם", "לצלם"}, {"תעיר", "להעיר"}, {"תכוון", "לכוון"}, {"תבטל", "לבטל"}, {"תחפש", "לחפש"},
+            {"תגיד", "להגיד"}, {"תספר", "לספר"}, {"תקליט", "להקליט"}, {"תשתיק", "להשתיק"}, {"תעביר", "להעביר"}, {"תעלה", "להעלות"}, {"תוריד", "להוריד"}, {"תחזק", "לחזק"}, {"תחליש", "להחליש"}};
+    private static final String[][] PLURAL = {{"תתקשרו", "תתקשר"}, {"תחייגו", "תחייג"}, {"תצלצלו", "תצלצל"}, {"תטלפנו", "תטלפן"},
+            {"תוסיפו", "תוסיף"}, {"תרשמו", "תרשום"}, {"תשימו", "תשים"}, {"תכניסו", "תכניס"}, {"תציגו", "תציג"}, {"תראו", "תראה"},
+            {"תקריאו", "תקריא"}, {"תכתבו", "תכתוב"}, {"תשמרו", "תשמור"}, {"תדליקו", "תדליק"}, {"תכבו", "תכבה"}, {"תפעילו", "תפעיל"},
+            {"תפתחו", "תפתח"}, {"תמחקו", "תמחק"}, {"תעצרו", "תעצור"}, {"תגבירו", "תגביר"}, {"תנמיכו", "תנמיך"}, {"תקבעו", "תקבע"},
+            {"תזכירו", "תזכיר"}, {"תשלחו", "תשלח"}, {"תנגנו", "תנגן"}, {"תצלמו", "תצלם"}, {"תעירו", "תעיר"}, {"תבטלו", "תבטל"},
+            {"תחפשו", "תחפש"}, {"תגידו", "תגיד"}, {"תספרו", "תספר"}, {"תקליטו", "תקליט"}, {"תעבירו", "תעביר"}, {"תעלו", "תעלה"}, {"תורידו", "תוריד"}, {"תחזקו", "תחזק"}, {"תחלישו", "תחליש"}};
+
+    /** "כשתוכל", "אם לא קשה לך", "כשיהיה לך זמן" בפתיחה: נימוס, לא תנאי ולא כלל של "כש...". */
+    private static final java.util.regex.Pattern WHEN_FREE = java.util.regex.Pattern.compile(
+            "^(?:(?:כש|כאשר |אם )(?:תוכלי?|יהיה לך (?:זמן|רגע|נוח)|יש לך (?:זמן|רגע)|נוח לך|זה נוח לך|יתאפשר(?: לך)?|אפשר|את(?:ה)? יכולה?|את(?:ה)? פנויה?|תתפנה|תתפני|לא קשה לך|"
+                    + "זה לא קשה לך|לא אכפת לך|תהיה פנוי|תהיי פנויה))(?: בבקשה)?[, ]+(?=\\S+ \\S)");
+
+    static String whenFree(String t) {
+        return WHEN_FREE.matcher(t).replaceFirst("");
+    }
+
+    static String polite(String s) {
+        String t = whenFree(s);
+        String[] w = t.split(" ", 2);
+        for (String[] p : PLURAL) {
+            if (w[0].equals(p[0])) return w.length > 1 ? p[1] + " " + w[1] : p[1];
+        }
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(?:אפשר|תוכל)(?: בבקשה)? (ל\\S+)( .+)?$").matcher(t);
+        if (m.find()) {
+            for (String[] v : VERBS) {
+                if (m.group(1).equals(v[1])) return v[0] + (m.group(2) == null ? "" : m.group(2));
+            }
+        }
+        return t;
     }
 
     /** שם שנאמר באותיות ("אלף ד' ז'") - מחובר למילה אחת ("אדז"). אחרת - כמו שהוא. */
@@ -180,6 +277,17 @@ abstract class AssistantBase {
      * טעויות שמיעה קבועות של מודל ההכתבה בתחילת בקשה (מהיומנים מהמכשיר). רק בהקשר ברור,
      * כדי לא לשנות בקשות אמיתיות ("מה המרחק לירושלים" לא נוגעים).
      */
+    /** "העתק את התשובה" / "העתק" - מעתיק את התשובה האחרונה ללוח (t אחרי normalize). */
+    static boolean isCopyAnswer(String t) {
+        return t.matches("^(העתק|תעתיק|העתיקי|תעתיקי)( לי)?( את)?( (התשובה|התשובה האחרונה|התשובה הזאת|התשובה הזו|זה|מה שאמרת|הטקסט|הכל|הכול))?$");
+    }
+
+    /** הטקסט שמועתק מתשובה: כותרת (אם יש) ואחריה גוף התשובה. */
+    static String copyText(Reply r) {
+        String body = r.text == null ? "" : r.text.trim();
+        return r.title != null && r.title.trim().length() > 0 ? r.title.trim() + "\n" + body : body;
+    }
+
     static String heardFixes(String t) {
         t = t.replaceAll("^(מרחק|מיחק|מחאג|מחאק|מחח|מחאח)(?= (את |כל |ה?טיימר|ה?שעון|ה?פתק|ה?תזכורת))", "מחק");
         t = t.replaceAll("^אוסף(?= (ל|את |עוד ))", "הוסף");
@@ -187,6 +295,12 @@ abstract class AssistantBase {
         t = t.replaceAll("(^| )מורר(?= |$)", "$1מעורר");
         t = t.replaceAll("(^| )פעמי(?= (ראשון|שני|שלישי|רביעי|חמישי|שישי|חול))", "$1בימי");
         if (t.equals("עזרא")) t = "עזרה";
+        // מספר שנשמע עם ס: "עסרים וחמש", "סלוש"
+        t = t.replaceAll("(^| )([בלומה]?)עסר(ים|ה)?(?= |$)", "$1$2עשר$3").replaceAll("(^| )([בלומה]?)סלוש(ה|ים)?(?= |$)", "$1$2שלוש$3").replaceAll("(^| )([בלומה]?)סמונ(ה|ים)(?= |$)", "$1$2שמונ$3");
+        t = t.replaceAll("(^| )(כמה|היום)( היום)? לאומר(?= |$)", "$1$2$3 לעומר");
+        t = SeforimAsk.heard(t);
+        // "רבנו תם" (יומן 22.12.2026)
+        t = t.replaceAll("(^| )(?:רב בן אדם|רבנו אדם|רבינו אדם|רב נותם)(?= |$)", "$1רבנו תם");
         // פעלים שנשמעו לא נכון בתחילת בקשה (יומן 11.12.2026): "תפיל איתי לוי", "תיפתח את..."
         t = t.replaceAll("^(תפיל|טפעיל|תפאיל|תיפעיל)(?= )", "תפעיל");
         t = t.replaceAll("^תפעל(?= (את|לי|ה?שיר|ה?מוזיקה|כל) )", "תפעיל");
@@ -200,6 +314,8 @@ abstract class AssistantBase {
         return t;
     }
 
+    /** "תודה רבה" ואחריה עוד משהו. */
+    static final Pattern THANKS = Pattern.compile("^(?:תודה רבה לך|תודה רבה|תודה לך|תודה)[ ,.!]+(\\S.*)$");
     static final Pattern YES = Pattern.compile("^((כן|אישור|בטח|נכון|אוקיי|אוקי|יאללה)( .*)?|(תתקשר|חייג|תחייג|שלח|תשלח)( את זה| אותה| אותו| לו| לה)?)$");
     static final Pattern NO = Pattern.compile("^((לא|עזוב|תעזוב|אל תתקשר|אל תשלח)( .*)?|ביטול|בטל|תבטל)$");
 
@@ -214,10 +330,12 @@ abstract class AssistantBase {
         if (near.isEmpty()) {
             Reply none = new Reply("לא הבנתי את הבקשה. אפשר לנסות ניסוח אחר, או לומר \"עזרה\".");
             none.error = true;
+            none.notUnderstood = true;
             return none;
         }
         Reply r = new Reply("לא הבנתי את הבקשה. אולי התכוונת ל:\n• " + join(near, "\n• "));
         r.error = true;
+        r.notUnderstood = true;
         r.speech = "לא הבנתי. אולי התכוונת ל: " + join(near, ", או ")
                 + (near.size() > 1 ? ". אמור 'הראשון' או 'השני'." : ". אמור 'כן' כדי לבחור.");
         r.offer = new ArrayList<>();
@@ -247,6 +365,23 @@ abstract class AssistantBase {
      * תשובה קולית לרשימת הצעות (n אפשרויות): "כן"/"בסדר" = הראשונה, "השני" = 1, "האחרון" = n-1,
      * "לא"/"ביטול"/"עזוב" = PICK_CANCEL. אחרת PICK_NONE. אינדקס יכול לצאת מחוץ לטווח ("הרביעי" מתוך 2) - הקורא בודק.
      */
+    /** "דן", "של חברת דן", "אבו לביא": בחירה מהרשימה לפי מה שכתוב בה. רק כשזה מתאים לשורה אחת. */
+    static int pickLabel(String t, java.util.List<Action> opts) {
+        String q = SeforimRef.norm(t).replaceFirst("^(?:אני רוצה |תבחר |בחר |תבחרי )?(?:את )?(?:של )?(?:חברת |החברה |תחנת )?", "");
+        if (q.length() < 2 || q.split(" ").length > 5 || q.matches("עוד|עזרה|תודה|עצור|די")) return PICK_NONE;
+        int whole = PICK_NONE, part = PICK_NONE;
+        for (int i = 0; i < opts.size(); i++) {
+            Action a = opts.get(i);
+            if (a.kind != Action.Kind.ASK || a.label == null) continue;
+            String head = SeforimRef.norm(a.label.split(" · | \\(|: ")[0]);
+            if (head.equals(q)) {
+                if (whole != PICK_NONE) return PICK_NONE;
+                whole = i;
+            } else if (q.length() > 3 && (" " + head + " ").contains(" " + q + " ")) part = part == PICK_NONE ? i : -100;
+        }
+        return whole != PICK_NONE ? whole : part >= 0 ? part : PICK_NONE;
+    }
+
     static int pickIndex(String t, int n) {
         String s = t.trim();
         if (s.matches("^(כן|בסדר|נכון|סבבה|אוקיי|אוקי|בטח|יאללה)( בבקשה| תודה)?$")) return 0;
@@ -302,6 +437,9 @@ abstract class AssistantBase {
     Reply handlePending(String t) {
         boolean any = hasPending();
         if (!any) return null;
+        // "תודה רבה. לא": ה"תודה רבה" הוא רעש לפני התשובה (יומן 22.12.2026)
+        java.util.regex.Matcher th = THANKS.matcher(t);
+        if (th.find() && (YES.matcher(th.group(1)).matches() || NO.matcher(th.group(1)).matches())) t = th.group(1);
         boolean yes = YES.matcher(t).matches(), no = NO.matcher(t).matches();
         if (!yes && !no) {
             clearPending();
@@ -314,12 +452,22 @@ abstract class AssistantBase {
         return confirm();
     }
 
+    /** שם מדויק של אפליקציה מותקנת. */
+    abstract boolean appExact(String name);
+
     /** אישור הפעולה הממתינה (גם מכפתור או ממקש החיוג). */
     Reply confirm() {
         try {
             if (pendingCall != null) {
                 Reply r = new Reply("מתקשר ל" + pendingCallName + "...");
                 r.act(Action.Kind.CALL, null, pendingCall);
+                return r;
+            }
+            if (pendingSmsNumber != null && pendingWhatsApp != null) { // efrul-port: whatsapp
+                String n = WhatsApp.intl(pendingSmsNumber);
+                Reply r = new Reply("פותח את וואטסאפ עם ההודעה ל" + pendingSmsName + ". נשאר ללחוץ שם על שלח.");
+                r.act(Action.Kind.INTENT, null, WhatsApp.intent(pendingWhatsApp, n, pendingSmsText));
+                Files.log("וואטסאפ נפתח לשליחה ל" + pendingSmsName);
                 return r;
             }
             if (pendingSmsNumber != null) {
@@ -374,6 +522,7 @@ abstract class AssistantBase {
         pendingSmsNumber = null;
         pendingSmsName = null;
         pendingSmsText = null;
+        pendingWhatsApp = null; // efrul-port: whatsapp
         pendingDeleteCmd = null;
         pendingRestore = false;
         pendingLater = null;
@@ -454,6 +603,7 @@ abstract class AssistantBase {
     }
 
     static String uri(android.content.Intent i) {
+        if (i == null) return null; // בבדיקות על בדלי android שרשור כמו putExtra מחזיר null
         return i.toUri(android.content.Intent.URI_INTENT_SCHEME);
     }
 
@@ -531,6 +681,9 @@ abstract class AssistantBase {
 
     // ---------- ניקוי השיחה ----------
 
+    /** ארגומנט של CLEAR_CHAT: למחוק גם את יומן הבקשות ("היסטוריה"). */
+    static final String HISTORY = "history";
+
     static Reply clearChat(String t) {
         if (!t.matches("^(נקה|תנקה|נקי|תנקי|מחק|תמחק|מחקי|תמחקי|אפס|תאפס)( .*)?$")) {
             if (t.matches("^(שיחה חדשה|התחל שיחה חדשה|תתחיל שיחה חדשה|נתחיל מחדש)$")) {
@@ -541,7 +694,11 @@ abstract class AssistantBase {
         if (t.matches(".*(הבקשה|השאלה|ההודעה|התשובה|הפקודה) האחרונה.*")) {
             return new Reply("הבקשה האחרונה נמחקה.").act(Action.Kind.CLEAR_LAST, null, null);
         }
-        if (t.matches(".*(שיחה|שיחות|היסטוריה|היסטוריית|המסך|הצ'אט|הצאט).*")) {
+        // "מחק היסטוריה" - גם יומן הבקשות, לא רק המסך (21.12.2026: "היסטוריה" בשיחה הבאה הביא הכול)
+        if (t.matches(".*(היסטוריה|היסטוריית|ההיסטוריה|ההיסטוריית).*")) {
+            return new Reply("השיחה וההיסטוריה נמחקו.").act(Action.Kind.CLEAR_CHAT, null, HISTORY);
+        }
+        if (t.matches(".*(שיחה|שיחות|המסך|הצ'אט|הצאט).*") && !Understand.foreign(t)) { // "תנקה את המסך של הרכב"
             return new Reply("השיחה נוקתה.").act(Action.Kind.CLEAR_CHAT, null, null);
         }
         return null;
@@ -553,7 +710,8 @@ abstract class AssistantBase {
             {"סוף זמן תפילה", "6"}, {"זמן תפילה", "6"}, {"סוף זמן תפלה", "6"},
             {"עלות השחר", "0"}, {"הנץ", "2"}, {"נץ החמה", "2"}, {"זריחה", "2"}, {"הזריחה", "2"},
             {"חצות", "7"}, {"מנחה גדולה", "8"}, {"מנחה קטנה", "9"}, {"פלג המנחה", "10"}, {"פלג", "10"},
-            {"השקיעה", "11"}, {"שקיעה", "11"}, {"צאת הכוכבים", "12"}, {"רבנו תם", "13"}};
+            {"השקיעה", "11"}, {"שקיעה", "11"}, {"צאת הכוכבים", "12"}, {"רבנו תם", "13"}, {"רבינו תם", "13"},
+            {"רבנותם", "13"}, {"רבינותם", "13"}, {"ר\"ת", "13"}};
 
     // ---------- לוח עברי ----------
 
@@ -583,11 +741,19 @@ abstract class AssistantBase {
                     + "ספר לי על|תספר לי על|ספרי לי על|מידע על|חפש|תחפש|חפשי|חפש בויקיפדיה|ויקיפדיה|אנציקלופדיה|"
                     + "מה אתה יודע על|הסבר על|תסביר על|תסביר לי מה זה|הסבר מה זה)\\s+(.+)$");
 
+    /** "ערך ברית מילה", "תחפש לי את הערך ברית מילה", "פתח את הערך של ..." (23.12.2026). */
+    static final Pattern ENTRY = Pattern.compile("^(?:(?:חפש|תחפש|חפשי|פתח|תפתח|פתחי|הצג|תציג|הראה|תראה|קרא|תקרא|הקרא|תקריא|מצא|תמצא|תביא|תן)\\s+)?"
+            + "(?:לי\\s+)?(?:את\\s+)?ה?ערך\\s+(?:של\\s+|על\\s+|בשם\\s+)?(.+)$");
+    /** מילים שבין "חפש" לשם הערך: "חפש לי ...", "חפש בויקישיבה ...". */
+    private static final Pattern ENTRY_LEAD = Pattern.compile("^(?:לי\\s+|על\\s+|ב(?:ויקי|ווקי)\\S*\\s+(?:את\\s+)?|באנציקלופדיה\\s+(?:את\\s+)?|במכלול\\s+(?:את\\s+)?|(?:את\\s+)?ה?ערך\\s+)+(?=\\S)");
+
     static String wikiQuery(String t) {
-        Matcher m = WIKI.matcher(t);
-        if (!m.find()) return null;
-        String q = m.group(m.groupCount()).trim();
-        if (q.startsWith("על ")) q = q.substring(3);
+        Matcher m = ENTRY.matcher(t);
+        if (!m.find()) {
+            m = WIKI.matcher(t);
+            if (!m.find()) return null;
+        }
+        String q = ENTRY_LEAD.matcher(m.group(m.groupCount()).trim()).replaceFirst("").trim();
         return q.length() > 0 ? q : null;
     }
 

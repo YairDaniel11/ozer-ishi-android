@@ -26,14 +26,52 @@ final class Calc {
 
     private static final String PCT = "%";
 
+    // efrul-port: understanding - שורש וחזקה ("מה השורש של 144", "2 בחזקת 10", "7 בריבוע")
+    private static final java.util.regex.Pattern SQRT = java.util.regex.Pattern.compile(
+            "^(?:ה)?שורש(?: (?:ה)?ריבועי)?(?: של| ממספר| מהמספר| מ-?)? ?(?:המספר |מספר )?(\\S+(?: \\S+){0,3})$");
+    private static final java.util.regex.Pattern POW = java.util.regex.Pattern.compile(
+            "^(?:המספר |מספר )?(\\S+(?: \\S+){0,3}) (?:בחזקת (\\S+(?: \\S+)?)|(בריבוע|בשלישית))$");
+    /** "חזקה ממספר 5", "חזקה מ5", "מה החזקה של 5" - ריבוע המספר. */
+    private static final java.util.regex.Pattern SQUARE = java.util.regex.Pattern.compile(
+            "^(?:ה)?חזקה(?: (?:ה)?(?:שנייה|ריבועית))?(?: של| ממספר| מהמספר| מ-?)? ?(?:המספר |מספר )?(\\S+(?: \\S+){0,3})$");
+
+    private static Double num(String x) {
+        x = x.trim();
+        if (x.matches("\\d+(\\.\\d+)?")) return Double.parseDouble(x);
+        String[] w = x.split("\\s+");
+        HebNum.Num n = HebNum.parse(w, 0);
+        return n != null && n.words == w.length ? (double) n.value : null;
+    }
+
     static Result eval(String text) {
-        String s = " " + text + " ";
+        java.util.regex.Matcher mm = SQRT.matcher(text.trim());
+        if (mm.find()) {
+            Double v = num(mm.group(1));
+            if (v == null) return null;
+            if (v < 0) return new Result("√" + format(v), 0, "אין שורש למספר שלילי.");
+            return new Result("√" + format(v), Math.sqrt(v), null);
+        }
+        mm = SQUARE.matcher(text.trim());
+        if (mm.find()) {
+            Double b = num(mm.group(1));
+            if (b == null) return null;
+            return new Result(format(b) + "^2", b * b, null);
+        }
+        mm = POW.matcher(text.trim());
+        if (mm.find()) {
+            Double b = num(mm.group(1));
+            Double e = mm.group(3) != null ? (mm.group(3).equals("בריבוע") ? 2.0 : 3.0) : num(mm.group(2));
+            if (b == null || e == null || e > 64) return null;
+            return new Result(format(b) + "^" + format(e), Math.pow(b, e), null);
+        }
+        // "5,547" = 5547 (פסיק של אלפים); פסיק אחר - הפסקה בדיבור ("חמשת אלפים, חמש מאות...") - יומן 17.12.2026
+        String s = " " + text.replaceAll("(?<=\\d),(?=\\d{3}(?!\\d))", "").replace(',', ' ') + " ";
         // סימנים -> מילים מופרדות
         s = s.replace("×", " * ").replace("÷", " / ").replace("+", " + ").replace("*", " * ")
                 .replace("/", " / ").replace("(", " ( ").replace(")", " ) ").replace("%", " אחוז ");
         // מינוס בין מספרים (לא "מ-240")
         s = s.replaceAll("(\\d)\\s*-\\s*(\\d)", "$1 - $2");
-        s = s.replaceAll(" מ-", " מ");
+        s = s.replaceAll(" מ-", " מ").replaceAll(" ([לב])-(?=\\d)", " $1"); // "לחלק ל-12"
         String[] w = s.trim().split("\\s+");
         List<String> tok = new ArrayList<>();
         StringBuilder shown = new StringBuilder();
@@ -50,6 +88,8 @@ final class Calc {
                 shown.append(' ').append(op.equals(PCT) ? "% מ-" : op).append(' ');
                 anyOp = true;
                 i += used;
+                // "לחלק על 12", "לחלק עליה 12" (כך נשמע)
+                if (op.equals("/") && i + 1 < w.length && w[i].matches("^(על|עליה|עלי|עליו)$")) i++;
                 // "לחלק ל3", "לחלק לשלוש"
                 if (op.equals("/") && i < w.length && w[i].length() > 1 && (w[i].charAt(0) == 'ל' || w[i].charAt(0) == 'ב')
                         && (Character.isDigit(w[i].charAt(1)) || HebNum.parse(new String[]{w[i].substring(1)}, 0) != null)) {
@@ -74,20 +114,29 @@ final class Calc {
                 i++;
                 continue;
             }
-            HebNum.Num n = HebNum.parse(w, i);
+            // "אלף", "ארבעת אלפים מאתיים", "חמשת אלפים חמש מאות ארבעים ושבע" - לפני המספרים הקטנים
+            HebNum.Num n = HebNum.big(w, i);
+            if (n == null) n = HebNum.parse(w, i);
             if (n != null) {
                 tok.add(String.valueOf(n.value));
                 shown.append(n.value);
                 i += n.words;
                 continue;
             }
-            if (a.equals("חצי") && i + 1 < w.length && w[i + 1].equals("מ")) {
-                tok.add("0.5");
-                tok.add("*");
-                shown.append("0.5 * ");
-                anyOp = true;
-                i += 2;
-                continue;
+            // "חצי מ-90", "שליש של 600", "רבע מ80" (efrul-port: understanding)
+            String frac = a.equals("חצי") ? "0.5" : a.equals("שליש") ? "(1/3)" : a.equals("רבע") ? "0.25" : null;
+            if (frac != null && i + 1 < w.length) {
+                String nx = w[i + 1];
+                boolean prep = nx.equals("מ") || nx.equals("של") || nx.equals("מתוך");
+                boolean glued = nx.length() > 1 && nx.charAt(0) == 'מ' && Character.isDigit(nx.charAt(1));
+                if (prep || glued) {
+                    if (frac.equals("(1/3)")) { tok.add("1"); tok.add("/"); tok.add("3"); } else tok.add(frac);
+                    tok.add("*");
+                    shown.append(a).append(" מ- ");
+                    anyOp = true;
+                    if (glued) { w[i + 1] = nx.substring(1); i += 1; } else i += 2;
+                    continue;
+                }
             }
             return null; // מילה שאינה חלק מתרגיל
         }
@@ -159,6 +208,87 @@ final class Calc {
             }
             return Double.parseDouble(t);
         }
+    }
+
+    // ---------- סכום של רשימה ("חשב לי את הסכום הכולל: אבא 150 אמא 142") - 21.12.2026 ----------
+
+    /** בקשה לסכום, והרשימה שאחריה (קבוצה 1). */
+    static final java.util.regex.Pattern SUM = java.util.regex.Pattern.compile(
+            "^(?:(?:תחשב|חשב|תחשבי|חשבי|תגיד|אמור|תגידי|מה|כמה)(?: לי)?(?: את)? )?(?:ה)?(?:סכום|סך הכל|סה\"כ|סיכום|סך)(?: (?:ה)?(?:כולל|כללי|כולו))?"
+                    + "(?: (?:של|הבא|הבאה|הבאים|מ|מתוך|ל))*\\s*:?\\s*([\\s\\S]+)$"
+                    + "|^(?:תסכם|סכם|תסכמי|סכמי|תחבר|חבר|תחברי)(?: לי)?(?: את)?(?: (?:ה)?(?:מספרים|סכומים|רשימה))?(?: הבאים| הבאה| הבא)?\\s*:?\\s*([\\s\\S]+)$");
+
+    /** פריט ברשימה: התווית (יכולה להיות ריקה) והסכום. */
+    static final class Item {
+        final String label;
+        final double value;
+
+        Item(String l, double v) {
+            label = l;
+            value = v;
+        }
+    }
+
+    /**
+     * הפריטים ברשימה: כל מספר (בספרות, גם 1,200 ו-12.5) עם המילים שלפניו כתווית - "אבא 150 אמא 142",
+     * שורות מפתק ("שלומי 550\nמוישי 580"), "150 + 142". מילת מטבע אחרי מספר לא נחשבת תווית. ריק = אין מספרים.
+     */
+    static List<Item> items(String body) {
+        List<Item> out = new ArrayList<>();
+        String b = body.replaceAll("(?<=\\d),(?=\\d{3}(?!\\d))", "").replace("₪", " ש\"ח ");
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(-?\\d+(?:\\.\\d+)?)").matcher(b);
+        int last = 0;
+        while (m.find()) {
+            String seg = b.substring(last, m.start());
+            // ברשימה של שורות: התווית היא מה שבשורה של המספר (כותרת כמו "הוצאות" בשורה משלה - לא חלק ממנה)
+            int nl = seg.lastIndexOf('\n');
+            String label = (nl >= 0 ? seg.substring(nl + 1) : seg).replaceAll("[+=:;\\r\\t]", " ")
+                    .replaceFirst("^\\s*(ש\"ח|שקל|שקלים|שח|ש'ח|דולר|דולרים|אירו|ו-?)(?![א-ת])", "")
+                    .replaceAll("\\s+", " ").trim().replaceAll("^[,.]+|[,.]+$", "").trim();
+            label = label.replaceFirst("^ו(?=\\S)", "").trim();
+            // "פחות שכירות 3000", "- 20": מורידים מהסכום; "ועוד", "פלוס", "+" - רק מחברים
+            boolean minus = label.matches("^(פחות|מינוס|-)(\\s.*|$)");
+            label = label.replaceFirst("^(פחות|מינוס|ועוד|פלוס|-)(\\s+|$)", "").trim();
+            double v = Double.parseDouble(m.group(1));
+            out.add(new Item(label, minus ? -v : v));
+            last = m.end();
+        }
+        return out;
+    }
+
+    /**
+     * טקסט שהודבק בלי בקשה, שהוא רשימת סכומים: לפחות 3 שורות שכל אחת מהן נגמרת במספר (אפשר עם ש"ח),
+     * ושאר השורות כותרות בלי מספרים או ריקות. 21.12.2026: רשימת הוצאות מפתק.
+     */
+    static boolean isAmountList(String raw) {
+        String[] lines = raw.split("\\r?\\n");
+        int amounts = 0;
+        for (String l : lines) {
+            String x = l.trim();
+            if (x.length() == 0) continue;
+            if (x.matches(".*\\S\\s+-?[\\d,]*\\d(\\.\\d+)?\\s*(ש\"ח|שקל|שקלים|₪)?")) amounts++;
+            else if (x.matches(".*\\d.*")) return false;
+        }
+        return amounts >= 3;
+    }
+
+    /** "שלוימי 550 מוישי 580 צהרון 130" בשורה אחת: לפחות 3 זוגות של מילים ומספר, ולא יותר מזה. */
+    static boolean isAmountPairs(String t) {
+        String x = t.trim().replaceAll("(?<=\\d),(?=\\d{3}(?!\\d))", "");
+        return x.matches("^(?:[^\\d\\n]*[א-ת][^\\d\\n]*\\s+\\d+(?:\\.\\d+)?\\s*(?:ש\"ח|שקל|שקלים|₪)?[,.]?\\s*){3,}$");
+    }
+
+    /** 1234.5 -> "1,234.5" */
+    static String grouped(double v) {
+        String f = format(Math.abs(v));
+        int dot = f.indexOf('.');
+        String whole = dot < 0 ? f : f.substring(0, dot), frac = dot < 0 ? "" : f.substring(dot);
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < whole.length(); i++) {
+            if (i > 0 && (whole.length() - i) % 3 == 0) b.append(',');
+            b.append(whole.charAt(i));
+        }
+        return (v < 0 ? "-" : "") + b + frac;
     }
 
     /** 56 / 2.5 / 33.3333 */

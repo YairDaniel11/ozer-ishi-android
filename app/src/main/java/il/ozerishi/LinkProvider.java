@@ -19,7 +19,7 @@ import java.io.File;
  * <li>{@code transcribe} - extras path (נתיב מלא לקובץ שמע: wav/m4a/aac/mp3/ogg). התמלול רץ ברקע (בערך באורך
  *     ההקלטה ב-Qin); מחזיר מיד ok, queued (כמה לפניו בתור), out (נתיב קובץ ה-txt שייכתב).
  *     בסיום: broadcast {@link #ACTION_TRANSCRIBED} מוגן בהרשאת LINK, עם path, out, ok, text (עד 4000 תווים), error.
- *     התמלול גם נכנס לשיחה בעוזר.</li>
+ *     התמלול לא נכנס לשיחה בעוזר.</li>
  * <li>{@code transcript} - extras path: ready (האם יש תמלול), out, text.</li>
  * </ul>
  * call() לא נבדק מול android:permission של ה-Provider - ההרשאה נבדקת כאן.
@@ -54,7 +54,7 @@ public class LinkProvider extends ContentProvider {
                     if (f == null || !f.isFile()) return fail(r, "קובץ ההקלטה לא נמצא.");
                     if (!f.canRead()) return fail(r, "לעוזר אין הרשאה לקרוא את קובץ ההקלטה.");
                     Core core = Core.get(c);
-                    int pos = core.transcribe(f);
+                    int pos = core.transcribe(f, false);
                     r.putBoolean("ok", true);
                     r.putInt("queued", pos);
                     r.putString("out", core.transcriptFile(f).getAbsolutePath());

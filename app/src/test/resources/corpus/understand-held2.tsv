@@ -1,0 +1,127 @@
+# קבוצה, תווית, נושא, סגנון, בקשה (UnderstandTest). כל השמות מומצאים; הבקשות נכתבו למבחן ואינן מהטלפון של אף אחד.
+# נשמרו בצד: לא לקרוא ולא לכתוב לפיהן.
+new	books_search	לשון הרע	plain	תמצא לי מקורות על לשון הרע
+new	none	-	plain	אתה שומע מה שהוא אומר
+new	none	-	plain	רגע אני בטלפון
+new	play_artist	דודי פרנקל	plain	תכניס לי קצת דודי פרנקל
+new	music_next	-	plain	תעביר שיר
+new	holiday	פורים	plain	מתי יוצא פורים השנה
+new	alarm_set	4:30	plain	קימה לסליחות בארבע וחצי, תפעיל שעון מעורר
+new	play_song	שמחת בית השואבה	plain	תמצא את השיר שמחת בית השואבה ותנגן
+new	sms	אבא|הגענו	plain	תכתוב הודעה לאבא הגענו הביתה בשלום
+new	none	-	plain	צריך לצבוע את הקיר
+new	play_artist	נחמן שטרנברג	plain	בא לי לשמוע נחמן שטרנברג
+new	music_pause	-	plain	תשתיק את השיר
+new	contact_number	אבי	plain	איזה מספר יש לאבי
+new	none	-	plain	לא דיברתי אליך
+new	shabbat	-	plain	כניסת שבת בבני ברק
+new	shop_add	עגבניות	plain	תוסיף עגבניות לקניות
+new	calc	150	plain	כמה זה שלוש מאות חלקי שתיים
+new	none	-	plain	האור במדרגות נשרף
+new	sms	נועה|מזל טוב	plain	תשלח מסרון לנועה מזל טוב
+new	zmanim	תפילה	plain	סוף זמן תפילה היום
+new	app_open	שלט למזגן	plain	שלט של המזגן
+new	call	דני	plain	אפשר שיחה עם דני
+new	reminder_add	ספר	plain	שים לי תזכורת בשלוש להחזיר ספר לספרייה
+new	time	-	plain	איזו שעה
+new	play_any	-	plain	תנגן משהו
+new	none	-	plain	תביא לי כוס מים
+new	play_song	ניגון הגעגועים	plain	תנגן ניגון הגעגועים
+new	none	-	plain	סבתא מתקשרת כל יום שישי
+new	prayer	עלינו לשבח	plain	תראה לי את עלינו לשבח
+new	calc	63	plain	כמה זה שבע כפול תשע
+new	timer	30	plain	חצי שעה תמדוד לי
+new	call	אבא	plain	אני צריך לדבר עם אבא דחוף
+new	ring_normal	-	plain	תוציא מהשתקה
+new	music_next	-	plain	לא אוהב את השיר הזה, הבא
+new	app_open	מנהל קבצים	plain	כנס למנהל הקבצים
+new	books_search	רש"י	plain	מה אומר רש"י בתחילת בראשית
+new	reminder_add	נרות	plain	תזכיר לי ביום שישי בצהריים להכין נרות
+new	none	-	plain	שמעתי שיר יפה אתמול בחתונה
+new	alarm_set	14:30	plain	תעיר אותי משנת צהריים בשתיים וחצי
+new	shop_add	נייר	plain	לרשימה של הסופר תרשום נייר אפייה
+new	play_artist	אליקים ברזילי	plain	אני רוצה שירים של ברזילי
+new	messages_read	-	plain	תקרא את ההודעה האחרונה שקיבלתי
+new	alarms_show	-	plain	יש שעון מעורר למחר
+new	battery	-	plain	כמה בטריה נשאר
+new	flashlight_on	-	plain	שים פנס
+new	transit	54	plain	כמה זמן עד שקו 54 בא
+new	note_add	קומה	plain	תרשום לי בפתק שהקוד בקומה שלוש
+new	prayer	ערבית	plain	אני רוצה להתפלל ערבית
+new	none	-	plain	היא הדליקה נרות מוקדם
+new	play_artist	מקהלת ענבלי זהב	plain	תן לי את המקהלה ענבלי זהב
+new	call	יוסי לוי	plain	תרים צלצול ליוסי לוי
+new	play_song	רק ניגון	plain	תדליק לי רק ניגון של אדלשטיין
+new	app_open	מראה לתפילין	plain	תפתח את המראה של התפילין
+new	app_open	רשמקול	plain	איפה הרשמקול, תפתח אותו
+new	none	-	plain	היינו בירושלים כל השבוע
+new	missed_calls	-	plain	יש לי שיחות שלא נענו
+new	bluetooth	-	plain	תכבה את הבלוטות'
+new	sms	רוני|עשר	plain	תעדכני את רוני בהודעה שנפגשים בעשר
+new	music_prev	-	plain	אחורה שיר אחד
+new	none	-	plain	תסגור את החלון בבקשה
+new	app_open	מובידוס	plain	הפעל את מובידוס
+new	volume_down	-	plain	זה רועש מדי, תנמיך
+new	storage	-	plain	הזיכרון מלא
+new	none	-	plain	הדלת לא נסגרת טוב
+new	shop_show	-	plain	מה צריך לקנות
+new	zmanim	שקיעה	plain	באיזו שעה שוקעת השמש
+new	call	דוד	plain	תקפיץ שיחה לדוד
+new	alarm_set	9:20	plain	תעמיד שעון מעורר על תשע ועשרים
+new	notes_list	-	plain	תפתח את הפתקים שלי
+new	parasha	-	plain	מה קוראים השבת בתורה
+new	volume_up	-	plain	תעלה את הווליום קצת
+new	dafyomi	-	plain	מה הדף היומי
+new	vibrate	-	plain	רק רטט בלי צלצול
+new	silent	-	plain	אני נכנס לשיעור, תשתיק את המכשיר
+new	alarm_set	7:15	plain	צריך לקום בשבע ורבע, תכוון שעון
+new	sms	דני|שיעור	plain	שלח לדני הודעה שהשיעור נדחה למחר
+new	reminder_add	תרופה	plain	תזכיר לי הערב בשמונה לקחת תרופה
+new	prayer	תפילת הדרך	plain	אנחנו יוצאים לדרך, תן את תפילת הדרך
+new	messages_read	-	plain	תקריא לי את ההודעות החדשות
+new	play_artist	שמוליק אדלשטיין	plain	אדלשטיין על הרמקול, תפעיל
+new	flashlight_off	-	plain	לא צריך יותר את הפנס
+new	timer	45	plain	תשים טיימר לארבעים וחמש דקות
+new	contact_number	יעל	plain	תן לי את המספר של יעל
+new	call	נועה	plain	נועה, תתקשר אליה
+new	play_song	ירושלים שלי	plain	השמע לנו את ירושלים שלי בבקשה
+new	holiday	ראש השנה	plain	באיזה יום נופל ראש השנה
+new	where_am_i	-	plain	איפה אני עכשיו
+new	navigate	נתניה	plain	אני צריך להגיע לנתניה, תפתח ניווט
+new	play_any	-	plain	תשמיע לנו איזה שיר יפה
+new	reminder_add	רופא	plain	ביום ראשון בשמונה בבוקר יש לי תור לרופא, תרשום תזכורת
+new	settings_backup	-	plain	תעשה גיבוי להגדרות
+new	books_list	-	plain	אילו ספרים יש לך
+new	none	-	plain	תגיד לו שיבוא לאכול
+new	app_open	לוח שנה	plain	לוח שנה תפתח
+new	reminders_list	-	plain	איזה תזכורות יש לי
+new	music_pause	-	plain	תעצור רגע את הנגינה
+new	record	-	plain	תתחיל הקלטה
+new	zmanim	שקיעה	plain	השקיעה היום מתי היא
+new	brightness	-	plain	המסך חשוך מדי
+new	camera	-	plain	תפתח מצלמה
+new	transit	400	plain	מתי מגיע קו 400
+new	books_search	ברכות	plain	תביא לי מסכת ברכות דף ב
+new	call	אמא	plain	תקשר אותי רגע לאמא
+new	note_add	שיעור	plain	פתק חדש: שיעור אצל הרב בשמונה
+new	alarm_set	6:50	plain	תקבע שיעירו אותי בעשרה לשבע
+new	reminder_add	הפח	plain	צריך להוציא את הפח בתשע בערב, תזכיר לי
+new	none	-	plain	אבא שלי עובד בבנק
+new	play_song	תחזיקו חזק	plain	אפשר לשמוע תחזיקו חזק
+new	timer	15	plain	תפעיל שעון עצר לאחור רבע שעה
+new	call	טלי	plain	חייגי לטלי מהר
+new	navigate	חיפה	plain	קח אותי לחיפה
+new	calendar_view	-	plain	אילו פגישות יש לי היום
+new	omer	-	plain	כמה היום לעומר
+new	hebdate	-	plain	מה התאריך העברי
+new	wifi	-	plain	תדליק וויי פיי
+new	date	-	plain	איזה יום היום
+new	books_search	תפילין	plain	תחפש תפילין בספרים
+new	call	רוני	plain	תתקשרו בשבילי לרוני
+new	missed_calls	-	plain	מי צלצל אליי כשלא עניתי
+new	contact_number	משה כהן	plain	אתה יודע מה המספר של משה כהן
+new	shop_add	קמח	plain	תכניס לרשימת הקניות קמח
+new	zmanim	קריאת שמע	plain	עד מתי אפשר לקרוא קריאת שמע
+new	sms	יוסי לוי|מפתח	plain	תסמס ליוסי לוי המפתח אצל השכן
+new	shabbat	-	plain	מתי נכנסת שבת
+new	none	-	plain	קניתי נעליים חדשות לחג

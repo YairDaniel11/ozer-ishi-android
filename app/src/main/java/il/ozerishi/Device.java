@@ -165,6 +165,37 @@ final class Device {
         return max > 0 ? Math.round(am.getStreamVolume(stream) * 100f / max) : 0;
     }
 
+    /** efrul-port: skills - עוצמה באחוזים (0-100). מחזיר את האחוז שנקבע בפועל. */
+    static int volumeSet(Context c, int stream, int pct) {
+        AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+        int max = am.getStreamMaxVolume(stream);
+        int v = Math.max(0, Math.min(max, Math.round(max * Math.max(0, Math.min(100, pct)) / 100f)));
+        if (pct > 0 && v == 0) v = 1;
+        try {
+            am.setStreamVolume(stream, v, AudioManager.FLAG_SHOW_UI);
+        } catch (SecurityException ignored) {
+            // שינוי עוצמת הצלצול במצב "נא לא להפריע"
+        }
+        return max > 0 ? Math.round(am.getStreamVolume(stream) * 100f / max) : 0;
+    }
+
+    /** efrul-port: skills - בהירות המסך באחוזים (מכבה בהירות אוטומטית). -1 = אין הרשאה לשנות הגדרות. */
+    static int brightness(Context c, int pct, int dir) {
+        android.content.ContentResolver cr = c.getContentResolver();
+        if (android.os.Build.VERSION.SDK_INT >= 23 && !android.provider.Settings.System.canWrite(c)) return -1;
+        try {
+            int cur = android.provider.Settings.System.getInt(cr, android.provider.Settings.System.SCREEN_BRIGHTNESS, 128);
+            int v = dir == 0 ? Math.round(255 * Math.max(0, Math.min(100, pct)) / 100f) : cur + dir * 51;
+            v = Math.max(10, Math.min(255, v));
+            android.provider.Settings.System.putInt(cr, android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE,
+                    android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL);
+            android.provider.Settings.System.putInt(cr, android.provider.Settings.System.SCREEN_BRIGHTNESS, v);
+            return Math.round(v * 100f / 255);
+        } catch (Throwable t) {
+            return -1;
+        }
+    }
+
     // ---------- SMS ----------
 
     static boolean canSendSms(Context c) {

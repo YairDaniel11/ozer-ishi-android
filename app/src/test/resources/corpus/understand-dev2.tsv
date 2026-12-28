@@ -1,0 +1,286 @@
+# קבוצה, תווית, נושא, סגנון, בקשה (UnderstandTest). כל השמות מומצאים; הבקשות נכתבו למבחן ואינן מהטלפון של אף אחד.
+# לפי הבקשות האלה כותבים.
+new	holiday	סוכות	plain	כמה ימים נשארו לסוכות
+new	messages_read	-	plain	מה כתבו לי בהודעות
+new	prayer	שחרית	plain	סידור שחרית
+new	alarm_set	8:00	plain	תעשה לי השכמה לשמונה
+new	play_artist	איציק מלכיאל	plain	מה יש לך של איציק מלכיאל, תשמיע
+new	books_search	שמיטה	plain	חפש בספרים שמיטה
+new	shabbat	-	plain	מתי מדליקים נרות השבוע
+new	none	-	plain	פתחתי את החנות בתשע
+new	music_pause	-	plain	מספיק לנגן
+new	music_next	-	plain	שיר אחר בבקשה
+new	date	-	plain	מה התאריך היום הלועזי
+new	contact_number	סבתא	plain	תגיד לי מספר טלפון של סבתא
+new	time	-	plain	תגיד מה השעה עכשיו
+new	sms	אמא|מאחר	plain	תודיע לאמא שאני מאחר בחצי שעה
+new	record	-	plain	תקליט אותי
+new	none	-	plain	מה אתה אומר על זה
+new	battery	-	plain	צריך להטעין כבר
+new	calc	18	plain	מה זה עשרה אחוז ממאה ושמונים
+new	reminders_list	-	plain	מה הייתי צריך לזכור היום
+new	zmanim	פלג	plain	מתי פלג המנחה
+new	books_list	-	plain	תראה את רשימת הספרים בטלפון
+new	brightness	-	plain	תעמעם את המסך
+new	play_artist	שמוליק אדלשטיין	plain	תעבור לשמוליק אדלשטיין
+new	play_song	תפילה לעני	plain	יש לך את תפילה לעני? תשמיע
+new	none	-	plain	המזגן ברכב מקולקל
+new	transit	-	plain	איך מגיעים לכותל
+new	ring_normal	-	plain	תחזיר את הצלצול
+new	shop_add	שמן	plain	נגמר השמן, שים ברשימת קניות
+new	none	-	plain	למה הוא לא ענה לי
+new	reminder_add	הילדים	plain	בארבע לאסוף את הילדים, תזכיר לי
+new	none	-	plain	המורה ביקשה להביא מחברת
+new	play_any	-	plain	תתחיל לנגן שירים
+new	parasha	-	plain	איזו פרשה השבוע
+new	wifi	-	plain	תנתק את הוויפי
+new	sms	סבתא|נבוא	plain	הודעה לסבתא: נבוא בעזרת השם בשבת
+new	alarms_show	-	plain	על איזה שעה מכוון השעון המעורר
+new	call	הבית	plain	תשיג לי את הבית
+new	app_open	WhatsApp	plain	תכנס לווצאפ
+new	calendar_view	-	plain	מה יש לי ביומן מחר
+new	storage	-	plain	כמה מקום פנוי יש בטלפון
+new	flashlight_on	-	plain	חשוך, תפעיל פנס
+new	none	-	plain	תוריד נעליים לפני שנכנסים
+new	silent	-	plain	תעביר את הטלפון לשקט
+new	contact_number	טלי	plain	תמצא לי את הטלפון של טלי
+new	camera	-	plain	תצלם תמונה
+new	play_song	אשרי האיש	plain	שיר בשם אשרי האיש תנגן
+new	missed_calls	-	plain	תראה מי חיפש אותי בטלפון
+new	timer	20	plain	טיימר עשרים דקות לעוגה
+new	alarm_set	5:45	plain	שעון לרבע לשש בבוקר
+new	transit	1	plain	אוטובוס מספר 1 מתי הוא מגיע
+new	reminder_add	בנק	plain	תזכירו לי ביום שלישי בתשע ללכת לבנק
+new	app_open	רדיו קול ברמה	plain	תפעיל את רדיו קול ברמה
+new	none	-	plain	הוא אמר לי שהוא יתקשר
+new	play_artist	אליקים ברזילי	plain	אליקים ברזילי תנגן לי אותו
+new	calc	117	plain	תחבר תשעים ותשע ועוד שמונה עשרה
+new	call	אורי	plain	תנסה את אורי בטלפון
+new	notes_list	-	plain	אילו פתקים יש
+new	dafyomi	-	plain	איזה דף לומדים היום
+new	shop_show	-	plain	תקריא את רשימת הקניות
+new	sms	מיכל|חלב	plain	תכתוב למיכל שתקנה חלב בדרך
+new	volume_down	-	plain	תוריד קצת את הקול
+new	omer	-	plain	תגיד לי את הספירה של היום
+new	hebdate	-	plain	איזה יום בחודש היום בעברי
+new	books_search	כיבוד אב	plain	אני מחפש בספרים כיבוד אב ואם
+new	music_next	-	plain	דלג על השיר הזה
+new	none	-	plain	שים את הצלחת על השולחן
+new	call	משה כהן	plain	תחייג בבקשה למספר של משה כהן
+new	note_add	מוסך	plain	תשמור הערה שהמוסך פתוח עד ארבע
+new	timer	10	plain	תתריע בעוד עשר דקות
+new	app_open	גלריה	plain	אני רוצה להיכנס לגלריה
+new	bluetooth	-	plain	תפעיל בלוטוס
+new	shop_add	חלב	plain	צריך לקנות חלב, תוסיף לרשימה
+new	calc	42	plain	תחשב חמישים פחות שמונה
+new	alarm_set	6:30	plain	מחר אני קם בשש וחצי, תדאג שאקום
+new	prayer	מנחה	plain	תפתח לי תפילת מנחה
+new	play_song	לחיים לחיים	plain	לחיים לחיים, תפעיל לי את זה
+new	play_any	-	plain	תשים אלבום של מלכיאל
+new	none	-	plain	הוא מנגן יפה בכינור
+new	music_prev	-	plain	שוב את השיר שהיה לפני כן
+new	settings_backup	-	plain	לגבות את כל ההגדרות של העוזר
+new	flashlight_off	-	plain	תכבה את האור של הפנס
+new	zmanim	צאת הכוכבים	plain	כמה זמן נשאר עד צאת הכוכבים
+new	call	סבתא	plain	תחזיר טלפון לסבתא
+new	none	-	plain	יש רעש ברחוב
+new	music_pause	-	plain	די עם המוזיקה
+new	app_open	אנשי קשר	plain	תראה לי אנשי קשר
+new	prayer	ברכת המזון	plain	אכלתי, תביא ברכת המזון
+new	none	-	plain	אני לא יודע מה לעשות
+new	play_song	שבת אצל סבא	plain	אני רוצה לשמוע את שבת אצל סבא
+new	reminder_add	חשבונית	plain	אל תיתן לי לשכוח מחר בעשר לשלוח חשבונית
+new	none	-	plain	הילד נרדם באוטובוס
+new	app_open	מילון כיס	plain	צריך את המילון, תפתח
+new	play_artist	נחמן שטרנברג	plain	תפעיל בבקשה את נחמן שטנברג
+new	holiday	פסח	plain	בעוד כמה זמן פסח
+new	missed_calls	-	plain	היו שיחות שפספסתי
+new	volume_up	-	plain	יותר חזק
+new	vibrate	-	plain	שים על רטט
+new	flashlight_on	-	plain	תאיר לי פה
+new	sms	משה כהן|להתחיל	plain	תמסור למשה כהן בהודעה שאפשר להתחיל
+new	alarm_set	7:00	plain	תצלצל לי בשבע בבוקר שאתעורר
+new	call	ישראל ישראלי	plain	להתקשר לישראלי
+new	where_am_i	-	plain	באיזה רחוב אני נמצא
+new	zmanim	הנץ	plain	מתי זריחה מחר
+new	alarm_set	6:00	plain	תעיר אותי בשש בבוקר
+new	sms	אורי|תודה	plain	אני רוצה לשלוח לאורי הודעה תודה על הכול
+new	shop_add	תפוחים	plain	תפוחים לרשימת הקניות בבקשה
+new	messages_read	-	plain	יש הודעות שלא קראתי
+new	reminder_add	המקרר	plain	תעשה לי תזכורת למחר בבוקר לנקות את המקרר
+new	music_prev	-	plain	תחזיר לשיר הקודם
+new	play_any	-	plain	בא לי מוזיקה
+new	prayer	קריאת שמע שעל המיטה	plain	קריאת שמע שעל המיטה תפתח
+new	volume_down	-	plain	חלש יותר בבקשה
+new	battery	-	plain	מה מצב הסוללה
+new	transit	21458	plain	תבדוק מה מגיע לתחנה 21458
+new	shabbat	-	plain	באיזו שעה יוצאת השבת הזאת
+new	alarms_show	-	plain	תראה לי את השעונים המעוררים
+new	navigate	-	plain	קח אותי להגדרות
+new	books_search	הכנסת אורחים	plain	איפה מוזכר הכנסת אורחים
+new	none	-	plain	איזה חום היום בחוץ
+new	call	שרה	plain	בוא נרים טלפון לשרה
+new	reminder_add	מנחה	plain	בעוד עשרים דקות תזכיר לי מנחה
+new	shop_show	-	plain	מה יש ברשימה של הסופר
+new	timer	3	plain	ספור שלוש דקות לביצה
+new	note_add	ארון	plain	רשום פתק מידות הארון שניים על מטר
+new	play_any	-	plain	שים מוזיקה ברקע
+new	transit	32871	plain	מתי יש אוטובוס בתחנה 32871
+new	none	-	plain	תרים את הבגדים מהרצפה
+new	navigate	ירושלים	plain	תנווט לירושלים
+new	play_song	מי האיש	plain	בוא נשמע את מי האיש
+new	app_open	מחשבון	plain	תפתח לי מחשבון
+new	reminders_list	-	plain	תראה את כל התזכורות
+new	volume_up	-	plain	לא שומעים, תגביר
+new	contact_number	דני	plain	מה הטלפון של דני
+new	call	מיכל	plain	עם מיכל אני רוצה לדבר
+new	books_search	השבת אבידה	plain	מה כתוב על השבת אבידה
+new	call	יעל	plain	אולי נצלצל ליעל לראות מה איתה
+new	zmanim	חצות	plain	מתי חצות הלילה
+new	none	-	plain	הספר הזה עבה מאוד
+new	note_add	חידוש	plain	תכתוב לי פתק על החידוש של היום
+new	brightness	-	plain	תגביר את התאורה של המסך
+new	notes_list	-	plain	תראה מה רשמתי בפתקים
+new	play_artist	דודי פרנקל	plain	רק פרנקל תנגן עכשיו
+new	navigate	בית שמש	plain	תראה לי דרך לבית שמש
+new	camera	-	plain	אני רוצה לצלם
+new	timer	5	plain	תזמן לי חמש דקות
+new	reminder_add	סבא	plain	תזכורת לעוד שעה להתקשר לסבא
+new	play_song	דרך ארוכה	plain	תשים את השיר דרך ארוכה של מלכיאל
+new3	call	אמא	hard	אם לא קשה לך, אני בנהיגה עכשיו, תחייג בשבילי לאמא
+new3	call	משה כהן	hard	תיתקשר למוישה כהן
+new3	call	יעל	hard	יעל, טלפון
+new3	call	נועה	hard	לנועה חיוג
+new3	call	אבא	hard	אבא שלי מחכה לשיחה ממני, תתקשר אליו
+new3	call	דני	hard	תטקשר לדני
+new3	call	אורי	hard	תפעיל שיחה לאורי
+new3	call	הבית	hard	שיחה הביתה בבקשה
+new3	sms	דוד|מנין	hard	תסמס דוד שחסר לנו עשירי למנין
+new3	sms	-	hard	מסרון לאבא שפספסתי את האוטובוס
+new3	sms	טלי|כן	hard	תעני לטלי בהודעה כן
+new3	sms	יעל|כשר	hard	תשלחי ליעל הודעה לבדוק אם זה כשר
+new3	missed_calls	-	hard	שיחה שלא נענתה יש
+new3	missed_calls	-	hard	מי היה פה בטלפון לפני כשלא הייתי
+new3	messages_read	-	hard	הודעות חדשות
+new3	messages_read	-	hard	אס אם אסים, תקריא
+new3	play_artist	דודי פרנקל	hard	משהו קצבי של דודי פרנקל אם יש
+new3	play_artist	נחמן שטרנברג	hard	נחמן שטרן ברג תפעיל
+new3	play_artist	אליקים ברזילי	hard	אלי קים ברזילי שירים
+new3	play_artist	איציק מלכיאל	hard	מתאים לי עכשיו איציק מלכיאל
+new3	play_artist	שמוליק אדלשטיין	hard	שמוליק אדל שטיין, נו
+new3	play_artist	מקהלת ענבלי זהב	hard	המקהלה של ענבלי זהב
+new3	play_song	ניגון הגעגועים	hard	ניגון געגועים
+new3	play_song	תפילה לעני	hard	תפילא לעני תנגן
+new3	play_song	ירושלים שלי	hard	ירושליים שלי בנגן
+new3	play_song	שבת אצל סבא	hard	השיר ההוא, שבת אצל סבא, תשים אותו
+new3	play_song	מודה אני	hard	מודה אני של ברזילי
+new3	play_song	אורות בלילה	hard	יש שיר אורות בלילה, בא לי עליו
+new3	play_any	-	hard	קצת מנגינה ברקע ללימוד
+new3	play_any	-	hard	משעמם לי בדרך, תן איזה ניגון
+new3	play_any	-	hard	תרים לנו עם איזה שיר
+new3	music_next	-	hard	קדימה, השיר שאחריו
+new3	music_next	-	hard	תקפיץ את השיר
+new3	music_next	-	hard	נמאס מזה, תחליף
+new3	music_prev	-	hard	רגע, תחזור אחורה בשירים
+new3	music_pause	-	hard	שקט, תפסיק את השיר
+new3	music_pause	-	hard	פאוזה
+new3	music_pause	-	hard	עצור נגינה
+new3	alarm_set	7:10	hard	שבע ועשרה בבוקר להעיר
+new3	alarm_set	5:00	hard	תעיר אותי לוותיקין בחמש
+new3	alarm_set	6:15	hard	שעון מעורר שש ורבע
+new3	alarm_set	8:30	hard	תכוון לי שעון, אני חייב להיות ער בשמונה וחצי בבוקר
+new3	alarm_set	6:45	hard	תעירי אותי ברבע לשבע בבוקר אם אפשר
+new3	alarm_set	7:05	hard	תן לי צלצול השכמה בשבע וחמישה
+new3	alarm_set	9:00	hard	אל תיתן לי לישון אחרי תשע בבוקר
+new3	alarms_show	-	hard	אני מכוון למחר לשעה מסוימת, למתי
+new3	timer	7	hard	שבע דקות על השעון
+new3	timer	12	hard	לאורז צריך שתים עשרה דקות, תמדוד
+new3	timer	-	hard	דקה אחת טיימר
+new3	timer	60	hard	שעה, טיימר
+new3	timer	25	hard	תגיד לי כשעוברות עשרים וחמש דקות
+new3	reminder_add	העוגה	hard	עוד ארבעים דקות להוציא את העוגה מהתנור, תזכיר
+new3	reminder_add	חוב	hard	תזכיר מחרתיים בבוקר להחזיר לשכן את החוב
+new3	reminder_add	סליחות	hard	אל תשכח להזכיר לי הלילה באחת עשרה סליחות
+new3	reminder_add	דודה	hard	בחמישי בערב תזכירי לי לבקר את דודה
+new3	reminder_add	מים	hard	תזכורת עשר בלילה למלא מים
+new3	reminder_add	טסט	hard	תזכיר לי באחד לחודש טסט לרכב
+new3	reminders_list	-	hard	תזכורות
+new3	shop_add	סוכריות	hard	סוכריות גם תוסיף לקניות
+new3	shop_add	מלפפונים	hard	חסר מלפפונים, לרשום לקניות
+new3	shop_add	ביצים	hard	תוסיפי לי ביצים ולחם לרשימה של הקניות
+new3	shop_show	-	hard	רשימת קניות תפתח
+new3	shop_show	-	hard	אני בסופר, מה היה צריך
+new3	note_add	חנות	hard	לרשום שהחנות סגורה בשלישי
+new3	note_add	-	hard	תרשמו לי מידת נעליים ארבעים ושתיים
+new3	note_add	רעיון	hard	יש לי רעיון לדרשה, תכתוב פתק
+new3	notes_list	-	hard	הפתקים
+new3	zmanim	שקיעה	hard	כמה זמן יש לי עד השקיעה
+new3	zmanim	קריאת שמע	hard	קריאת שמע עד איזה שעה
+new3	zmanim	צאת הכוכבים	hard	שלושה כוכבים מתי
+new3	zmanim	הנץ	hard	הנץ החמה מחר בבוקר
+new3	zmanim	חצות	hard	חצות היום
+new3	prayer	שחרית	hard	עוד אפשר להתפלל שחרית
+new3	shabbat	-	hard	הדלקת נרות
+new3	shabbat	-	hard	צאת השבת
+new3	shabbat	-	hard	שבת מתי נכנסת בירושלים
+new3	parasha	-	hard	פרשת שבוע
+new3	hebdate	-	hard	תאריך עברי של היום
+new3	date	-	hard	התאריך הלועזי
+new3	holiday	שבועות	hard	שבועות באיזה תאריך
+new3	holiday	חנוכה	hard	חנוכה מתי מתחיל
+new3	dafyomi	-	hard	דף יומי להיום
+new3	omer	-	hard	ספירת העומר היום
+new3	time	-	hard	השעה
+new3	time	-	hard	מה אומר השעון
+new3	calc	35	hard	חמש כפול שבע
+new3	calc	100	hard	מאתיים פחות מאה
+new3	calc	8	hard	ארבעים לחלק לחמש
+new3	flashlight_on	-	hard	פנס
+new3	flashlight_on	-	hard	אור בבקשה, אני לא מוצא את המנעול
+new3	flashlight_off	-	hard	תכבו את הפנס כבר
+new3	volume_up	-	hard	יותר בקול
+new3	volume_up	-	hard	תגבירי, אני לא שומעת טוב
+new3	volume_down	-	hard	פחות חזק
+new3	volume_down	-	hard	הקול גבוה מדי
+new3	silent	-	hard	השתקה
+new3	silent	-	hard	בלי צלצולים עכשיו, אני בתפילה
+new3	vibrate	-	hard	מצב רטט
+new3	vibrate	-	hard	שהטלפון רק ירטוט
+new3	ring_normal	-	hard	תדליק צלצול
+new3	brightness	-	hard	מסך יותר בהיר
+new3	brightness	-	hard	תוריד את הבהירות
+new3	wifi	-	hard	וויפי תפעיל
+new3	wifi	-	hard	תתנתק מהוואי פיי
+new3	bluetooth	-	hard	בלוטות'
+new3	bluetooth	-	hard	תחבר את הבלו טוס
+new3	battery	-	hard	סוללה
+new3	battery	-	hard	כמה אחוזים יש לי
+new3	storage	-	hard	כמה מקום נשאר לי לתמונות
+new3	where_am_i	-	hard	מיקום נוכחי
+new3	navigate	צפת	hard	ניווט לצפת
+new3	navigate	בני ברק	hard	סע לבני ברק
+new3	navigate	אשדוד	hard	איך נוסעים לאשדוד
+new3	transit	480	hard	קו 480
+new3	transit	1	hard	תחנה 21034 קו 1
+new3	transit	142	hard	ה142 מתי
+new3	app_open	מובידוס	hard	מובי דוס
+new3	camera	-	hard	אפליקציית מצלמה
+new3	app_open	מראה לתפילין	hard	מראה לתפילין
+new3	app_open	מחשבון	hard	מחשבון לרגע
+new3	app_open	מנהל קבצים	hard	לקבצים, מנהל קבצים
+new3	app_open	נגן מקשים	hard	נגן מקשים
+new3	camera	-	hard	תמונה, תצלם
+new3	camera	-	hard	סלפי
+new3	record	-	hard	הקלטה
+new3	record	-	hard	תקליט לי את השיעור
+new3	calendar_view	-	hard	היומן שלי למחר
+new3	settings_backup	-	hard	גיבוי הגדרות
+new3	prayer	ברכת המזון	hard	ברכת מזון
+new3	prayer	מנחה	hard	מנחה קטנה, תפתח
+new3	prayer	שחרית	hard	תפילת שחרית בנוסח שלי
+new3	prayer	תפילת הדרך	hard	תפילת דרך
+new3	prayer	ערבית	hard	מעריב
+new3	books_search	כבוד הבריות	hard	גמרא על כבוד הבריות
+new3	books_search	נטילת ידיים	hard	נטילת ידיים, תחפש בספרים
+new3	books_search	עמלק	hard	עמלק בספרים
+new3	books_list	-	hard	ספרים

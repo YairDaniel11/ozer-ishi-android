@@ -68,23 +68,27 @@ final class Backup {
             new Key("palette", T_INT, 0, 99), // Ui מגביל לבד למספר ערכות הצבע
             i("mode", Prefs.MODE_NAMES.length),
             i("size", Prefs.SIZES.length),
-            b("hide_keys"), b("compact_bar"), b("keep_screen"),
+            b("hide_keys"), b("group_books"), b("compact_bar"), b("keep_screen"), b("new_look"), // new_look - efrul-port: design
             // פעולה ברקע
-            b("background"), i("shortcut_key", Prefs.KEY_CODES.length), b("fieldDictation"),
+            b("background"), b("keep_loaded"), i("shortcut_key", Prefs.KEY_CODES.length), b("fieldDictation"), b("float_mic"), i("float_icon", Prefs.FLOAT_ICON_NAMES.length),
             // תשובות וקול
             i("output", Prefs.OUT_NAMES.length), i("rate", Prefs.RATES.length),
             // הכתבה
-            b("fastLoad"), b("beep"), b("near_only"), b("pause_music"), i("pause", Prefs.PAUSES.length), b("autosend"), b("listen_open"),
+            b("fastLoad"), b("beep"), b("near_only"), b("bt_mic"), b("wake_word"), s("wake_phrase"), b("pause_music"), i("pause", Prefs.PAUSES.length), i("hotwords", Prefs.HOTWORDS_NAMES.length), b("autosend"), b("listen_open"),
             s("hearingFixes"),
             // שיחה ואנשי קשר
-            i("open_mode", Prefs.OPEN_NAMES.length), s("musicApp"), i("calls", Prefs.CALLS.length), b("auto_call"),
+            i("open_mode", Prefs.OPEN_NAMES.length), s("musicApp"), s("navApp"), s("homeAddress"), i("calls", Prefs.CALLS.length), b("auto_call"),
             s("nicknames"), s("emergency"),
             // פקודות שלי
             s("commands"),
+            s("rules"), // efrul-port: rules
+            s("macros"),
+            s("learned"), // efrul-port: learned
             // זמני היום
             i("city", Zmanim.CITIES.length), i("candles", Zmanim.CANDLE_NAMES.length),
             // תזכורות שנתיות עבריות
             i("adar_rule", Prefs.ADAR_NAMES.length), i("day30_rule", Prefs.DAY30_NAMES.length),
+            i("reminder_show", Prefs.REMINDER_SHOW_NAMES.length),
             // מציאת הטלפון
             b("find_calls"), b("find_sms"), s("find_code"), b("find_loc"),
             // מצב לילה (דקות מחצות)
@@ -104,15 +108,57 @@ final class Backup {
      * recent_calls - שיחות נכנסות אחרונות (זיהוי "מצא את הטלפון");
      * asked_perm - שאלה חד-פעמית על הרשאות;
      * asr_load_ms - זמן טעינת המודל שנמדד במכשיר הזה;
+     * asr_flags - ניסוי מנוע למדידה במכשיר הזה (לא הגדרה שעוברת למכשיר אחר);
      * update_check, update_later_tag, update_later_at - מתי נבדק עדכון ואיזו גרסה נדחתה;
+     * tts_help_count, books_help_count, pound_help_count - כמה פעמים הוצגו ההסבר על קול עברי להקראה וההסבר במסך הספרים;
      * root_key - שם מקש של המכשיר הזה (getevent), ו-root לא בהכרח קיים במכשיר שמשחזרים אליו;
-     * migrate_offered_<חבילה> - הצעת העברת נתונים שכבר הוצגה (קידומת: מסתיים ב-_).
+     * migrate_offered_<חבילה> - הצעת העברת נתונים שכבר הוצגה (קידומת: מסתיים ב-_);
+     * seforim_db, seforim_dir - נתיב מאגר הספרים (אוצריא) ותיקיית החלקים במכשיר הזה.
      */
     static final String[] EXCLUDED = {
             "crash_at", "crash_shown", "night_saved", "shabbat_saved", "alarm_saved", "shabbat_until",
-            "shabbat_reminded", "recent_calls", "asked_perm", "asr_load_ms", "update_check",
-            "update_later_tag", "update_later_at", "root_key", "migrate_offered_",
+            "shabbat_reminded", "recent_calls", "asked_perm", "asr_load_ms", "asr_flags", "update_check",
+            "update_later_tag", "update_later_at", "tts_help_count", "books_help_count", "pound_help_count", "root_key", "migrate_offered_", "seforim_db", "seforim_dir",
+            "learned_check", // הגרסה שבה נוקו הניסוחים במכשיר הזה
+            "otzaria_open", // מה פתוח עכשיו להורדה
+            "lists_fail", // איך הנגן שבמכשיר הזה מקבל רשימה
+            "float_icon_pos", // מקום האייקון הצף במסך הזה
+            "macros_due", "macros_wait", "macro_wifi", // מאקרו: מה שמחכה עכשיו במכשיר הזה
+            "rules_due", // efrul-port: rules - שעונים ממתינים של כללים במכשיר הזה
+            ModelImport.PREF_OFFERED, // efrul-port: lite - מה כבר הוצע לייבוא במכשיר הזה
     };
+
+    /** שמות הקבוצות של ההגדרות, לתשובה "אילו הגדרות שוחזרו". */
+    private static final String[][] GROUPS = {
+            {"מראה", "palette", "mode", "size", "hide_keys", "compact_bar", "keep_screen", "new_look"},
+            {"פעולה ברקע וקיצור מקש", "background", "keep_loaded", "shortcut_key", "fieldDictation", "float_mic", "float_icon"},
+            {"תשובות וקול", "output", "rate"},
+            {"הכתבה", "fastLoad", "beep", "near_only", "bt_mic", "wake_word", "wake_phrase", "pause_music", "pause", "hotwords", "autosend", "listen_open"},
+            {"תיקוני שמיעה", "hearingFixes"},
+            {"שיחות, מוזיקה וניווט", "open_mode", "musicApp", "navApp", "homeAddress", "calls", "auto_call"},
+            {"כינויים ואיש קשר לחירום", "nicknames", "emergency"},
+            {"פקודות שלי, מאקרו, כללים ומה שנלמד", "commands", "macros", "rules", "learned"},
+            {"זמנים, לוח ותזכורות", "city", "candles", "adar_rule", "day30_rule", "reminder_show"},
+            {"ספרים", "group_books"},
+            {"מציאת הטלפון", "find_calls", "find_sms", "find_code", "find_loc"},
+            {"מצב לילה ומצב שבת", "night", "night_from_m", "night_to_m", "shabbat", "shabbat_before", "shabbat_mode", "shabbat_remind"},
+            {"עדכונים", "auto_update"},
+    };
+
+    /** "• מראה: 5\n• הכתבה: 8..." - כמה הגדרות מכל קבוצה. */
+    static String groups(java.util.Collection<String> keys) {
+        StringBuilder b = new StringBuilder();
+        int left = keys.size();
+        for (String[] g : GROUPS) {
+            int n = 0;
+            for (int i = 1; i < g.length; i++) if (keys.contains(g[i])) n++;
+            if (n == 0) continue;
+            left -= n;
+            b.append(b.length() > 0 ? "\n" : "").append("• ").append(g[0]).append(": ").append(n);
+        }
+        if (left > 0) b.append(b.length() > 0 ? "\n" : "").append("• אחר: ").append(left);
+        return b.toString();
+    }
 
     static boolean excluded(String key) {
         for (String e : EXCLUDED) if (e.equals(key) || (e.endsWith("_") && key.startsWith(e))) return true;

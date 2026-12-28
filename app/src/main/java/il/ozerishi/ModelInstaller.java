@@ -44,7 +44,8 @@ final class ModelInstaller {
      */
     static String optCache(Context c) {
         File dir = new File(c.getFilesDir(), "asr-opt");
-        if (!Prefs.fastLoad(c)) {
+        // המודל שבאפליקציה כבר אחרי אופטימיזציה: נטען מהר בלי עותק שני (22.12.2026: "למה זה שוקל כפול")
+        if (!Prefs.fastLoad(c) || optimized(c)) {
             dropOptCache(c);
             return null;
         }
@@ -70,6 +71,33 @@ final class ModelInstaller {
             }
         }
         return dir.getAbsolutePath();
+    }
+
+    private static Boolean optimized;
+
+    /** המודל שנטען (מה-APK, או שיובא בגרסה הקלה) בפורמט ORT: "ORTM" בבתים 4-8 (כמו IsOrtFormat ב-asr_jni.cpp). */
+    static boolean optimized(Context c) {
+        Packed p = packed(c);
+        if (p == null) return ortFormat(new File(dir(c), FILES[0]), 0);
+        if (optimized == null) optimized = ortFormat(new File(p.apk), p.off[0]); // ה-APK לא משתנה בזמן ריצה
+        return optimized;
+    }
+
+    static boolean ortFormat(File f, long off) {
+        if (!f.isFile()) return false;
+        try {
+            java.io.RandomAccessFile r = new java.io.RandomAccessFile(f, "r");
+            try {
+                byte[] b = new byte[4];
+                r.seek(off + 4);
+                r.readFully(b);
+                return new String(b, "US-ASCII").equals("ORTM");
+            } finally {
+                r.close();
+            }
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     private static String readSmall(File f) throws java.io.IOException {
@@ -174,10 +202,33 @@ final class ModelInstaller {
         return sb.toString().trim();
     }
 
+    private static Boolean bundled;
+
+    /**
+     * efrul-port: lite - המודל ארוז ב-APK (הגרסה המלאה). בגרסה הקלה (gradle -Plite) אין assets/asr,
+     * והמודל מגיע מקובץ zip (ModelImport). התוכן של ה-APK לא משתנה בזמן ריצה - נבדק פעם אחת.
+     */
+    static boolean bundled(Context c) {
+        Boolean b = bundled;
+        if (b != null) return b;
+        boolean yes;
+        try {
+            AssetFileDescriptor fd = c.getAssets().openFd("asr/" + FILES[0]);
+            yes = fd.getLength() > 1000000;
+            fd.close();
+        } catch (Throwable t) {
+            yes = false;
+        }
+        bundled = yes;
+        return yes;
+    }
+
     static boolean installed(Context c) {
         File marker = new File(dir(c), "installed");
+        // בגרסה הקלה אין גדלים ב-APK להשוות אליהם: החתימה היא גודלי הקבצים שיובאו (ModelImport כותב אותה)
+        String want = bundled(c) ? stamp(c) : ModelZip.complete(dir(c)) ? ModelZip.stamp(ModelZip.sizes(dir(c))) : null;
         try {
-            if (!marker.isFile() || !Files.readUtf8(marker).trim().equals(stamp(c))) return false;
+            if (want == null || !marker.isFile() || !Files.readUtf8(marker).trim().equals(want)) return false;
         } catch (IOException e) {
             return false;
         }
