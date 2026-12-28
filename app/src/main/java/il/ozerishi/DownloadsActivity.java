@@ -170,9 +170,6 @@ public class DownloadsActivity extends Activity {
                 TextView t = old instanceof TextView ? (TextView) old : ui.text("", 14, ui.primary, true);
                 t.setPadding(ui.dp(8), ui.dp(i == 0 ? 4 : 12), ui.dp(8), ui.dp(2));
                 t.setText((String) o);
-                boolean note = Seforim.CLOSED.equals(o);
-                t.setTextColor(note ? ui.onSurfaceVariant : ui.primary);
-                t.setTypeface(null, note ? android.graphics.Typeface.NORMAL : android.graphics.Typeface.BOLD);
                 return t;
             }
             Card c = old instanceof Card ? (Card) old : new Card(DownloadsActivity.this);
@@ -296,7 +293,6 @@ public class DownloadsActivity extends Activity {
     private void fill() {
         String n = SeforimRef.norm(field.getText().toString());
         shown.clear();
-        if (!zimOnly && loading == 0 && booksError == null && n.length() == 0 && !Prefs.otzariaOpen(this)) shown.add(Seforim.CLOSED);
         // הקבוצות לפי הסדר שברשימה ("ספרי יסוד" ראשונים)
         List<Downloads.Item> all = new ArrayList<>(books);
         all.addAll(zims);
@@ -314,7 +310,8 @@ public class DownloadsActivity extends Activity {
         rows.notifyDataSetChanged();
         String m = loading > 0 ? "בודק מה אפשר להוריד..."
                 : booksError != null ? "לא הצלחתי לקבל את רשימת הספרים: " + booksError
-                : shown.isEmpty() ? (n.length() > 0 ? "אין ברשימה \"" + field.getText().toString().trim() + "\"" : "אין עדיין קבצים להורדה.") : "";
+                : shown.isEmpty() ? (n.length() > 0 ? "אין ברשימה \"" + field.getText().toString().trim() + "\"" : "אין עדיין קבצים להורדה.")
+                : !zimOnly && n.length() == 0 && !Prefs.otzariaOpen(this) ? "ספרי אוצריא לא זמינים כרגע להורדה." : "";
         empty.setText(m);
         ((View) empty.getParent()).setVisibility(m.length() == 0 ? View.GONE : View.VISIBLE);
         spin.setVisibility(loading > 0 ? View.VISIBLE : View.GONE);
