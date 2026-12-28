@@ -817,6 +817,10 @@ abstract class AssistantTools extends AssistantPhone {
         Seforim.Passage p = Seforim.place(ctx, t);
         if (p != null) return passage(p, false);
         String[] m = SeforimCat.missingBase(t, new java.util.HashMap<String, List<SeforimRef.Book>>());
+        if (m != null && SeforimAsk.isPlace(m[1]) && Files.testDir == null) { // אולי הקובץ הועתק עכשיו, והרשימה השמורה ישנה
+            Seforim.rescan();
+            if ((p = Seforim.place(ctx, t)) != null) return passage(p, false);
+        }
         return m != null && SeforimAsk.isPlace(m[1]) ? missingBook(t, false) : null;
     }
 
