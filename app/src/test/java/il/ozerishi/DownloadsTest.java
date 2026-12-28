@@ -96,4 +96,16 @@ public class DownloadsTest {
         assertEquals("ספרים נוספים", Downloads.split(l.get(0).title)[1]);
         assertEquals("מדרש", Downloads.split("מדרש - ספרים נוספים")[0]);
     }
+
+    /** 28.12.2026: החלקים של אוצריא מוצגים גם לפני האישור, בלי כתובת להורדה. */
+    @Test public void otzariaPartsAreShownButClosed() {
+        java.util.List<Seforim.Pack> l = Downloads.closed(false);
+        assertEquals(24, l.size());
+        for (Seforim.Pack p : l) {
+            assertEquals(null, p.url);
+            org.junit.Assert.assertTrue(p.name, p.books && p.size > 0 && p.name.matches("seforim-pack-\\d+(-b)?\\.db"));
+        }
+        assertEquals("תנ״ך - ספרי יסוד", l.get(0).title);
+        assertEquals("seforim-index-1-b.db", Downloads.closed(true).get(0).name);
+    }
 }
