@@ -81,4 +81,19 @@ public class DownloadsTest {
         assertEquals("משנה: מפרשים ועוד", l.get(1).title);
         assertEquals("קבלה", l.get(2).title);
     }
+
+    /** 28.12.2026: רק הספרים הנוספים מוצעים להורדה, גם אם הרשימה שלהם הוחלפה בטעות ברשימה של אוצריא. */
+    @Test public void onlyTheAdditionalBooksAreOffered() throws Exception {
+        String at = "https://github.com/YairDaniel11/ozer-seforim-index/releases/download/";
+        String json = "{\"files\":[{\"type\":\"pack\",\"name\":\"seforim-pack-u-tanach-1.db\",\"title\":\"תנ״ך - ספרים נוספים: תורה, נביאים\",\"url\":\"" + at + "unofficial-58/seforim-pack-u-tanach-1.db.zst\"},"
+                + "{\"type\":\"pack\",\"name\":\"seforim-pack-1-b.db\",\"title\":\"תנ״ך - ספרי יסוד\",\"url\":\"" + at + "idx-v44-20261218123905-z2/seforim-pack-1-b.db.zst\"},"
+                + "{\"type\":\"index\",\"name\":\"seforim-index-1.db\",\"title\":\"תנ״ך\",\"url\":\"" + at + "unofficial-58/seforim-index-1.db.zst\"}]}";
+        java.util.List<Seforim.Pack> l = Seforim.parsePacks(json, true);
+        assertEquals(1, l.size());
+        assertEquals("seforim-pack-u-tanach-1.db", l.get(0).name);
+        assertEquals(3, Seforim.parsePacks(json, false).size());
+        assertEquals("תנ״ך: תורה, נביאים", Downloads.split(l.get(0).title)[0]);
+        assertEquals("ספרים נוספים", Downloads.split(l.get(0).title)[1]);
+        assertEquals("מדרש", Downloads.split("מדרש - ספרים נוספים")[0]);
+    }
 }

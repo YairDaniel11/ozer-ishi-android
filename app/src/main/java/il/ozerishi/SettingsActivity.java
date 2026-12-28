@@ -1035,7 +1035,7 @@ public class SettingsActivity extends Activity {
                         dbv.setText(Files.needAllFiles() && f == null && pk.isEmpty() ? "צריך לאשר לעוזר גישה לקבצים"
                                 : seforimFilesText(f, pk));
                         if (zv != null) zv.setText(zs);
-                        ixv.setText(f != null ? (ix.isEmpty() ? "אינדקס לחיפוש מהיר (לא ירד עדיין)" : "אינדקס לחיפוש מהיר: ירד")
+                        ixv.setText(!Prefs.otzariaOpen(SettingsActivity.this) ? "ספרים נוספים: מפרשים, הלכה ועוד" : f != null ? (ix.isEmpty() ? "אינדקס לחיפוש מהיר (לא ירד עדיין)" : "אינדקס לחיפוש מהיר: ירד")
                                 : pk.isEmpty() ? "תנ\"ך, משנה, תלמוד ועוד" : "להוסיף עוד ספרים");
                     }
                 });

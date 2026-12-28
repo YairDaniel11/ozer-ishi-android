@@ -106,10 +106,11 @@ final class Downloads {
     static List<Item> books(Context c) throws Exception {
         boolean full = Seforim.haveFull(c);
         long edition = Seforim.editionOf(c);
-        List<File> here = full ? Seforim.indexes(c) : Seforim.packFiles(c);
+        List<File> here = new ArrayList<>(Seforim.packFiles(c));
+        if (full) here.addAll(Seforim.indexes(c));
         List<Item> out = new ArrayList<>();
-        for (Seforim.Pack p : Seforim.packs()) {
-            if (p.books == full) continue; // עם המאגר המלא מספיק אינדקס; בלעדיו - חבילות ספרים
+        for (Seforim.Pack p : Seforim.packs(c)) {
+            if (!p.own && p.books == full) continue; // עם המאגר המלא מספיק אינדקס; בלעדיו - חבילות ספרים
             Item i = new Item();
             i.pack = p;
             i.kind = p.books ? BOOKS : INDEX;
@@ -141,9 +142,13 @@ final class Downloads {
         }
     }
 
+    private static final String MORE = "ספרים נוספים";
+
     /** "תנ״ך - ספרי יסוד" -> {"תנ״ך", "ספרי יסוד"}. */
     static String[] split(String title) {
         int i = title.indexOf(" - ");
+        // "תנ״ך - ספרים נוספים: תורה, נביאים" -> {"תנ״ך: תורה, נביאים", "ספרים נוספים"}: קבוצה אחת לכולם
+        if (i > 0 && title.startsWith(MORE, i + 3)) return new String[]{title.substring(0, i).trim() + title.substring(i + 3 + MORE.length()), MORE};
         return i <= 0 ? new String[]{title, "ספרים"} : new String[]{title.substring(0, i).trim(), title.substring(i + 3).trim()};
     }
 
