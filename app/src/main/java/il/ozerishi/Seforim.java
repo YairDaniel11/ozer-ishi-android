@@ -33,7 +33,7 @@ final class Seforim {
     static final String OWN_LIST = FILES + "unofficial/index.json";
     /**
      * רשימת הספרים של אוצריא. 28.12.2026: עוד אין אישור, ולכן השחרור מוסתר והכתובת הזו לא קיימת.
-     * כשיגיע אישור מפעילים במאגר את "ספרי אוצריא" עם "להציג", והם חוזרים לרשימה בלי גרסה חדשה של העוזר.
+     * כשיגיע אישור מפעילים במאגר את "ספרי אוצריא" עם "להציג", והם נפתחים בלי גרסה חדשה של העוזר. עד אז: Downloads.closed.
      */
     static final String OTZARIA_LIST = FILES + "otzaria/index.json";
     static final String CLOSED = "ספרי אוצריא לא זמינים כרגע להורדה. מי שכבר יש לו את הקבצים יכול להעתיק אותם לטלפון, והעוזר ימצא אותם.";
@@ -1694,13 +1694,25 @@ final class Seforim {
     static List<Pack> packs(Context c) throws Exception {
         List<Pack> own = parsePacks(list(OWN_LIST), true), otz = new ArrayList<>();
         try {
-            otz = parsePacks(list(OTZARIA_LIST), false);
+            otz = parsePacks(list(testList(c)), false);
         } catch (Exception e) {
             Files.log("ספרי אוצריא לא פתוחים להורדה: " + e.getMessage());
         }
         Prefs.setOtzariaOpen(c, !otz.isEmpty());
         otz.addAll(own);
         return otz;
+    }
+
+    /** בדיקה בלבד: הכתובת מקובץ. */
+    private static String testList(Context c) {
+        for (File d : new File[]{new File("/sdcard/Ozer"), Files.dataDir(c)}) {
+            File f = new File(d, "otz.txt");
+            if (f.exists()) try {
+                java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(f));
+                try { return r.readLine().trim(); } finally { r.close(); }
+            } catch (Exception e) { Files.log("otz.txt " + e); }
+        }
+        return OTZARIA_LIST;
     }
 
     private static String list(String url) throws Exception {

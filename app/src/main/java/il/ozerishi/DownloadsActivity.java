@@ -228,9 +228,10 @@ public class DownloadsActivity extends Activity {
             sub.setTextColor(st == Downloads.FAILED ? ui.error : ui.onSurfaceVariant);
             boolean run = st == Downloads.RUNNING || st == Downloads.WAITING;
             boolean here = !run && (st == Downloads.DONE || i.have != null && !i.other);
-            badge.setText(st == Downloads.RUNNING ? s.pct + "%" : run ? "ממתין" : here ? "✓ בטלפון" : st == Downloads.FAILED ? "שוב" : i.other ? "עדכון" : "הורדה");
-            badge.setTextColor(here ? ui.onSurfaceVariant : run ? ui.primary : ui.onPrimaryContainer);
-            badge.setBackgroundDrawable(here || run ? null : ui.shape(ui.primaryContainer, 14));
+            badge.setText(st == Downloads.RUNNING ? s.pct + "%" : run ? "ממתין" : here ? "✓ בטלפון" : st == Downloads.FAILED ? "שוב" : i.other ? "עדכון" : i.closed ? "עוד לא" : "הורדה");
+            boolean not = i.closed && !here && !run;
+            badge.setTextColor(here || not ? ui.onSurfaceVariant : run ? ui.primary : ui.onPrimaryContainer);
+            badge.setBackgroundDrawable(here || run || not ? null : ui.shape(ui.primaryContainer, 14));
             bar.setVisibility(st == Downloads.RUNNING ? VISIBLE : GONE);
             if (st == Downloads.RUNNING) bar.setProgress(s.pct);
         }
@@ -311,7 +312,7 @@ public class DownloadsActivity extends Activity {
         String m = loading > 0 ? "בודק מה אפשר להוריד..."
                 : booksError != null ? "לא הצלחתי לקבל את רשימת הספרים: " + booksError
                 : shown.isEmpty() ? (n.length() > 0 ? "אין ברשימה \"" + field.getText().toString().trim() + "\"" : "אין עדיין קבצים להורדה.")
-                : !zimOnly && n.length() == 0 && !Prefs.otzariaOpen(this) ? "ספרי אוצריא לא זמינים כרגע להורדה." : "";
+                : !zimOnly && n.length() == 0 && !Prefs.otzariaOpen(this) ? "ספרי אוצריא עוד לא נפתחו להורדה. הם מופיעים בסוף הרשימה." : "";
         empty.setText(m);
         ((View) empty.getParent()).setVisibility(m.length() == 0 ? View.GONE : View.VISIBLE);
         spin.setVisibility(loading > 0 ? View.VISIBLE : View.GONE);
@@ -325,6 +326,11 @@ public class DownloadsActivity extends Activity {
     }
 
     private void tap(final Downloads.Item i) {
+        if (i.closed) {
+            ui.message(i.title, (i.have != null ? "כבר בטלפון:\n" + i.have.getAbsolutePath() + "\n\n" : "") + "הספרים של אוצריא מחכים לאישור, ולכן עוד אי אפשר להוריד אותם מכאן."
+                    + "\n\nאחרי האישור הם ייפתחו כאן לבד, בלי לעדכן את העוזר.");
+            return;
+        }
         Downloads.State s = Downloads.state(i);
         if (s != null && (s.state == Downloads.RUNNING || s.state == Downloads.WAITING)) {
             ui.confirm("לעצור את ההורדה?", i.title + (i.kind == Downloads.ZIM ? ". מה שכבר ירד נשמר, ואפשר להמשיך אחר כך." : ""), "לעצור", "להמשיך להוריד", new Runnable() {

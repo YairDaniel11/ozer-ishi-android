@@ -58,16 +58,14 @@ one(){ ask "$2" "${@:3}"; sleep ${W8:-4}; clr >/dev/null; top $1; txt $1; }
 Q
 . /tmp/q.sh
 
-W8=5
-one none "חפש בספרים מים אחרונים"; shot none 0; one place "שמות יג"; one man "פרשת המן"
-adb shell am start -W -n $A/.SettingsActivity >/dev/null; sleep 3; tap "ספרים" 3; sleep 4; txt set1; shot set1 0; tap "הורדת ספרים" 3; sleep 12; txt dl1; shot dl1 0
-tap "מדרש" 2; sleep 25; txt dl2; shot dl2 0; adb shell "ls -l /sdcard/Ozer /sdcard/Android/data/$A/files" | grep -i seforim
+
+dl(){ adb shell am force-stop $A; adb shell am start -W -n $A/.SettingsActivity >/dev/null; sleep 3; tap "ספרים" 3; sleep 4; tap "הורדת ספרים" 3; sleep 12; }
+otz(){ echo "$1" > /tmp/otz.txt; adb push /tmp/otz.txt /sdcard/Ozer/otz.txt >/dev/null; }
+RAW=https://raw.githubusercontent.com/YairDaniel11/ozer-ishi-android/macros/ci
+dl; txt real1; shot real1 0; tap "תוספתא: מפרשים ועוד" 25; sleep 2; txt closed; shot closed 0; adb shell input keyevent 4; sleep 1; txt closed2; shot closed2 0
+otz $RAW/none.json; dl; txt still
+otz $RAW/otz.json; dl; txt open1; shot open1 0; tap "תלמוד ירושלמי" 6; sleep 15; txt open2; shot open2 0; adb shell ls -l /sdcard/Ozer | grep -i seforim
 W8=12 one list "רשימת הספרים"; shot list 0
-W8=14 one find "חפש בספרים אמר רבי"; shot find 0
-one place2 "פתח בספרים שמות יג"; shot place2 0
-curl -sL https://github.com/YairDaniel11/ozer-seforim-index/releases/download/unofficial/index.json | jq -r '.files[]|.name' | head -3
-adb push ci/pack.db /sdcard/Ozer/seforim-pack-1-b.db 2>&1 | tail -1
-W8=14 one own "שמות יג"; shot own 0; W8=14 one own2 "פרשת המן"
-home; start; txt main
+otz $RAW/none.json; dl; tap "תלמוד ירושלמי: מפרשים ועוד" 25; sleep 1; adb shell input keyevent 4; txt back; shot back 0
 echo "@@LOG"; for f in /sdcard/Ozer/log.txt /sdcard/Android/data/$A/files/log.txt; do adb shell cat $f 2>/dev/null; done | grep -v "@wait" | tail -170
 echo "@@LOGCAT"; adb logcat -d | grep -E "FATAL EXCEPTION" -A8 | head -30; adb logcat -d | grep -iE "FATAL|AndroidRuntime.*il.ozerishi|WindowLeaked|BadToken" | head -20; echo "@@END"

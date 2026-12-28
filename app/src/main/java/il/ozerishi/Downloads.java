@@ -59,6 +59,8 @@ final class Downloads {
         File have;
         /** בטלפון יש גרסה אחרת של אותו קובץ. */
         boolean other;
+        /** חלק של אוצריא שעוד לא נפתח להורדה: מוצג עם הסבר. */
+        boolean closed;
         Seforim.Pack pack;
 
         /** "הורדה 2.1 MB · בטלפון 3.4 MB". */
@@ -109,7 +111,9 @@ final class Downloads {
         List<File> here = new ArrayList<>(Seforim.packFiles(c));
         if (full) here.addAll(Seforim.indexes(c));
         List<Item> out = new ArrayList<>();
-        for (Seforim.Pack p : Seforim.packs(c)) {
+        List<Seforim.Pack> all = Seforim.packs(c);
+        if (!Prefs.otzariaOpen(c)) all.addAll(closed(full));
+        for (Seforim.Pack p : all) {
             if (!p.own && p.books == full) continue; // עם המאגר המלא מספיק אינדקס; בלעדיו - חבילות ספרים
             Item i = new Item();
             i.pack = p;
@@ -120,12 +124,57 @@ final class Downloads {
             i.phone = Math.max(p.size, p.dbSize);
             String[] t = split(p.title);
             i.title = t[0];
-            i.group = p.books ? t[1] : "אינדקס לחיפוש מהיר";
+            i.group = p.own ? t[1] : "אוצריא: " + (p.books ? t[1] : "אינדקס לחיפוש מהיר");
+            i.closed = p.url == null;
             if (edition >= 0 && p.maxLineId >= 0 && p.maxLineId != edition) i.note = "למהדורה אחרת של המאגר";
             for (File f : here) if (f.getName().equalsIgnoreCase(p.name)) i.have = f;
             out.add(i);
         }
         distinct(out);
+        return out;
+    }
+
+    /** החלקים של אוצריא, כמו שהם ברשימה האמיתית: {קובץ, שם, הורדה, בטלפון}. מוצגים כל עוד הרשימה עצמה לא פתוחה. */
+    private static final String[][] OTZARIA = {
+            {"seforim-pack-1-b.db", "תנ״ך - ספרי יסוד", "2344131", "3366912"},
+            {"seforim-pack-12-b.db", "תלמוד בבלי - ספרי יסוד", "8233712", "11075584"},
+            {"seforim-pack-19-b.db", "תלמוד ירושלמי - ספרי יסוד", "3554933", "4710400"},
+            {"seforim-pack-25-b.db", "תוספתא - ספרי יסוד", "1287027", "1900544"},
+            {"seforim-pack-33-b.db", "מדרש - ספרי יסוד", "22430064", "27545600"},
+            {"seforim-pack-40-b.db", "בית שני - ספרי יסוד", "59744", "155648"},
+            {"seforim-pack-43-b.db", "הלכה - ספרי יסוד", "9390135", "11718656"},
+            {"seforim-pack-5-b.db", "משנה - ספרי יסוד", "1031064", "1519616"},
+            {"seforim-pack-1.db", "תנ״ך - מפרשים ושאר הספרים", "154948733", "185806848"},
+            {"seforim-pack-1150.db", "שו״ת - מפרשים ושאר הספרים", "288994571", "317997056"},
+            {"seforim-pack-1158.db", "ספרות עזר - מפרשים ושאר הספרים", "89456926", "107589632"},
+            {"seforim-pack-1178.db", "לימוד יומי - מפרשים ושאר הספרים", "7150949", "9302016"},
+            {"seforim-pack-12.db", "תלמוד בבלי - מפרשים ושאר הספרים", "327665558", "384430080"},
+            {"seforim-pack-184.db", "סדר התפילה - מפרשים ושאר הספרים", "11085076", "13864960"},
+            {"seforim-pack-19.db", "תלמוד ירושלמי - מפרשים ושאר הספרים", "31360953", "38780928"},
+            {"seforim-pack-25.db", "תוספתא - מפרשים ושאר הספרים", "1046651", "1527808"},
+            {"seforim-pack-33.db", "מדרש - מפרשים ושאר הספרים", "20408823", "26157056"},
+            {"seforim-pack-40.db", "בית שני - מפרשים ושאר הספרים", "1468576", "2154496"},
+            {"seforim-pack-43.db", "הלכה - מפרשים ושאר הספרים", "423028575", "479305728"},
+            {"seforim-pack-5.db", "משנה - מפרשים ושאר הספרים", "45768520", "56049664"},
+            {"seforim-pack-522.db", "קבלה - מפרשים ושאר הספרים", "63312615", "73388032"},
+            {"seforim-pack-546.db", "מחשבת ישראל - מפרשים ושאר הספרים", "34271184", "39714816"},
+            {"seforim-pack-62.db", "חסידות - מפרשים ושאר הספרים", "71640436", "81862656"},
+            {"seforim-pack-663.db", "ספרי מוסר - מפרשים ושאר הספרים", "24686139", "29954048"}
+    };
+
+    /** full: יש בטלפון את המאגר המלא, ואז מציעים את האינדקס שלו. */
+    static List<Seforim.Pack> closed(boolean full) {
+        List<Seforim.Pack> out = new ArrayList<>();
+        for (String[] o : OTZARIA) {
+            Seforim.Pack p = new Seforim.Pack();
+            p.books = !full;
+            p.name = full ? o[0].replace("-pack-", "-index-") : o[0];
+            p.title = o[1];
+            p.size = full ? 0 : Long.parseLong(o[2]);
+            p.dbSize = full ? 0 : Long.parseLong(o[3]);
+            p.maxLineId = -1;
+            out.add(p);
+        }
         return out;
     }
 
