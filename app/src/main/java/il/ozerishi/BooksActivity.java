@@ -480,7 +480,7 @@ public class BooksActivity extends Activity {
                     out.addAll(nodeItems(t.kids));
                 }
             }
-            out.add(new Item("הורדת ספרים נוספים", "תנ״ך, משנה, תלמוד בבלי ועוד. צריך אינטרנט", true, new Runnable() {
+            out.add(new Item("הורדת ספרים נוספים", "מפרשים, הלכה, שו״ת, מוסר ועוד. צריך אינטרנט", true, new Runnable() {
                 @Override public void run() { startActivity(DownloadsActivity.intent(BooksActivity.this, false)); }
             }));
             return out;

@@ -769,12 +769,13 @@ abstract class AssistantTools extends AssistantPhone {
         boolean place = SeforimAsk.isPlace(m[1]);
         if (!place && !(always && m[1].length() == 0)) return null;
         if (on.isEmpty()) {
-            String need = SeforimCat.packOf(m[0]);
+            String need = Prefs.otzariaOpen(ctx) ? SeforimCat.packOf(m[0]) : null;
+            if (!Prefs.otzariaOpen(ctx)) return fail("הספר \"" + m[0] + "\" לא נמצא בקובצי הספרים שבטלפון.\n\n" + Seforim.CLOSED);
             return noBooks("הספר \"" + m[0] + "\" לא נמצא בקובצי הספרים שבטלפון." + (need == null ? "" : " הוא נמצא בחבילה \"" + need + "\"."));
         }
         Reply r = new Reply("הספר \"" + m[0] + "\" עצמו לא נמצא בקובצי הספרים שבטלפון. יש עליו " + on.size()
                 + (on.size() == 1 ? " פירוש" : " פירושים") + ". מה לפתוח?");
-        String pack = SeforimCat.packOf(m[0]);
+        String pack = Prefs.otzariaOpen(ctx) ? SeforimCat.packOf(m[0]) : null;
         if (pack != null) r.text += "\n\nהספר עצמו נמצא בחבילה \"" + pack + "\", במסך הורדת הספרים.";
         r.title = m[0] + (place ? " " + m[1] : "");
         r.speech = "הספר " + m[0] + " עצמו לא נמצא בטלפון, אבל יש עליו פירושים. בחר איזה לפתוח.";
@@ -782,7 +783,7 @@ abstract class AssistantTools extends AssistantPhone {
             if (r.choices.size() >= 25) break;
             r.choices.add(new Action(Action.Kind.ASK, b.title, "פתח בספרים " + b.title + (place ? " " + m[1] : "")));
         }
-        r.act(Action.Kind.INTENT, "הורדת ספרים", uri(DownloadsActivity.intent(ctx, false)));
+        if (Prefs.otzariaOpen(ctx)) r.act(Action.Kind.INTENT, "הורדת ספרים", uri(DownloadsActivity.intent(ctx, false)));
         return r;
     }
 
@@ -903,7 +904,7 @@ abstract class AssistantTools extends AssistantPhone {
                         Reply r = busy ? new Reply(res) : core.assistant.askOriginals(res, res);
                         if (busy && !Seforim.originals(app).isEmpty()) r.act(Action.Kind.ASK, "מחיקת הקבצים המקוריים", DELETE_ORIGINALS);
                         r.title = "קובצי הספרים";
-                        r.speech = res.startsWith("נפתחו") ? "קובצי הספרים נפתחו." + (r.actions.isEmpty() ? "" : " למחוק את הקבצים הדחוסים המקוריים?") : "פתיחת קובצי הספרים נכשלה. הפרטים על המסך.";
+                        r.speech = res.startsWith("נפתח") ? "קובצי הספרים נפתחו." + (r.actions.isEmpty() ? "" : " למחוק את הקבצים הדחוסים המקוריים?") : "פתיחת קובצי הספרים נכשלה. הפרטים על המסך.";
                         core.deliver(r);
                     }
                 });
@@ -945,8 +946,8 @@ abstract class AssistantTools extends AssistantPhone {
             if (err[0] != null) {
                 Reply r = fail(err[0]);
                 if (err[0].contains("דחוסים")) r.act(Action.Kind.ASK, "פתיחת הקבצים", Seforim.UNPACK);
-                else if (err[0].contains("אינדקס") || err[0].contains("להוריד")) {
-                    r.act(Action.Kind.INTENT, err[0].contains("חבילה") ? "הורדת ספרים" : "הורדת אינדקס", uri(DownloadsActivity.intent(ctx, false)));
+                else if (err[0].contains("אינדקס") ? Prefs.otzariaOpen(ctx) : err[0].contains("להוריד")) {
+                    r.act(Action.Kind.INTENT, err[0].contains("אינדקס") ? "הורדת אינדקס" : "הורדת ספרים", uri(DownloadsActivity.intent(ctx, false)));
                 }
                 return r;
             }

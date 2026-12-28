@@ -387,6 +387,10 @@ final class Prefs {
     /** המודל נשאר טעון כשהעוזר סגור, בלי סמל. כבוי כברירת מחדל: בלי סמל אנדרואיד סוגר את התהליך כשחסר זיכרון. */
     static boolean keepLoaded(Context c) { return sp(c).getBoolean("keep_loaded", false); }
     static void setKeepLoaded(Context c, boolean v) { sp(c).edit().putBoolean("keep_loaded", v).apply(); }
+    /** ספרי אוצריא פתוחים להורדה: נבדק בכל כניסה למסך ההורדות. */
+    static boolean otzariaOpen(Context c) { return sp(c).getBoolean("otzaria_open", false); }
+    static void setOtzariaOpen(Context c, boolean v) { sp(c).edit().putBoolean("otzaria_open", v).apply(); }
+
     static boolean background(Context c) { return sp(c).getBoolean("background", false); }
     static void setBackground(Context c, boolean v) { sp(c).edit().putBoolean("background", v).apply(); }
 

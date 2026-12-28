@@ -57,32 +57,17 @@ cat > /tmp/q.sh <<'Q'
 one(){ ask "$2" "${@:3}"; sleep ${W8:-4}; clr >/dev/null; top $1; txt $1; }
 Q
 . /tmp/q.sh
-S=il.ozerishi.sedarim
-adb install $G -r sedarim/app/build/outputs/apk/debug/shmirat-sedarim.apk | tail -1
-adb shell am start -n $S/.MainActivity >/dev/null; sleep 6; adb shell am force-stop $S
-who(){ U=$(adb shell ls -l /data/data | tr -d '\r' | grep "$S\$" | awk '{for(i=1;i<=NF;i++) if ($i ~ /^u0_a/) {print $i; exit}}'); }
-setd(){ adb shell am force-stop $S; who; adb push $1 /sdcard/sed.json >/dev/null; adb shell "cat /sdcard/sed.json > /data/data/$S/files/data.json; chown $U:$U /data/data/$S/files/data.json; chmod 660 /data/data/$S/files/data.json"; adb shell ls -l /data/data/$S/files | grep json; }
-clock(){ adb shell settings put global auto_time 0 2>/dev/null; if [ $API -lt 24 ]; then adb shell date -s 202612$1.$2; else adb shell date 12$1${2:0:4}2026.${2:4:2}; fi; sleep 1; adb shell date; }
-data(){ echo "DATA $1: $(adb shell cat /data/data/$S/files/data.json | tr -d '\r' | python3 -c 'import json,sys;print(json.dumps(json.load(sys.stdin)["days"],ensure_ascii=False))')"; }
-adb shell setprop persist.sys.timezone Asia/Jerusalem; adb shell am broadcast -a android.intent.action.TIMEZONE_CHANGED >/dev/null; sleep 1
-clock 27 201000
-setd ci/sed1.json
-one a1 "למדתי שעתיים סדר ג'"; shot a1 0; data a1
-tap "ביטול הרישום" 1; sleep 4; txt undo; data undo
-one a2 "תוסיף לסדר ג ארבעים דקות"; one a3 "למדתי שעה וחצי סדר ג"; shot a3 0
-one sab "למדתי בשבת שלוש שעות"; shot sab 0; one yes "למדתי אתמול שעה ורבע סדר ג"; one fri "למדתי ביום שישי שעה"; data days
-one fix "למדתי שעתיים סדר א"; shot fix 0
-one how "למדתי סדר ג"; shot how 0; tap "שעה וחצי" 1; sleep 4; txt how2; data how2
-one unc "למדתי חצי שעה סדר מת"; shot unc 0
-one tod "מה רשום היום בסדרים"; shot tod 0; one sum "כמה למדתי היום בסדר ג"
-one start "התחלתי סדר ג"; one end "סיימתי סדר ג"; one late "איחרתי רבע שעה לסדר ג"
-one timer "טיימר שעתיים"; data end
-setd ci/sed2.json
-one two "למדתי שעתיים אתמול"; shot two 0; if [ $W = 240 ]; then k 20 20; foc two; fi; tap "שישי ושבת" 1; sleep 4; txt two2; shot two2 0; data two2
-one name "למדתי שעה שישי ושבת"; one abc "למדתי שעתיים נגינה"
-setd ci/sedarim.json; one none "למדתי שעתיים"; shot none 0
-adb uninstall $S; one gone "למדתי שעתיים סדר ג"
-adb install $G -r sed12/app/build/outputs/apk/debug/shmirat-sedarim.apk | tail -1; adb shell am start -n $S/.MainActivity >/dev/null; sleep 6; setd ci/sedarim.json
-one old "למדתי שעתיים סדר ג"; shot old 0; one old2 "סדר ב"; data old2
+
+W8=5
+one none "חפש בספרים מים אחרונים"; shot none 0; one place "שמות יג"; one man "פרשת המן"
+adb shell am start -W -n $A/.SettingsActivity >/dev/null; sleep 3; tap "ספרים" 3; sleep 4; txt set1; shot set1 0; tap "הורדת ספרים" 3; sleep 12; txt dl1; shot dl1 0
+tap "מדרש" 2; sleep 25; txt dl2; shot dl2 0; adb shell "ls -l /sdcard/Ozer /sdcard/Android/data/$A/files" | grep -i seforim
+W8=12 one list "רשימת הספרים"; shot list 0
+W8=14 one find "חפש בספרים אמר רבי"; shot find 0
+one place2 "פתח בספרים שמות יג"; shot place2 0
+curl -sL https://github.com/YairDaniel11/ozer-seforim-index/releases/download/unofficial/index.json | jq -r '.files[]|.name' | head -3
+adb push ci/pack.db /sdcard/Ozer/seforim-pack-1-b.db 2>&1 | tail -1
+W8=14 one own "שמות יג"; shot own 0; W8=14 one own2 "פרשת המן"
+home; start; txt main
 echo "@@LOG"; for f in /sdcard/Ozer/log.txt /sdcard/Android/data/$A/files/log.txt; do adb shell cat $f 2>/dev/null; done | grep -v "@wait" | tail -170
 echo "@@LOGCAT"; adb logcat -d | grep -E "FATAL EXCEPTION" -A8 | head -30; adb logcat -d | grep -iE "FATAL|AndroidRuntime.*il.ozerishi|WindowLeaked|BadToken" | head -20; echo "@@END"

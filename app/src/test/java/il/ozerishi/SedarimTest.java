@@ -130,7 +130,7 @@ public class SedarimTest {
         // מה שהכפתורים שולחים נקרא בחזרה
         for (int n : new int[]{1, 30, 40, 60, 61, 90, 105, 120, 135, 180, 600, 719})
             for (String day : new String[]{"", " אתמול", " לפני שלושה ימים", " לפני שבוע"})
-                assertEquals(n + " -1 [2]" + (day.isEmpty() ? "" : day.equals(" אתמול") ? " -1" : day.endsWith("שבוע") ? " -7" : " -3"), add("למדתי " + Sedarim.said(n) + day + " סדר גמיש 2", at(16, 20)));
+                assertEquals(n + " -1 [2]" + (day.isEmpty() ? "" : day.equals(" אתמול") ? " -1" : day.endsWith("שבוע") ? " -7" : " -3"), add("למדתי " + Sedarim.hours(n) + day + " סדר גמיש 2", at(16, 20)));
     }
 
     @Test public void saturdayNight() {

@@ -28,8 +28,15 @@ import java.util.Set;
 final class Seforim {
     private Seforim() {}
 
-    /** רשימת קובצי האינדקס להורדה (נוצרת ע"י build_index.py ומועלית לשחרור ב-GitHub). */
-    static final String INDEX_MANIFEST = "https://github.com/YairDaniel11/ozer-seforim-index/releases/latest/download/index.json";
+    private static final String FILES = "https://github.com/YairDaniel11/ozer-seforim-index/releases/download/";
+    /** רשימת הספרים הנוספים (המאגר הלא רשמי), שאפשר להוריד. */
+    static final String OWN_LIST = FILES + "unofficial/index.json";
+    /**
+     * רשימת הספרים של אוצריא. 28.12.2026: עוד אין אישור, ולכן השחרור מוסתר והכתובת הזו לא קיימת.
+     * כשיגיע אישור מפעילים במאגר את "ספרי אוצריא" עם "להציג", והם חוזרים לרשימה בלי גרסה חדשה של העוזר.
+     */
+    static final String OTZARIA_LIST = FILES + "otzaria/index.json";
+    static final String CLOSED = "ספרי אוצריא לא זמינים כרגע להורדה. מי שכבר יש לו את הקבצים יכול להעתיק אותם לטלפון, והעוזר ימצא אותם.";
 
 
     /** קובץ ספרים פתוח: המאגר המלא או חבילה. */
@@ -275,7 +282,7 @@ final class Seforim {
         long n = 0;
         for (File x : z) n += x.length();
         return (z.size() == 1 ? "למחוק את הקובץ הדחוס המקורי (" + z.get(0).getName() + ")?" : "למחוק את " + z.size() + " הקבצים הדחוסים המקוריים?")
-                + " יתפנו " + (n >> 20) + "MB, והספרים יישארו.";
+                + " " + (n < 1 << 20 ? "" : "יתפנו " + (n >> 20) + "MB, ו") + "הספרים יישארו.";
     }
 
     /** אחרי אישור בלבד. z - מ-{@link #originals}. */
@@ -292,7 +299,7 @@ final class Seforim {
             } else left.append("\n• ").append(x.getName());
         }
         rescan();
-        return (ok == 0 ? "" : (ok == 1 ? "נמחק קובץ אחד" : "נמחקו " + ok + " קבצים") + ", והתפנו " + (n >> 20) + "MB.")
+        return (ok == 0 ? "" : (ok == 1 ? "נמחק קובץ אחד" : "נמחקו " + ok + " קבצים") + (n < 1 << 20 ? "." : ", והתפנו " + (n >> 20) + "MB."))
                 + (left.length() == 0 ? "" : (ok == 0 ? "" : "\n") + "הטלפון לא נתן למחוק:" + left);
     }
 
@@ -319,8 +326,7 @@ final class Seforim {
         if (f == null && packs.isEmpty()) {
             List<File> z = zstFiles(c);
             if (!z.isEmpty()) return zstMessage(z);
-            return "לא מצאתי ספרים בטלפון: לא את מאגר הספרים (seforim.db) של אוצריא, ולא חבילות ספרים."
-                    + " אפשר להוריד חבילה (למשל תנ\"ך) בהגדרות של העוזר."
+            return "לא מצאתי ספרים בטלפון. אפשר להוריד ספרים בהגדרות של העוזר, או להעתיק לטלפון קובצי ספרים של אוצריא שכבר יש לך."
                     + (Files.needAllFiles() ? " באנדרואיד הזה צריך לאשר לעוזר \"גישה לכל הקבצים\"." : "");
         }
         StringBuilder sig = new StringBuilder();
@@ -1181,7 +1187,7 @@ final class Seforim {
         List<Src> packs = new ArrayList<>();
         for (Src s : srcs) if (s.pack) packs.add(s);
         if (idx.isEmpty() && packs.isEmpty()) {
-            err[0] = NO_INDEX;
+            err[0] = noIndex(c);
             return out;
         }
         loadBooks();
@@ -1225,7 +1231,7 @@ final class Seforim {
             if (!out.isEmpty() || cutShort) break;
         }
         out.partial |= cutShort;
-        if (!fits) err[0] = OTHER_INDEX;
+        if (!fits) err[0] = otherIndex(c);
         for (SeforimGroup.One o : out.list()) {
             String t = titles.get(o.book);
             o.title = t == null ? "" : t;
@@ -1395,7 +1401,7 @@ final class Seforim {
             }
         }
         rescan();
-        return (ok > 0 ? "נפתחו " + ok + (ok == 1 ? " קובץ ספרים." : " קובצי ספרים.") + " אפשר לבקש ספר או לחפש בספרים." : "")
+        return (ok > 0 ? (ok == 1 ? "נפתח קובץ ספרים אחד." : "נפתחו " + ok + " קובצי ספרים.") + " אפשר לבקש ספר או לחפש בספרים." : "")
                 + (fails.length() > 0 ? (ok > 0 ? "\n" : "") + "לא נפתחו:" + fails : "");
     }
 
@@ -1451,9 +1457,16 @@ final class Seforim {
         }
     }
 
-    private static final String NO_INDEX = "כדי לחפש בתוכן הספרים צריך קובץ אינדקס (seforim-index). אפשר להוריד אותו מההגדרות של העוזר, "
-            + "או להעתיק מהמחשב לתיקייה של המאגר.",
-            OTHER_INDEX = "קובץ האינדקס נבנה למהדורה אחרת של מאגר הספרים. צריך להוריד אינדקס שמתאים למאגר שבטלפון.";
+    private static String noIndex(Context c) {
+        return "כדי לחפש בתוכן הספרים צריך קובץ אינדקס (seforim-index). " + (Prefs.otzariaOpen(c)
+                ? "אפשר להוריד אותו מההגדרות של העוזר, או להעתיק מהמחשב לתיקייה של המאגר."
+                : "הוא לא זמין כרגע להורדה. מי שיש לו את הקובץ מעתיק אותו לתיקייה של המאגר.");
+    }
+
+    private static String otherIndex(Context c) {
+        return "קובץ האינדקס נבנה למהדורה אחרת של מאגר הספרים. " + (Prefs.otzariaOpen(c)
+                ? "צריך להוריד אינדקס שמתאים למאגר שבטלפון." : "צריך אינדקס שמתאים למאגר שבטלפון, והוא לא זמין כרגע להורדה.");
+    }
 
     private static synchronized List<Hit> searchNow(Context c, String query, Set<Long> only, int upTo, int max, int perBook, long ms, String[] err) {
         List<Hit> out = new ArrayList<>();
@@ -1471,7 +1484,7 @@ final class Seforim {
         List<Src> packs = new ArrayList<>();
         for (Src s : srcs) if (s.pack) packs.add(s);
         if (idx.isEmpty() && packs.isEmpty()) {
-            err[0] = NO_INDEX;
+            err[0] = noIndex(c);
             return out;
         }
         loadBooks();
@@ -1522,7 +1535,7 @@ final class Seforim {
             if (!out.isEmpty()) break;
         }
         if (out.isEmpty() && packs.isEmpty() && stale == idx.size()) {
-            err[0] = OTHER_INDEX;
+            err[0] = otherIndex(c);
         }
         found = out.size();
         long textAt = System.currentTimeMillis();
@@ -1673,22 +1686,39 @@ final class Seforim {
         /** size = גודל ההורדה; dbSize = הגודל בטלפון אחרי הפתיחה (0 = לא ידוע). */
         long size, dbSize, maxLineId;
         boolean base;
+        /** מהמאגר הלא רשמי, ולא מאוצריא. */
+        boolean own;
     }
 
-    /** הרשימה מ-GitHub. זורק שגיאה בעברית. */
-    static List<Pack> packs() throws Exception {
-        HttpURLConnection conn = Updater.open(INDEX_MANIFEST, null);
-        String json;
+    /** מה שאפשר להוריד: הספרים הנוספים, וספרי אוצריא רק כשהרשימה שלהם פתוחה. זורק שגיאה בעברית. */
+    static List<Pack> packs(Context c) throws Exception {
+        List<Pack> own = parsePacks(list(OWN_LIST), true), otz = new ArrayList<>();
+        try {
+            otz = parsePacks(list(OTZARIA_LIST), false);
+        } catch (Exception e) {
+            Files.log("ספרי אוצריא לא פתוחים להורדה: " + e.getMessage());
+        }
+        Prefs.setOtzariaOpen(c, !otz.isEmpty());
+        otz.addAll(own);
+        return otz;
+    }
+
+    private static String list(String url) throws Exception {
+        HttpURLConnection conn = Updater.open(url, null);
         try {
             InputStream in = conn.getInputStream();
             java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
             byte[] buf = new byte[8192];
             int n;
             while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
-            json = bo.toString("UTF-8");
+            return bo.toString("UTF-8");
         } finally {
             conn.disconnect();
         }
+    }
+
+    /** own: רק קבצים של המאגר הלא רשמי, גם אם הרשימה התחלפה בטעות. */
+    static List<Pack> parsePacks(String json, boolean own) throws org.json.JSONException {
         org.json.JSONArray a = new org.json.JSONObject(json).getJSONArray("files");
         List<Pack> out = new ArrayList<>();
         for (int i = 0; i < a.length(); i++) {
@@ -1702,6 +1732,8 @@ final class Seforim {
             p.dbSize = o.optLong("db_size", 0);
             p.base = o.optBoolean("base", false);
             p.books = "pack".equals(o.optString("type")) || p.name.startsWith("seforim-pack");
+            p.own = own;
+            if (own && !(p.books && p.url.startsWith(FILES + "unofficial"))) continue;
             if (p.name.matches("seforim-(index|pack)[\\w.-]*\\.db") && p.url.startsWith("https://")) out.add(p);
         }
         return out;
