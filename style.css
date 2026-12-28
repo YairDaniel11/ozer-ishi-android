@@ -132,7 +132,7 @@ footer p{margin:0}
 .rv-s{font-size:13px;color:#666;margin-bottom:4px}
 .rv-mark{position:absolute;z-index:9998;width:24px;height:24px;margin:-12px 0 0 -12px;background:#c00;color:#fff;border-radius:12px;text-align:center;font-size:14px;line-height:24px}
 
-/* תוכן לפי הגרסה הציבורית של העוזר: v14 עד 1.5, v16 מ-1.6 (הסקריפט בסוף הדף מוסיף has16) */
+/* תוכן לפי הגרסה הציבורית של העוזר: v14 כל עוד 1.4 היא הגרסה הציבורית, v16 בכל גרסה חדשה ממנה (הסקריפט בסוף הדף מוסיף has16) */
 html:not(.has16) .v16{display:none}
 html.has16 .v14{display:none}
 
