@@ -450,6 +450,8 @@ jobs:
 
           מודל ההכתבה: ivrit-ai/zipformer2-66m-streaming-he, ברישיון CC-BY-4.0."
           NOTES=$(printf '%s\n' "$NOTES" | sed 's/^ *//')
+          # הערות שנכתבו לגרסה הזו: docs/release-notes/v1.N.md
+          [ -f "docs/release-notes/$TAG.md" ] && NOTES=$(cat "docs/release-notes/$TAG.md")
           # המלאה ראשונה, והקלה והמודל אחריה: המעדכן של גרסאות קודמות לוקח את ה-APK הראשון ברשימה
           gh release create "$TAG" dist/ozer-ishi.apk \
             --target "${{ github.sha }}" \
