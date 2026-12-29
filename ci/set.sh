@@ -3,7 +3,7 @@ export LC_ALL=C.UTF-8
 export PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
 C=~/.android/avd/qin.avd/config.ini
 sed -i '/hw.lcd\|vm.heapSize\|hw.ramSize\|hw.dPad\|hw.mainKeys\|hw.keyboard/d' $C
-printf "hw.lcd.width=$W\nhw.lcd.height=$H\nhw.lcd.density=$D\nhw.ramSize=2048\nhw.dPad=yes\nhw.mainKeys=yes\nhw.keyboard=yes\n" >> $C
+printf "hw.lcd.width=$W\nhw.lcd.height=$H\nhw.lcd.density=$D\nhw.ramSize=2048\nhw.dPad=yes\nhw.mainKeys=yes\nhw.keyboard=yes\nhw.audioInput=yes\nhw.audioOutput=yes\n" >> $C
 [ $W = 240 ] && echo "hw.screen=no-touch" >> $C
 mksdcard 1200M /tmp/sd.img
 pulseaudio --start --exit-idle-time=-1; sleep 2
@@ -64,16 +64,17 @@ i=0; for p in "oz'er" "?oz'er" "oz'e@"; do i=$((i+1)); espeak-ng -v es -s 120 -a
 espeak-ng -v he -s 120 -a 180 -w /tmp/e4.wav "עוזר" || espeak-ng --voices | grep -i heb
 espeak-ng -v es -s 130 -a 180 -w /tmp/e5.wav "shalom oser"
 for w in /tmp/e?.wav; do ffmpeg -loglevel error -y -i $w -ar 48000 -ac 2 -af "adelay=300|300,apad=pad_dur=1.2" ${w%.wav}x.wav; done
-say(){ paplay --device=voice /tmp/e$1x.wav; sleep 1.5; }
+say(){ [ -f /tmp/e$1x.wav ] || return; if logs | grep -qE "@RMS [0-9]{4}" && [ ! -f /tmp/usefake ]; then paplay --device=voice /tmp/e$1x.wav; sleep 1.5; else touch /tmp/usefake; ffmpeg -loglevel error -y -i /tmp/e$1x.wav -ar 16000 -ac 1 -f s16le /tmp/fake.raw; adb push /tmp/fake.raw /sdcard/Ozer/fake0 >/dev/null 2>&1; adb shell mv /sdcard/Ozer/fake0 /sdcard/Ozer/fake.raw; sleep 6; fi; }
 # הגדרות: חלון האזהרה, ביטול ואישור
 quick; tap "מילת הפעלה" 5; sleep 2; txt ask; shot ask 0; tap "ביטול"; sleep 1; svc cancelled; txt cancelled
 tap "מילת הפעלה" 5; sleep 2; tap "להפעיל"; sleep 3; txt on; shot on 0; svc on
 home; sleep 8; logs | grep -E "מילת הפעלה|@MIC" | tail -5; notif; shot note 0; adb shell input keyevent 4; home
-for i in 1 2 3 4 5; do say $i; say $i; done
+adb emu avd hostmicon; paplay --device=voice /tmp/e1x.wav; paplay --device=voice /tmp/e5x.wav; sleep 1; logs | grep "@RMS" | tail -2; for i in 1 2 3 4 5; do say $i; done; ls /tmp/usefake
 sleep 2; echo "HEARD:"; logs | grep -E "@HEAR|נשמעה" | tail -20; top afterDefault
+logs | grep -q "נשמעה" && HIT=1
 # מילה לפי מה שהמודל שומע בקול המלאכותי
 if ! logs | grep -q "נשמעה"; then
- W=$(logs | grep -oE "@HEAR [0-9]+ .*" | cut -d' ' -f3- | grep -E "[א-ת]{2}" | sort | uniq -c | sort -rn | head -1 | sed 's/^ *[0-9]* *//'); echo "PHRASE $W"
+ W=$(logs | grep -oE "@HEAR [0-9]+ .*" | cut -d' ' -f3- | grep -P "[\x{5d0}-\x{5ea}]{2}" | sort | uniq -c | sort -rn | head -1 | sed 's/^ *[0-9]* *//'); echo "PHRASE $W"
  [ -n "$W" ] && { pref wake_phrase string "$W"; start; home; sleep 10; for i in 1 2 3 4 5; do say $i; sleep 2; logs | grep -q "נשמעה" && { echo "HIT with $i"; HIT=$i; break; }; done; }
 fi
 sleep 3; top hit; txt hit; shot hit 0; logs | grep -E "מילת הפעלה|@MIC|@HEAR" | tail -8
