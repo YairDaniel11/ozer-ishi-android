@@ -10,6 +10,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.media.AudioFormat;
+import android.media.AudioManager;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
 import android.os.Build;
@@ -22,11 +23,12 @@ import java.util.List;
 /**
  * מילת הפעלה ("עוזר"): שירות רקע שמקשיב כל הזמן, ומעביר למודל ההכתבה רק קטעים שיש בהם דיבור
  * (לפי עוצמה). כשהמודל שומע את מילת ההפעלה - העוזר נפתח במצב הקשבה.
- * רק באנדרואיד 8 ומעלה ורק כשהמשתמש מפעיל (כבוי כברירת מחדל): ב-Qin ובמכשירים חלשים זה מרוקן את הסוללה
- * ותופס את המעבד. כשהמסך של העוזר פתוח, השירות לא מקשיב (שם יש מיקרופון משלו).
+ * רק מאנדרואיד 7 (29.12.2026, לבקשת המשתמש; קודם 8) ורק כשהמשתמש מפעיל (כבוי כברירת מחדל): ב-Qin ובמכשירים
+ * חלשים זה מרוקן את הסוללה ותופס את המעבד. עד אנדרואיד 9 רק אפליקציה אחת יכולה להקליט, ולכן שם משחררים את
+ * המיקרופון בזמן שיחה, ואומרים את זה לפני ההפעלה. כשהמסך של העוזר פתוח, השירות לא מקשיב (שם יש מיקרופון משלו).
  * המודל נטען כאן במופע נפרד (כ-100MB) ומשוחרר בזמן שהעוזר פתוח.
  */
-@TargetApi(26)
+@TargetApi(24)
 public class WakeWord extends Service {
 
     static final String DEFAULT_PHRASE = "עוזר";
@@ -41,7 +43,17 @@ public class WakeWord extends Service {
     private Thread thread;
 
     static boolean supported() {
-        return Build.VERSION.SDK_INT >= 26;
+        return Build.VERSION.SDK_INT >= 24;
+    }
+
+    /** עד אנדרואיד 9 המיקרופון נתון לאפליקציה אחת: כל עוד מקשיבים, אחרות לא יכולות להקליט. */
+    static boolean blocksOthers() {
+        return Build.VERSION.SDK_INT < 29;
+    }
+
+    /** האם יש שיחה (רגילה או באינטרנט) לפי מצב השמע. */
+    static boolean inCall(int mode) {
+        return mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION || mode == AudioManager.MODE_RINGTONE;
     }
 
     /** מפעיל/עוצר לפי ההגדרה. לקרוא כשהאפליקציה בחזית (אנדרואיד 14 לא מתיר להפעיל מיקרופון מהרקע). */
@@ -51,7 +63,8 @@ public class WakeWord extends Service {
         try {
             if (Prefs.wakeWord(c)
                     && c.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                c.startForegroundService(i);
+                if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i);
+                else c.startService(i);
             } else {
                 c.stopService(i);
             }
@@ -127,6 +140,7 @@ public class WakeWord extends Service {
     /** העוזר פתוח או מקשיב - לא נוגעים במיקרופון ומשחררים את המודל. */
     private boolean hold() {
         if (MainActivity.foreground) return true;
+        if (blocksOthers() && inCall(((AudioManager) getSystemService(Context.AUDIO_SERVICE)).getMode())) return true;
         Core core = Core.peek();
         return core != null && (core.recognizer.isRecording() || core.recognizer.inListenSession());
     }
@@ -298,15 +312,26 @@ public class WakeWord extends Service {
         }
     }
 
+    /** ערוץ התראה מאנדרואיד 8; לפני כן - עדיפות. */
+    @SuppressWarnings("deprecation")
+    private Notification.Builder builder(String channel, String name, boolean loud) {
+        if (Build.VERSION.SDK_INT < 26) {
+            Notification.Builder b = new Notification.Builder(this)
+                    .setPriority(loud ? Notification.PRIORITY_HIGH : Notification.PRIORITY_LOW);
+            return loud ? b.setDefaults(Notification.DEFAULT_ALL) : b;
+        }
+        NotificationChannel ch = new NotificationChannel(channel, name,
+                loud ? NotificationManager.IMPORTANCE_HIGH : NotificationManager.IMPORTANCE_LOW);
+        if (!loud) ch.setShowBadge(false);
+        ((NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE)).createNotificationChannel(ch);
+        return new Notification.Builder(this, channel);
+    }
+
     private Notification note(String text) {
-        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-        NotificationChannel ch = new NotificationChannel(CHANNEL, "מילת הפעלה", NotificationManager.IMPORTANCE_LOW);
-        ch.setShowBadge(false);
-        nm.createNotificationChannel(ch);
         Intent open = new Intent(this, MainActivity.class);
         open.setAction(Widget.ACTION_LISTEN);
         open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        return new Notification.Builder(this, CHANNEL)
+        return builder(CHANNEL, "מילת הפעלה", false)
                 .setSmallIcon(R.drawable.ic_notify)
                 .setContentTitle("עוזר אישי")
                 .setContentText(text)
@@ -318,14 +343,13 @@ public class WakeWord extends Service {
     }
 
     private Notification alert(Intent listen) {
-        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-        nm.createNotificationChannel(new NotificationChannel(CHANNEL + "_hit", "מילת הפעלה - נשמעה", NotificationManager.IMPORTANCE_HIGH));
-        return new Notification.Builder(this, CHANNEL + "_hit")
+        Notification.Builder b = builder(CHANNEL + "_hit", "מילת הפעלה - נשמעה", true);
+        if (Build.VERSION.SDK_INT >= 26) b.setTimeoutAfter(15000);
+        return b
                 .setSmallIcon(R.drawable.ic_notify)
                 .setContentTitle("שמעתי \"" + Prefs.wakePhrase(this) + "\"")
                 .setContentText("לחץ כדי לדבר")
                 .setAutoCancel(true)
-                .setTimeoutAfter(15000)
                 .setContentIntent(PendingIntent.getActivity(this, 20002, listen,
                         PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE))
                 .build();
