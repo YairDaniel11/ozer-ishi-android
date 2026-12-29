@@ -1,4 +1,5 @@
 #!/bin/bash
+export LC_ALL=C.UTF-8
 export PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
 C=~/.android/avd/qin.avd/config.ini
 sed -i '/hw.lcd\|vm.heapSize\|hw.ramSize\|hw.dPad\|hw.mainKeys\|hw.keyboard/d' $C
@@ -39,7 +40,7 @@ sleep 5
 
 adb shell am start -W -n $A/.MainActivity >/dev/null; sleep 12
 clr(){ [ $API -lt 24 ] && tap "OK"; tap "סגור"; sleep 1; }
-txt(){ adb shell uiautomator dump /sdcard/u.xml >/dev/null; echo "TEXT $1: $(adb shell cat /sdcard/u.xml | grep -o 'text="[^"]*"' | cut -d'"' -f2 | grep . | tr '\n' '~')"; }
+txt(){ adb shell uiautomator dump /sdcard/u.xml >/dev/null; echo "TEXT $1: $(adb shell cat /sdcard/u.xml | python3 ci/txt.py)"; }
 
 P=/data/data/$A/shared_prefs/ozer.xml
 pref(){ adb shell am force-stop $A; sleep 1; adb shell cat $P | tr -d '\r' > /tmp/p.xml; python3 - "$@" <<'Y'
