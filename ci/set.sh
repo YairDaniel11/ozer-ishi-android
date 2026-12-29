@@ -67,7 +67,7 @@ for w in /tmp/e?.wav; do ffmpeg -loglevel error -y -i $w -ar 48000 -ac 2 -af "ad
 say(){ [ -f /tmp/e$1x.wav ] || return; if logs | grep -qE "@RMS [0-9]{4}" && [ ! -f /tmp/usefake ]; then paplay --device=voice /tmp/e$1x.wav; sleep 1.5; else touch /tmp/usefake; ffmpeg -loglevel error -y -i /tmp/e$1x.wav -ar 16000 -ac 1 -f s16le /tmp/fake.raw; adb push /tmp/fake.raw /sdcard/Ozer/fake0 >/dev/null 2>&1; adb shell mv /sdcard/Ozer/fake0 /sdcard/Ozer/fake.raw; sleep 6; fi; }
 # הגדרות: חלון האזהרה, ביטול ואישור
 quick; tap "מילת הפעלה" 5; sleep 2; txt ask; shot ask 0; tap "ביטול"; sleep 1; svc cancelled; txt cancelled
-tap "מילת הפעלה" 5; sleep 2; tap "להפעיל"; sleep 3; txt on; shot on 0; svc on
+[ $API -lt 29 ] && { tap "מילת הפעלה" 5; sleep 2; tap "להפעיל"; }; sleep 3; txt on; shot on 0; svc on
 home; sleep 8; logs | grep -E "מילת הפעלה|@MIC" | tail -5; notif; shot note 0; adb shell input keyevent 4; home
 adb emu avd hostmicon; paplay --device=voice /tmp/e1x.wav; paplay --device=voice /tmp/e5x.wav; sleep 1; logs | grep "@RMS" | tail -2; for i in 1 2 3 4 5; do say $i; done; ls /tmp/usefake
 sleep 2; echo "HEARD:"; logs | grep -E "@HEAR|נשמעה" | tail -20; top afterDefault
