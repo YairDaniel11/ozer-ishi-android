@@ -423,10 +423,14 @@ public class SettingsActivity extends Activity {
         if (WakeWord.supported()) {
             toggleRow("מילת הפעלה: להקשיב ברקע ל\"" + Prefs.wakePhrase(this) + "\" (צורך סוללה)", Prefs.wakeWord(this), new Toggle() {
                 @Override public void set(boolean v) {
-                    Prefs.setWakeWord(SettingsActivity.this, v);
-                    if (v && Build.VERSION.SDK_INT >= 33) ask("android.permission.POST_NOTIFICATIONS");
-                    WakeWord.apply(SettingsActivity.this);
-                    render();
+                    if (!v || !WakeWord.blocksOthers()) {
+                        setWake(v);
+                        return;
+                    }
+                    ui.confirm("מילת הפעלה", "ההקשבה ברקע צורכת סוללה, ובמכשיר חלש היא גם מאטה אותו.\n\n"
+                            + "כל עוד היא פועלת, אפליקציות אחרות לא יכולות להקליט, למשל הודעה קולית. בזמן שיחה היא מפסיקה לבד.", "להפעיל", "ביטול", new Runnable() {
+                        @Override public void run() { setWake(true); }
+                    }, null);
                 }
             });
             if (Prefs.wakeWord(this)) {
@@ -972,6 +976,14 @@ public class SettingsActivity extends Activity {
     private boolean askedAssist;
 
     /** פותח את בחירת "עוזר דיגיטלי" במערכת (אנדרואיד 6+). */
+    /** מילת ההפעלה. עד אנדרואיד 9 מגיעים לכאן אחרי אישור (סוללה, ומיקרופון שתפוס לאפליקציות אחרות). */
+    private void setWake(boolean on) {
+        Prefs.setWakeWord(this, on);
+        if (on && Build.VERSION.SDK_INT >= 33) ask("android.permission.POST_NOTIFICATIONS");
+        WakeWord.apply(this);
+        render();
+    }
+
     private void openAssistSettings() {
         String[] actions = Build.VERSION.SDK_INT >= 24
                 ? new String[]{"android.settings.VOICE_INPUT_SETTINGS", "android.settings.MANAGE_DEFAULT_APPS_SETTINGS"}

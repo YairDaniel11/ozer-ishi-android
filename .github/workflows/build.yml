@@ -14,8 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 19, abi: x86, trip: i686-linux-android19, w: 240, h: 320, d: 120, bad: '' }
-          - { api: 23, abi: x86, trip: i686-linux-android21, w: 480, h: 800, d: 240, bad: '' }
+          - { api: 24, abi: x86_64, trip: x86_64-linux-android21, w: 480, h: 800, d: 240, bad: '' }
+          - { api: 26, abi: x86_64, trip: x86_64-linux-android21, w: 480, h: 800, d: 240, bad: '' }
           - { api: 34, abi: x86_64, trip: x86_64-linux-android21, w: 480, h: 800, d: 240, bad: '' }
     runs-on: ubuntu-22.04
     timeout-minutes: 25
@@ -42,9 +42,11 @@ jobs:
           git clone -q --depth 1 --filter=blob:none --sparse --branch v1.16.0 https://github.com/intel/onnxruntime.git ort-src
           git -C ort-src sparse-checkout set include/onnxruntime/core/session
           D=app/src/main/cpp/ort; mkdir -p $D/lib/${{ matrix.abi }} $D/include; cp ort-src/include/onnxruntime/core/session/*.h $D/include/
-          echo 'const void* OrtGetApiBase(void){return 0;}' > /tmp/s.c
-          "$ANDROID_HOME/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin/${{ matrix.trip }}-clang" -shared -Wl,-soname,libonnxruntime.so -o $D/lib/${{ matrix.abi }}/libonnxruntime.so /tmp/s.c
+          curl -sfL https://github.com/YairDaniel11/ozer-ishi-android/releases/download/v1.5/ozer-ishi.apk -o /tmp/rel.apk
+          unzip -qoj /tmp/rel.apk lib/x86_64/libonnxruntime.so -d $D/lib/x86_64
+          mkdir -p app/src/main/assets/asr; unzip -qoj /tmp/rel.apk 'assets/asr/*' -d app/src/main/assets/asr
+          sudo apt-get install -qq pulseaudio pulseaudio-utils espeak-ng ffmpeg >/dev/null 2>&1; python3 ci/wake.py
           sed -i "s/abiFilters .*/abiFilters '${{ matrix.abi }}'/; s/versionCode [0-9]*/versionCode ${{ github.run_number }}/; s/versionName \"[^\"]*\"/versionName \"v1.5\"/" app/build.gradle
-          gradle assembleDebug -Plite --no-daemon -q
+          gradle assembleDebug --no-daemon -q
       - name: Emulator
         run: bash ci/set.sh

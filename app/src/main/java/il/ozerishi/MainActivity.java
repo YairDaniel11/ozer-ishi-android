@@ -1382,6 +1382,7 @@ public class MainActivity extends Activity implements Core.Screen {
             player.setVisibility(View.VISIBLE);
             // חזרה לעוזר באמצע שיר, במקשים: "עצור" כבר מסומן
             if (back && showKeyUi() && input.length() == 0 && !playerStop.hasFocus()) {
+                // אחרי נגיעה במסך רק כפתור כזה מקבל מיקוד; מיד אחר כך חוזרים, כדי שנגיעה אחת תלחץ ולא רק תסמן
                 playerStop.setFocusableInTouchMode(true);
                 playerStop.requestFocus();
                 playerStop.setFocusableInTouchMode(false);
@@ -2234,17 +2235,17 @@ public class MainActivity extends Activity implements Core.Screen {
         File f = new File(dir, "autotest.txt");
         if (!f.isFile()) return;
         try {
-            Files.log("מצב בדיקה אוטומטית"); long wait = 0;
+            Files.log("מצב בדיקה אוטומטית");
             for (String line : Files.readUtf8(f).split("\n")) {
                 final String t = line.trim();
                 if (t.length() == 0 || t.startsWith("//")) continue;
-                if (t.startsWith("@wait")) { wait += 1000L * Integer.parseInt(t.substring(6)); continue; }
                 if (t.equals("@wav")) {
                     core.whenReady(new Runnable() {
                         @Override public void run() { core.recognizer.transcribe(new File(dir, "test.wav")); }
                     });
                 } else {
-                    feed.postDelayed(new Runnable() { @Override public void run() { Diag.source(Diag.TEST); submit(t.replace("@voice ", ""), t.startsWith("@voice ")); } }, wait);
+                    Diag.source(Diag.TEST); // efrul-port: diag
+                    submit(t, false);
                 }
             }
         } catch (Throwable t) {

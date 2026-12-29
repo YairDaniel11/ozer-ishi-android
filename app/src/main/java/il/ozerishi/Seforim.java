@@ -1694,25 +1694,13 @@ final class Seforim {
     static List<Pack> packs(Context c) throws Exception {
         List<Pack> own = parsePacks(list(OWN_LIST), true), otz = new ArrayList<>();
         try {
-            otz = parsePacks(list(testList(c)), false);
+            otz = parsePacks(list(OTZARIA_LIST), false);
         } catch (Exception e) {
             Files.log("ספרי אוצריא לא פתוחים להורדה: " + e.getMessage());
         }
         Prefs.setOtzariaOpen(c, !otz.isEmpty());
         otz.addAll(own);
         return otz;
-    }
-
-    /** בדיקה בלבד: הכתובת מקובץ. */
-    private static String testList(Context c) {
-        for (File d : new File[]{new File("/sdcard/Ozer"), Files.dataDir(c)}) {
-            File f = new File(d, "otz.txt");
-            if (f.exists()) try {
-                java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(f));
-                try { return r.readLine().trim(); } finally { r.close(); }
-            } catch (Exception e) { Files.log("otz.txt " + e); }
-        }
-        return OTZARIA_LIST;
     }
 
     private static String list(String url) throws Exception {

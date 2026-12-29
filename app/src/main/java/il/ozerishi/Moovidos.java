@@ -28,7 +28,7 @@ final class Moovidos {
     private static int seq;
 
     static boolean installed(Context c) {
-        Boolean fake = c != null ? Boolean.TRUE : Phone.testHas(PKG);
+        Boolean fake = Phone.testHas(PKG);
         if (fake != null) return fake;
         try {
             c.getPackageManager().getPackageInfo(PKG, 0);
@@ -55,13 +55,15 @@ final class Moovidos {
      * שולח שאילתה וממתין לתשובה. timeoutMs - כולל את חלון האישור בפעם הראשונה.
      * לא נשלחה / לא הגיעה תשובה - Answer עם error "no_answer" / "start_failed".
      */
+    /** לבדיקות: התשובות של מובידוס, בלי האפליקציה. */
+    interface Fake {
+        Answer answer(JSONObject q);
+    }
+
+    static Fake test;
+
     static Answer query(Context c, JSONObject q, long timeoutMs) {
-        Files.log("מובידוס (בדיקה): " + q);
-        try {
-            if (q.optString("type").equals("search")) return new Answer(true, new JSONObject("{\"stops\":[{\"code\":\"100\",\"name\":\"אבו לביא/השקד\",\"address\":\"בני ברק\",\"lines\":[\"17\"]},{\"code\":\"101\",\"name\":\"השקד/אבו לביא\",\"address\":\"בני ברק\",\"lines\":[\"17\",\"3\"]}]}"), null);
-            if (q.optString("type").equals("line")) { StringBuilder b = new StringBuilder(); for (String x : new String[]{"דן", "אגד", "קווים", "מטרופולין", "סופרבוס", "אפיקים"}) b.append(b.length() > 0 ? "," : "").append("{\"agency\":\"" + x + "\",\"agency_id\":\"1\",\"directions\":[{\"headsign\":\"תל אביב\"}]}"); return new Answer(true, new JSONObject("{\"routes\":[" + b + "]}"), null); }
-            if (q.optString("type").equals("stop")) return new Answer(true, new JSONObject("{\"code\":\"100\",\"name\":\"אבו לביא/השקד\",\"lines\":[{\"line\":\"17\",\"directions\":[{\"headsign\":\"תל אביב\",\"departures\":[{\"time\":\"16:20\",\"in_minutes\":8},{\"time\":\"18:10\",\"in_minutes\":2900},{\"time\":\"07:10\",\"in_minutes\":1300}]}]}]}"), null);
-        } catch (Throwable t) { Files.log("" + t); }
+        if (test != null) return test.answer(q);
         final Context app = c.getApplicationContext();
         final String action;
         synchronized (Moovidos.class) {
