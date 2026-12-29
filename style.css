@@ -171,5 +171,5 @@ a:focus,summary:focus{outline:3px solid #2b6cb0;outline-offset:2px}
 .app-cols .strip{-webkit-align-self:center;align-self:center}
 .app-cols.full .strip{-webkit-align-self:stretch;align-self:stretch}
 .brand-ic{width:36px;height:36px;border-radius:9px;margin-left:10px;-webkit-flex:none;flex:none;overflow:hidden}
-.cta .btn{min-width:176px;text-align:center}
-.ext .extl{min-width:112px;-webkit-justify-content:center;justify-content:center;text-align:center}
+.cta .btn{min-width:230px;-webkit-box-sizing:border-box;box-sizing:border-box;text-align:center}
+.ext .extl{min-width:150px;-webkit-box-sizing:border-box;box-sizing:border-box;text-align:center}
