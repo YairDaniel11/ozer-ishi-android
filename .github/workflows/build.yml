@@ -45,7 +45,7 @@ jobs:
           curl -sfL https://github.com/YairDaniel11/ozer-ishi-android/releases/download/v1.5/ozer-ishi.apk -o /tmp/rel.apk
           unzip -qoj /tmp/rel.apk lib/x86_64/libonnxruntime.so -d $D/lib/x86_64
           mkdir -p app/src/main/assets/asr; unzip -qoj /tmp/rel.apk 'assets/asr/*' -d app/src/main/assets/asr
-          sudo apt-get install -qq pulseaudio pulseaudio-utils espeak-ng ffmpeg >/dev/null 2>&1; python3 ci/wake.py
+          sudo apt-get update -qq; sudo apt-get install -y -qq pulseaudio pulseaudio-utils espeak-ng ffmpeg >/dev/null; python3 ci/wake.py
           sed -i "s/abiFilters .*/abiFilters '${{ matrix.abi }}'/; s/versionCode [0-9]*/versionCode ${{ github.run_number }}/; s/versionName \"[^\"]*\"/versionName \"v1.5\"/" app/build.gradle
           gradle assembleDebug --no-daemon -q
       - name: Emulator
