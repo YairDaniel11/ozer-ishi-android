@@ -5,6 +5,8 @@ a = "    const bool beam = a->Beam();\n"; assert a in s
 s = s.replace(a, "    if (ok) for (int64_t q = 0; q < dims[1] * dims[2]; ++q) { g_tot++; if (!(e[q] - e[q] == 0)) g_nan++; }\n" + a, 1)
 a = "return a->logits.data();\n        LOGI"; assert a in s
 s = s.replace(a, "{ for (float q : a->logits) if (!(q - q == 0)) g_lnan++; return a->logits.data(); }\n        LOGI", 1)
+a = 'g_opening.ortBytes = IsOrtFormat('; assert a in s
+s = s.replace(a, 'g_opening.ortBytes = !getenv("NB") && IsOrtFormat(', 1)
 open('ci/eng/patched.cpp', 'w', encoding='utf-8').write(s)
 z = zipfile.ZipFile('/tmp/rel.apk'); f = open('/tmp/rel.apk', 'rb'); o = []
 for m in ('encoder', 'decoder', 'joiner'):

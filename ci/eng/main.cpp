@@ -3,6 +3,7 @@
 #include <sys/auxv.h>
 int main(int n, char** v) {
     printf("hwcap %lx hwcap2 %lx\n", getauxval(AT_HWCAP), getauxval(26));
+    if (getenv("F")) g_flags = atoi(getenv("F"));
     if (!InitEnv()) { printf("env %s\n", g_asrError.c_str()); return 1; }
     int fd = open(v[1], O_RDONLY); long o[6]; for (int i = 0; i < 6; i++) o[i] = atol(v[2 + i]);
     int th = atoi(v[8]), beam = atoi(v[9]);
