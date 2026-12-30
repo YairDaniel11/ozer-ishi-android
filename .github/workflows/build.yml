@@ -53,4 +53,6 @@ jobs:
           tar xzf p.tgz; sudo cp -r p/system / ; sudo mkdir -p /data /dev/__properties__ 2>/dev/null || true
           lscpu | head -20; uname -m; O=$(cat p/off.txt); W=$(ls -d $PWD/p/w/*.raw)
           e(){ echo "== $1 th$4 beam$3"; LD_LIBRARY_PATH=$PWD/p/$2:/system/lib64 timeout 100 p/$2/engine p/rel.apk $O $4 $3 $W 2>&1 | grep -v linker: | head -12; }
-          for v in 1.16.3 1.20.0 1.22.0; do for t in 1 2; do e maven$v m$v 4 $t; done; done
+          for t in 1 2; do for b in 1 4; do e final m1.20.0 $b $t; done; done
+          sudo apt-get update -qq; sudo apt-get install -y -qq qemu-user > /dev/null
+          for c in cortex-a53 cortex-a55 cortex-a76 cortex-a710 max; do echo "== final qemu $c"; timeout 200 qemu-aarch64 -cpu $c -E LD_LIBRARY_PATH=$PWD/p/m1.20.0:/system/lib64 p/m1.20.0/engine p/rel.apk $O 1 4 $W 2>&1 | grep raw; done
