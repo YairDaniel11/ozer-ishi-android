@@ -29,7 +29,7 @@ jobs:
           for a in "arm64-v8a aarch64-linux-android21" "armeabi-v7a armv7a-linux-androideabi21"; do set -- $a
             mkdir -p p/$1; unzip -qoj /tmp/rel.apk "lib/$1/libonnxruntime.so" -d p/$1
             $B/$2-clang++ -std=c++17 -O2 -static-libstdc++ -Iapp/src/main/cpp -Ici/eng ci/eng/main.cpp -o p/$1/engine -Lp/$1 -lonnxruntime -llog; done
-          for v in 1.16.3 1.20.0 1.22.0; do curl -sfL https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/$v/onnxruntime-android-$v.aar -o /tmp/$v.aar; mkdir -p p/m$v; unzip -qoj /tmp/$v.aar jni/arm64-v8a/libonnxruntime.so -d p/m$v; done
+          for v in 1.16.3 1.20.0 1.22.0; do curl -sfL https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/$v/onnxruntime-android-$v.aar -o /tmp/$v.aar; mkdir -p p/m$v; unzip -qoj /tmp/$v.aar jni/arm64-v8a/libonnxruntime.so -d p/m$v; $B/aarch64-linux-android21-clang++ -std=c++17 -O2 -static-libstdc++ -Iapp/src/main/cpp -Ici/eng ci/eng/main.cpp -o p/m$v/engine -Lp/m$v -lonnxruntime -llog; done
           mkdir -p p/system/bin p/system/lib p/system/lib64
           for I in $(find $ANDROID_HOME/system-images/android-24 -name system.img); do echo $I; sudo mkdir -p /mnt/s; sudo mount -o loop,ro $I /mnt/s; R=/mnt/s; [ -d /mnt/s/system ] && R=/mnt/s/system
             case $I in *arm64*) L=lib64; K=linker64;; *) L=lib; K=linker;; esac
@@ -37,43 +37,6 @@ jobs:
           sudo chown -R $USER p; sudo chmod -R a+rX p; chmod +x p/system/bin/* p/*/engine; ls p/system/*; tar czf p.tgz p
       - uses: actions/upload-artifact@v4
         with: { name: pack, path: p.tgz, retention-days: 1 }
-  ort:
-    runs-on: ubuntu-22.04
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { n: rel25, ndk: 25.2.9519653, cfg: Release }
-          - { n: min27, ndk: 27.2.12479018, cfg: MinSizeRel }
-          - { n: rel27, ndk: 27.2.12479018, cfg: Release }
-    steps:
-      - name: Build
-        run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;${{ matrix.ndk }}" > /dev/null
-          N=$ANDROID_HOME/ndk/${{ matrix.ndk }}
-          python3 -m pip install --quiet "cmake>=3.26,<3.30" ninja
-          git clone -q --depth 1 --branch v1.16.0 https://github.com/intel/onnxruntime.git ort-src
-          git clone -q --depth 1 --branch 3.4 https://gitlab.com/libeigen/eigen.git eigen-src
-          E="$PWD/eigen-src"; cd ort-src
-          python3 tools/ci_build/build.py --build_dir ../b --config ${{ matrix.cfg }} --android --android_sdk_path "$ANDROID_HOME" --android_ndk_path $N --android_abi arm64-v8a --android_api 21 --build_shared_lib --skip_tests --skip_submodule_sync --parallel --compile_no_warning_as_error --cmake_generator Ninja --disable_ml_ops --cmake_extra_defines "FETCHCONTENT_SOURCE_DIR_EIGEN=$E" "CMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384" > ../log.txt 2>&1 || { grep -E "error|Error|Stack dump" -A3 ../log.txt | head -60; exit 1; }
-          cd ..; mkdir -p ${{ matrix.n }}; cp b/${{ matrix.cfg }}/libonnxruntime.so ${{ matrix.n }}/; $N/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip --strip-unneeded ${{ matrix.n }}/libonnxruntime.so; ls -la ${{ matrix.n }}
-      - uses: actions/upload-artifact@v4
-        with: { name: "v-${{ matrix.n }}", path: "${{ matrix.n }}*/libonnxruntime.so", retention-days: 3 }
-  run2:
-    needs: [ pack, ort ]
-    if: always()
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 20
-    steps:
-      - uses: actions/download-artifact@v4
-        with: { name: pack }
-      - uses: actions/download-artifact@v4
-        with: { pattern: v-*, path: v }
-      - name: Run
-        run: |
-          tar xzf p.tgz; sudo cp -r p/system /; O=$(cat p/off.txt); W=$(ls -d $PWD/p/w/*.raw); find v -name "*.so" | xargs ls -la
-          for v in v/*; do for b in 1 4; do for t in 1 2; do echo "== $v beam$b"; LD_LIBRARY_PATH=$PWD/$v:/system/lib64 timeout 100 p/arm64-v8a/engine p/rel.apk $O $t $b $W 2>&1 | grep -v "^libc:" | tail -5; done; done; done
   run:
     needs: pack
     strategy:
@@ -89,5 +52,5 @@ jobs:
         run: |
           tar xzf p.tgz; sudo cp -r p/system / ; sudo mkdir -p /data /dev/__properties__ 2>/dev/null || true
           lscpu | head -20; uname -m; O=$(cat p/off.txt); W=$(ls -d $PWD/p/w/*.raw)
-          e(){ echo "== $1 th$4 beam$3"; LD_LIBRARY_PATH=$PWD/p/$2:/system/lib64 timeout 100 p/arm64-v8a/engine p/rel.apk $O $4 $3 $W 2>&1 | head -12; }
+          e(){ echo "== $1 th$4 beam$3"; LD_LIBRARY_PATH=$PWD/p/$2:/system/lib64 timeout 100 p/$2/engine p/rel.apk $O $4 $3 $W 2>&1 | grep -v linker: | head -12; }
           for v in 1.16.3 1.20.0 1.22.0; do for t in 1 2; do e maven$v m$v 4 $t; done; done
