@@ -53,4 +53,17 @@ public class HotwordsTest {
         assertArrayEquals(new int[]{2, 3}, e[1]);
         assertArrayEquals(new int[]{3, 4, 11, 12, 13}, e[0]);
     }
+
+    /** הסימנים הפנימיים של המודל (30.12.2026: "<unk>" הופיע על המסך) לא מגיעים לטקסט. */
+    @Test public void modelMarksAreNotText() {
+        Recognizer.Tokens t = Recognizer.Tokens.of("<blk>", "<sos/eos>", "<unk>", "▁שלום", "<", "▁לך");
+        assertEquals("", t.text(new int[]{2}));
+        assertEquals("שלום לך", t.text(new int[]{3, 2, 5, 1}));
+        assertEquals("שלום<", t.text(new int[]{3, 4}));
+    }
+
+    @Test public void brokenEngineIsExplained() {
+        assertTrue(Recognizer.engineError("NaN").startsWith("ההכתבה לא עובדת במכשיר הזה"));
+        assertEquals("שגיאה בזיהוי: x", Recognizer.engineError("x"));
+    }
 }

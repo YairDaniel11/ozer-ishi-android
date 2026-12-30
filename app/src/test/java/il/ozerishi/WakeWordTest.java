@@ -23,6 +23,13 @@ public class WakeWordTest {
         assertFalse(WakeWord.heard(null, "עוזר"));
     }
 
+    @Test public void micIsFreeInCalls() {
+        assertFalse(WakeWord.inCall(0)); // רגיל
+        assertTrue(WakeWord.inCall(1));  // מצלצל
+        assertTrue(WakeWord.inCall(2));  // שיחה
+        assertTrue(WakeWord.inCall(3));  // שיחה באינטרנט
+    }
+
     @Test public void threshold() {
         assertEquals(250, WakeWord.threshold(50), 0.01);
         assertEquals(600, WakeWord.threshold(200), 0.01);
