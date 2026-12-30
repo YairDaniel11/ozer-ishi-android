@@ -727,8 +727,9 @@ final class Recognizer {
                 boolean ok = trail != 0 ? Native.asrFinish(handle, trail)
                         : Native.asrAccept(handle, fin ? null : pcm, fin ? 0 : pcm.length, fin);
                 if (!ok) {
-                    if (sink != null) sink.error("שגיאה בזיהוי: " + Native.asrError());
-                    else listener.onError("שגיאה בזיהוי: " + Native.asrError());
+                    String why = engineError(Native.asrError());
+                    if (sink != null) sink.error(why);
+                    else listener.onError(why);
                     return;
                 }
                 if (sink != null) {
@@ -790,6 +791,13 @@ final class Recognizer {
             text = "";
         }
         listener.onFinal(text);
+    }
+
+    /** "NaN" מהמנוע (asr_jni.cpp): החישוב עצמו לא תקין במכשיר הזה. */
+    static String engineError(String e) {
+        if (!"NaN".equals(e)) return "שגיאה בזיהוי: " + e;
+        Files.log("מנוע ההכתבה החזיר חישוב לא תקין (NaN), " + System.getProperty("os.arch"));
+        return "ההכתבה לא עובדת במכשיר הזה. אפשר להקליד, ולשלוח יומן תקלות מההגדרות כדי שנתקן.";
     }
 
     /**
@@ -887,7 +895,11 @@ final class Recognizer {
 
         String text(int[] ids) {
             StringBuilder sb = new StringBuilder();
-            for (int id : ids) if (id >= 0 && id < pieces.size()) sb.append(pieces.get(id));
+            for (int id : ids) {
+                if (id < 0 || id >= pieces.size()) continue;
+                String p = pieces.get(id);
+                if (!(p.length() > 2 && p.charAt(0) == '<' && p.endsWith(">"))) sb.append(p); // <blk>, <unk>: סימנים פנימיים
+            }
             return sb.toString().replace('▁', ' ').trim();
         }
     }

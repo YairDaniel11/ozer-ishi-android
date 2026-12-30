@@ -428,6 +428,9 @@ bool Joiner(Asr* a, const float* frame, int* best) {
     return true;
 }
 
+// <unk> (מזהה 2 ב-tokens.txt) הוא סימן פנימי של המודל, לא מילה: כמו ב-sherpa-onnx, הוא נחשב blank ולא מגיע לטקסט.
+const int kUnk = 2;
+
 // beam: joiner לכל השערה (עם פלט ה-decoder שלה), ואז צעד אחד של modified beam search
 bool BeamFrame(Asr* a, const float* frame, int64_t inputFrame) {
     const size_t n = a->hyps.size();
@@ -440,6 +443,9 @@ bool BeamFrame(Asr* a, const float* frame, int64_t inputFrame) {
         if (l == nullptr) return false;
         a->beamLp[i].assign(l, l + a->vocab);
         LogSoftmax(a->beamLp[i].data(), a->vocab);
+        float* p = a->beamLp[i].data();
+        p[0] = static_cast<float>(LogAdd(p[0], p[kUnk]));
+        p[kUnk] = -1e30f;
         ptrs[i] = a->beamLp[i].data();
     }
     BeamStep(a->ctx, a->hyps, ptrs, a->vocab, a->beam, inputFrame);
@@ -491,6 +497,13 @@ bool RunChunk(Asr* a) {
     if (info) Api()->ReleaseTensorTypeAndShapeInfo(info);
     if (ok && dims[2] != a->joinerDim) { g_asrError = "encoder_out dim mismatch"; ok = false; }
 
+    // מנוע שמחשב לא נכון (30.12.2026: הבנייה הקודמת ל-arm64): עדיף שגיאה ברורה מאשר טקסט חסר או משובש
+    if (ok) {
+        for (int64_t i = 0, n = dims[1] * dims[2]; i < n; ++i) {
+            if (!std::isfinite(e[i])) { g_asrError = "NaN"; ok = false; break; }
+        }
+    }
+
     const bool beam = a->Beam();
     for (int64_t t = 0; ok && t < dims[1]; ++t) {
         const int64_t frame = a->processed + t * a->chunkShift / dims[1];
@@ -500,7 +513,7 @@ bool RunChunk(Asr* a) {
         }
         int best = 0;
         ok = Joiner(a, e + t * a->joinerDim, &best);
-        if (ok && best != 0) {
+        if (ok && best != 0 && best != kUnk) {
             a->lastTokenFrame = frame;
             a->hyp.push_back(best);
             ok = RunDecoder(a);
