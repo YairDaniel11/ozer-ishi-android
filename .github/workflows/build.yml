@@ -31,7 +31,7 @@ env:
 jobs:
   # בניית ORT לכל ארכיטקטורה במקביל:
   #  armeabi-v7a / API 19 - המכשיר (Qin 1S+)
-  #  arm64-v8a / API 21   - טלפונים וטאבלטים חדשים שמריצים רק 64 ביט (בלי זה: "האפליקציה לא תואמת")
+  #  arm64-v8a / API 21   - טלפונים חדשים של 64 ביט: הספרייה הרשמית מ-Maven Central, לא נבנית כאן
   #  x86_64 / API 21      - בדיקה במחשב ב"גשר" (ארכיטקטורות 64 ביט מתחילות ב-API 21)
   # ב-64 ביט הספרייה מיושרת לדפים של 16KB (אנדרואיד 15+ במכשירים חדשים); NDK r25c מיישר ל-4KB כברירת מחדל.
   # דגלי היישור עוברים כ-CMAKE_SHARED_LINKER_FLAGS: קובץ ה-toolchain של r25c מצרף את ערך המטמון הזה לדגלים שלו,
@@ -45,12 +45,8 @@ jobs:
             api: 19
             ldflags: ""
             extra: ""
-          # 64 ביט בלי אופרטורי ai.onnx.ml (LinearClassifier, TreeEnsemble וכו'): מודל ההכתבה לא משתמש בהם,
-          # ו-clang של NDK r25c קורס (segfault ב-LoopVectorize) על linearclassifier.cc ל-aarch64.
-          - abi: arm64-v8a
-            api: 21
-            ldflags: "-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384"
-            extra: "--disable_ml_ops"
+          # arm64-v8a לא נבנה כאן: הבנייה שלנו (1.16.0, NDK r25c) החזירה NaN בכל מעבד, וההכתבה ב-1.5 כתבה "<unk>"
+          # בכל טלפון של 64 ביט (30.12.2026). במקומה הספרייה הרשמית של Microsoft - ראו "ORT for arm64" בהמשך.
           - abi: x86_64
             api: 21
             ldflags: "-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384"
@@ -219,6 +215,19 @@ jobs:
           pattern: ort-*
           merge-multiple: true
           path: app/src/main/cpp/ort
+
+      # הספרייה הרשמית ל-arm64 (minSdk 21, מיושרת ל-16KB). נבדקה על מעבד ARM אמיתי: אותן מילים כמו ב-32 ביט.
+      # תאימות: הקוד משתמש ב-API 16, וגרסאות מאוחרות תומכות בו.
+      - name: ORT for arm64
+        env:
+          V: 1.20.0
+          SHA: 07a8f71ef890afed8c6087a56220e6d558a492804276ee2dd7cb7f6262242027
+        run: |
+          curl -fsSL --retry 5 --retry-all-errors -o /tmp/ort.aar \
+            "https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/$V/onnxruntime-android-$V.aar"
+          echo "$SHA  /tmp/ort.aar" | sha256sum -c -
+          mkdir -p app/src/main/cpp/ort/lib/arm64-v8a
+          unzip -qoj /tmp/ort.aar jni/arm64-v8a/libonnxruntime.so -d app/src/main/cpp/ort/lib/arm64-v8a
 
       - name: Show ORT in app
         run: find app/src/main/cpp/ort -name "*.so" -exec ls -la {} \;
