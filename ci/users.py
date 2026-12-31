@@ -10,7 +10,7 @@ ed('MainActivity.java', ('if (!rec.hasModel()', 'if (false && !rec.hasModel()'),
    ('        recState = s;\n', '        recState = s;\n        Files.log("@TEST " + s);\n'),
    ('            if (dock != null) { // efrul-port: design - המצב', '            Files.log("@TEXT " + st);\n            if (dock != null) { // efrul-port: design - המצב'),
    ('    private void toggleMic() {\n', '    private void toggleMic() {\n        Files.log("@PRESS");\n'))
-ed('Recognizer.java', ('    private void listen(Session s) {\n        try {\n', '    private void listen(Session s) {\n        try {\n            while (recording) try { Thread.sleep(50); } catch (InterruptedException e) { }\n            if (recording == false) return;\n'))
+ed('Recognizer.java', ('    private void listen(Session s) {\n        try {\n', '    private void listen(Session s) {\n        try {\n            while (recording) try { Thread.sleep(50); } catch (InterruptedException e) { }\n            if (recording == false) { Files.log("@BUSY"); try { Thread.sleep(4000); } catch (InterruptedException e) { } return; }\n'))
 ed('DictateActivity.java', ('        boolean starting = s', '        Files.log("@DICT " + s);\n        boolean starting = s'))
 # מילת ההפעלה בלי מודל: קובץ סימן "משמיע" את המילה
 ed('WakeWord.java',
@@ -25,3 +25,4 @@ assert a in s
 s = s.replace(a, a + '                    Files.log("@REC state=" + r.getRecordingState());\n')
 open(M + 'Recognizer.java', 'w', encoding='utf-8').write(s)
 ed('Core.java', ('        if (recognizer.hasModel()) r.run();\n', '        if (true) r.run();\n'))
+ed('SettingsActivity.java', ('        render();\n        if (b == null && OPEN_COMMANDS', '        if (getIntent().getIntExtra("t", -1) >= 0) { topic = getIntent().getIntExtra("t", 0); direct = true; }\n        render();\n        if (b == null && OPEN_COMMANDS'))

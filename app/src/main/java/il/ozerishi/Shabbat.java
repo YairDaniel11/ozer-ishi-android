@@ -34,7 +34,6 @@ final class Shabbat {
     private static final String ACTION = "il.ozerishi.SHABBAT";
     private static final String CHANNEL = "shabbat";
     private static final int NOTIFY_ID = 7101;
-    static final long REMIND_BEFORE = 30 * 60 * 1000L;
 
     /** רצף של שבת/חג: מתי משתיקים, מתי הדלקת הנרות, ומתי מחזירים (מילישניות), והימים (RD). */
     static final class Span {
@@ -201,15 +200,16 @@ final class Shabbat {
         if (s == null) return;
 
         boolean remind = Prefs.shabbatRemind(c);
-        if (remind && now >= s.candle - REMIND_BEFORE - 60000L && now < s.candle
+        long before = Prefs.candlesMinutes(c) * 60000L;
+        if (remind && now >= s.candle - before - 60000L && now < s.candle
                 && Prefs.shabbatReminded(c) != s.candle) {
             Prefs.setShabbatReminded(c, s.candle);
             notifyCandles(c, s);
         }
 
         long next = Long.MAX_VALUE;
-        if (remind && Prefs.shabbatReminded(c) != s.candle && s.candle - REMIND_BEFORE > now) {
-            next = s.candle - REMIND_BEFORE;
+        if (remind && Prefs.shabbatReminded(c) != s.candle && s.candle - before > now) {
+            next = s.candle - before;
         }
         if (now < s.start) next = Math.min(next, s.start + 2000);
         else next = Math.min(next, s.end + 2000);

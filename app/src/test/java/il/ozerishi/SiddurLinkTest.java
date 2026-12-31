@@ -76,7 +76,9 @@ public class SiddurLinkTest {
         assertEquals("section=מודה אני", open("תפתח מודה אני באמרי פי"));
         assertEquals("section=מודה אני", open("מודה אני בסידור"));
         assertTrue(needApp("תפתח מודה אני באמרי פי"));
-        assertNull(open("תפתח מודה אני"));
+        assertNull(open("מודה אני"));
+        assertEquals("section=מודה אני", open("תפתח מודה אני"));
+        assertNull(open("תפתח ברכת הלבנה הקטנה"));
     }
 
     @Test public void noSeparators() {

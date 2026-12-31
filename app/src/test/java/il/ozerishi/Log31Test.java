@@ -1,0 +1,87 @@
+package il.ozerishi;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.AfterClass;
+import org.junit.BeforeClass;
+import org.junit.Test;
+
+/** בקשות מ-31.12.2026 שלא הובנו או שהובנו לא נכון. השמות והסכומים כאן מומצאים. */
+public class Log31Test {
+    @BeforeClass public static void up() throws Exception { CorpusEvalTest.phone(); }
+    @AfterClass public static void down() { CorpusEvalTest.restore(); }
+
+    private final CorpusEvalTest.Phone p = new CorpusEvalTest.Phone();
+
+    private AssistantBase.Reply say(String q) { return p.a.handle(q); }
+
+    private static double total(String raw) {
+        Calc.Sum s = Calc.list(raw);
+        assertNotNull(raw, s);
+        double d = 0;
+        for (Calc.Item i : s.items) d += i.value;
+        return d;
+    }
+
+    @Test public void pastedList() {
+        assertEquals(1574.5, total("אלף - 100\nבית - 1,200\nגימל 50.5\nדלת - 224 - ?"), 0.001);
+        assertEquals(300, total("כמה זה סך הכל\nאלף - 100\nבית - 200"), 0.001);
+        assertEquals(350, total("אלף 3 ילדים - 350"  + "\nבית - 0"), 0.001);
+        assertNull(Calc.list("שלח לאלף ניפגש ב-5 ליד בניין 12"));
+        assertNull(Calc.list("תזכורת\nרופא - 17:30\nבנק - 9:00"));
+        AssistantBase.Reply r = say("אלף - 100\nבית - 200\nגימל - ?");
+        assertTrue(r.text, r.text.contains("300"));
+        assertTrue(r.text, r.text.contains("גימל"));
+    }
+
+    @Test public void quoteIsNotARequest() {
+        int before = Reminders.all(p.ctx).size();
+        say("אמר רבי פלוני אמר רבי אלמוני הלכה כדברי האומר תזכורת בשעה שבע");
+        assertEquals(before, Reminders.all(p.ctx).size());
+        say("לקחת כביסה תזכורת בשעה שבע");
+        assertEquals(before + 1, Reminders.all(p.ctx).size());
+    }
+
+    @Test public void unclearHourIsAsked() {
+        int before = Reminders.all(p.ctx).size();
+        AssistantBase.Reply r = say("תזכיר לי בשעה וחצי לקנות חלב");
+        assertEquals(before, Reminders.all(p.ctx).size());
+        assertTrue(r.text, r.text.contains("מתי"));
+        say("בשבע וחצי");
+        assertEquals(before + 1, Reminders.all(p.ctx).size());
+    }
+
+    @Test public void ruleWithUnclearAction() {
+        assertTrue(say("כשאני מנתק את הטלפון מהמטען תגיד לי כמה זה עולה לי יש").text.contains("לא הבנתי את הפעולה"));
+        for (String q : new String[]{"כשאני מנתק את הטלפון מהמטען תגיד לי כמה סוללה יש", "כשאני מחבר את הטלפון למטען תזכיר לי לנתק", "כשאני מחבר אוזניות תפתח את המפות"}) {
+            AssistantBase.Reply r = new CorpusEvalTest.Phone().a.handle(q);
+            assertFalse(q + ": " + r.text, r.text.contains("לא הבנתי את הפעולה"));
+        }
+    }
+
+    @Test public void prayersByName() {
+        for (String q : new String[]{"פתח נשמת כל חי", "פתח לכה דודי"}) assertNotNull(q, SiddurLink.parse(q));
+        assertFalse(Guide.TEXT.contains("אמרי פי"));
+    }
+
+    @Test public void candleTimes() {
+        assertEquals(Prefs.CANDLES.length, Prefs.CANDLES_NAMES.length);
+        assertEquals(0, Prefs.candlesMinutes(p.ctx));
+        p.ctx.getSharedPreferences("ozer", 0).edit().putBoolean("shabbat_remind", true).apply();
+        assertEquals("מי שהפעיל קודם נשאר עם חצי שעה", 30, Prefs.candlesMinutes(p.ctx));
+        for (int i = 0; i < Prefs.CANDLES.length; i++) {
+            Prefs.setCandlesChoice(p.ctx, i);
+            assertEquals(i, Prefs.candlesChoice(p.ctx));
+            assertEquals(Prefs.CANDLES[i], Prefs.candlesMinutes(p.ctx));
+        }
+    }
+
+    @Test public void versionWithoutBuild() {
+        AssistantBase.Reply r = say("מה הגרסה");
+        assertFalse(r.text, r.text.contains("("));
+    }
+}

@@ -540,6 +540,8 @@ abstract class AssistantPhone extends AssistantPeople {
                 && BACK_WORDS.containsAll(java.util.Arrays.asList(t.split(" ")));
     }
 
+    abstract Reply again(String name, String num);
+
     Reply callBack() {
         if (lastCaller == null) {
             if (!granted(android.Manifest.permission.READ_CALL_LOG)) {
@@ -553,13 +555,7 @@ abstract class AssistantPhone extends AssistantPeople {
         }
         if (lastCaller == null) return new Reply("אין שיחה נכנסת ביומן.");
         if (lastCaller.number.startsWith("מספר")) return new Reply("השיחה האחרונה הייתה ממספר חסוי.");
-        if (Prefs.autoCall(ctx)) {
-            Reply r = new Reply(lastCaller.number);
-            r.title = "מתקשר ל" + lastCaller.who();
-            r.act(Action.Kind.CALL, null, lastCaller.number);
-            return r;
-        }
-        return askCall(lastCaller.who(), lastCaller.number);
+        return again(lastCaller.who(), lastCaller.number);
     }
 
     // ----- הודעות נכנסות -----
@@ -1847,6 +1843,19 @@ abstract class AssistantPhone extends AssistantPeople {
 
     // ---------- מחשבון ----------
 
+    /** רשימת שמות וסכומים שהודבקה, עם בקשה לסכום או בלעדיה. null = לא רשימה כזו. */
+    Reply pastedList(String raw) {
+        Calc.Sum s = Calc.list(raw);
+        if (s == null) return null;
+        Reply r = sumReply(s.items);
+        StringBuilder b = new StringBuilder(r.text);
+        if (!s.unsure.isEmpty()) b.append("\nיש סימן שאלה ליד: ").append(join(s.unsure, ", ")).append(". הסכום שם נספר.");
+        if (!s.none.isEmpty()) b.append("\nלא נספר, כי אין סכום: ").append(join(s.none, ", ")).append('.');
+        r.text = b.toString();
+        if (!s.unsure.isEmpty() || !s.none.isEmpty()) r.speech += ". יש ברשימה שורות לא ברורות, והן כתובות בסוף";
+        return r;
+    }
+
     /** "חשב לי את הסכום הכולל: אבא 60 אמא 35" - כל פריט בשורה, וסך הכל. null = אין מספרים. */
     Reply sumList(String body) {
         List<Calc.Item> items = Calc.items(body);
@@ -1858,6 +1867,10 @@ abstract class AssistantPhone extends AssistantPeople {
             Reply c = calc(body.replace('\n', ' '));
             if (c != null) return c;
         }
+        return sumReply(items);
+    }
+
+    private Reply sumReply(List<Calc.Item> items) {
         double total = 0;
         StringBuilder sb = new StringBuilder();
         for (Calc.Item i : items) {

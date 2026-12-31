@@ -167,6 +167,7 @@ public class Keys extends AccessibilityService {
 
     @Override protected void onServiceConnected() {
         instance = this;
+        Files.log("קיצור מקש: שירות הנגישות פעיל, מקש: " + Prefs.KEY_NAMES[Prefs.shortcutKey(this)]);
         applyFloat();
     }
 
@@ -319,24 +320,35 @@ public class Keys extends AccessibilityService {
 
     /**
      * ✱ / # / ספרה: את הלחיצה הקצרה אי אפשר "להחזיר" לאפליקציה שמתחת (שירות נגישות לא מזריק מקשים),
-     * ולכן לא בולעים אותה: הלחיצה עוברת כרגיל, ורק כשהמקש מוחזק (חזרה ראשונה, ~חצי שנייה) -
-     * העוזר נפתח, והחזרות הבאות נבלעות כדי שהאפליקציה שמתחת לא תפעיל לחיצה ארוכה משלה.
+     * ולכן לא בולעים אותה: הלחיצה עוברת כרגיל, ורק כשהמקש מוחזק LONG_MS העוזר נפתח.
+     * המערכת לא מעבירה לשירות נגישות את חזרות המקש (getRepeatCount תמיד 0), ולכן מודדים את הזמן כאן
+     * (31.12.2026: לחיצה ארוכה על 0 לא פתחה כלום).
      */
+    private final Runnable keypadLong = new Runnable() {
+        @Override public void run() {
+            if (MainActivity.foreground) return;
+            Files.log("קיצור מקש: לחיצה ארוכה");
+            longPress.run();
+        }
+    };
+    private long lastDown;
+
     private boolean keypad(KeyEvent e, int key) {
         if (MainActivity.foreground) return false;
         if (e.getAction() == KeyEvent.ACTION_DOWN) {
-            if (e.getRepeatCount() == 0) {
-                downKey = key;
-                fired = false;
-                return false;
-            }
-            if (downKey == key && !fired) {
-                fired = true;
-                h.post(longPress);
-            }
-            return fired;
+            long now = android.os.SystemClock.uptimeMillis();
+            // מקלדת ששולחת חזרות בעצמה: עוד לחיצות "חדשות" בלי שחרור. שחרור שהלך לאיבוד - לחיצה חדשה אחרי הפסקה
+            boolean again = downKey == key && now - lastDown < 700;
+            lastDown = now;
+            if (again) return fired;
+            downKey = key;
+            fired = false;
+            h.removeCallbacks(keypadLong);
+            h.postDelayed(keypadLong, LONG_MS);
+            return false;
         }
         if (e.getAction() == KeyEvent.ACTION_UP) {
+            h.removeCallbacks(keypadLong);
             downKey = -1;
             fired = false;
         }

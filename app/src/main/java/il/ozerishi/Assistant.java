@@ -155,7 +155,7 @@ final class Assistant extends AssistantLinks {
     /** הנקודה המרכזית: טקסט מהמשתמש -> תשובה. רץ בתהליכון רקע (ויקיפדיה ואנשי קשר יכולים לקחת זמן). */
     /** "תתקשר עוד פעם": האדם האחרון בשיחה, או השיחה היוצאת האחרונה ביומן השיחות. */
     Reply redial() {
-        if (lastPerson != null && !lastPerson.numbers.isEmpty()) return askCall(lastPerson.name, lastPerson.numbers.get(0));
+        if (lastPerson != null && !lastPerson.numbers.isEmpty()) return again(lastPerson.name, lastPerson.numbers.get(0));
         if (!granted(android.Manifest.permission.READ_CALL_LOG)) {
             return needPerm("כדי לחייג שוב למספר האחרון צריך הרשאה ליומן השיחות.", "תתקשר עוד פעם", android.Manifest.permission.READ_CALL_LOG);
         }
@@ -167,7 +167,15 @@ final class Assistant extends AssistantLinks {
         }
         if (num == null || num.trim().length() == 0) return fail("לא מצאתי שיחה יוצאת קודמת.");
         String name = Phone.contactName(ctx, num);
-        return askCall(name != null ? name : num, num);
+        return again(name != null ? name : num, num);
+    }
+
+    /** "תתקשר שוב", "תחזור למספר האחרון": מחייג מיד למי שבחר בהגדרות לחייג בלי אישור. */
+    Reply again(String name, String num) {
+        if (!Prefs.autoCall(ctx)) return askCall(name, num);
+        Reply r = new Reply(num);
+        r.title = "מתקשר ל" + name;
+        return r.act(Action.Kind.CALL, null, num);
     }
 
     /** סימון בסוף מספר לחיוג: השיחה תעבור לרמקול (MainActivity.call). */
@@ -327,6 +335,15 @@ final class Assistant extends AssistantLinks {
             return addNote(t);
         }
         noteAskAt = 0;
+        // רשימת סכומים שהודבקה: לפני הכול, כדי שלא תובן כהודעה לאיש קשר ששמו ברשימה (יומן 31.12.2026)
+        Reply pasted = raw.matches("(?s).*\\d.*\\d.*") ? pastedList(raw) : null;
+        if (pasted != null) return pasted;
+        if (t.matches("^(?:ת?חשבי?|ת?סכמי?)(?: לי)?(?: את)? (?:זה|הרשימה|הסכומים)$|^כמה (?:זה )?(?:יוצא )?(?:סך הכל|סך הכול|ביחד|בסך הכל)$")) {
+            return new Reply("איזו רשימה? אפשר להדביק כאן שורות של שם וסכום, ואגיד את סך הכל.");
+        }
+        // ציטוט מהגמרא: שואלים אם לחפש בספרים, ולא מבצעים מה שנשמע בתוכו (נקבעה תזכורת - יומן 31.12.2026)
+        Reply said = talmud(t);
+        if (said != null) return said;
         if (booksAsking() && Commands.find(usableCommands(), t, false) == null) {
             Reply found = booksAnswer(t);
             if (found != null) return found;
@@ -682,10 +699,38 @@ final class Assistant extends AssistantLinks {
             Reply sr = sumList(raw);
             if (sr != null) return sr;
         }
+        // "מצא את ישיבה": בלי המילה "קובץ" או "תיקייה"
+        Reply there = files.named(t, true);
+        if (there != null) return there;
         // שם של איש קשר לבד ("אבא", "סבתא נייד") - הצעה להתקשר
         Reply who = bareContact(t);
         if (who != null) return who;
+        Reply voice = voicemail(t);
+        if (voice != null) return voice;
         return offerBooks(t, Meaning.tidy(this, t, TypoRescue.offers(t, NluHook.notUnderstood(this, t, notUnderstood(t, commandNames()))))); // efrul-port: nlu, typo
+    }
+
+    private static final java.util.regex.Pattern VOICEMAIL = java.util.regex.Pattern.compile("^(?:[אה]?תה? ?קולי|[עא]תה (?:קולי|קול אי|קורא לי)|ת[אה] ?קול)$");
+
+    /** "אתה קולי", "אתה קורא לי" (31.12.2026): כך נשמע "תא קולי". מציעים, כשיש פקודה או איש קשר בשם הזה. */
+    private Reply voicemail(String t) {
+        if (!VOICEMAIL.matcher(t).matches()) return null;
+        for (String name : new String[]{"תא קולי", "התא הקולי"}) {
+            String say = commandNames().contains(name) ? name : null;
+            if (say == null) {
+                Reply who = bareContact(name);
+                if (who == null || who.actions.isEmpty()) continue;
+                say = "תתקשר ל" + name;
+            }
+            Reply r = new Reply("התכוונת ל\"" + name + "\"?");
+            r.title = "התכוונת ל…?";
+            Action a = new Action(Action.Kind.ASK, say, say);
+            r.actions.add(a);
+            r.offer = new ArrayList<>();
+            r.offer.add(a);
+            return r;
+        }
+        return null;
     }
 
     Reply extra(String t, String raw) {
@@ -708,7 +753,7 @@ final class Assistant extends AssistantLinks {
             Reply sr = sumList(raw);
             if (sr != null) return sr;
         }
-        // "מה הגרסה", "איזו גרסה מותקנת": המספר שבסוגריים הוא מספר הטיוטה
+        // "מה הגרסה", "איזו גרסה מותקנת"
         if (t.matches("^(מה|איזו|איזה|באיזו|באיזה|מהי)( מספר)? (ה)?גרס[הא]( (של|שלך|שלי|של העוזר|של עוזר אישי|מותקנת|המותקנת|יש לי|יש לך|אתה|זו|זאת|הנוכחית))*$|^(מספר )?(ה)?גרס[הא]( שלך| של העוזר)?$")) {
             String v = SettingsActivity.versionName(ctx);
             Reply r = new Reply(v.length() > 0 ? v : "לא הצלחתי לברר את מספר הגרסה.");

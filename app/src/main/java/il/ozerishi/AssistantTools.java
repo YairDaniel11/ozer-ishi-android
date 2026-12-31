@@ -839,6 +839,22 @@ abstract class AssistantTools extends AssistantPhone {
         return hitsReply(t, hits);
     }
 
+    /** ציטוט ארוך מהגמרא: הצעה לחפש אותו, בלי לבצע כלום. null = לא ציטוט כזה. */
+    Reply talmud(String t) {
+        String q = SeforimAsk.talmud(t);
+        if (q == null) return null;
+        Reply r = new Reply(Seforim.available(ctx) ? "נשמע כמו ציטוט מהגמרא. לחפש בספרים \"" + q + "\"?"
+                : "נשמע כמו ציטוט מהגמרא. כדי לחפש אותו צריך ספרים בטלפון.");
+        r.title = "ציטוט";
+        if (Seforim.available(ctx)) {
+            r.offer = new ArrayList<>();
+            Action a = new Action(Action.Kind.ASK, "לחפש בספרים", "חפש בספרים " + q);
+            r.actions.add(a);
+            r.offer.add(a);
+        }
+        return r;
+    }
+
     /** "לא הבנתי": כשיש ספרים והבקשה יכולה להיות ציטוט - גם כפתור לחיפוש בספרים. */
     Reply offerBooks(String t, Reply r) {
         if (r == null || !r.notUnderstood || !SeforimAsk.maybeQuote(t) || !Seforim.available(ctx)) return r;

@@ -532,7 +532,10 @@ final class Understand {
             Set<Integer> u = used("REMINDER", "PUT", "ADD", "WRITE");
             around(u, i);
             String body = clock(rest(u, true), w.now);
-            if (body.length() > 0 && HebNum.parseWhen(body, w.now) != null) out.add(new Guess("reminder_add", "תזכיר לי " + body, 0.85));
+            if (body.length() > 0 && HebNum.parseWhen(body, w.now) != null) {
+                // "... תזכורת בשעה שבע" אחרי משפט ארוך: אולי המילה סתם נשמעה בתוכו. מציעים, ולא קובעים
+                out.add(new Guess("reminder_add", "תזכיר לי " + body, i >= 5 && at("PUT", "ADD", "WRITE", "WHEN") < 0 ? 0.6 : 0.85));
+            }
         }
         // "אני קם כל יום בחמש" אינה בקשה; "מחר אני קם בשש, תדאג שאקום" - כן
         for (int i = wake; i >= 0 && i < t.size() && t.get(wake).now && !has("ALARM"); i++) if (t.get(i).c.contains("WAKE") && !t.get(i).now) wake = i;

@@ -388,6 +388,11 @@ public class SettingsActivity extends Activity {
                 if (i != 0 && !Keys.running() && Prefs.rootKey(SettingsActivity.this).length() == 0) shortcutHelp();
             }
         });
+        if (Prefs.shortcutKey(this) != 0 && !Keys.running() && Prefs.rootKey(this).length() == 0) {
+            row("לחיצה ארוכה על " + Prefs.KEY_NAMES[Prefs.shortcutKey(this)] + " עוד לא פעילה", "צריך להפעיל אותה פעם אחת בטלפון. לחיצה כאן מציגה איך.", new Runnable() {
+                @Override public void run() { shortcutHelp(); }
+            });
+        }
         toggleRow("כשהסמן בשדה כתיבה באפליקציה אחרת - הקיצור מכתיב לתוך השדה", Prefs.fieldDictation(this), new Toggle() {
             @Override public void set(boolean v) { Prefs.setFieldDictation(SettingsActivity.this, v); }
         });
@@ -612,11 +617,12 @@ public class SettingsActivity extends Activity {
                     render();
                 }
             });
-            toggleRow("תזכורת חצי שעה לפני הדלקת הנרות", Prefs.shabbatRemind(this), new Toggle() {
-                @Override public void set(boolean v) {
-                    Prefs.setShabbatRemind(SettingsActivity.this, v);
+            choiceRow("תזכורת לפני הדלקת הנרות", Prefs.CANDLES_NAMES, Prefs.candlesChoice(this), new Ui.OnChoose() {
+                @Override public void onChoose(int i) {
+                    Prefs.setCandlesChoice(SettingsActivity.this, i);
                     Shabbat.apply(SettingsActivity.this);
-                    if (v && Build.VERSION.SDK_INT >= 33) ask("android.permission.POST_NOTIFICATIONS");
+                    render();
+                    if (i != 0 && Build.VERSION.SDK_INT >= 33) ask("android.permission.POST_NOTIFICATIONS");
                 }
             });
             String[] st = Shabbat.status(this);
@@ -2470,7 +2476,7 @@ public class SettingsActivity extends Activity {
         Intent send = new Intent(Intent.ACTION_SEND);
         send.setType("text/plain");
         send.putExtra(Intent.EXTRA_SUBJECT, "יומן עוזר אישי " + versionName(a));
-        send.putExtra(Intent.EXTRA_TEXT, "עוזר אישי " + versionName(a) + "\n" + Build.MANUFACTURER + " " + Build.MODEL
+        send.putExtra(Intent.EXTRA_TEXT, "עוזר אישי " + versionBuild(a) + "\n" + Build.MANUFACTURER + " " + Build.MODEL
                 + ", אנדרואיד " + Build.VERSION.RELEASE + "\n\n" + text);
         // file:// מותר רק עד אנדרואיד 6. מצרפים עותק - היומן עצמו מתאפס אחרי שהשליחה מאושרת
         if (Build.VERSION.SDK_INT < 24 && f != null && f.isFile()) {
@@ -2497,6 +2503,12 @@ public class SettingsActivity extends Activity {
     }
 
     /** "v1.5", 38 -> "v1.5 (38)", עם סימני כיוון. */
+    /** מה שמוצג: "v1.7", בלי מספר הבנייה (31.12.2026: "לא אמור להיות רשום מה שבתוך הסוגריים, רק מספר הגרסה"). */
+    static String versionText(String name) {
+        return name != null && name.startsWith("v") ? name : "v" + name;
+    }
+
+    /** ליומן התקלות: "v1.7 (146)", כדי לדעת מאיזו טיוטה הוא. */
     static String versionText(String name, int code) {
         String v = name != null && name.startsWith("v") ? name : "v" + name;
         // סימני כיוון (LRM) משני הצדדים: בלעדיהם הסוגריים קופצים לצד השני בתוך משפט בעברית
@@ -2506,10 +2518,17 @@ public class SettingsActivity extends Activity {
     static String versionName(android.content.Context c) {
         try {
             android.content.pm.PackageInfo pi = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
-            String v = pi.versionName;
-            // versionCode = מספר הבנייה בגיטהאב, שהוא גם מספר הטיוטה (draft-improvements-38): "v1.5 (38)".
-            // versionName עצמו נשאר "v1.5" - העדכון והגיבוי משווים לפיו.
-            return "גרסה " + versionText(v, pi.versionCode);
+            return "גרסה " + versionText(pi.versionName);
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /** הגרסה עם מספר הבנייה בגיטהאב, שהוא גם מספר הטיוטה. רק ליומן התקלות. */
+    static String versionBuild(android.content.Context c) {
+        try {
+            android.content.pm.PackageInfo pi = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
+            return "גרסה " + versionText(pi.versionName, pi.versionCode);
         } catch (Exception e) {
             return "";
         }

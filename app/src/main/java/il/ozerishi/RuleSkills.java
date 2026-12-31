@@ -54,10 +54,29 @@ final class RuleSkills {
         a.pendingLater = new AssistantBase.Later() {
             @Override public Reply run() { return confirm(a, rule); }
         };
-        Reply q = new Reply("לשמור את הכלל? " + r.describe());
-        q.speech = "לשמור את הכלל? " + r.describe().replace("\"", "");
+        boolean clear = clear(a, r.action);
+        String ask = clear ? "לשמור את הכלל? " : "לא הבנתי את הפעולה שבכלל. לשמור אותו בכל זאת? ";
+        Reply q = new Reply(ask + r.describe());
+        q.speech = ask + r.describe().replace("\"", "");
         q.act(Action.Kind.CONFIRM, "כן, לשמור", null).act(Action.Kind.CANCEL, "לא", null);
         return q;
+    }
+
+    /** פעולה שמתחילה בפועל שהעוזר מכיר: גם אם הפרטים שלה ("תפתח את המפות") תלויים במה שיש בטלפון. */
+    private static final java.util.regex.Pattern ACTS = java.util.regex.Pattern.compile("^(?:ת?זכיר|ת?זכירי|הזכר|ת?פתח|ת?פתחי|ת?תקשר|התקשר|ת?חייג|ת?שלח|ת?פעיל|הפעל"
+            + "|ת?כבה|ת?דליק|הדלק|ת?שתיק|השתק|ת?נגן|ת?שמיע|השמע|ת?גביר|הגבר|ת?נמיך|הנמך|ת?קריא|הקרא|ת?חפש|ת?עיר|ת?רשום|ת?וסיף|הוסף|ת?עצור|ת?סגור|ת?עבור) ");
+
+    /** העוזר יודע לבצע את הפעולה שבכלל (כל אחד מהצעדים שלה). */
+    private static boolean clear(Assistant a, String action) {
+        for (String s : action.split(" ואז | ואחר כך | ואחרי זה ")) {
+            if (s.trim().isEmpty()) continue;
+            String said = s.trim().replaceFirst("^(?:תגיד|תאמר|אמור|תקריא|הקרא)(?: לי)? (?=מה |כמה |מתי |איזה |איזו )", "");
+            if (ACTS.matcher(said).find()) continue;
+            if (said.startsWith("תגיד ") || said.startsWith("אמור ")) continue; // משפט להקראה
+            if (Meaning.understood(a, said) || Commands.find(a.usableCommands(), AssistantBase.normalize(said), false) != null) continue;
+            return false;
+        }
+        return true;
     }
 
     private static Reply confirm(Assistant a, Rules.Rule r) {

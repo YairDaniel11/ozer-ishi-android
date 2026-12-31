@@ -93,6 +93,7 @@ tm(){ for i in 1 2 3 4 5 6 7; do adb shell am force-stop $A; sleep 3; adb shell 
 echo "new:$(tm)"; adb shell pm uninstall $A >/dev/null; adb install $G /tmp/16.apk | tail -1; adb shell am start -W -n $A/.MainActivity >/dev/null; sleep 12; clr; echo "1.6:$(tm)"; adb shell pm uninstall $A >/dev/null; adb install $G app/build/outputs/apk/debug/ozer-ishi_lite.apk | tail -1; adb shell am start -W -n $A/.MainActivity >/dev/null; sleep 12; clr; echo "new:$(tm)"
 fi
 [ "$ROUND" = users ] && . ci/users.sh
+[ "$ROUND" = log31 ] && . ci/log31.sh
 if [ "$ROUND" = card ]; then
 echo "=== card"
 adb remount; adb shell mount -o remount,rw /system; adb shell setenforce 0; adb shell getenforce

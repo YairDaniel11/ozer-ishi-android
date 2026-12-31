@@ -99,6 +99,7 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
         else warm.run();
         Learned.afterUpdate(this, c, assistant);
         RootKeys.apply(c);
+        Updater.app = c.getApplicationContext();
         TypeIme.repairIfStuck(c); // הכתבה לשדה שנקטעה השאירה את המקלדת מוחלפת
         RuleRunner.start(c); // efrul-port: rules - ה-receiver לפי הכללים, והאזנה למטען באנדרואיד 8+
         // תשובות ממאקרו דרואיד ("פקודות שלי") מגיעות כתשובה רגילה בשיחה
@@ -124,7 +125,7 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
                 try {
                     if (Files.logFile() == null) Files.initLog(c);
                     String head = "קריסה " + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.ROOT)
-                            .format(new java.util.Date()) + " · " + SettingsActivity.versionName(c)
+                            .format(new java.util.Date()) + " · " + SettingsActivity.versionBuild(c)
                             + " · אנדרואיד " + android.os.Build.VERSION.RELEASE + " (API " + android.os.Build.VERSION.SDK_INT + ")"
                             + " · " + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL
                             + " · תהליכון " + t.getName();

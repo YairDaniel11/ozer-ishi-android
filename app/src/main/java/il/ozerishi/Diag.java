@@ -371,7 +371,7 @@ final class Diag {
     }
 
     private static void device(Context c, Writer w) throws Exception {
-        w.write(SettingsActivity.versionName(c) + "\n");
+        w.write(SettingsActivity.versionBuild(c) + "\n");
         w.write("מכשיר: " + Build.MANUFACTURER + " " + Build.MODEL + " (" + Build.DEVICE + ")\n");
         w.write("אנדרואיד: " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")\n");
         w.write("שפה: " + Locale.getDefault() + "\n");
