@@ -15,6 +15,8 @@ jobs:
       matrix:
         include:
           - { api: 19, abi: x86, trip: i686-linux-android19, w: 240, h: 320, d: 120, bad: '' }
+          - { api: 19, abi: x86, trip: i686-linux-android19, w: 240, h: 320, d: 120, bad: 'oldkeys' }
+          - { api: 24, abi: x86_64, trip: x86_64-linux-android21, w: 480, h: 800, d: 240, bad: '' }
     runs-on: ubuntu-22.04
     timeout-minutes: 40
     env: { IMG: "system-images;android-${{ matrix.api }};default;${{ matrix.abi }}", BAD: "${{ matrix.bad }}", API: "${{ matrix.api }}", W: "${{ matrix.w }}", H: "${{ matrix.h }}", D: "${{ matrix.d }}" }
@@ -22,7 +24,7 @@ jobs:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
       - if: matrix.bad == 'oldkeys'
-        run: git show v1.6:app/src/main/java/il/ozerishi/Keys.java > app/src/main/java/il/ozerishi/Keys.java
+        run: python3 ci/oldkeys.py
       - if: matrix.bad == 'silent'
         run: sed -i 's/            wm.removeView(v);/            wm.hashCode();/' app/src/main/java/il/ozerishi/Overlay.java
       - if: matrix.bad == 'throw'

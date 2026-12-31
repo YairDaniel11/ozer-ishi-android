@@ -275,6 +275,7 @@ public class MainActivity extends Activity implements Core.Screen {
         // ✱ לסמלים, # להחלפת שפה), ולכן לא מגיעים ל-dispatchKeyEvent.
         input = new EditText(this) {
             @Override public boolean onKeyPreIme(int keyCode, KeyEvent e) {
+                if (Keys.held(e)) return true;
                 // הדבקה: לחיצה ארוכה על המקש הימני (חזור) כשהשדה ריק ויש טקסט בלוח. לחיצה קצרה - כרגיל (21.12.2026)
                 if (keyCode == KeyEvent.KEYCODE_BACK && (backHeld || backPasted || (length() == 0 && hasFocus() && clipText() != null))) {
                     if (e.getAction() == KeyEvent.ACTION_DOWN) {
@@ -1996,6 +1997,7 @@ public class MainActivity extends Activity implements Core.Screen {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        if (Keys.held(e)) return true;
         int code = e.getKeyCode();
         boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
         if (code == KeyEvent.KEYCODE_POUND && !(input.hasFocus() && input.length() > 0 && !poundHeld) && pound(e)) return true;

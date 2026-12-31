@@ -17,18 +17,17 @@ hold(){ adb shell "sendevent $DEV 1 11 1; sendevent $DEV 0 0 0; sleep $1; sendev
 rep(){ adb shell "sendevent $DEV 1 11 1; sendevent $DEV 0 0 0; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do sendevent $DEV 1 11 2; sendevent $DEV 0 0 0; sleep 0.1; done; sendevent $DEV 1 11 0; sendevent $DEV 0 0 0"; }
 pref shortcut_key int 5; pref hide_keys boolean true
 adb shell settings put secure enabled_accessibility_services il.ozerishi/il.ozerishi.Keys; adb shell settings put secure accessibility_enabled 1
-start; sleep 3; clr; home; sleep 2; wl before
+start; sleep 3; home; sleep 2; wl before
 acc(){ echo "ACC $1: $(adb shell settings get secure enabled_accessibility_services | tr -d '\r') en=$(adb shell settings get secure accessibility_enabled | tr -d '\r')"; adb shell dumpsys accessibility | tr -d '\r' | grep -v "^$" | cut -c1-300 | head -14; adb logcat -d | grep -iE "accessib|il.ozerishi.*(Keys|dex|verif)|VFY.*Keys" | tail -15 | cut -c1-220; }
-acc 1
 if [ $API -lt 21 ]; then
 adb shell settings put secure accessibility_enabled 0; adb shell settings put secure enabled_accessibility_services "''"; sleep 2
-adb shell "settings put secure enabled_accessibility_services il.ozerishi/il.ozerishi.Keys && settings put secure accessibility_enabled 1"; sleep 4; acc 2
+adb shell "settings put secure enabled_accessibility_services il.ozerishi/il.ozerishi.Keys && settings put secure accessibility_enabled 1"; sleep 4; adb shell dumpsys accessibility | tr -d "\r" | grep services:
 fi
-hold 0.1; sleep 2; top short; wl short
-hold 1.2; sleep 4; top long; shot long 0; txt long; sleep 14; wl long; home; sleep 2
-hold 1.2; sleep 4; top long2; home; sleep 12; wl long2
-rep; sleep 4; top repeats; home; sleep 12; wl repeats
-adb shell am start -W -a android.intent.action.DIAL >/dev/null; sleep 3; hold 0.1; hold 0.1; sleep 1; shot dial 0; hold 1.2; sleep 4; top dial; shot dial2 0; sleep 10; wl dial; home
+W0(){ adb shell am start -W -n com.android.settings/.Settings >/dev/null; sleep 2; }
+W0; hold 0.1; sleep 2; top short; wl short
+hold 1.6; sleep 2; top long; shot long 0; sleep 14; wl long
+W0; rep; sleep 1; top repeats; shot repeats 0; sleep 12; wl repeats
+adb shell am start -W -a android.intent.action.DIAL >/dev/null; sleep 3; hold 0.1; hold 0.1; sleep 1; hold 1.6; sleep 2; top dial; shot dial2 0; sleep 12; wl dial; txt last
 if [ -n "$FULL" ]; then
 echo "=== not active"; adb shell settings put secure enabled_accessibility_services '""'; adb shell settings put secure accessibility_enabled 0
 open --ei t 2; txt notactive; shot notactive 0

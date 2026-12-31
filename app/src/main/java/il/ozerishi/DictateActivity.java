@@ -93,6 +93,7 @@ public class DictateActivity extends Activity implements Core.Screen {
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent e) {
+        if (Keys.held(e)) return true;
         switch (keyCode) {
             case KeyEvent.KEYCODE_BACK:
                 cancel();

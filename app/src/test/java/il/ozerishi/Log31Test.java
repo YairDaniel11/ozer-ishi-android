@@ -84,4 +84,11 @@ public class Log31Test {
         AssistantBase.Reply r = say("מה הגרסה");
         assertFalse(r.text, r.text.contains("("));
     }
+
+    @Test public void keyThatOpenedTheAssistantIsIgnoredUntilReleased() {
+        assertTrue("חזרה של אותה לחיצה", Keys.held(1000, 1600, true, 5000));
+        assertTrue("חזרה של המקלדת עצמה", Keys.held(1650, 1600, true, 50));
+        assertFalse("לחיצה חדשה", Keys.held(3000, 1600, true, 1400));
+        assertFalse("מקש אחר", Keys.held(1650, 1600, false, 50));
+    }
 }
