@@ -1,4 +1,4 @@
-import subprocess, sys, re, html, time
+import os, subprocess, sys, re, html, time
 def sh(*a): return subprocess.run(['adb', 'shell'] + list(a), capture_output=True, text=True, errors='replace').stdout
 def dump():
     for i in range(3):
@@ -9,7 +9,7 @@ def dump():
 want = sys.argv[1]; down = int(sys.argv[2]) if len(sys.argv) > 2 else 0
 w, h = map(int, re.findall(r'(\d+)x(\d+)', sh('wm', 'size'))[-1])
 for i in range(down + 1):
-    for m in re.finditer(r'<node .*?(?:/>|">)', dump()):
+    for m in (lambda l: l[::-1] if os.environ.get('LAST') else l)(list(re.finditer(r'<node .*?(?:/>|">)', dump()))):
         n = re.sub(r"='([^']*)'", lambda q: '="' + q.group(1).replace('"', '&quot;') + '"', m.group(0)); t = html.unescape((re.search(r' text="([^"]*)"', n) or [0, ''])[1]); d = html.unescape((re.search(r'content-desc="([^"]*)"', n) or [0, ''])[1])
         if (t.strip().endswith(want[1:]) if want[0] == "=" else want in t or want in d):
             a, b, c, e = map(int, re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', n).groups())

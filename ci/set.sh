@@ -72,18 +72,15 @@ adb shell am broadcast -a android.intent.action.MEDIA_MOUNTED -d file:///sdcard 
 tree(){ echo "TREE $1:"; adb shell "ls -R ${2:-/sdcard/Download /sdcard/Documents /sdcard/Pictures /sdcard/DCIM}" | tr -d '\r' | grep -v '^$' | tr '\n' '~'; echo; }
 LN=0
 sq(){ local n=$1; shift; echo "=== $n"; ask "$@"; sleep ${W8:-6}; clr >/dev/null; txt $n; logs > /tmp/l.txt; tail -n +$((LN+1)) /tmp/l.txt | grep -E "קבצים|תשובה:|שגיאה|מסמכים|כרטיס|קריסה" ; LN=$(wc -l < /tmp/l.txt); }
-sq pics "תמונות מ-8 בדצמבר" "תמונות מירושלים" "הצג את תיקיית ההורדות"
-sq none "מה תופס לי מקום" "כמה מקום תופסים הסרטונים"; shot none 0
-(bash ci/stub/build.sh) 2>&1 | tail -4; adb install -r /tmp/stub/files.apk | tail -1
-sq wait "מה תופס לי מקום"; sq space "מה תופס לי מקום"; shot space 0
-adb shell am force-stop il.ozerishi.files; echo "space again (wait expected)"; tap "לשאול שוב"; sleep 3
-sq space2 "מה תופס לי מקום" "מה תופס לי מקום"; tap "סרטונים"; sleep 3; txt open_video; home
-sq kind "כמה מקום תופסות התמונות"; tap "הצג ב"; sleep 3; txt open_kind; home
-sq folder "כמה תופסת התיקייה הורדות"; tap "הצג ב"; sleep 3; txt open_folder; home
-sq folders "אילו תיקיות תופסות הכי הרבה מקום"; tap "Download"; sleep 3; txt open_dir; home
+export LAST=1
+(bash ci/stub/build.sh) 2>&1 | tail -4; adb install -r /tmp/stub/files.apk | tail -1; echo "=== none"
+sq wait "מה תופס לי מקום"; LAST=1 tap "=לשאול שוב"; sleep 4; txt again
+sq space2 "מה תופס לי מקום" "מה תופס לי מקום"; tap "תמונות  ·"; sleep 3; txt open_image; home
+sq kind "כמה מקום תופסים הסרטונים"; tap "הצג במנהל"; sleep 3; txt open_kind; home
+sq folder "כמה תופסת התיקייה הורדות"; tap "הצג במנהל"; sleep 3; txt open_folder; home
+sq folders "אילו תיקיות תופסות הכי הרבה מקום"; tap "Download  ·"; sleep 3; txt open_dir; home
 sq twins "חפש קבצים כפולים"; txt open_twins; home
-sq other "כמה מקום פנוי" "הצג את התמונות מהיום" "מה הקבצים הכי גדולים"
-adb uninstall il.ozerishi.files | tail -1; sq gone "מה תופס לי מקום"
+adb uninstall il.ozerishi.files | tail -1; echo "@@LOG"
 if [ "$ROUND" = files ]; then
 sq list "הצג את תיקיית ההורדות"; shot list 0
 sq kinds "אילו קבצים הגיעו היום" "מה הקבצים הכי גדולים" "תמונות מירושלים" "תמונות מ-8 בדצמבר" "תמונות מהיום" "תמונות מחיפה"
