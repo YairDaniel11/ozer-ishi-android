@@ -81,7 +81,7 @@ final class Phone {
             if (name != null && name[0] == null) name[0] = hit;
             out.add(new Song(e.id, e.title, e.artist, e.path));
         }
-        // אמן שלא רשום בשדה האמן (הרבה קבצים: "איתי לוי - מתגעגע" עם אמן <unknown> או באנגלית) - לפי שם השיר והקובץ
+        // אמן שלא רשום בשדה האמן (הרבה קבצים: "ראובן כהן - ניגון" עם אמן <unknown> או באנגלית) - לפי שם השיר והקובץ
         if (by == BY_ARTIST && out.isEmpty()) {
             for (Indexed e : all) {
                 if (allWords(qw, e.title) || allWords(qw, e.file) || e.folder != null && allWords(qw, e.folder)) out.add(new Song(e.id, e.title, e.artist, e.path));
@@ -379,7 +379,7 @@ final class Phone {
         if (idx == namesOf) return names;
         List<String[]> out = new ArrayList<>(idx.size());
         for (Indexed e : idx) {
-            // "איתי לוי - מתגעגע" בלי שדה אמן: האמן הוא החלק הראשון
+            // "ראובן כהן - ניגון" בלי שדה אמן: האמן הוא החלק הראשון
             String title = e.title, by = null;
             int dash = title.indexOf(" - ");
             if (dash > 1 && dash < title.length() - 4) {
@@ -497,7 +497,7 @@ final class Phone {
     }
 
     /**
-     * המשפט הוא שם השיר, או הזמר והשיר, ולא יותר: "איתי לוי מתגעגע". בלי זה כל משפט רגיל דומה לשיר כלשהו
+     * המשפט הוא שם השיר, או הזמר והשיר, ולא יותר: "ראובן כהן ניגון". בלי זה כל משפט רגיל דומה לשיר כלשהו
      * כשיש בטלפון אלפי שירים.
      */
     static boolean named(Song s, String query) {

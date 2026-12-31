@@ -140,8 +140,8 @@ public class LogFixes22Test {
     @Test public void contactNumbers() {
         String[][] was = Contacts.testPeople;
         try {
-            Contacts.testPeople = new String[][]{{"סבתא", "02-6543210", "2"}, {"סבתא", "050-7654321", "2"}, {"תחנה רחוב הרצוג/איש שלום", "*1234"},
-                    {"דוד נייד", "052-1112222"}, {"דוד", "03-1112222"}, {"אשר אילון", "053-1231234"}};
+            Contacts.testPeople = new String[][]{{"סבתא", "02-6543210", "2"}, {"סבתא", "050-7654321", "2"}, {"תחנה רחוב הגפן/איש שלום", "*1234"},
+                    {"דוד נייד", "052-1112222"}, {"דוד", "03-1112222"}, {"אשר אלמוג", "053-1231234"}};
             for (String t : new String[]{"סבתא נייד", "תתקשר לסבתא נייד", "תתקשר לסבתא בנייד", "סבתא בנייד"}) {
                 AssistantBase.Reply r = ask(t);
                 assertEquals(t + ": " + r.text, "0507654321", r.actions.get(0).arg);
@@ -149,11 +149,11 @@ public class LogFixes22Test {
             assertEquals("026543210", ask("תתקשר לסבתא בבית").actions.get(0).arg);
             assertEquals("0521112222", ask("תתקשר לדוד נייד").actions.get(0).arg);
             // אין נייד - המספר שיש, ואומרים את זה
-            assertTrue(ask("תתקשר לאשר אילון בבית").text.contains("אין מספר של הבית"));
-            assertEquals(0, Contacts.score(Contacts.norm("תחנה רחוב הרצוג/איש שלום"), Contacts.norm("אשר אילון")));
-            assertEquals(0, Contacts.score(Contacts.norm("תחנה רחוב הרצוג/איש שלום"), Contacts.norm("משה אשר אילון")));
+            assertTrue(ask("תתקשר לאשר אלמוג בבית").text.contains("אין מספר של הבית"));
+            assertEquals(0, Contacts.score(Contacts.norm("תחנה רחוב הגפן/איש שלום"), Contacts.norm("אשר אלמוג")));
+            assertEquals(0, Contacts.score(Contacts.norm("תחנה רחוב הגפן/איש שלום"), Contacts.norm("משה אשר אלמוג")));
             // שם שרק דומה: תמיד שאלה, לא חיוג מיד
-            assertFalse(Contacts.find(p.ctx, "אשר אילן", 4).isEmpty());
+            assertFalse(Contacts.find(p.ctx, "אשר אלמג", 4).isEmpty());
         } finally {
             Contacts.testPeople = was;
         }
@@ -161,8 +161,8 @@ public class LogFixes22Test {
 
     /** צילומים 24 ו-25. */
     @Test public void sums() {
-        assertTrue(ask("חשב לי את הסכום הכולל הבא:\nאבא 150 אמא 142").text.contains("292"));
-        assertTrue(ask("חשב לי את הסכום הכולל הבא:\n150 + 142").text.contains("292"));
+        assertTrue(ask("חשב לי את הסכום הכולל הבא:\nאבא 60 אמא 35").text.contains("95"));
+        assertTrue(ask("חשב לי את הסכום הכולל הבא:\n60 + 35").text.contains("95"));
     }
 
     @Test public void versionAsked() {
