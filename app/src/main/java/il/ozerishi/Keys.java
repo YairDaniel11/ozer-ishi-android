@@ -38,13 +38,9 @@ public class Keys extends AccessibilityService {
             fired = true;
             AccessibilityNodeInfo f = field();
             if (f != null) {
-                final AccessibilityNodeInfo g = f;
-                // מקלדת מקשים כותבת את הספרה רק אחרי החזקה, לפעמים מעט אחרי שההקשבה נפתחה
-                h.postDelayed(new Runnable() {
-                    @Override public void run() { dropDigit(g); }
-                }, 400);
+                dropDigit(f); // גם כשנפתח העוזר עצמו: הספרה לא נשארת בשדה שמאחוריו
+                again(f, 150); // מקלדת מקשים כותבת את הספרה רק אחרי החזקה, לפעמים מעט אחרי שההקשבה נפתחה
             }
-            if (f != null) dropDigit(f); // גם כשנפתח העוזר עצמו: הספרה לא נשארת בשדה שמאחוריו
             if (f != null && Prefs.fieldDictation(Keys.this) && startFieldDictation(f)) return;
             Intent i = new Intent(Keys.this, MainActivity.class);
             i.setAction(Widget.ACTION_LISTEN);
@@ -158,7 +154,6 @@ public class Keys extends AccessibilityService {
         int key = Prefs.KEY_CODES[Prefs.shortcutKey(this)];
         if (!digit(key)) return;
         try {
-            f.refresh();
             CharSequence cur = f.getText();
             int at = f.getTextSelectionStart();
             if (Build.VERSION.SDK_INT >= 26 && f.isShowingHintText()) return;
@@ -205,7 +200,22 @@ public class Keys extends AccessibilityService {
         return n;
     }
 
-    static void dropTarget() { target = null; }
+    static void dropTarget() {
+        Keys k = instance;
+        if (k != null && target != null) k.again(target, 500); // כשהשדה חזר לפוקוס
+        target = null;
+    }
+
+    private void again(final AccessibilityNodeInfo f, long ms) {
+        h.postDelayed(new Runnable() {
+            @Override public void run() {
+                try {
+                    if (before != null && f.refresh()) dropDigit(f); // בלי רענון הטקסט ישן, והספרות נספרות פעמיים
+                } catch (Throwable ignored) {
+                }
+            }
+        }, ms);
+    }
 
     /** מכניס את הטקסט לשדה (אחרי שחלון ההכתבה נסגר והשדה חזר לפוקוס). */
     static void insert(final String text) {
@@ -222,6 +232,8 @@ public class Keys extends AccessibilityService {
         if (n == null || Build.VERSION.SDK_INT < 18) return;
         boolean ok = false;
         try {
+            if (n.refresh() && before != null) dropDigit(n);
+            before = null;
             n.refresh();
             CharSequence cur = n.getText();
             int st = n.getTextSelectionStart();
