@@ -18,12 +18,18 @@ rep(){ adb shell "sendevent $DEV 1 11 1; sendevent $DEV 0 0 0; for i in 1 2 3 4 
 pref shortcut_key int 5; pref hide_keys boolean true
 adb shell settings put secure enabled_accessibility_services il.ozerishi/il.ozerishi.Keys; adb shell settings put secure accessibility_enabled 1
 start; sleep 3; clr; home; sleep 2; wl before
+acc(){ echo "ACC $1: $(adb shell settings get secure enabled_accessibility_services | tr -d '\r') en=$(adb shell settings get secure accessibility_enabled | tr -d '\r')"; adb shell dumpsys accessibility | tr -d '\r' | grep -v "^$" | cut -c1-300 | head -14; adb logcat -d | grep -iE "accessib|il.ozerishi.*(Keys|dex|verif)|VFY.*Keys" | tail -15 | cut -c1-220; }
+acc 1
+if [ $API -lt 21 ]; then
+adb shell settings put secure accessibility_enabled 0; adb shell settings put secure enabled_accessibility_services "''"; sleep 2
+adb shell "settings put secure enabled_accessibility_services il.ozerishi/il.ozerishi.Keys && settings put secure accessibility_enabled 1"; sleep 4; acc 2
+fi
 hold 0.1; sleep 2; top short; wl short
 hold 1.2; sleep 4; top long; shot long 0; txt long; sleep 14; wl long; home; sleep 2
 hold 1.2; sleep 4; top long2; home; sleep 12; wl long2
 rep; sleep 4; top repeats; home; sleep 12; wl repeats
 adb shell am start -W -a android.intent.action.DIAL >/dev/null; sleep 3; hold 0.1; hold 0.1; sleep 1; shot dial 0; hold 1.2; sleep 4; top dial; shot dial2 0; sleep 10; wl dial; home
-if [ -z "$OLDKEYS" ]; then
+if [ -n "$FULL" ]; then
 echo "=== not active"; adb shell settings put secure enabled_accessibility_services '""'; adb shell settings put secure accessibility_enabled 0
 open --ei t 2; txt notactive; shot notactive 0
 echo "=== candles"; pref shabbat boolean true; pref shabbat_remind boolean true
