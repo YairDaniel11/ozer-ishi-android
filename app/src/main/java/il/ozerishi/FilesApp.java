@@ -118,7 +118,9 @@ final class FilesApp {
     }
 
     static Intent open(String what, String text, String path) {
-        Intent i = new Intent("il.ozerishi.files.action.OPEN").setPackage(PKG).putExtra("open", what).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Intent i = new Intent("il.ozerishi.files.action.OPEN").setPackage(PKG).putExtra("open", what)
+                // בלי CLEAR_TOP, כשהמסך כבר פתוח מבקשה קודמת אנדרואיד רק מחזיר אותו לחזית, עם הבקשה הישנה
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         if (text != null) i.putExtra("text", text);
         if (path != null) i.putExtra("path", path);
         return i;
