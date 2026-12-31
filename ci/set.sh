@@ -74,13 +74,11 @@ LN=0
 sq(){ local n=$1; shift; echo "=== $n"; ask "$@"; sleep ${W8:-6}; clr >/dev/null; txt $n; logs > /tmp/l.txt; tail -n +$((LN+1)) /tmp/l.txt | grep -E "קבצים|תשובה:|שגיאה|מסמכים|כרטיס|קריסה" ; LN=$(wc -l < /tmp/l.txt); }
 export LAST=1
 (bash ci/stub/build.sh) 2>&1 | tail -4; adb install -r /tmp/stub/files.apk | tail -1; echo "=== none"
-sq wait "מה תופס לי מקום"; LAST=1 tap "=לשאול שוב"; sleep 4; txt again
-sq space2 "מה תופס לי מקום" "מה תופס לי מקום"; tap "תמונות  ·"; sleep 3; txt open_image; home
-sq kind "כמה מקום תופסים הסרטונים"; tap "הצג במנהל"; sleep 3; txt open_kind; home
-sq folder "כמה תופסת התיקייה הורדות"; tap "הצג במנהל"; sleep 3; txt open_folder; home
-sq folders "אילו תיקיות תופסות הכי הרבה מקום"; tap "Download  ·"; sleep 3; txt open_dir; home
-sq twins "חפש קבצים כפולים"; txt open_twins; home
-adb uninstall il.ozerishi.files | tail -1; echo "@@LOG"
+sq dog "תמונות עם כלב"; tap "הצג במנהל"; sleep 3; txt open_dog; home
+sq both "הצג תמונות של משה עם כלב"; sq cat "תמונות של חתול"; sq named "תמונות של IMG_2" "תמונות של שמחות" "תמונות מ-8 בדצמבר"
+sq copyit "תמונות עם כלב" "העתק את הראשונה לתיקיית שמחות"; tree copyit /sdcard/Pictures
+sq space "מה תופס לי מקום"
+adb uninstall il.ozerishi.files | tail -1; sq gone "תמונות עם כלב"; echo "@@LOG"
 if [ "$ROUND" = files ]; then
 sq list "הצג את תיקיית ההורדות"; shot list 0
 sq kinds "אילו קבצים הגיעו היום" "מה הקבצים הכי גדולים" "תמונות מירושלים" "תמונות מ-8 בדצמבר" "תמונות מהיום" "תמונות מחיפה"

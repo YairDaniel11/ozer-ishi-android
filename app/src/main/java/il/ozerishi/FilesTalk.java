@@ -64,6 +64,9 @@ final class FilesTalk {
     private static final Pattern BACK = Pattern.compile("^(?:בטל|תבטל|ביטול|תחזיר|החזר|תחזיר את זה|בטל את זה)$");
 
     /** null = לא בקשת קבצים. */
+    /** הבקשה עצמה, כשצריך להעביר למנהל הקבצים את מה שמחפשים בתמונות. */
+    private String asked = "";
+
     Reply handle(String t, String raw) {
         boolean ours = as.lastReply != null && TITLE.equals(as.lastReply.title) && fresh();
         if (fresh() && from + ROWS < shown.size() && (t.equals("עוד קבצים") || ours && MORE.matcher(t).matches())) return page(from + ROWS);
@@ -80,6 +83,7 @@ final class FilesTalk {
         if (c.op == FileCmd.Op.STOP && !FileJobs.busy()) return t.matches("^ב.*|^תב.*") ? undo(t) : null;
         if (c.op == FileCmd.Op.STATE && !FileJobs.busy()) return null;
         Files.log("קבצים: " + c.op);
+        asked = t;
         if (c.op == FileCmd.Op.STOP) return FileJobs.stop();
         if (c.op == FileCmd.Op.STATE) return FileJobs.progress();
         Reply perm = access(c, raw);
@@ -154,13 +158,24 @@ final class FilesTalk {
         if (c.folder != null && scan(false).folder(c.folder).isEmpty()) return as.fail("לא מצאתי תיקייה בשם \"" + say(c.folder) + "\".");
         if (c.place != null && Build.VERSION.SDK_INT >= 29 && !as.granted("android.permission.ACCESS_MEDIA_LOCATION"))
             return as.needPerm("כדי לדעת איפה צולמה תמונה צריך הרשאה למיקום של התמונות.", "תמונות מ" + c.place, "android.permission.ACCESS_MEDIA_LOCATION");
+        // "תמונות של משה", "תמונות עם כלב": מנהל הקבצים מזהה מה מצולם. לא מצא או לא יודע = לפי שמות, כאן
+        FilesApp.Photos seen = null;
+        if (c.kind == FileCmd.PHOTO && !c.words.isEmpty() && c.from == 0 && c.folder == null && c.place == null && !c.big && !c.recent && c.exts.isEmpty()) {
+            seen = FilesApp.photos(ctx, FilesApp.photoText(asked));
+            if (seen != null && !seen.files.isEmpty()) {
+                Reply r = show(seen.files, seen.say);
+                r.speech = seen.say;
+                return seen.open == null ? r : r.act(Action.Kind.INTENT, "הצג ב" + FilesApp.NAME, AssistantBase.uri(seen.open));
+            }
+        }
         FileScan s = scan(media);
         List<File> l = s.find(c, false);
         String what = c.kind == FileCmd.PHOTO ? "תמונות" : c.kind == FileCmd.VIDEO ? "סרטונים" : c.kind == FileCmd.DOC ? "מסמכים" : "קבצים";
         if (l.isEmpty()) {
             String no = "לא מצאתי " + what + " כאלה.";
             if (c.place != null) no += " החיפוש לפי מקום מוצא רק תמונות שהמצלמה שמרה בהן מיקום.";
-            else if (media && !c.words.isEmpty()) no += " חיפשתי לפי שם הקובץ ושם התיקייה, כי אני לא מזהה מי או מה מצולם.";
+            else if (seen != null && seen.error != null) no += " " + seen.error;
+            else if (seen == null && media && !c.words.isEmpty()) no += " חיפשתי לפי שם הקובץ ושם התיקייה, כי אני לא מזהה מי או מה מצולם.";
             return as.fail(no);
         }
         String n = l.size() == 1 ? (c.kind == FileCmd.PHOTO ? "תמונה אחת" : "אחד") : l.size() + " " + what;

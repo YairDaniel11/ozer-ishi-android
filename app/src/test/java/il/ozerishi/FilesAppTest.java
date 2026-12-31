@@ -44,6 +44,15 @@ public class FilesAppTest {
         assertTrue(FilesApp.rows("kind", "{}").isEmpty());
     }
 
+    @Test public void photos() {
+        assertEquals("משה", FilesApp.photoText("הצג תמונות של משה"));
+        assertEquals("משה עם כלב", FilesApp.photoText("תמצא לי תמונות של משה עם כלב"));
+        assertEquals("חתול", FilesApp.photoText("תמונות שיש בהן חתול"));
+        assertEquals("", FilesApp.photoText("הצג סרטונים"));
+        assertEquals("[/x/a.jpg, /x/b.jpg]", FilesApp.paths("{\"count\":2,\"files\":[\"/x/a.jpg\",\"/x/b.jpg\"]}").toString());
+        assertTrue(FilesApp.paths("שגוי").isEmpty() && FilesApp.paths(null).isEmpty());
+    }
+
     @Test public void missingAppSaysSo() {
         AssistantBase.Reply r = new CorpusEvalTest.Phone().a.handle("מה תופס לי מקום?");
         assertTrue(r.text, r.text.contains("מנהל הקבצים") && !r.text.contains("http"));
