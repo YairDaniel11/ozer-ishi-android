@@ -37,6 +37,13 @@ public class Keys extends AccessibilityService {
         @Override public void run() {
             fired = true;
             AccessibilityNodeInfo f = field();
+            if (f != null) {
+                final AccessibilityNodeInfo g = f;
+                // מקלדת מקשים כותבת את הספרה רק אחרי החזקה, לפעמים מעט אחרי שההקשבה נפתחה
+                h.postDelayed(new Runnable() {
+                    @Override public void run() { dropDigit(g); }
+                }, 400);
+            }
             if (f != null) dropDigit(f); // גם כשנפתח העוזר עצמו: הספרה לא נשארת בשדה שמאחוריו
             if (f != null && Prefs.fieldDictation(Keys.this) && startFieldDictation(f)) return;
             Intent i = new Intent(Keys.this, MainActivity.class);
@@ -123,39 +130,79 @@ public class Keys extends AccessibilityService {
         }
     }
 
+    /** הטקסט והסמן בשדה ברגע שהמקש נלחץ. null = לא נקראו. */
+    private CharSequence before;
+    private int beforeAt;
+
+    /** נקרא רק אחרי הפסקה בהקלדה: באמצע כתיבה מהירה אין צורך, והקריאה לוקחת זמן בטלפון חלש. */
+    private void remember(int key, long now) {
+        before = null;
+        if (now - lastDown < 700 || Build.VERSION.SDK_INT < 18 || !digit(key)) return;
+        try {
+            AccessibilityNodeInfo root = getRootInActiveWindow(), f = root == null ? null : root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+            if (f == null || !f.isEditable() || f.isPassword()) return;
+            CharSequence t = f.getText();
+            before = t == null || Build.VERSION.SDK_INT >= 26 && f.isShowingHintText() ? "" : t;
+            beforeAt = f.getTextSelectionStart();
+        } catch (Throwable t) {
+            before = null;
+        }
+    }
+
+    private static boolean digit(int key) {
+        return key >= KeyEvent.KEYCODE_0 && key <= KeyEvent.KEYCODE_9;
+    }
+
     /** הספרה של המקש שהוחזק נכתבה בשדה לפני שההקשבה נפתחה (31.12.2026: "עובד. אבל מקליד גם את הספרה"): מוחקים רק אותה. */
     private void dropDigit(AccessibilityNodeInfo f) {
         int key = Prefs.KEY_CODES[Prefs.shortcutKey(this)];
-        if (key < KeyEvent.KEYCODE_0 || key > KeyEvent.KEYCODE_9) return;
+        if (!digit(key)) return;
         try {
             f.refresh();
             CharSequence cur = f.getText();
             int at = f.getTextSelectionStart();
-            if (Build.VERSION.SDK_INT >= 26 && f.isShowingHintText() || !digitBefore(cur, at, (char) ('0' + key - KeyEvent.KEYCODE_0))) return;
+            if (Build.VERSION.SDK_INT >= 26 && f.isShowingHintText()) return;
+            int n = typed(before, beforeAt, cur, at, (char) ('0' + key - KeyEvent.KEYCODE_0));
+            // הבדיקה השנייה (אחרי רגע) משווה למה שיש עכשיו, ולא מוחקת עוד ספרה שהייתה שם קודם
+            before = cur == null ? "" : cur.subSequence(0, Math.max(0, at - n)).toString() + cur.subSequence(Math.max(0, at), cur.length());
+            beforeAt = Math.max(0, at - n);
+            if (n == 0) return;
             Bundle sel = new Bundle();
+            boolean ok;
             if (Build.VERSION.SDK_INT >= 21) {
                 Bundle a = new Bundle();
-                a.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, cur.subSequence(0, at - 1).toString() + cur.subSequence(at, cur.length()));
-                if (!f.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, a)) return;
-                sel.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, at - 1);
-                sel.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, at - 1);
-                f.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, sel);
-                return;
+                a.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, cur.subSequence(0, at - n).toString() + cur.subSequence(at, cur.length()));
+                ok = f.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, a);
+                sel.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, at - n);
+                sel.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, at - n);
+                if (ok) f.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, sel);
+            } else {
+                // 4.4: מסמנים את הספרה וגוזרים אותה, ומחזירים את מה שהיה בלוח ההעתקה
+                android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                android.content.ClipData old = cm.getPrimaryClip();
+                sel.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, at - n);
+                sel.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, at);
+                ok = f.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, sel) && f.performAction(AccessibilityNodeInfo.ACTION_CUT);
+                if (ok) cm.setPrimaryClip(old != null ? old : android.content.ClipData.newPlainText("", ""));
             }
-            // 4.4: מסמנים את הספרה וגוזרים אותה, ומחזירים את מה שהיה בלוח ההעתקה
-            final android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-            final android.content.ClipData old = cm.getPrimaryClip();
-            sel.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, at - 1);
-            sel.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, at);
-            if (!f.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, sel)) return;
-            if (f.performAction(AccessibilityNodeInfo.ACTION_CUT)) cm.setPrimaryClip(old != null ? old : android.content.ClipData.newPlainText("", ""));
+            Files.log("קיצור מקש: הספרה " + (ok ? "הוסרה מהשדה" : "נשארה בשדה") + (n > 1 ? " (" + n + ")" : ""));
         } catch (Throwable t) {
             Files.log("קיצור מקש: הספרה נשארה בשדה: " + t);
         }
     }
 
-    static boolean digitBefore(CharSequence text, int at, char digit) {
-        return text != null && at > 0 && at <= text.length() && text.charAt(at - 1) == digit;
+    /**
+     * כמה ספרות נוספו מאז שהמקש נלחץ, ממש לפני הסמן. כשהטקסט הקודם ידוע מוחקים רק מה שנוסף ("1999" נשאר);
+     * כשהוא לא ידוע - לכל היותר ספרה אחת.
+     */
+    static int typed(CharSequence before, int beforeAt, CharSequence cur, int at, char digit) {
+        if (cur == null || at <= 0 || at > cur.length() || cur.charAt(at - 1) != digit) return 0;
+        if (before == null) return 1;
+        String c = cur.toString(), b = before.toString();
+        int n = c.length() - b.length();
+        if (n <= 0 || n > at || beforeAt != at - n || !c.equals(b.substring(0, beforeAt) + c.substring(at - n, at) + b.substring(beforeAt))) return 0;
+        for (int i = at - n; i < at; i++) if (c.charAt(i) != digit) return 0;
+        return n;
     }
 
     static void dropTarget() { target = null; }
@@ -433,6 +480,7 @@ public class Keys extends AccessibilityService {
             long now = android.os.SystemClock.uptimeMillis();
             // מקלדת ששולחת חזרות בעצמה: עוד לחיצות "חדשות" בלי שחרור. שחרור שהלך לאיבוד - לחיצה חדשה אחרי הפסקה
             boolean again = downKey == key && now - lastDown < 700;
+            if (!again) remember(key, now);
             lastDown = now;
             if (again) return fired;
             downKey = key;
