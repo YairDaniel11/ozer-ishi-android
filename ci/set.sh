@@ -63,14 +63,24 @@ Q
 logs(){ for f in /sdcard/Ozer/log.txt /sdcard/Android/data/$A/files/log.txt; do adb shell cat $f 2>/dev/null; done | tr -d '\r'; }
 wf(){ echo "WIFI $1: $(adb shell dumpsys wifi | tr -d '\r' | grep -iE '^ *Wi-Fi is' | head -1) setting=$(adb shell settings get global wifi_on | tr -d '\r')"; }
 q(){ one "$1" "$2"; logs | grep "בדיקת WiFi" | tail -1; wf "$1"; home; }
-round(){ q $1-enable "הפעל וויפי"; shot $1 0; q $1-open "פתח וויפי"; q $1-connect "תתחבר לוויפי"; q $1-settings "הגדרות וויפי"; shot $1-settings 0; q $1-off "כבה וויפי"; q $1-bt "הדלק בלוטות'"; }
+short(){ q $1-enable "הפעל וויפי"; shot $1 0; q $1-settings "הגדרות וויפי"; q $1-off "כבה וויפי"; }
+again(){ adb shell "stop; sleep 2; start"; sleep 45; boot; adb shell input keyevent 82; adb shell am start -W -n $A/.MainActivity >/dev/null; sleep 10; adb shell am start -W -a android.settings.SETTINGS >/dev/null; sleep 5; txt $1-main; shot $1-main 0; home; adb shell pm list features | grep -i wifi; }
 adb shell svc wifi disable; sleep 3; wf start
-round normal
-S=$(logs | grep -oE "מסך קיים \([^)]*" | tail -1 | sed 's/.*(//'); echo "SCREEN $S"
-adb shell svc wifi disable; sleep 3
-for i in 1 2 3; do C=$(logs | grep -oE "מסך קיים \([^)]*" | tail -1 | sed 's/.*(//'); P=${C%%/*}; K=${C##*/}; adb shell "pm disable '$P/$P.$K'" ; [ $API -lt 21 ] || true; ask "הגדרות וויפי"; logs | grep "בדיקת WiFi" | tail -1 | tee /tmp/w; grep -q "מסך מושבת\|מסך חסר" /tmp/w && break; done
-home; round blocked
-adb shell "pm enable '$P/$P.$K'"; sleep 1; q again "הגדרות וויפי"
-[ $API -ge 28 ] && { adb shell pm set-user-restriction no_config_wifi 1; q restricted "הפעל וויפי"; adb shell pm set-user-restriction no_config_wifi 0; }
+if [ $API = 19 ]; then
+adb shell "ls -l /system/bin/wpa_supplicant /sys/class/net; pm path com.android.settings; ls -l /system/priv-app/Settings*"
+adb remount; adb shell mount -o remount,rw /system
+short bare
+printf '<?xml version="1.0" encoding="utf-8"?>\n<permissions><feature name="android.hardware.wifi" /></permissions>\n' > /tmp/w.xml
+adb push /tmp/w.xml /system/etc/permissions/android.hardware.wifi.xml; adb shell chmod 644 /system/etc/permissions/android.hardware.wifi.xml
+again normal; short normal
+S=$(adb shell pm path com.android.settings | tr -d '\r' | sed 's/package://' | tail -1); adb pull $S /tmp/s.apk; python3 ci/norow.py /tmp/s.apk /tmp/s2.apk; ls -l /tmp/s.apk /tmp/s2.apk
+adb push /tmp/s2.apk $S; adb shell chmod 644 $S
+again norow; short norow; q norow-open "פתח וויפי"
+adb shell am start -W -a android.settings.WIFI_SETTINGS | head -3; top direct
+adb push /tmp/s.apk $S; adb shell chmod 644 $S; adb shell rm /system/etc/permissions/android.hardware.wifi.xml; adb shell "echo x > /system/bin/wpa_supplicant"
+again undeclared; short undeclared
+else
+short normal
+fi
 echo "@@LOG"; for f in /sdcard/Ozer/log.txt /sdcard/Android/data/$A/files/log.txt; do adb shell cat $f 2>/dev/null; done | grep -v "@wait" | tail -170
 echo "@@LOGCAT"; adb logcat -d | grep -E "FATAL EXCEPTION" -A8 | head -30; adb logcat -d | grep -iE "FATAL|AndroidRuntime.*il.ozerishi|WindowLeaked|BadToken" | head -20; echo "@@END"
