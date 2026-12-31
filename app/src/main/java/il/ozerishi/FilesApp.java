@@ -103,11 +103,24 @@ final class FilesApp {
             if (!info.data.getBoolean("granted", true)) r.act(Action.Kind.INTENT, "פתיחת " + NAME, AssistantBase.uri(Link.launch(c, PKG)));
             return r;
         }
+        return card(q, x);
+    }
+
+    /** התשובה של מנהל הקבצים ככרטיס: פס, שורות וכפתור פתיחה. */
+    private static Reply card(Req q, Link.Result x) {
         String say = x.str("say");
         Reply r = new Reply(say == null ? "" : say);
         r.title = NAME;
         r.speech = say;
-        for (String[] row : rows(q.method, x.str("json"))) r.choices.add(new Action(Action.Kind.INTENT, row[0], AssistantBase.uri(open(row[1], row[2], row[3]))));
+        for (String[] row : rows(q.method, x.str("json"))) {
+            Action a = new Action(Action.Kind.INTENT, row[0], AssistantBase.uri(open(row[1], row[2], row[3])));
+            a.side = row[4];
+            a.part = Integer.parseInt(row[5]);
+            r.choices.add(a);
+        }
+        // "מה תופס לי מקום": הפס והשורות אומרים את הכול, ולכן המשפט הארוך רק מוקרא
+        r.bars.putAll(bars(q.method, x.str("json")));
+        if (!r.bars.isEmpty() && !r.choices.isEmpty()) r.text = "מה תופס את המקום:";
         if (x.str("open") != null) r.act(Action.Kind.INTENT, "הצג ב" + NAME, AssistantBase.uri(open(x.str("open"), x.str("open_text"), x.str("open_path"))));
         return r;
     }
@@ -171,7 +184,26 @@ final class FilesApp {
         return i;
     }
 
-    /** שורות לכרטיס: {טקסט, open, text, path}. בלי שורות ריקות; json שלא מובן = בלי שורות, והמשפט נשאר. */
+    /** הפסים של כמה תפוס בכל אחסון: "תפוס 11.2 ג'יגה, פנוי 2.1 ג'יגה" -> אחוז. */
+    static java.util.Map<String, Integer> bars(String method, String json) {
+        java.util.Map<String, Integer> out = new java.util.LinkedHashMap<>();
+        if (!method.equals("space") || json == null) return out;
+        try {
+            JSONArray st = new JSONObject(json).optJSONArray("storages");
+            for (int i = 0; st != null && i < st.length(); i++) {
+                JSONObject s = st.getJSONObject(i);
+                long total = s.optLong("total"), free = s.optLong("free");
+                if (total <= 0 || free < 0 || free > total) continue;
+                out.put((st.length() > 1 ? s.optString("name") + "\n" : "") + "תפוס " + il.ozerishi.files.engine.Tally.size(total - free) + ", פנוי " + il.ozerishi.files.engine.Tally.size(free),
+                        (int) Math.round((total - free) * 100.0 / total));
+            }
+        } catch (Exception e) {
+            Files.log(NAME + ": " + e);
+        }
+        return out;
+    }
+
+    /** שורות לכרטיס: {טקסט, open, text, path, הערך שבצד השני, החלק מהשורה הגדולה ביותר 0-100}. בלי שורות ריקות; json שלא מובן = בלי שורות, והמשפט נשאר. */
     static List<String[]> rows(String method, String json) {
         List<String[]> out = new ArrayList<>();
         if (json == null) return out;
@@ -182,21 +214,37 @@ final class FilesApp {
                 for (int i = 0; st != null && i < st.length(); i++) {
                     JSONObject s = st.getJSONObject(i);
                     JSONArray k = s.optJSONArray("kinds");
+                    long max = s.optLong("rest");
+                    for (int j = 0; k != null && j < k.length(); j++) max = Math.max(max, k.getJSONObject(j).optLong("bytes"));
+                    String pre = st.length() > 1 ? s.optString("name") + ": " : "";
+                    long rest = s.optLong("rest");
                     for (int j = 0; k != null && j < k.length(); j++) {
                         JSONObject x = k.getJSONObject(j);
-                        if (x.optLong("bytes") > 0) out.add(new String[]{(st.length() > 1 ? s.optString("name") + ": " : "") + x.optString("title") + "  ·  " + x.optString("size"), "kind", x.optString("kind"), null});
+                        long b = x.optLong("bytes");
+                        if (rest > 0 && rest >= b) {
+                            out.add(row(pre + "אפליקציות ומערכת", il.ozerishi.files.engine.Tally.size(rest), rest, max, "apps", null, null));
+                            rest = 0;
+                        }
+                        if (b > 0) out.add(row(pre + x.optString("title"), x.optString("size"), b, max, "kind", x.optString("kind"), null));
                     }
+                    if (rest > 0) out.add(row(pre + "אפליקציות ומערכת", il.ozerishi.files.engine.Tally.size(rest), rest, max, "apps", null, null));
                 }
             } else if (method.equals("folders")) {
                 JSONArray f = o.optJSONArray("folders");
+                long max = 0;
+                for (int i = 0; f != null && i < f.length(); i++) max = Math.max(max, f.getJSONObject(i).optLong("bytes"));
                 for (int i = 0; f != null && i < f.length(); i++) {
                     JSONObject x = f.getJSONObject(i);
-                    out.add(new String[]{x.optString("name") + "  ·  " + x.optString("size"), "folder", null, x.optString("path")});
+                    out.add(row(x.optString("name"), x.optString("size"), x.optLong("bytes"), max, "folder", null, x.optString("path")));
                 }
             }
         } catch (Exception e) {
             Files.log(NAME + ": " + e);
         }
         return out;
+    }
+
+    private static String[] row(String name, String size, long bytes, long max, String open, String text, String path) {
+        return new String[]{name + "  ·  " + size, open, text, path, size, String.valueOf(max <= 0 ? 0 : (int) Math.max(1, Math.round(bytes * 100.0 / max)))};
     }
 }

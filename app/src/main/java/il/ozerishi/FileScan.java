@@ -74,10 +74,19 @@ final class FileScan {
         return p != null && p.getName().equals("Android") && (n.equals("data") || n.equals("obb"));
     }
 
-    /** היומן של העוזר עצמו: מתעדכן כל הזמן ויש בו כל בקשה, ולכן הוא לא תוצאה. */
+    /**
+     * קבצים של האפליקציות שלנו בתיקייה Ozer: יומנים, גיבויים והגדרות. הם מתעדכנים מעצמם ויש בהם תוכן פרטי, ולכן הם
+     * לא תוצאה של חיפוש ("אילו קבצים הגיעו היום", "באיזה מסמך כתוב"). הקלטות, תמלולים ותמונות נשארים, וגם תוכן התיקייה כשפותחים אותה.
+     */
     static boolean own(File f) {
         File p = f.getParentFile();
-        return p != null && (p.getName().equals("Ozer") || p.getName().equals("files")) && f.getName().matches("(?:log|autotest)[^/]*\\.txt");
+        if (p == null) return false;
+        String n = f.getName().toLowerCase(Locale.ROOT);
+        if (p.getName().equals("files")) return n.matches("(?:log|autotest)[^/]*\\.txt");
+        if (n.matches("(?:ozer|clock|notes|luach|recorder|sedarim|seforim|minyanim|siddur)[-_](?:backup|log|settings)[^/]*\\.(?:json|txt|zip)")) return true;
+        for (File d = p; d != null; d = d.getParentFile())
+            if (d.getName().equals("Ozer")) return n.matches("[^/]*\\.(?:json|log|bak|db|tmp)") || n.matches("(?:[^/]*[-_])?(?:log|autotest|backup|crash)[^/]*\\.(?:txt|zip)");
+        return false;
     }
 
     // ---------- תיקיות ----------
@@ -110,6 +119,7 @@ final class FileScan {
         List<File> part = new ArrayList<>();
         String q = FileFinder.plain(key), bare = q.startsWith("ה") && q.length() > 3 ? q.substring(1) : q;
         for (File r : roots) dirs(r, 0, q, bare, out, part);
+        if (out.isEmpty() && part.isEmpty() && FileCmd.near(key) != null) return folder(FileCmd.near(key));
         return out.isEmpty() ? part : out;
     }
 

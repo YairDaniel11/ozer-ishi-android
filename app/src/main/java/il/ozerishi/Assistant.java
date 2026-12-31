@@ -116,7 +116,7 @@ final class Assistant extends AssistantLinks {
                 if (r == null) r = fail("לא הבנתי את \"" + p + "\".");
                 done.add(r);
                 // שאלה שמחכה לתשובה (אישור, בחירה, הרשאה, רשימה) - עוצרים כאן ולא ממשיכים לחלק הבא
-                boolean waits = hasPending() || listItems != null || namingId != 0 || !r.choices.isEmpty();
+                boolean waits = hasPending() || listItems != null || namingId != 0 || pendingAnswer != null || !r.choices.isEmpty();
                 for (Action a : r.actions) if (a.kind == Action.Kind.PERMIT) waits = true;
                 if (waits && i < parts.size() - 1) {
                     left = join(parts.subList(i + 1, parts.size()), ", ואז ");
@@ -303,6 +303,15 @@ final class Assistant extends AssistantLinks {
             listAt = System.currentTimeMillis();
             return listStep(raw, t);
         }
+        if (pendingAnswer != null) {
+            Answer a = pendingAnswer;
+            pendingAnswer = null;
+            if (System.currentTimeMillis() - answerAt < 60 * 1000L) {
+                if (NO.matcher(t).matches()) return new Reply("בסדר, לא שיניתי.");
+                Reply said = a.run(raw.trim());
+                if (said != null) return said;
+            }
+        }
         // "פקודות שלי": מחכים לשם של פקודה - המשפט הזה הוא השם (או בקשה רגילה שמבטלת את ההמתנה)
         if (namingId != 0) {
             Reply named = namingStep(t);
@@ -338,7 +347,7 @@ final class Assistant extends AssistantLinks {
         // רשימת סכומים שהודבקה: לפני הכול, כדי שלא תובן כהודעה לאיש קשר ששמו ברשימה (יומן 31.12.2026)
         Reply pasted = raw.matches("(?s).*\\d.*\\d.*") ? pastedList(raw) : null;
         if (pasted != null) return pasted;
-        if (t.matches("^(?:ת?חשבי?|ת?סכמי?)(?: לי)?(?: את)? (?:זה|הרשימה|הסכומים)$|^כמה (?:זה )?(?:יוצא )?(?:סך הכל|סך הכול|ביחד|בסך הכל)$")) {
+        if (t.matches("^(?:ת?חשבי?|ת?סכ(?:ם|מי))(?: לי)?(?: את)? (?:זה|הרשימה|הסכומים)$|^כמה (?:זה )?(?:יוצא )?(?:סך הכל|סך הכול|ביחד|בסך הכל)$")) {
             return new Reply("איזו רשימה? אפשר להדביק כאן שורות של שם וסכום, ואגיד את סך הכל.");
         }
         // ציטוט מהגמרא: שואלים אם לחפש בספרים, ולא מבצעים מה שנשמע בתוכו (נקבעה תזכורת - יומן 31.12.2026)
