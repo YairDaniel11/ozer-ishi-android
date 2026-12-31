@@ -346,7 +346,8 @@ public class WakeWord extends Service {
         i.setAction(Widget.ACTION_LISTEN).putExtra(EXTRA_WAKE, true);
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         screenOn();
-        if (AssistService.showSession()) return;
+        // עוזר ברירת מחדל יש מאנדרואיד 5: ב-4.4 המחלקה לא נטענת, והעוזר קרס כאן ברגע שהמילה נשמעה (עד 1.6)
+        if (Build.VERSION.SDK_INT >= 23 && AssistService.showSession()) return;
         boolean canOpen = Build.VERSION.SDK_INT < 29 || android.provider.Settings.canDrawOverlays(this);
         if (canOpen) {
             try {
