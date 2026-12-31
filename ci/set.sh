@@ -40,7 +40,7 @@ clr(){ [ $API -lt 24 ] && tap "OK"; tap "סגור"; sleep 1; }
 txt(){ adb shell uiautomator dump /sdcard/u.xml >/dev/null; echo "TEXT $1: $(adb shell cat /sdcard/u.xml | python3 ci/txt.py)"; }
 
 P=/data/data/$A/shared_prefs/ozer.xml
-pref(){ adb shell am force-stop $A; sleep 1; adb shell cat $P | tr -d '\r' > /tmp/p.xml; python3 - "$@" <<'Y'
+pref(){ adb shell am force-stop $A; sleep 1; adb shell rm -f $P.bak; adb shell cat $P | tr -d '\r' > /tmp/p.xml; python3 - "$@" <<'Y'
 import sys,re
 s=open('/tmp/p.xml',encoding='utf-8').read(); k,t,v=sys.argv[1:4]
 s=re.sub(r'\s*<(string|int|boolean) name="%s"[^>]*?(/>|>.*?</string>)'%k,'',s,flags=re.S)
