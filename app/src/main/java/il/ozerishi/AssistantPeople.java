@@ -89,9 +89,9 @@ abstract class AssistantPeople extends AssistantBase {
         String hm = new SimpleDateFormat("HH:mm", Locale.ROOT).format(w.at.getTime());
         boolean tomorrow = days == null && w.at.get(Calendar.DAY_OF_YEAR) != now.get(Calendar.DAY_OF_YEAR);
         String repeat = days != null ? daysText(days) : null;
-        Reply r = new Reply("שעון מעורר: " + (tomorrow ? "מחר " : "") + "ב-" + hm + (repeat != null ? ", " + repeat : "")
+        Reply r = new Reply("שעון מעורר: " + (tomorrow ? "מחר " : "") + "ב-" + hm + (repeat != null ? " " + partOfDay(hm) + ", " + repeat : "")
                 + (label.length() > 0 ? "\n" + label : ""));
-        r.speech = "קובע שעון מעורר ל" + (tomorrow ? "מחר ב" : "") + hm + (repeat != null ? ", " + repeat : "");
+        r.speech = "קובע שעון מעורר ל" + (tomorrow ? "מחר ב" : "") + hm + (repeat != null ? " " + partOfDay(hm) + ", " + repeat : "");
         StringBuilder ds = new StringBuilder();
         if (days != null) for (int d : days) ds.append(ds.length() > 0 ? "," : "").append(d);
         r.act(Action.Kind.ALARM, null, w.at.getTimeInMillis() + "|" + label + "|" + ds);
@@ -818,6 +818,23 @@ abstract class AssistantPeople extends AssistantBase {
         }
     }
 
+    private static final Pattern PART_SAID = Pattern.compile(
+"(^|\\s)(?:ב(?:בוקר|צהריים|צהרים|לילה|ערב|חצות)|כל (?:בוקר|לילה|ערב|צהריים)|לפנות (?:בוקר|ערב)|(?:לפני|אחרי) הצהריים)(?=\\s|$)|אחה\"צ|(^|[^\\d])0\\d[:.]\\d\\d");
+
+    /**
+     * "תזכיר לי כל יום בשתיים לקחת ויטמנים" (31.12.2026): בתזכורת חוזרת בלי חלק יום, 1 עד 6 הן אחר הצהריים (קודם נשמר 02:00).
+     * "בבוקר", "בצהריים", "בלילה" או "02:00" נשארים כמו שנאמרו. לא בשעון מעורר: "תעיר אותי כל יום בחמש" הוא כנראה בבוקר.
+     */
+    static int repeatHour(int h, String said) {
+        return h >= 1 && h <= 6 && !PART_SAID.matcher(said).find() ? h + 12 : h;
+    }
+
+    /** "14:00" -> "בצהריים". נאמר אחרי השעה, כדי שטעות תישמע מיד. */
+    static String partOfDay(String hm) {
+        int h = Integer.parseInt(hm.substring(0, 2));
+        return h < 1 ? "בלילה" : h < 5 ? "לפנות בוקר" : h < 12 ? "בבוקר" : h < 15 ? "בצהריים" : h < 18 ? "אחר הצהריים" : h < 21 ? "בערב" : "בלילה";
+    }
+
     Reply remindRepeat(String rest, Matcher rp, Calendar now) {
         String phrase = rp.group(2);
         String dayWord = rp.group(3) != null ? rp.group(3) : rp.group(4);
@@ -862,6 +879,7 @@ abstract class AssistantPeople extends AssistantBase {
                 if (part == 1 && h >= 1 && h < 12) h += 12;
                 if (part == 2 && h >= 6 && h < 12) h += 12;
                 if (part == 3 && h >= 1 && h <= 7) h += 12;
+                if (part == 0) h = repeatHour(h, rest);
                 time = String.format(Locale.ROOT, "%02d:%02d", h, mi);
                 what = w.rest;
             }
@@ -871,10 +889,11 @@ abstract class AssistantPeople extends AssistantBase {
         if (at <= 0) return fail("לא הצלחתי לחשב את מועד התזכורת.");
         try {
             Reminders.Item it = Reminders.add(ctx, at, reminderText(what), rule);
-            Reply r = new Reply(it.text + "\n" + it.when(now)
+            String at24 = time.startsWith("z") ? "" : "ב-" + time;
+            Reply r = new Reply(it.text + "\n" + (at24.isEmpty() ? it.when(now) : it.when(now).replaceFirst(at24, at24 + " " + partOfDay(time)))
                     + (z != null && z.defaulted ? "\nלא נאמר כמה זמן לפני - קבעתי 10 דקות." : ""));
             r.title = "תזכורת חוזרת";
-            r.speech = "בסדר, אזכיר לך " + Reminders.ruleText(rule) + ": " + it.text;
+            r.speech = "בסדר, אזכיר לך " + Reminders.ruleText(rule) + (at24.isEmpty() ? "" : " " + partOfDay(time)) + ": " + it.text;
             return r;
         } catch (java.io.IOException e) {
             return fail("לא הצלחתי לשמור את התזכורת: " + Files.why(e));
