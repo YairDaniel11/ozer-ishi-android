@@ -46,4 +46,4 @@ jobs:
           sed -i "s/abiFilters .*/abiFilters '${{ matrix.abi }}'/; s/versionCode [0-9]*/versionCode ${{ github.run_number }}/; s/versionName \"[^\"]*\"/versionName \"v1.7\"/" app/build.gradle
           gradle assembleDebug -Plite --no-daemon -q
       - name: Emulator
-        run: ROUND=users bash ci/set.sh
+        run: WAKEONLY=1 ROUND=users bash ci/set.sh
