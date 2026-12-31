@@ -1,4 +1,6 @@
 echo "=== users round"
+adb(){ timeout 60 "$(type -P adb)" "$@"; }
+adb shell "echo test > /sys/power/wake_lock"; adb shell cat /sys/power/wake_lock
 bash ci/player/build.sh; adb install -r /tmp/player/player.apk | tail -1
 [ $API -ge 23 ] && adb shell pm grant $A android.permission.RECORD_AUDIO
 wl(){ sleep 1; echo "--- $1"; logs > /tmp/l.txt; tail -n +$((LN+1)) /tmp/l.txt | grep -E "@|מילת הפעלה|קריסה|שגיאה|מיקרופון|שירים|תשובה:" | head -40; LN=$(wc -l < /tmp/l.txt); }
