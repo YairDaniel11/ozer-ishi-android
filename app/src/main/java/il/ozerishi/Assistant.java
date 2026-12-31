@@ -380,6 +380,9 @@ final class Assistant extends AssistantLinks {
         // efrul-port: learned - "שכח מה שלמדת", "מה למדת"
         Reply learnedCmd = Learned.command(this, t);
         if (learnedCmd != null) return learnedCmd;
+        // "מה תופס לי מקום": נספר באפליקציה מנהל הקבצים
+        Reply disk = FilesApp.handle(this, t, raw);
+        if (disk != null) return disk;
         // ניהול קבצים (1.7): "הצג את תיקיית ההורדות", "מחק את הקובץ השני", "באיזה מסמך כתוב..."
         Reply filesReply = files.handle(t, raw);
         if (filesReply != null) return filesReply;

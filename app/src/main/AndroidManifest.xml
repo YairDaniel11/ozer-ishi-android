@@ -78,6 +78,8 @@
         <intent>
             <action android:name="android.settings.WIFI_SETTINGS" />
         </intent>
+        <!-- "מה תופס לי מקום" - האפליקציה "מנהל הקבצים" (אם מותקנת) -->
+        <package android:name="il.ozerishi.files" />
         <!-- "מה המניין הקרוב" - האפליקציה "מניינים קרובים" (אם מותקנת) -->
         <package android:name="com.meir.minyanimkrovim" />
         <!-- "פקודות שלי": הפעלת מאקרו במאקרו דרואיד, ובחירת קיצור דרך מאפליקציות -->
