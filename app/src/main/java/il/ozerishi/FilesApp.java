@@ -112,6 +112,51 @@ final class FilesApp {
         return r;
     }
 
+    /** תשובה לחיפוש תמונות לפי מי או מה שמצולם. files ריק = לא נמצא; error = למה אי אפשר (למשל שהזיהוי לא הופעל שם). */
+    static final class Photos {
+        final List<java.io.File> files = new ArrayList<>();
+        String say, error;
+        Intent open;
+    }
+
+    private static final Pattern PHOTO = Pattern.compile("^.*?ה?(?:תמונות|תמונה|צילומים|צילום)(?: (?:שיש|שמופיע|שמופיעה|שמופיעים|שרואים))?(?: (?:בהן|בה|בהם))?(?: (?:של|עם|את))? (.+)$");
+
+    static String photoText(String t) {
+        Matcher m = PHOTO.matcher(t.trim());
+        return m.matches() ? m.group(1).trim() : "";
+    }
+
+    /** null = מנהל הקבצים לא מותקן, או שהגרסה שלו לא מכירה את החיפוש הזה. */
+    static Photos photos(Context c, String text) {
+        if (text.length() == 0 || !Link.available(c, PKG)) return null;
+        Link.Result x = Link.call(c, PKG, "photos", Link.args("text", text));
+        if (x.unsupported()) return null;
+        Photos p = new Photos();
+        if (!x.ok) {
+            p.error = x.error;
+            return p;
+        }
+        p.say = x.str("say");
+        for (String f : paths(x.str("json"))) {
+            java.io.File g = new java.io.File(f);
+            if (g.isFile()) p.files.add(g);
+        }
+        if (p.say == null) p.say = "מצאתי " + p.files.size() + " תמונות:";
+        if (x.str("open") != null) p.open = open(x.str("open"), x.str("open_text"), x.str("open_path"));
+        return p;
+    }
+
+    static List<String> paths(String json) {
+        List<String> out = new ArrayList<>();
+        try {
+            JSONArray a = new JSONObject(json == null ? "{}" : json).optJSONArray("files");
+            for (int i = 0; a != null && i < a.length(); i++) if (a.optString(i).startsWith("/")) out.add(a.optString(i));
+        } catch (Exception e) {
+            Files.log(NAME + ": " + e);
+        }
+        return out;
+    }
+
     private static Reply bad(Link.Result x) {
         return AssistantBase.fail(x.unsupported() ? "הגרסה של " + NAME + " שמותקנת עוד לא יודעת לעשות את זה. כדאי לעדכן אותה."
                 : x.error != null && x.error.length() > 0 ? x.error.replace(PKG, NAME) : NAME + " לא ענה.");

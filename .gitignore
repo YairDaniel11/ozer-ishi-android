@@ -9,3 +9,4 @@ app/src/main/cpp/ort/
 # מודל ההכתבה יורד מ-Hugging Face בזמן הבנייה ב-CI
 app/src/main/assets/asr/
 *.onnx
+app/p0/
