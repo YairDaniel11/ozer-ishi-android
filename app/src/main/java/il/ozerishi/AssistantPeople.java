@@ -396,7 +396,7 @@ abstract class AssistantPeople extends AssistantBase {
         List<String> run = new ArrayList<>();
         // טעויות שמיעה של "סולמית" (יומן 11.12.2026), ו"2-1" = שתי ספרות
         s = s.replaceAll("סולם אית|סולנית|סולמיט|סולמת", "סולמית").replaceAll("(\\d)-(\\d)", "$1 $2");
-        // "2.5, 80" - נקודה ופסיקים של ההכתבה בין ספרות (יומן 20.12.2026)
+        // "1.2, 34" - נקודה ופסיקים של ההכתבה בין ספרות (יומן 20.12.2026)
         s = s.replaceAll("(\\d)[.,](?=\\s*\\d)", "$1 ").replaceAll("[,.;]", " ");
         for (String w : s.replaceAll("([*#])", " $1 ").trim().split("\\s+")) {
             if (w.length() == 0) continue;

@@ -55,7 +55,7 @@ final class Prefs {
 
     /** חבילת נגן המוזיקה לשירים; "" = השמעה בתוך העוזר. */
     static String musicApp(Context c) { return sp(c).getString("musicApp", ""); }
-    static void setMusicApp(Context c, String v) { sp(c).edit().putString("musicApp", v).apply(); }
+    static void setMusicApp(Context c, String v) { sp(c).edit().putString("musicApp", v).apply(); Phone.playersChanged(); }
     /** נגן שקיבל רשימת שירים ולא השמיע אותה: פותחים בו את השיר הראשון. */
     /** הגרסה שבה נבדקו לאחרונה הניסוחים שנלמדו. */
     static int learnedCheck(Context c) { return sp(c).getInt("learned_check", 0); }
@@ -259,10 +259,11 @@ final class Prefs {
 
     /** כמה שקט מסיים הכתבה (עשיריות שניה); 0 = רק בלחיצה על המיקרופון / ✱. */
     /** בעשיריות שנייה. המספר השמור הוא המקום ברשימה - תוספות רק בסוף (גיבויים ישנים); הסדר להצגה ב-PAUSE_ORDER. */
-    static final int[] PAUSES = {9, 15, 25, 7, 5, 3};
+    static final int[] PAUSES = {9, 15, 25, 7, 5, 3, 40};
     static final String[] PAUSE_NAMES = {"קצרה (כשנייה)", "בינונית (שנייה וחצי)", "ארוכה (2.5 שניות)",
-            "קצרה מאוד (0.7 שנייה)", "חצי שנייה", "הכי קצרה (0.3 שנייה, עלולה לחתוך באמצע משפט)"};
-    static final int[] PAUSE_ORDER = {5, 4, 3, 0, 1, 2};
+            "קצרה מאוד (0.7 שנייה)", "חצי שנייה", "הכי קצרה (0.3 שנייה, עלולה לחתוך באמצע משפט)",
+            "ארוכה מאוד (4 שניות)"};
+    static final int[] PAUSE_ORDER = {5, 4, 3, 0, 1, 2, 6};
     /** להכתבה חופשית (שדה, פתק): באמצע משפט עוצרים לחשוב. */
     static final int LONG_PAUSE = 25;
     /**
@@ -300,6 +301,8 @@ final class Prefs {
     }
     static void setWakePhrase(Context c, String v) { sp(c).edit().putString("wake_phrase", v == null ? "" : v.trim()).apply(); }
 
+    /** בהכתבה: ההפסקה הארוכה, או זו שנבחרה אם היא ארוכה ממנה. */
+    static int dictPause(Context c) { return Math.max(LONG_PAUSE, PAUSES[pause(c)]); }
     static int pause(Context c) { return Math.min(sp(c).getInt("pause", 1), PAUSES.length - 1); }
     static void setPause(Context c, int v) { sp(c).edit().putInt("pause", v).apply(); }
 

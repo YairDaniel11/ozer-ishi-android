@@ -1812,7 +1812,7 @@ public class MainActivity extends Activity implements Core.Screen {
         core.speaker.stop();
         input.setText("");
         // בהכתבה - תמיד ההפסקה הארוכה: עוצרים לחשוב באמצע משפט, וזה לא אמור לחתוך
-        rec.setPause(core.assistant.inDict() ? Prefs.LONG_PAUSE : Prefs.PAUSES[Prefs.pause(this)]);
+        rec.setPause(core.assistant.inDict() ? Prefs.dictPause(this) : Prefs.PAUSES[Prefs.pause(this)]);
         rec.start(Prefs.beep(this));
     }
 
@@ -2170,6 +2170,13 @@ public class MainActivity extends Activity implements Core.Screen {
         if (Widget.ACTION_LISTEN.equals(action) || Intent.ACTION_ASSIST.equals(action) || Intent.ACTION_VOICE_COMMAND.equals(action)) {
             // נפתח מלחצן "עוזר"/"חיפוש קולי" - להתחיל להקשיב מיד (המודל נטען בזמן שמדברים)
             intent.setAction(Intent.ACTION_MAIN);
+            if (intent.getBooleanExtra(WakeWord.EXTRA_WAKE, false)) {
+                intent.removeExtra(WakeWord.EXTRA_WAKE);
+                getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD);
+                feed.postDelayed(new Runnable() {
+                    @Override public void run() { getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD); }
+                }, 5000);
+            }
             core.whenCanListen(new Runnable() {
                 @Override public void run() {
                     if (!isFinishing() && !core.recognizer.isRecording() && !micOverSong()) toggleMic();

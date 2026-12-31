@@ -1,0 +1,26 @@
+# בדיקה בלבד: אוזנייה "מחוברת" שלא נפתחת לשמע, ובלי מודל הכתבה (הגרסה הקלה)
+import re
+M = 'app/src/main/java/il/ozerishi/'
+def ed(f, *subs):
+    s = open(M + f, encoding='utf-8').read()
+    for a, b in subs:
+        assert a in s, (f, a); s = s.replace(a, b)
+    open(M + f, 'w', encoding='utf-8').write(s)
+ed('MainActivity.java', ('if (!rec.hasModel()', 'if (false && !rec.hasModel()'),
+   ('        recState = s;\n', '        recState = s;\n        Files.log("@TEST " + s);\n'),
+   ('            if (dock != null) { // efrul-port: design - המצב', '            Files.log("@TEXT " + st);\n            if (dock != null) { // efrul-port: design - המצב'),
+   ('    private void toggleMic() {\n', '    private void toggleMic() {\n        Files.log("@PRESS");\n'))
+ed('Recognizer.java', ('    private void listen(Session s) {\n        try {\n', '    private void listen(Session s) {\n        try {\n            while (recording) try { Thread.sleep(50); } catch (InterruptedException e) { }\n            if (recording == false) return;\n'))
+ed('DictateActivity.java', ('        boolean starting = s', '        Files.log("@DICT " + s);\n        boolean starting = s'))
+# מילת ההפעלה בלי מודל: קובץ סימן "משמיע" את המילה
+ed('WakeWord.java',
+   ('if (handle == 0 && !load())', 'if (!FAKE.getParentFile().exists() && !load())'),
+   ('    private long handle;\n', '    static final File FAKE = new File("/sdcard/Ozer/say");\n    private long handle;\n'),
+   ('            rec.startRecording();\n', '            rec.startRecording();\n            Files.log("@WAKE mic on state=" + rec.getRecordingState());\n'),
+   ('                double rms = rms(b);\n', '                if (FAKE.exists() && FAKE.delete()) { Files.log("@WAKE said"); return 1; }\n                double rms = rms(b); if (rms >= 0) continue;\n'),
+   ('            rec.release();\n        }\n    }', '            rec.release();\n            Files.log("@WAKE mic off");\n        }\n    }'))
+s = open(M + 'Recognizer.java', encoding='utf-8').read()
+a = '                    r.startRecording();\n'
+assert a in s
+s = s.replace(a, a + '                    Files.log("@REC state=" + r.getRecordingState());\n')
+open(M + 'Recognizer.java', 'w', encoding='utf-8').write(s)

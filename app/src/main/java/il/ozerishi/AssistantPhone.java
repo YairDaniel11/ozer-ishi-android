@@ -749,6 +749,12 @@ abstract class AssistantPhone extends AssistantPeople {
         return t;
     }
 
+    /** מסך הפתיחה של אפליקציה. null = לא נבחרה או לא מותקנת. */
+    private android.content.Intent launch(String pkg) {
+        android.content.pm.PackageManager pm = pkg.length() == 0 ? null : ctx.getPackageManager();
+        return pm == null ? null : pm.getLaunchIntentForPackage(pkg);
+    }
+
     private String player() {
         return saidPlayer != null ? saidPlayer : Prefs.musicApp(ctx);
     }
@@ -837,7 +843,8 @@ abstract class AssistantPhone extends AssistantPeople {
             one = inMusicApp(viewSong(list.get(0)));
             String app = NowPlaying.label(ctx, player());
             if (list.size() == 1 && one != null) return songReply(list.get(0));
-            note = one != null ? app + " פותח רק שיר אחד בכל פעם, ולכן הרשימה מתנגנת כאן." : "הנגן שנבחר בהגדרות לא מותקן, ולכן הרשימה מתנגנת כאן.";
+            note = one != null ? app + " פותח רק שיר אחד בכל פעם, ולכן הרשימה מתנגנת כאן." : launch(player()) != null ? app + " לא מקבלת שירים מאפליקציות אחרות, ולכן הרשימה מתנגנת כאן."
+                    : "הנגן שנבחר בהגדרות לא מותקן, ולכן הרשימה מתנגנת כאן.";
         }
         if (more && lastSong != null) for (int i = 0; i < list.size(); i++) if (lastSong.equals(list.get(i).path)) {
             list = new ArrayList<>(list);
@@ -1087,7 +1094,9 @@ abstract class AssistantPhone extends AssistantPeople {
         if (hits == null) return songsBusy();
         hits = Phone.present(hits);
         if (hits.isEmpty()) {
-            Reply r = fail("לא מצאתי בטלפון שיר בשם \"" + q + "\".");
+            int n = Phone.songCount();
+            Reply r = fail("לא מצאתי בטלפון שיר בשם \"" + q + "\"." + (n == 0 ? " לא מצאתי בטלפון שירים בכלל. אם הם בכרטיס זיכרון, כדאי לבדוק שהוא מחובר."
+                    : n > 0 ? " חיפשתי בין " + n + " שירים." : ""));
             r.act(Action.Kind.ASK, "פתח את נגן המוזיקה", "תפעיל מוזיקה");
             return r;
         }
@@ -1097,7 +1106,7 @@ abstract class AssistantPhone extends AssistantPeople {
         r.title = "שירים: " + q;
         // בחירה מהרשימה נפתחת בנגן שבהגדרות, כמו שיר יחיד (עד 22.12.2026 היא התנגנה תמיד בתוך העוזר - צילום 35)
         for (Phone.Song s : hits) {
-            android.content.Intent app = inMusicApp(viewSong(s));
+            android.content.Intent app = Phone.freshId(ctx, s) > 0 ? inMusicApp(viewSong(s)) : null;
             r.choices.add(app != null ? new Action(Action.Kind.INTENT, s.label(), uri(app)) : new Action(Action.Kind.PLAY, s.label(), s.path));
         }
         // שם של זמר: כל השירים שלו בכפתור, ו"עוד שירים שלו" יודע על מי מדובר
@@ -1203,7 +1212,8 @@ abstract class AssistantPhone extends AssistantPeople {
             lastArtist = s.artist;
             lastArtistAt = System.currentTimeMillis();
         }
-        android.content.Intent app = inMusicApp(v);
+        android.content.Intent app = Phone.freshId(ctx, s) > 0 ? inMusicApp(v) : null;
+        if (app == null) app = inMusicApp(searchSong(s)); // נגן שלא פותח קובץ מבחוץ, אבל מחפש שיר בשמו
         if (app != null) {
             // נגן ברירת המחדל מההגדרות: השיר נפתח שם
             Reply r = new Reply(s.label());
@@ -1212,12 +1222,26 @@ abstract class AssistantPhone extends AssistantPeople {
             r.act(Action.Kind.INTENT, null, uri(app)).act(Action.Kind.PLAY, "השמע בתוך העוזר", s.path);
             return r;
         }
-        Reply r = new Reply(s.label());
+        android.content.Intent open = launch(player());
+        String name = open == null ? null : NowPlaying.label(ctx, player());
+        Reply r = new Reply(s.label() + (player().length() == 0 ? "" : name == null ? "\nהנגן שנבחר בהגדרות לא מותקן, ולכן השיר מתנגן כאן."
+                : "\n" + name + " לא מקבלת שירים מאפליקציות אחרות, ולכן השיר מתנגן כאן."));
         r.title = "משמיע שיר";
         r.speech = "";
         r.act(Action.Kind.PLAY, null, s.path).act(Action.Kind.PLAY, "עצור", "").act(Action.Kind.PLAY, "השמע שוב", s.path);
-        r.act(Action.Kind.INTENT, "פתח בנגן", uri(v));
+        if (name != null) r.act(Action.Kind.INTENT, "פתח את " + name, uri(open.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)));
+        else if (Phone.freshId(ctx, s) > 0) r.act(Action.Kind.INTENT, "פתח בנגן", uri(v));
         return r;
+    }
+
+    private static android.content.Intent searchSong(Phone.Song s) {
+        boolean by = s.artist != null && s.artist.length() > 0 && !s.artist.startsWith("<");
+        android.content.Intent i = new android.content.Intent(android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
+                .putExtra(android.app.SearchManager.QUERY, by ? s.title + " " + s.artist : s.title)
+                .putExtra(android.provider.MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/audio")
+                .putExtra(android.provider.MediaStore.EXTRA_MEDIA_TITLE, s.title)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+        return by ? i.putExtra(android.provider.MediaStore.EXTRA_MEDIA_ARTIST, s.artist) : i;
     }
 
     /** i מכוון לנגן שנבחר בהגדרות, אם נבחר ויודע לטפל בבקשה; אחרת null (= השמעה בתוך העוזר). */
@@ -1823,7 +1847,7 @@ abstract class AssistantPhone extends AssistantPeople {
 
     // ---------- מחשבון ----------
 
-    /** "חשב לי את הסכום הכולל: אבא 150 אמא 142" - כל פריט בשורה, וסך הכל. null = אין מספרים. */
+    /** "חשב לי את הסכום הכולל: אבא 60 אמא 35" - כל פריט בשורה, וסך הכל. null = אין מספרים. */
     Reply sumList(String body) {
         List<Calc.Item> items = Calc.items(body);
         if (items.isEmpty()) return null;

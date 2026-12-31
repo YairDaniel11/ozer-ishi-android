@@ -1505,14 +1505,9 @@ public class SettingsActivity extends Activity {
         pkgs.add("");
         names.add("בתוך העוזר");
         try {
-            android.content.pm.PackageManager pm = getPackageManager();
-            Intent v = new Intent(Intent.ACTION_VIEW).setDataAndType(
-                    android.net.Uri.parse("content://media/external/audio/media/1"), "audio/*");
-            for (android.content.pm.ResolveInfo ri : pm.queryIntentActivities(v, 0)) {
-                String p = ri.activityInfo.packageName;
-                if (p.equals(getPackageName()) || pkgs.contains(p)) continue;
-                pkgs.add(p);
-                names.add(String.valueOf(ri.loadLabel(pm)));
+            for (Phone.App a : Phone.players(this)) {
+                pkgs.add(a.pkg);
+                names.add(a.label);
             }
         } catch (Throwable ignored) {
         }
@@ -1523,8 +1518,31 @@ public class SettingsActivity extends Activity {
             names.add(cur + " (לא מותקנת)");
             idx = pkgs.size() - 1;
         }
+        final int other = pkgs.size();
+        names.add("אפליקציה אחרת...");
         choiceRow("השמעת שירים (\"תפעיל את השיר...\")", names.toArray(new String[0]), idx, new Ui.OnChoose() {
-            @Override public void onChoose(int i) { Prefs.setMusicApp(SettingsActivity.this, pkgs.get(i)); render(); }
+            @Override public void onChoose(int i) {
+                if (i == other) {
+                    anyPlayer();
+                    return;
+                }
+                Prefs.setMusicApp(SettingsActivity.this, pkgs.get(i));
+                render();
+            }
+        });
+    }
+
+    /** נגן שלא הצהיר על עצמו כנגן: בוחרים מכל האפליקציות. */
+    private void anyPlayer() {
+        final List<Phone.App> all = new ArrayList<>();
+        for (Phone.App a : Phone.apps(this)) if (!a.pkg.equals(getPackageName())) all.add(a);
+        java.util.Collections.sort(all, new java.util.Comparator<Phone.App>() {
+            @Override public int compare(Phone.App a, Phone.App b) { return a.label.compareTo(b.label); }
+        });
+        String[] names = new String[all.size()];
+        for (int i = 0; i < names.length; i++) names[i] = all.get(i).label;
+        ui.choose("באיזו אפליקציה להשמיע שירים?", names, -1, new Ui.OnChoose() {
+            @Override public void onChoose(int i) { Prefs.setMusicApp(SettingsActivity.this, all.get(i).pkg); render(); }
         });
     }
 
@@ -2119,12 +2137,13 @@ public class SettingsActivity extends Activity {
         }
     }
 
-    /** מאיפה להתקין את מאקרו דרואיד. בגרסאות החדשות הוא דורש אנדרואיד 6, ולכן לטלפון ישן - הגרסה האחרונה שמתאימה לו. */
+    /** מאיפה להתקין את מאקרו דרואיד. בחנות הוא דורש אנדרואיד 7, ולכן לטלפון ישן - הגרסה האחרונה שמתאימה לו. */
     private void macroDroidDownload(LinearLayout inner) {
-        boolean old = Build.VERSION.SDK_INT < 23;
+        boolean old = Build.VERSION.SDK_INT < 24, six = Build.VERSION.SDK_INT == 23;
         helpText(inner, old ? "מאקרו דרואיד (MacroDroid) לא מותקן. לאנדרואיד של הטלפון הזה מתאימה גרסה ישנה, "
-                + MacroDroid.OLD_VERSION + ", באתר APKMirror. באתר לוחצים על Download APK." : "מאקרו דרואיד (MacroDroid) לא מותקן.");
-        final String url = old ? MacroDroid.OLD_URL : MacroDroid.STORE_URL;
+                + (six ? MacroDroid.VERSION_6 : MacroDroid.OLD_VERSION) + ", באתר APKMirror. באתר לוחצים על Download APK."
+                + (six ? " יש שם כמה קבצים. לרוב הטלפונים מתאים armeabi-v7a." : "") : "מאקרו דרואיד (MacroDroid) לא מותקן.");
+        final String url = six ? MacroDroid.URL_6 : old ? MacroDroid.OLD_URL : MacroDroid.STORE_URL;
         TextView open = ui.filled("פתיחת דף ההורדה");
         open.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {

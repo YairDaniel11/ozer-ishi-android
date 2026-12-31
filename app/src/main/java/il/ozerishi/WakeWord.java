@@ -84,9 +84,29 @@ public class WakeWord extends Service {
                 || t.contains(" היי " + p + " ");
     }
 
-    /** סף דיבור לפי רעש הרקע: פי 3 מהרעש, ולפחות 250 (שקט בחדר כ-110-160 לפי היומן). */
+    /**
+     * סף דיבור לפי רעש הרקע: פי 2.2 מהרעש, ולפחות 200 (שקט בחדר כ-110-160 לפי היומן). עד 1.7 היה פי 3 ולפחות 250,
+     * ומי שדיבר לא קרוב לטלפון לא עבר אותו.
+     */
     static double threshold(double noise) {
-        return Math.max(250, noise * 3);
+        return Math.max(200, noise * 2.2);
+    }
+
+    /** המיקרופון פתוח אצל השירות עכשיו. */
+    private static volatile boolean recording;
+    /** מתי נשמעה המילה: עד שהעוזר נפתח ומקשיב לא חוזרים לתפוס את המיקרופון. */
+    private static volatile long heardAt;
+    /** פתיחת העוזר (ובטלפון חלש גם טעינת המודל) יכולה לקחת יותר מ-4 שניות, שהיו כאן עד 1.7. */
+    private static final long HANDOVER_MS = 15000;
+
+    /**
+     * לפני כל הקלטה של העוזר: מחכה שהשירות ישחרר את המיקרופון (הוא רואה שהעוזר מקשיב ועוצר). עד אנדרואיד 9 רק מקליט
+     * אחד יכול לעבוד, ובלי זה ההקשבה שנפתחה אחרי מילת ההפעלה נכשלה. לא מהתהליכון הראשי.
+     */
+    static void letGo() {
+        long until = System.currentTimeMillis() + 2500;
+        while (recording && System.currentTimeMillis() < until) sleep(20);
+        if (recording) Files.log("מילת הפעלה: המיקרופון לא שוחרר בזמן");
     }
 
     @Override public void onCreate() {
@@ -94,10 +114,10 @@ public class WakeWord extends Service {
         Files.initLog(this);
         try {
             if (Build.VERSION.SDK_INT >= 29) {
-                startForeground(ID, note("מקשיב למילה \"" + Prefs.wakePhrase(this) + "\""),
+                startForeground(ID, note(waiting(Prefs.wakePhrase(this))),
                         android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
             } else {
-                startForeground(ID, note("מקשיב למילה \"" + Prefs.wakePhrase(this) + "\""));
+                startForeground(ID, note(waiting(Prefs.wakePhrase(this))));
             }
         } catch (Throwable t) {
             Files.log("מילת הפעלה: השירות לא התחיל: " + t);
@@ -137,33 +157,59 @@ public class WakeWord extends Service {
 
     /** העוזר פתוח או מקשיב - לא נוגעים במיקרופון ומשחררים את המודל. */
     private boolean hold() {
-        if (MainActivity.foreground) return true;
+        if (MainActivity.foreground || System.currentTimeMillis() - heardAt < HANDOVER_MS) return true;
         if (blocksOthers() && inCall(((AudioManager) getSystemService(Context.AUDIO_SERVICE)).getMode())) return true;
         Core core = Core.peek();
         return core != null && (core.recognizer.isRecording() || core.recognizer.inListenSession());
     }
 
     private void loop() {
-        long cooldownUntil = 0;
         while (running) {
-            if (hold() || System.currentTimeMillis() < cooldownUntil) {
+            if (hold()) {
                 free();
-                sleep(1000);
+                sleep(500);
                 continue;
             }
             if (handle == 0 && !load()) {
+                tell(false);
                 sleep(60000); // המודל עוד לא מותקן / שגיאה - ננסה שוב בעוד דקה
                 continue;
             }
-            int r = listen();
+            tell(true);
+            recording = true;
+            int r;
+            try {
+                r = listen();
+            } finally {
+                recording = false;
+            }
             if (r == 1) {
+                heardAt = System.currentTimeMillis();
                 trigger();
-                cooldownUntil = System.currentTimeMillis() + 4000;
             } else if (r < 0) {
                 sleep(5000); // המיקרופון תפוס (שיחה, אפליקציה אחרת)
             }
         }
         free();
+    }
+
+    private Boolean told;
+
+    /** ההתראה הקבועה אומרת אם באמת אפשר לקרוא לעוזר: בלי מודל ההכתבה היא כתבה "מקשיב" ושום דבר לא קרה. */
+    private void tell(boolean works) {
+        if (told != null && told == works) return;
+        told = works;
+        try {
+            ((NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE)).notify(ID, note(works ? waiting(Prefs.wakePhrase(this))
+                    : "מילת ההפעלה לא פועלת: אין מודל הכתבה"));
+        } catch (Throwable t) {
+            Files.log("מילת הפעלה: התראה: " + t);
+        }
+    }
+
+    /** לא "מקשיב למילה": נקרא כאילו המילה כבר נשמעה והעוזר מקשיב לבקשה. */
+    static String waiting(String phrase) {
+        return "אומרים \"" + phrase + "\" והעוזר נפתח";
     }
 
     private boolean load() {
@@ -225,7 +271,8 @@ public class WakeWord extends Service {
         int preN = 0;
         double noise = 150;
         boolean inSpeech = false;
-        int silent = 0, chunks = 0;
+        int silent = 0, chunks = 0, parts = 0;
+        double low = 0, top = 0;
         try {
             while (running && !hold()) {
                 short[] b = new short[CHUNK];
@@ -247,6 +294,8 @@ public class WakeWord extends Service {
                     inSpeech = true;
                     silent = 0;
                     chunks = 0;
+                    parts++;
+                    low = rms;
                     Native.asrReset(handle);
                     for (int i = Math.max(0, preN - PRE); i < preN; i++) {
                         short[] p = pre[i % PRE];
@@ -255,6 +304,8 @@ public class WakeWord extends Service {
                 }
                 Native.asrAccept(handle, b, b.length, false);
                 chunks++;
+                low = Math.min(low, rms);
+                top = Math.max(top, rms);
                 silent = loud ? 0 : silent + 1;
                 if (heard(tokens.text(Native.asrTokens(handle)), phrase)) return 1;
                 if (silent >= END_SILENCE || chunks >= MAX_CHUNKS) {
@@ -262,6 +313,8 @@ public class WakeWord extends Service {
                     boolean hit = heard(tokens.text(Native.asrTokens(handle)), phrase);
                     inSpeech = false;
                     preN = 0;
+                    // 3 שניות בלי רגע שקט: זה רעש קבוע (מאוורר, רחוב), והסף עולה אליו
+                    if (silent == 0) noise = Math.max(noise, low);
                     if (hit) return 1;
                 }
             }
@@ -270,6 +323,7 @@ public class WakeWord extends Service {
             Files.log("מילת הפעלה: " + Files.why(t));
             return -1;
         } finally {
+            if (parts > 0) Files.log(String.format(java.util.Locale.ROOT, "מילת הפעלה: %d קטעי דיבור, עוצמה עד %.0f, רעש %.0f", parts, top, noise));
             try {
                 rec.stop();
             } catch (Throwable ignored) {
@@ -289,8 +343,9 @@ public class WakeWord extends Service {
         Files.log("מילת הפעלה: נשמעה");
         free(); // המודל של המסך הראשי ייטען במקומו
         Intent i = new Intent(this, MainActivity.class);
-        i.setAction(Widget.ACTION_LISTEN);
+        i.setAction(Widget.ACTION_LISTEN).putExtra(EXTRA_WAKE, true);
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        screenOn();
         if (AssistService.showSession()) return;
         boolean canOpen = Build.VERSION.SDK_INT < 29 || android.provider.Settings.canDrawOverlays(this);
         if (canOpen) {
@@ -307,6 +362,22 @@ public class WakeWord extends Service {
             nm.notify(ID + 1, alert(i));
         } catch (Throwable t) {
             Files.log("מילת הפעלה: התראה: " + t);
+        }
+    }
+
+    /** העוזר נפתח ממילת ההפעלה: נעילה בלי קוד נפתחת. */
+    static final String EXTRA_WAKE = "wake";
+
+    /** מסך כבוי: מדליקים, אחרת העוזר נפתח ומקשיב בלי שרואים. */
+    @SuppressWarnings("deprecation")
+    private void screenOn() {
+        try {
+            android.os.PowerManager pm = (android.os.PowerManager) getSystemService(Context.POWER_SERVICE);
+            if (pm.isScreenOn()) return;
+            pm.newWakeLock(android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK | android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP
+                    | android.os.PowerManager.ON_AFTER_RELEASE, "ozerishi:wake").acquire(5000);
+        } catch (Throwable t) {
+            Files.log("מילת הפעלה: הדלקת המסך: " + t);
         }
     }
 

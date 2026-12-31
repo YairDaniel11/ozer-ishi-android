@@ -92,7 +92,8 @@ echo "=== start time"; curl -sfL -o /tmp/16.apk https://github.com/YairDaniel11/
 tm(){ for i in 1 2 3 4 5 6 7; do adb shell am force-stop $A; sleep 3; adb shell am start -W -n $A/.MainActivity | tr -d '\r' | grep TotalTime | cut -d: -f2; sleep 4; done | tr '\n' ' '; echo; }
 echo "new:$(tm)"; adb shell pm uninstall $A >/dev/null; adb install $G /tmp/16.apk | tail -1; adb shell am start -W -n $A/.MainActivity >/dev/null; sleep 12; clr; echo "1.6:$(tm)"; adb shell pm uninstall $A >/dev/null; adb install $G app/build/outputs/apk/debug/ozer-ishi_lite.apk | tail -1; adb shell am start -W -n $A/.MainActivity >/dev/null; sleep 12; clr; echo "new:$(tm)"
 fi
-if [ $API = 19 ]; then
+[ "$ROUND" = users ] && . ci/users.sh
+if [ "$ROUND" = card ]; then
 echo "=== card"
 adb remount; adb shell mount -o remount,rw /system; adb shell setenforce 0; adb shell getenforce
 $ANDROID_HOME/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin/i686-linux-android19-clang -static -o /tmp/su ci/su.c && adb push /tmp/su /system/xbin/su && adb shell chmod 755 /system/xbin/su

@@ -87,7 +87,7 @@ public class DictateActivity extends Activity implements Core.Screen {
         if (rec.isRecording() || rec.isBusy()) return;
         core.speaker.stop();
         // ההפסקה הארוכה: באמצע משפט עוצרים לחשוב, וזה לא אמור לחתוך
-        rec.setPause(Prefs.LONG_PAUSE);
+        rec.setPause(Prefs.dictPause(this));
         rec.start(Prefs.beep(this));
     }
 
