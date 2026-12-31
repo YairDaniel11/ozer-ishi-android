@@ -107,6 +107,7 @@ public class Keys extends AccessibilityService {
 
     /** חלון הכתבה קטן מעל השדה. false = לא נפתח. */
     private boolean startFieldDictation(AccessibilityNodeInfo f) {
+        if (f == null) return false;
         try {
             target = f;
             Intent i = new Intent(this, DictateActivity.class);
@@ -317,7 +318,7 @@ public class Keys extends AccessibilityService {
                 floatBtn.setOnClickListener(new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         hideFloat();
-                        if (!startFieldDictation()) Files.log("כפתור מיקרופון צף: השדה כבר לא בפוקוס");
+                        if (!startFieldDictation(field())) Files.log("כפתור מיקרופון צף: השדה כבר לא בפוקוס");
                     }
                 });
                 wm.addView(floatBtn, lp);
