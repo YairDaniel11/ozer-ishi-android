@@ -26,6 +26,12 @@ public class Job {
     /** נקרא לעתים קרובות בזמן עבודה */
     protected void progress() { }
 
+    /** לקוד מחוץ למנוע שמעדכן את השדות בעצמו */
+    public final void tick() throws FileError {
+        progress();
+        check();
+    }
+
     public final void cancel() {
         cancelled = true;
         synchronized (this) { notifyAll(); }

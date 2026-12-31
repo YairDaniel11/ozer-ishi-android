@@ -72,13 +72,6 @@ adb shell am broadcast -a android.intent.action.MEDIA_MOUNTED -d file:///sdcard 
 tree(){ echo "TREE $1:"; adb shell "ls -R ${2:-/sdcard/Download /sdcard/Documents /sdcard/Pictures /sdcard/DCIM}" | tr -d '\r' | grep -v '^$' | tr '\n' '~'; echo; }
 LN=0
 sq(){ local n=$1; shift; echo "=== $n"; ask "$@"; sleep ${W8:-6}; clr >/dev/null; txt $n; logs > /tmp/l.txt; tail -n +$((LN+1)) /tmp/l.txt | grep -E "קבצים|תשובה:|שגיאה|מסמכים|כרטיס|קריסה" ; LN=$(wc -l < /tmp/l.txt); }
-export LAST=1
-(bash ci/stub/build.sh) 2>&1 | tail -4; adb install -r /tmp/stub/files.apk | tail -1; echo "=== none"
-sq dog "תמונות עם כלב"; tap "הצג במנהל"; sleep 3; txt open_dog; home
-sq both "הצג תמונות של משה עם כלב"; sq cat "תמונות של חתול"; sq named "תמונות של IMG_2" "תמונות של שמחות" "תמונות מ-8 בדצמבר"
-sq copyit "תמונות עם כלב" "העתק את הראשונה לתיקיית שמחות"; tree copyit /sdcard/Pictures
-sq space "מה תופס לי מקום"
-adb uninstall il.ozerishi.files | tail -1; sq gone "תמונות עם כלב"; echo "@@LOG"
 if [ "$ROUND" = files ]; then
 sq list "הצג את תיקיית ההורדות"; shot list 0
 sq kinds "אילו קבצים הגיעו היום" "מה הקבצים הכי גדולים" "תמונות מירושלים" "תמונות מ-8 בדצמבר" "תמונות מהיום" "תמונות מחיפה"
@@ -99,7 +92,7 @@ echo "=== start time"; curl -sfL -o /tmp/16.apk https://github.com/YairDaniel11/
 tm(){ for i in 1 2 3 4 5 6 7; do adb shell am force-stop $A; sleep 3; adb shell am start -W -n $A/.MainActivity | tr -d '\r' | grep TotalTime | cut -d: -f2; sleep 4; done | tr '\n' ' '; echo; }
 echo "new:$(tm)"; adb shell pm uninstall $A >/dev/null; adb install $G /tmp/16.apk | tail -1; adb shell am start -W -n $A/.MainActivity >/dev/null; sleep 12; clr; echo "1.6:$(tm)"; adb shell pm uninstall $A >/dev/null; adb install $G app/build/outputs/apk/debug/ozer-ishi_lite.apk | tail -1; adb shell am start -W -n $A/.MainActivity >/dev/null; sleep 12; clr; echo "new:$(tm)"
 fi
-if [ "$ROUND" = card ]; then
+if [ $API = 19 ]; then
 echo "=== card"
 adb remount; adb shell mount -o remount,rw /system; adb shell setenforce 0; adb shell getenforce
 $ANDROID_HOME/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin/i686-linux-android19-clang -static -o /tmp/su ci/su.c && adb push /tmp/su /system/xbin/su && adb shell chmod 755 /system/xbin/su

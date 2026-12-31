@@ -32,7 +32,7 @@ public final class Finder {
         public final long size, time;
         public final boolean dir;
 
-        Hit(File f, boolean dir) {
+        public Hit(File f, boolean dir) {
             file = f;
             this.dir = dir;
             size = dir ? 0 : f.length();
