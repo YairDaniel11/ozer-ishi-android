@@ -81,8 +81,9 @@ public class Keys extends AccessibilityService {
             if (root == null) return none("המסך לא נקרא");
             AccessibilityNodeInfo f = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
             // באנדרואיד 4.4 החיפוש הישיר מחזיר לפעמים null גם כשהסמן בשדה
-            if (f == null || !f.isEditable()) f = focused(root, new int[]{400});
-            if (f == null) return none("אין סמן בשדה");
+            int[] left = {400};
+            if (f == null || !f.isEditable()) f = focused(root, left);
+            if (f == null) return none("אין סמן בשדה (" + root.getPackageName() + ", " + (400 - left[0]) + " רכיבים)");
             if (getPackageName().contentEquals(f.getPackageName()) || f.isPassword()) return none("שדה סיסמה או שלנו");
             return f;
         } catch (Throwable t) {

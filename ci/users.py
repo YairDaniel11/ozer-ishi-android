@@ -35,3 +35,14 @@ ed('FilesApp.java', ('        if (!Link.installed(c, PKG)) {', """        if (ne
             return card(q, new Link.Result(true, null, f));
         }
         if (!Link.installed(c, PKG)) {"""))
+
+ed('Keys.java', ('            int[] left = {400};\n', """            int[] left = {400};
+            Files.log("@NODE focus=" + (f == null ? null : f.getClassName() + " ed=" + f.isEditable() + " text=" + f.getText()));
+            dump(root, 0);
+"""), ('    private static AccessibilityNodeInfo none(', """    private static void dump(AccessibilityNodeInfo n, int d) {
+        if (n == null || d > 25) return;
+        if (n.isFocused() || String.valueOf(n.getClassName()).contains("Edit") || d < 2) Files.log("@NODE " + d + " " + n.getPackageName() + " " + n.getClassName() + " foc=" + n.isFocused() + " ed=" + n.isEditable() + " kids=" + n.getChildCount() + " " + n.getText());
+        for (int i = 0; i < n.getChildCount(); i++) dump(n.getChild(i), d + 1);
+    }
+
+    private static AccessibilityNodeInfo none("""))
