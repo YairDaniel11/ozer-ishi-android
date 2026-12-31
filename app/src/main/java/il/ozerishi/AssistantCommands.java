@@ -37,7 +37,7 @@ abstract class AssistantCommands extends AssistantTools {
 
     @Override
     boolean wantsListen() {
-        return super.wantsListen() || namingId != 0;
+        return super.wantsListen() || namingId != 0 || pendingAnswer != null;
     }
 
     /** מחכים עכשיו לשם של פקודה (המשפט הבא הוא השם). */

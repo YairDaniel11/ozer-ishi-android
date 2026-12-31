@@ -91,4 +91,27 @@ public class Log31Test {
         assertFalse("לחיצה חדשה", Keys.held(3000, 1600, true, 1400));
         assertFalse("מקש אחר", Keys.held(1650, 1600, false, 50));
     }
+
+    @Test public void deleteKeyOfTheKeypadIsNotSwallowed() {
+        assertFalse("מחיקה שהמקלדת שולחת בלי זמן לחיצה", Keys.held(0, 1600, false, 5000));
+        assertTrue(Keys.digitBefore("שלום9", 5, '9'));
+        assertFalse(Keys.digitBefore("שלום9", 4, '9'));
+        assertFalse(Keys.digitBefore("שלום", 4, '9'));
+        assertFalse(Keys.digitBefore("", 0, '9'));
+        assertFalse(Keys.digitBefore(null, 1, '9'));
+    }
+
+    /** "תסכם" עם ם סופית: עד טיוטה 151 הבקשה לא זוהתה. */
+    @Test public void sumDebtsWhenAskedInWords() {
+        for (String x : new String[]{"תסכם את רשימת החובות: משה 120 יוסי 50 דוד 300", "תסכם את רשימת החובות משה 120 יוסי 50 דוד 300", "תסכם לי רשימת חובות\nמשה 120\nיוסי 50\nדוד 300",
+                "סכם לי את רשימת החובות הזו: משה - 120, יוסי - 50, דוד - 300", "תסכמי את החובות משה 120 יוסי 50 דוד 300", "תעשה לי סיכום של החובות משה 120 יוסי 50 דוד 300"}) {
+            Calc.Sum s = Calc.list(x);
+            assertTrue(x, s != null && s.items.size() == 3);
+            double t = 0;
+            for (Calc.Item i : s.items) t += i.value;
+            assertEquals(x, 470, t, 0);
+            assertEquals(x, "משה", s.items.get(0).label);
+        }
+        for (String x : new String[]{"תסכם את רשימת החובות", "תסכם לי את השיעור של היום", "תסכם את החדשות מ-5 בינואר"}) assertTrue(x, Calc.list(x) == null);
+    }
 }

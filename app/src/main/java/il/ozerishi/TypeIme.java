@@ -196,6 +196,10 @@ public class TypeIme extends InputMethodService implements Core.Screen {
         if ((info.inputType & InputType.TYPE_MASK_CLASS) == InputType.TYPE_NULL) return;
         gotField = true;
         done = false;
+        String key = RootKeys.label(Prefs.rootKey(this));
+        android.view.inputmethod.InputConnection ic = getCurrentInputConnection();
+        // הספרה של המקש שהוחזק כבר נכתבה בשדה
+        if (ic != null && key.matches("\\d") && key.contentEquals(String.valueOf(ic.getTextBeforeCursor(1, 0)))) ic.deleteSurroundingText(1, 0);
         H.post(new Runnable() {
             @Override public void run() {
                 showWindow(true);

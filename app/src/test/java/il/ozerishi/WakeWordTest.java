@@ -34,4 +34,18 @@ public class WakeWordTest {
         assertEquals(200, WakeWord.threshold(50), 0.01);
         assertEquals(440, WakeWord.threshold(200), 0.01);
     }
+
+    /** 31.12.2026: המילה לבדה הוכתבה פעם "חוזר". */
+    @Test public void nearOnlyWhenAlone() {
+        for (String t : new String[]{"חוזר", "אוזר", "עוזר.", "עוסר", "או זר", "עוצר"}) assertTrue(t, WakeWord.near(t, "עוזר"));
+        for (String t : new String[]{"הוא חוזר הביתה", "אומר", "שלום", "", "עוזרים", "מה"}) assertFalse(t, WakeWord.near(t, "עוזר"));
+    }
+
+    @Test public void aloneOrInSpeech() {
+        for (String t : new String[]{"עוזר", "עוזר, עוזר.", "העוזר", "היי עוזר"}) assertTrue(t, WakeWord.alone(t, "עוזר"));
+        for (String t : new String[]{"עוזר בסרט", "לא עוזר", "שלום", ""}) assertFalse(t, WakeWord.alone(t, "עוזר"));
+        assertTrue(WakeWord.alone("היי מחשב", "היי מחשב"));
+        assertEquals(0, WakeWord.words(" ... "));
+        assertEquals(2, WakeWord.words("עוזר, בסרט."));
+    }
 }

@@ -671,20 +671,22 @@ public class MainActivity extends Activity implements Core.Screen {
         body.setOnLongClickListener(copyLong);
 
         View first = null;
+        if (!r.bars.isEmpty()) Meter.bars(ui, this, card, r);
         if (!r.choices.isEmpty()) {
             LinearLayout list = ui.column();
             list.setPadding(0, ui.dp(8), 0, 0);
             for (final Assistant.Action a : r.choices) {
                 CharSequence label = Marks.words(a.label, a.mark, a.markFrom);
-                TextView row = look != null ? look.choice(label) : ui.text(label, 17, ui.onSurface, false); // efrul-port: design
+                TextView plain = look != null ? look.choice(label) : ui.text(label, 17, ui.onSurface, false); // efrul-port: design
                 if (look == null) {
-                    row.setFocusable(true);
-                    row.setClickable(true);
-                    row.setMinHeight(ui.dp(48));
-                    row.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-                    row.setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(6));
-                    row.setBackgroundDrawable(ui.ghost(14));
+                    plain.setFocusable(true);
+                    plain.setClickable(true);
+                    plain.setMinHeight(ui.dp(48));
+                    plain.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+                    plain.setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(6));
+                    plain.setBackgroundDrawable(ui.ghost(14));
                 }
+                View row = a.side == null ? plain : Meter.row(ui, this, plain, a);
                 row.setOnClickListener(new View.OnClickListener() {
                     // בקשה (ASK) נשלחת כרגיל; בחירה מסוג אחר (שיר, הקלטה) מתבצעת
                     @Override public void onClick(View v) {

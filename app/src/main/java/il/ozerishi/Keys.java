@@ -81,6 +81,7 @@ public class Keys extends AccessibilityService {
             if (f == null || !f.isEditable() || getPackageName().contentEquals(f.getPackageName())) return false;
             if (f.isPassword()) return false;
             target = f;
+            dropDigit(f);
             Intent i = new Intent(this, DictateActivity.class);
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_HISTORY
                     | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
@@ -91,6 +92,41 @@ public class Keys extends AccessibilityService {
             target = null;
             return false;
         }
+    }
+
+    /** הספרה של המקש שהוחזק נכתבה בשדה לפני שההקשבה נפתחה (31.12.2026: "עובד. אבל מקליד גם את הספרה"): מוחקים רק אותה. */
+    private void dropDigit(AccessibilityNodeInfo f) {
+        int key = Prefs.KEY_CODES[Prefs.shortcutKey(this)];
+        if (key < KeyEvent.KEYCODE_0 || key > KeyEvent.KEYCODE_9) return;
+        try {
+            f.refresh();
+            CharSequence cur = f.getText();
+            int at = f.getTextSelectionStart();
+            if (Build.VERSION.SDK_INT >= 26 && f.isShowingHintText() || !digitBefore(cur, at, (char) ('0' + key - KeyEvent.KEYCODE_0))) return;
+            Bundle sel = new Bundle();
+            if (Build.VERSION.SDK_INT >= 21) {
+                Bundle a = new Bundle();
+                a.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, cur.subSequence(0, at - 1).toString() + cur.subSequence(at, cur.length()));
+                if (!f.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, a)) return;
+                sel.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, at - 1);
+                sel.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, at - 1);
+                f.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, sel);
+                return;
+            }
+            // 4.4: מסמנים את הספרה וגוזרים אותה, ומחזירים את מה שהיה בלוח ההעתקה
+            final android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            final android.content.ClipData old = cm.getPrimaryClip();
+            sel.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, at - 1);
+            sel.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, at);
+            if (!f.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, sel)) return;
+            if (f.performAction(AccessibilityNodeInfo.ACTION_CUT)) cm.setPrimaryClip(old != null ? old : android.content.ClipData.newPlainText("", ""));
+        } catch (Throwable t) {
+            Files.log("קיצור מקש: הספרה נשארה בשדה: " + t);
+        }
+    }
+
+    static boolean digitBefore(CharSequence text, int at, char digit) {
+        return text != null && at > 0 && at <= text.length() && text.charAt(at - 1) == digit;
     }
 
     static void dropTarget() { target = null; }
@@ -345,15 +381,21 @@ public class Keys extends AccessibilityService {
 
     static boolean held(KeyEvent e) {
         long now = android.os.SystemClock.uptimeMillis();
-        if (firedAt == 0 || !held(e.getDownTime(), firedAt, e.getKeyCode() == heldKey, now - heldAt)) return false;
+        if (firedAt == 0) return false;
+        if (heldKey != -1 && e.getKeyCode() != heldKey || now - Math.max(firedAt, heldAt) > 3000) {
+            if (now - firedAt > 3000) firedAt = 0; // המקש שוחרר מזמן
+            return false;
+        }
+        if (!held(e.getDownTime(), firedAt, e.getKeyCode() == heldKey, now - heldAt)) return false;
         heldAt = now;
-        heldKey = e.getAction() == KeyEvent.ACTION_UP ? -1 : e.getKeyCode();
+        if (e.getAction() == KeyEvent.ACTION_UP) firedAt = 0;
         return true;
     }
 
     /** down: תחילת הלחיצה. מקלדת ששולחת חזרות בעצמה מחדשת אותו בכל חזרה, ולכן גם רצף צפוף של אותו מקש נחשב. */
     static boolean held(long down, long fired, boolean same, long since) {
-        return down <= fired || same && since < 400;
+        // 0: מקש שהמקלדת עצמה "לחצה" (מחיקה ב-T9). עד טיוטה 151 הוא נבלע אחרי כל לחיצה ארוכה, ואי אפשר היה למחוק טקסט
+        return down > 0 && down <= fired || same && since < 400;
     }
 
     private boolean keypad(KeyEvent e, int key) {

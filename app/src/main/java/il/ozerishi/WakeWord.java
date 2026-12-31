@@ -85,6 +85,41 @@ public class WakeWord extends Service {
     }
 
     /**
+     * מילה שנשמעת כמעט כמו מילת ההפעלה, כשהיא נאמרה לבדה (31.12.2026: "עוזר" לבד הוכתב פעם "חוזר"). לא בתוך משפט:
+     * שם "הוא חוזר" הוא פשוט "חוזר". האות הראשונה, ואותיות שנשמעות דומה (ז ס צ ש), יכולות להתחלף.
+     */
+    static boolean near(String text, String phrase) {
+        if (text == null || phrase == null) return false;
+        String t = AssistantBase.normalize(text).replaceAll("[^א-ת ]", " ").trim().replaceAll("\\s+", " ");
+        String p = AssistantBase.normalize(phrase).replaceAll("[^א-ת ]", " ").trim().replaceAll("\\s+", " ");
+        if (p.length() < 4 || t.split(" ").length > p.split(" ").length + 1) return false;
+        return sound(t).equals(sound(p));
+    }
+
+    private static String sound(String s) {
+        return s.replace(" ", "").replaceAll("[חעהא]", "א").replaceAll("[סצץש]", "ז").replaceAll("^א+", "א");
+    }
+
+    /** רק מילת ההפעלה, בלי עוד מילים לידה ("עוזר", "עוזר עוזר"). */
+    static boolean alone(String text, String phrase) {
+        String t = " " + AssistantBase.normalize(text).replaceAll("[^א-תa-z0-9 ]", " ").replaceAll("\\s+", " ").trim().replace(" ", "  ") + " ";
+        String p = AssistantBase.normalize(phrase).replaceAll("[^א-תa-z0-9 ]", " ").replaceAll("\\s+", " ").trim().replace(" ", "  ");
+        return heard(text, phrase) && t.replaceAll(" (?:[הו]|היי  )?" + java.util.regex.Pattern.quote(p) + " ", " ").trim().isEmpty();
+    }
+
+    /** כמה מילים נשמעו בקטע. */
+    static int words(String text) {
+        String t = text == null ? "" : text.replaceAll("[^א-תa-zA-Z0-9 ]", " ").trim();
+        return t.isEmpty() ? 0 : t.split("\\s+").length;
+    }
+
+    /**
+     * ההעדפה למילת ההפעלה בפענוח. נמדד ב-31.12.2026 על המודל עצמו: ב-2.5 וסף 6- (עד 1.7) המילה לבדה כמעט לא זוהתה בקולות מדומים
+     * (11 מתוך 72), וכאן ברובם, בלי שמשפטים רגילים יישמעו כמוה.
+     */
+    static final float BOOST = 3.8f, GATE = -9f;
+
+    /**
      * סף דיבור לפי רעש הרקע: פי 2.2 מהרעש, ולפחות 200 (שקט בחדר כ-110-160 לפי היומן). עד 1.7 היה פי 3 ולפחות 250,
      * ומי שדיבר לא קרוב לטלפון לא עבר אותו.
      */
@@ -212,7 +247,11 @@ public class WakeWord extends Service {
         return "אומרים \"" + phrase + "\" והעוזר נפתח";
     }
 
+    /** שני תהליכונים, כמו בהכתבה: בטלפון חלש פענוח של שנייה אחת לוקח יותר משנייה גם כך. */
+    private static final int THREADS = Math.min(2, Runtime.getRuntime().availableProcessors());
+
     private boolean load() {
+        long t0 = System.currentTimeMillis();
         try {
             File dir = ModelInstaller.dir(this);
             File tk = new File(dir, "tokens.txt");
@@ -220,23 +259,40 @@ public class WakeWord extends Service {
             tokens = Recognizer.Tokens.load(tk);
             long h = 0;
             ModelInstaller.Packed pk = ModelInstaller.packed(this);
-            if (pk != null) h = Native.asrLoadApk(pk.apk, pk.off, pk.len, 1);
-            if (h == 0) h = Native.asrLoad(dir.getAbsolutePath(), 1);
+            if (pk != null) h = Native.asrLoadApk(pk.apk, pk.off, pk.len, THREADS);
+            if (h == 0) h = Native.asrLoad(dir.getAbsolutePath(), THREADS);
             if (h == 0) {
                 Files.log("מילת הפעלה: טעינת המודל נכשלה: " + Native.asrError());
                 return false;
             }
             handle = h;
             // העדפת מילת ההפעלה בפענוח (כמו העדפת השמות בהקשבה הרגילה)
-            List<String> ph = new ArrayList<>();
-            ph.add(Prefs.wakePhrase(this));
-            int[][] enc = Hotwords.encode(ph, tokens, new int[1]);
-            if (enc[1].length > 0) Native.asrSetHotwords(handle, enc[0], enc[1], tokens.starts(), 2.5f, -6f, Prefs.HOTWORDS_BEAM);
-            Files.log("מילת הפעלה: מקשיב ל\"" + Prefs.wakePhrase(this) + "\"");
+            prefer(BOOST, GATE);
+            Files.log("מילת הפעלה: מקשיב ל\"" + Prefs.wakePhrase(this) + "\". המודל נטען ב-" + (System.currentTimeMillis() - t0) + " אלפיות");
             return true;
         } catch (Throwable t) {
             Files.log("מילת הפעלה: " + Files.why(t));
             return false;
+        }
+    }
+
+    private void prefer(float boost, float gate) {
+        List<String> ph = new ArrayList<>();
+        ph.add(Prefs.wakePhrase(this));
+        int[][] enc = Hotwords.encode(ph, tokens, new int[1]);
+        if (enc[1].length > 0) Native.asrSetHotwords(handle, enc[0], enc[1], tokens.starts(), boost, gate, Prefs.HOTWORDS_BEAM);
+    }
+
+    /** ליד המילה נשמעו עוד מילים: ההעדפה החזקה ממציאה אותה לפעמים בתחילת משפט, ולכן מפענחים שוב בהעדפה רגילה. */
+    private boolean sure(List<short[]> seg, String phrase) {
+        prefer(2.5f, -6f);
+        try {
+            Native.asrReset(handle);
+            for (short[] x : seg) Native.asrAccept(handle, x, x.length, false);
+            Native.asrAccept(handle, null, 0, true);
+            return heard(tokens.text(Native.asrTokens(handle)), phrase);
+        } finally {
+            prefer(BOOST, GATE);
         }
     }
 
@@ -247,6 +303,45 @@ public class WakeWord extends Service {
             } catch (Throwable ignored) {
             }
             handle = 0;
+        }
+    }
+
+    /**
+     * קורא מהמיקרופון בתהליכון נפרד: בטלפון חלש הפענוח איטי מהדיבור, וכשהקריאה חיכתה לו אבד שמע והמילה נחתכה (עד טיוטה 151).
+     * end = הקריאה נגמרה או נכשלה; lost = קטעים של עשירית שנייה שנזרקו כי הפענוח פיגר ביותר מ-15 שניות.
+     */
+    private static final class Mic extends Thread {
+        final java.util.concurrent.LinkedBlockingDeque<short[]> queue = new java.util.concurrent.LinkedBlockingDeque<>(150);
+        private final AudioRecord rec;
+        volatile boolean stop, end;
+        volatile int lost;
+
+        Mic(AudioRecord r) {
+            super("wake-mic");
+            rec = r;
+            setPriority(Thread.MAX_PRIORITY);
+        }
+
+        @Override public void run() {
+            try {
+                while (!stop) {
+                    short[] b = new short[CHUNK];
+                    int n = 0;
+                    while (n < CHUNK) {
+                        int k = rec.read(b, n, CHUNK - n);
+                        if (k <= 0) return;
+                        n += k;
+                    }
+                    while (!queue.offer(b)) {
+                        queue.poll();
+                        lost++;
+                    }
+                }
+            } catch (Throwable t) {
+                Files.log("מילת הפעלה: המיקרופון: " + t);
+            } finally {
+                end = true;
+            }
         }
     }
 
@@ -266,6 +361,8 @@ public class WakeWord extends Service {
             Files.log("מילת הפעלה: המיקרופון לא נפתח: " + t);
             return -1;
         }
+        Mic mic = new Mic(rec);
+        mic.start();
         String phrase = Prefs.wakePhrase(this);
         short[][] pre = new short[PRE][];
         int preN = 0;
@@ -273,17 +370,32 @@ public class WakeWord extends Service {
         boolean inSpeech = false;
         int silent = 0, chunks = 0, parts = 0;
         double low = 0, top = 0;
+        List<short[]> seg = new ArrayList<>();
+        StringBuilder missed = new StringBuilder();
+        boolean mid = false; // אחרי 3 שניות של דיבור רצוף: לא מתחילים קטע באמצע משפט, עד הפסקה קצרה
+        int quiet = 0;
+        long work = 0; // זמן הפענוח של הקטע הנוכחי, ליומן
         try {
             while (running && !hold()) {
-                short[] b = new short[CHUNK];
-                int n = 0;
-                while (n < CHUNK) {
-                    int k = rec.read(b, n, CHUNK - n);
-                    if (k <= 0) return -1;
-                    n += k;
+                short[] b = mic.queue.poll(500, java.util.concurrent.TimeUnit.MILLISECONDS);
+                if (b == null) {
+                    if (mic.end) return -1;
+                    continue;
                 }
                 double rms = rms(b);
                 boolean loud = rms > threshold(noise);
+                if (mid) {
+                    quiet = loud ? 0 : quiet + 1;
+                    low = loud ? Math.min(low, rms) : low;
+                    if (loud && ++chunks >= MAX_CHUNKS) {
+                        noise = Math.max(noise, low);
+                        chunks = 0;
+                        low = Double.MAX_VALUE;
+                    }
+                    if (quiet < 2) continue;
+                    mid = false;
+                    preN = 0;
+                }
                 if (!inSpeech) {
                     if (!loud) {
                         noise = noise * 0.95 + rms * 0.05;
@@ -296,26 +408,48 @@ public class WakeWord extends Service {
                     chunks = 0;
                     parts++;
                     low = rms;
+                    seg.clear();
+                    work = 0;
+                    // הפענוח בעדיפות רגילה: בעדיפות הנמוכה של ההמתנה התשובה הגיעה אחרי כמה שניות
+                    Thread.currentThread().setPriority(Thread.NORM_PRIORITY);
                     Native.asrReset(handle);
                     for (int i = Math.max(0, preN - PRE); i < preN; i++) {
                         short[] p = pre[i % PRE];
-                        if (p != null) Native.asrAccept(handle, p, p.length, false);
+                        if (p == null) continue;
+                        seg.add(p);
+                        Native.asrAccept(handle, p, p.length, false);
                     }
                 }
+                seg.add(b);
+                long t0 = System.currentTimeMillis();
                 Native.asrAccept(handle, b, b.length, false);
+                work += System.currentTimeMillis() - t0;
                 chunks++;
                 low = Math.min(low, rms);
                 top = Math.max(top, rms);
                 silent = loud ? 0 : silent + 1;
-                if (heard(tokens.text(Native.asrTokens(handle)), phrase)) return 1;
+                if (silent == 2 && alone(tokens.text(Native.asrTokens(handle)), phrase)) return found(seg.size(), work, silent + mic.queue.size(), mic.lost);
                 if (silent >= END_SILENCE || chunks >= MAX_CHUNKS) {
+                    t0 = System.currentTimeMillis();
                     Native.asrAccept(handle, null, 0, true);
-                    boolean hit = heard(tokens.text(Native.asrTokens(handle)), phrase);
+                    work += System.currentTimeMillis() - t0;
+                    String text = tokens.text(Native.asrTokens(handle));
+                    if (alone(text, phrase) || near(text, phrase) || heard(text, phrase) && sure(seg, phrase))
+                        return found(seg.size(), work, silent + mic.queue.size(), mic.lost);
+                    Thread.currentThread().setPriority(Thread.MIN_PRIORITY);
+                    // ליומן רק מילה בודדת, כדי לדעת מה נשמע במקום מילת ההפעלה. משפטים שנאמרו ליד הטלפון לא נרשמים
+                    int n1 = words(text);
+                    if (missed.length() < 300) missed.append(missed.length() > 0 ? ", " : "").append(n1 == 1 ? "\"" + text.trim() + "\"" : n1 == 0 ? "כלום" : n1 + " מילים")
+                            .append(String.format(java.util.Locale.ROOT, " (%.1f שנ', פענוח %.1f)", seg.size() / 10.0, work / 1000.0));
                     inSpeech = false;
                     preN = 0;
                     // 3 שניות בלי רגע שקט: זה רעש קבוע (מאוורר, רחוב), והסף עולה אליו
                     if (silent == 0) noise = Math.max(noise, low);
-                    if (hit) return 1;
+                    if (chunks >= MAX_CHUNKS) {
+                        mid = true;
+                        quiet = chunks = 0;
+                        low = Double.MAX_VALUE;
+                    }
                 }
             }
             return 0;
@@ -323,13 +457,28 @@ public class WakeWord extends Service {
             Files.log("מילת הפעלה: " + Files.why(t));
             return -1;
         } finally {
-            if (parts > 0) Files.log(String.format(java.util.Locale.ROOT, "מילת הפעלה: %d קטעי דיבור, עוצמה עד %.0f, רעש %.0f", parts, top, noise));
+            Thread.currentThread().setPriority(Thread.MIN_PRIORITY);
+            if (parts > 0) Files.log(String.format(java.util.Locale.ROOT, "מילת הפעלה: %d קטעי דיבור, עוצמה עד %.0f, רעש %.0f", parts, top, noise)
+                    + (missed.length() > 0 ? ". נשמע: " + missed : ""));
+            if (mic.lost > 0) Files.log("מילת הפעלה: אבד שמע של " + mic.lost / 10.0 + " שניות");
+            mic.stop = true;
             try {
                 rec.stop();
             } catch (Throwable ignored) {
             }
+            try {
+                mic.join(1000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
             rec.release();
         }
+    }
+
+    /** מדידה ליומן: אורך הקטע, זמן הפענוח, וכמה עבר מסוף הדיבור עד הזיהוי. */
+    private static int found(int chunks, long work, int behind, int lost) {
+        Files.log(String.format(java.util.Locale.ROOT, "מילת הפעלה: קטע של %.1f שניות, פענוח %.1f, מסוף הדיבור %.1f, אבד %.1f", chunks / 10.0, work / 1000.0, behind / 10.0, lost / 10.0));
+        return 1;
     }
 
     private static double rms(short[] b) {

@@ -45,7 +45,7 @@ abstract class AssistantPeople extends AssistantBase {
         }
         if ((m = Pattern.compile("(?<![א-ת])(רק |בכל |כל |ב)?(ימי חול|ימות החול|ימי השבוע)(?![א-ת])").matcher(s)).find()) {
             for (int i = 1; i <= 6; i++) days.add(i);
-        } else if ((m = Pattern.compile("(?<![א-ת])(כל יום|בכל יום|כל בוקר|בכל בוקר|כל הימים|כל יום ויום)( חוץ משבת| בלי שבת)?(?![א-ת])").matcher(s)).find()) {
+        } else if ((m = Pattern.compile("(?<![א-ת])(כל יום|בכל יום|ב?כל (?:בוקר|ערב|לילה)|כל הימים|כל יום ויום)( חוץ משבת| בלי שבת)?(?![א-ת])").matcher(s)).find()) {
             for (int i = 1; i <= (m.group(2) != null ? 6 : 7); i++) days.add(i);
         } else {
             return null;
@@ -66,13 +66,14 @@ abstract class AssistantPeople extends AssistantBase {
         return sb.toString();
     }
 
-    Reply alarm(String rest) {
-        Calendar now = Calendar.getInstance();
-        String[] left = {rest};
-        List<Integer> days = alarmDays(rest, left);
-        rest = left[0].replaceAll("\\s*,\\s*|\\s*:(?!\\d\\d)\\s*", " ").trim();
+    /**
+     * השעה הקרובה: "תעיר אותי כל יום בחמש" (31.12.2026: "אם עכשיו לפני 5 בערב, שיהיה 5 בערב, אם אחרי 5 בערב - שיהיה 5 בבוקר").
+     * חלק יום שנאמר במקום אחר ("כל בוקר בחמש", "כל ערב בשבע") או "05:00" קובעים. said = הבקשה כולה, rest = בלי ימי החזרה.
+     */
+    static HebNum.When alarmTime(String said, String rest, Calendar now) {
         // ההכתבה כותבת "946" כשאומרים תשע ארבעים ושש
         rest = rest.replaceAll("(?<![\\d:.])([01]?\\d|2[0-3])([0-5]\\d)(?![\\d:.])(?! (?:דקות|שניות|שעות))", "$1:$2");
+        rest = rest.replaceAll("(?<![א-ת])(?:לפנות בוקר|לפני הצהריים)(?![א-ת])", "בבוקר").replaceAll("(?<![א-ת])לפנות ערב(?![א-ת])", "בערב").replaceAll("(?<![א-ת])אחר הצהריים(?![א-ת])", "אחרי הצהריים");
         HebNum.When w = HebNum.parseWhen(rest, now, true);
         if (w == null) w = HebNum.parseWhen("ב " + rest, now, true);
         // "שבע ועשרה בבוקר": השעה נשארה בטקסט, ונקבעה שעת ברירת מחדל - מפרשים שוב, ואם עדיין לא - שואלים
@@ -80,6 +81,28 @@ abstract class AssistantPeople extends AssistantBase {
             w = HebNum.parseWhen(Understand.clock("ב" + rest.trim(), now), now, true);
             if (w != null && Understand.startsWithNumber(w.rest)) w = null;
         }
+        if (w == null || Pattern.compile("(?<![א-ת])(?:בעוד|עוד|תוך|בתוך)(?![א-ת])").matcher(said).find()) return w;
+        int h = w.at.get(Calendar.HOUR_OF_DAY);
+        boolean morning = Pattern.compile("(?<![א-ת])ב?כל בוקר(?![א-ת])|(?<!\\d)0\\d[:.]\\d\\d").matcher(said).find();
+        boolean evening = Pattern.compile("(?<![א-ת])ב?כל ערב(?![א-ת])").matcher(said).find(), night = Pattern.compile("(?<![א-ת])ב?כל לילה(?![א-ת])").matcher(said).find();
+        boolean part = Pattern.compile("(?<![א-ת])(?:ב(?:בוקר|ערב|לילה|צהריים)|אחרי הצהריים)(?![א-ת])").matcher(rest).find();
+        if (!part && (morning && h >= 12 || evening && h < 12 || night && (h > 4 && h < 12 || h > 11 && h < 17))) {
+            w.at.set(Calendar.HOUR_OF_DAY, (h + 12) % 24);
+            if (w.at.before(now)) w.at.add(Calendar.DAY_OF_MONTH, 1);
+            Calendar early = (Calendar) w.at.clone();
+            early.add(Calendar.DAY_OF_MONTH, -1);
+            if (!early.before(now)) w.at.setTimeInMillis(early.getTimeInMillis());
+        }
+        return w;
+    }
+
+    Reply alarm(String rest) {
+        Calendar now = Calendar.getInstance();
+        String[] left = {rest};
+        List<Integer> days = alarmDays(rest, left);
+        String said = rest;
+        rest = left[0].replaceAll("\\s*,\\s*|\\s*:(?!\\d\\d)\\s*", " ").trim();
+        HebNum.When w = alarmTime(said, rest, now);
         if (w == null) {
             Reply r = new Reply("לאיזו שעה? למשל: \"תעיר אותי בשש וחצי\" או \"שעון מעורר לשבע בבוקר\".");
             r.error = true;
@@ -831,7 +854,7 @@ abstract class AssistantPeople extends AssistantBase {
 
     /**
      * "תזכיר לי כל יום בשתיים לקחת ויטמנים" (31.12.2026): בתזכורת חוזרת בלי חלק יום, 1 עד 6 הן אחר הצהריים (קודם נשמר 02:00).
-     * "בבוקר", "בצהריים", "בלילה" או "02:00" נשארים כמו שנאמרו. לא בשעון מעורר: "תעיר אותי כל יום בחמש" הוא כנראה בבוקר.
+     * "בבוקר", "בצהריים", "בלילה" או "02:00" נשארים כמו שנאמרו. לא בשעון מעורר: שם נקבעת השעה הקרובה (alarmTime).
      */
     static int repeatHour(int h, String said) {
         return h >= 1 && h <= 6 && !PART_SAID.matcher(said).find() ? h + 12 : h;

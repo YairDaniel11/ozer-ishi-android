@@ -239,7 +239,9 @@ final class Diag {
         for (Object o : l.toArray()) {
             Assistant.Action a = (Assistant.Action) o;
             if (a == null) continue;
-            out.add(a.kind + " " + (a.label == null ? "(בוצע)" : a.label) + (a.arg == null ? "" : " → " + DiagText.clip(a.arg, 200)));
+            // הציטוט מתוך מסמך או ספר (בשורה השנייה) לא נרשם: יכול להיות בו תוכן פרטי
+            String label = a.label == null ? "(בוצע)" : a.mark != null && a.markFrom > 0 ? a.label.substring(0, Math.min(a.markFrom, a.label.length())).trim() : a.label;
+            out.add(a.kind + " " + label + (a.arg == null ? "" : " → " + DiagText.clip(a.arg, 200)));
         }
         return out;
     }

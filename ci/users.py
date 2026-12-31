@@ -26,3 +26,12 @@ s = s.replace(a, a + '                    Files.log("@REC state=" + r.getRecordi
 open(M + 'Recognizer.java', 'w', encoding='utf-8').write(s)
 ed('Core.java', ('        if (recognizer.hasModel()) r.run();\n', '        if (true) r.run();\n'))
 ed('SettingsActivity.java', ('        render();\n        if (b == null && OPEN_COMMANDS', '        if (getIntent().getIntExtra("t", -1) >= 0) { topic = getIntent().getIntExtra("t", 0); direct = true; }\n        render();\n        if (b == null && OPEN_COMMANDS'))
+
+# "מה תופס לי מקום" בלי מנהל הקבצים: תשובה לדוגמה
+ed('FilesApp.java', ('        if (!Link.installed(c, PKG)) {', """        if (new java.io.File("/sdcard/Ozer/space").exists() && q.ability.equals("space")) {
+            android.os.Bundle f = new android.os.Bundle();
+            f.putString("say", "תפוס 11 ג'יגה");
+            f.putString("json", "{\\"storages\\":[{\\"name\\":\\"זיכרון הטלפון\\",\\"total\\":14495514624,\\"free\\":2684354560,\\"rest\\":3221225472,\\"kinds\\":[{\\"kind\\":\\"VIDEO\\",\\"title\\":\\"סרטונים\\",\\"bytes\\":4617089843,\\"size\\":\\"4.3 ג'יגה\\"},{\\"kind\\":\\"IMAGE\\",\\"title\\":\\"תמונות\\",\\"bytes\\":2040109465,\\"size\\":\\"1.9 ג'יגה\\"},{\\"kind\\":\\"AUDIO\\",\\"title\\":\\"שירים והקלטות\\",\\"bytes\\":734003200,\\"size\\":\\"700 מגה\\"},{\\"kind\\":\\"OTHER\\",\\"title\\":\\"אחר\\",\\"bytes\\":41943040,\\"size\\":\\"40 מגה\\"}]}]}");
+            return card(q, new Link.Result(true, null, f));
+        }
+        if (!Link.installed(c, PKG)) {"""))

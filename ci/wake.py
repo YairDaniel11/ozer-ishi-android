@@ -3,11 +3,14 @@ f='app/src/main/java/il/ozerishi/WakeWord.java'; s=open(f,encoding='utf-8').read
 def r(a,b):
     global s
     assert a in s,a; s=s.replace(a,b,1)
-r("                    Native.asrAccept(handle, null, 0, true);\n","                    Native.asrAccept(handle, null, 0, true);\n                    Files.log(\"@HEAR \" + chunks + \" \" + tokens.text(Native.asrTokens(handle)));\n")
+r("                    String text = tokens.text(","                    Files.log(\"@HEAR \" + chunks + \" \" + tokens.text(Native.asrTokens(handle)));\n                    String text = tokens.text(")
+# "טלפון חלש": כל עשירית שנייה של שמע עולה 110 אלפיות של פענוח
+r("                Native.asrAccept(handle, b, b.length, false);\n","                Native.asrAccept(handle, b, b.length, false);\n                if (new File(\"/sdcard/Ozer/slow\").exists()) Thread.sleep(110);\n")
 r("            rec.startRecording();\n","            rec.startRecording();\n            Files.log(\"@MIC on\");\n")
 r("            rec.release();\n        }\n    }","            rec.release();\n            Files.log(\"@MIC off\");\n        }\n    }")
-r("                double rms = rms(b);\n","                fake(b);\n                double rms = rms(b);\n                if (rms > top) { top = rms; Files.log(\"@RMS \" + (int) rms); }\n")
-r("    private static double rms(short[] b) {",'''    static double top = 0;
+r("                    while (!queue.offer(b)) {","                    fake(b);\n                    while (!queue.offer(b)) {")
+r("                double rms = rms(b);\n","                double rms = rms(b);\n                if (rms > topp) { topp = rms; Files.log(\"@RMS \" + (int) rms); }\n")
+r("    private static double rms(short[] b) {",'''    static double topp = 0;
     static java.io.InputStream fk;
     static void fake(short[] b) {
         try {

@@ -35,6 +35,8 @@ final class FileCmd {
     boolean all;
     final List<String> words = new ArrayList<>();
     final Set<String> exts = new HashSet<>();
+    /** כמה שמות בבקשה אחת: "את הקבצים חוזה, תקציב ורשימת קניות". כל אחד כמו שנאמר; החלוקה הסופית לפי הקבצים שיש (split). */
+    final List<String> names = new ArrayList<>();
     /** טווח זמן באלפיות השנייה, to לא כולל. 0 = בלי. */
     long from, to;
     /** מה שנאמר על הזמן, לתשובה ("מחנוכה"). */
@@ -52,10 +54,10 @@ final class FileCmd {
     }
 
     private static final String DO_COPY = "העתק|תעתיק|העתיקי|תעתיקי|להעתיק|שכפל|תשכפל|לשכפל";
-    private static final String DO_MOVE = "העבר|תעביר|העבירי|תעבירי|להעביר|הזז|תזיז|להזיז";
+    private static final String DO_MOVE = "העבר|העברת|תעביר|העבירי|תעבירי|להעביר|הזז|תזיז|להזיז";
     private static final String DO_DELETE = "מחק|תמחק|מחקי|תמחקי|למחוק|הסר|תסיר|להסיר";
     private static final String SHOW = "הצג|תציג|הציגי|תציגי|להציג|הראה|תראה|תראי|להראות|פתח|תפתח|פתחי|תפתחי|לפתוח|חפש|תחפש|לחפש|מצא|תמצא|למצוא|תביא|הבא";
-    private static final String FOLDER_WORD = "תיקיית|תיקית|תיקיה|תיקייה|תקיית|תקייה|תקיה|תקית";
+    private static final String FOLDER_WORD = "תיקיית|תיקית|תיקי(?= )|תיקיה|תיקייה|תקיית|תקייה|תקיה|תקית";
     private static final String NOUN = "קובץ|קבצים|קבצי|קובצי|מסמך|מסמכים|מסמכי|תמונה|תמונות|תמונת|צילום|צילומים|צילומי|סרטון|סרטונים|סרטוני|" + FOLDER_WORD + "|תיקיות|תיקיות";
     private static final String CREATE = "צור|תיצור|תצור|ליצור|יצור|תעשה|תוסיף|הוסף|פתח|תפתח";
 
@@ -73,6 +75,10 @@ final class FileCmd {
     private static final Pattern OPEN = Pattern.compile("^(?:פתח|תפתח|פתחי|תפתחי|הצג|תציג|הראה|תראה)(?: לי)? (.+)$");
     private static final Pattern MAKE = Pattern.compile("^(?:" + CREATE + ")(?: לי)? (?:ה)?(?:" + FOLDER_WORD + ")( חדשה)?(?: בשם| שנקראת| שקוראים לה| עם השם)? (.+)$");
     private static final Pattern RENAME = Pattern.compile("^(?:שנה|תשנה|שני|תשני|לשנות|החלף|תחליף)(?: לי)?(?: את)? (?:ה)?שם(?: של)?(?: (.*?))? ?(?<= )ל(?:שם |-)?(\\S.*)$");
+    /** "שנה את שם הקובץ מים" בלי השם החדש: שואלים לאיזה שם. */
+    private static final Pattern RENAME_WHAT = Pattern.compile("^(?:שנה|תשנה|שני|תשני|לשנות|החלף|תחליף)(?: לי)?(?: את)? (?:ה)?שם(?: של)? (.+)$");
+    /** "באיזה מסמך כתוב" בלי מה לחפש. */
+    private static final Pattern INSIDE_WHAT = Pattern.compile("^(?:באיזה|באיזו|באילו|באלו) (?:קובץ|קבצים|מסמך|מסמכים) (?:כתוב|כתובות|כתובים|כתובה|מופיע|מופיעה)$");
     private static final Pattern NAMED = Pattern.compile("^(?:תקרא|קרא|תקראי|לקרוא|תן|תיתן) ל((?:" + NOUN + "|קובץ).*?) (?:בשם|את השם|שם) (.+)$");
     private static final Pattern INSIDE = Pattern.compile("^(?:"
             + "(?:באיזה|באיזו|באילו|באלו|באיזשהו|איפה באיזה) (קובץ|קבצים|מסמך|מסמכים|קובצי \\S+|קבצי \\S+|מסמכי \\S+|pdf|וורד|אקסל)(?: שלי)? (?:כתוב|כתובות|כתובים|כתובה|מופיע|מופיעה|מופיעים|מופיעות|מוזכר|מוזכרת|נמצא|נמצאת|נמצאות|יש|רשום|רשמתי|כתבתי)(?: בו| בהם)?"
@@ -125,6 +131,8 @@ final class FileCmd {
             c.name = to;
             return c.op(Op.RENAME);
         }
+        if ((m = RENAME_WHAT.matcher(t)).matches() && c.target(m.group(1).trim(), shown, now)) return c.op(Op.RENAME);
+        c = new FileCmd();
         if ((m = NAMED.matcher(t)).matches() && c.target(m.group(1), shown, now)) {
             if (c.pick.isEmpty() && c.words.isEmpty()) c.pick.add(THIS);
             c.name = m.group(2).trim();
@@ -143,6 +151,7 @@ final class FileCmd {
             c.what = what;
             return c.target(what, shown, now) ? c.op(op) : null;
         }
+        if (INSIDE_WHAT.matcher(t).matches()) return c.op(Op.INSIDE);
         if ((m = INSIDE.matcher(t)).matches()) {
             String type = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(3);
             c.kind = DOC;
@@ -164,7 +173,7 @@ final class FileCmd {
         if ((m = LIST.matcher(t)).matches()) {
             c.plural = true;
             c.noun(m.group(1));
-            String rest = m.group(2).trim().replaceFirst("^(?:יש(?: לי)?|הגיעו|נוספו|ירדו|הורדו|הורדתי|נשמרו|קיבלתי|שהגיעו|שירדו|שהורדתי|שנוספו|שקיבלתי|שצילמתי|שצולמו|צילמתי|צולמו)(?= |$) ?", "");
+            String rest = m.group(2).trim().replaceFirst("^(?:ה?(?:חדשים|חדשות) (?=(?:ש?הגיעו|ש?נוספו|ש?ירדו|ש?הורדתי|ש?קיבלתי) .))?(?:יש(?: לי)?|הגיעו|נוספו|ירדו|הורדו|הורדתי|נשמרו|קיבלתי|שהגיעו|שירדו|שהורדתי|שנוספו|שקיבלתי|שצילמתי|שצולמו|צילמתי|צולמו)(?= |$) ?", "");
             boolean ours = c.kind == PHOTO || c.kind == VIDEO;
             c.filter(rest, now);
             // "חפש קבצי pdf", "חפש קבצים חוזה": החיפוש לפי שם (FileFinder), שכבר קיים
@@ -211,7 +220,73 @@ final class FileCmd {
             return true;
         }
         filter(rest, now);
+        if (from > 0 || place != null || recent || big) return true;
+        if (plural && words.size() > 1) names.add(AssistantBase.join(words, " "));
+        else if (!plural && folder == null && rest.matches(".+(?:,| )ו?(?:את )?ה?(?:קובץ|מסמך|תמונה|סרטון) .+")) {
+            // "את הקובץ חוזה ואת הקובץ תקציב"
+            for (String x : rest.split("(?:,? )ו?(?:את )?ה?(?:קובץ|מסמך|תמונה|סרטון) ")) if (FileFinder.norm(x).length() > 0) names.add(x.trim());
+            plural = names.size() > 1;
+            if (!plural) names.clear();
+        }
         return true;
+    }
+
+    /** הפסיקים נעלמים לפני שהבקשה מובנת (normalize), ולכן החלוקה לשמות נלקחת מהטקסט כמו שנכתב. */
+    void commas(String raw) {
+        if (names.size() != 1 || raw.indexOf(',') < 0) return;
+        String n = " " + names.get(0) + " ";
+        Matcher m = Pattern.compile("(\\S+)\\s*,").matcher(raw);
+        while (m.find()) {
+            String w = " " + FileFinder.norm(m.group(1)) + " ";
+            int i = n.indexOf(w, n.lastIndexOf(',') + 1);
+            if (i >= 0) n = n.substring(0, i + w.length() - 1) + " ," + n.substring(i + w.length() - 1);
+        }
+        names.clear();
+        for (String x : n.split(",")) if (x.trim().length() > 0) names.add(x.trim());
+    }
+
+    interface Match {
+        /** כמה קבצים מתאימים לשם הזה. */
+        int count(String name);
+    }
+
+    /**
+     * החלוקה הסופית לשמות, לפי מה שיש בטלפון: בכל קטע לוקחים כל פעם את השם הארוך ביותר שיש לו קובץ. "ו" בתחילת מילה
+     * היא חיבור כשבלעדיה יש קובץ. מילים שאין להן קובץ חוזרות יחד ב-missing.
+     */
+    static List<String> pieces(List<String> names, Match m, List<String> missing) {
+        List<String> out = new ArrayList<>();
+        for (String n : names) {
+            String[] w = n.trim().split("\\s+");
+            StringBuilder lost = new StringBuilder();
+            for (int i = 0; i < w.length; ) {
+                String hit = null;
+                int next = i;
+                for (int e = w.length; e > i && hit == null; e--) {
+                    String s = AssistantBase.join(Arrays.asList(w).subList(i, e), " ");
+                    if ((i > 0 || out.size() + missing.size() > 0) && s.length() > 2 && s.startsWith("ו") && m.count(s.substring(1)) > 0) hit = s.substring(1);
+                    else if (m.count(s) > 0) hit = s;
+                    next = e;
+                }
+                if (hit == null) {
+                    // "ו" פותחת שם חדש, שגם הוא לא נמצא
+                    boolean and = lost.length() > 0 && w[i].length() > 3 && w[i].startsWith("ו");
+                    if (and) {
+                        missing.add(lost.toString());
+                        lost.setLength(0);
+                    }
+                    lost.append(lost.length() > 0 ? " " : "").append(and ? w[i].substring(1) : w[i]);
+                    i++;
+                    continue;
+                }
+                if (lost.length() > 0) missing.add(lost.toString());
+                lost.setLength(0);
+                if (!out.contains(hit)) out.add(hit);
+                i = next;
+            }
+            if (lost.length() > 0) missing.add(lost.toString());
+        }
+        return out;
     }
 
     private static final Pattern PICK = Pattern.compile("(?:מספר |מס' |ה-?)?(\\d{1,2})");
@@ -337,6 +412,15 @@ final class FileCmd {
         return q;
     }
 
+    /** "התורדות" -> הורדות: תיקייה מוכרת שנשמעה עם אות אחת שונה. רק אחרי שלא נמצאה תיקייה בשם שנאמר. null = אין. */
+    static String near(String s) {
+        String q = s.trim();
+        for (String[] k : KEYS)
+            for (String w : k[0].split("\\|"))
+                if (w.length() >= 6 && w.matches("[א-ת]+") && (Suggest.distance(w, q) == 1 || q.startsWith("ה") && Suggest.distance(w, q.substring(1)) == 1)) return k[1];
+        return null;
+    }
+
     /** עיר מרשימת הערים של הזמנים, או null. ירושלים = כל השכונות. */
     static String city(String s) {
         String q = s.replaceAll("[\"'-]", " ").replaceAll("\\s+", " ").trim().replace("קרית", "קריית").replace("פתח תקוה", "פתח תקווה");
@@ -445,7 +529,7 @@ final class FileCmd {
     }
 
     @Override public String toString() {
-        return op + " kind=" + kind + (plural ? "+" : "") + (all ? " all" : "") + (pick.isEmpty() ? "" : " pick=" + pick) + (words.isEmpty() ? "" : " words=" + words)
+        return op + " kind=" + kind + (plural ? "+" : "") + (all ? " all" : "") + (pick.isEmpty() ? "" : " pick=" + pick) + (names.isEmpty() ? words.isEmpty() ? "" : " words=" + words : " names=" + names)
                 + (exts.isEmpty() ? "" : " exts=" + exts.size()) + (from > 0 ? " days=" + Math.round((to - from) / 86400000.0) + "@" + day(from) : "") + (folder == null ? "" : " in=" + folder)
                 + (place == null ? "" : " place=" + place) + (dest == null ? "" : " to=" + dest) + (name == null ? "" : " name=" + name)
                 + (text == null ? "" : " text=" + text) + (big ? " big" : "") + (recent ? " recent" : "");

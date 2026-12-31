@@ -308,6 +308,8 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
                 r.speech = o.has("speech") ? o.getString("speech") : null;
                 r.error = o.optBoolean("error", false);
                 if (o.has("hero")) r.hero(o.getString("hero"), o.has("heroNote") ? o.getString("heroNote") : null); // efrul-port: design
+                org.json.JSONArray bars = o.optJSONArray("bars");
+                for (int k = 0; bars != null && k + 1 < bars.length(); k += 2) r.bars.put(bars.getString(k), bars.getInt(k + 1));
                 readActions(o.optJSONArray("actions"), r.actions);
                 readActions(o.optJSONArray("choices"), r.choices);
                 history.add(new Entry(null, r));
@@ -336,6 +338,10 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
                 x.mark = o.getString("mark");
                 x.markFrom = o.optInt("markFrom", 0);
             }
+            if (o.has("side")) {
+                x.side = o.getString("side");
+                x.part = o.optInt("part", 0);
+            }
             out.add(x);
         }
     }
@@ -349,6 +355,7 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
             o.put("label", x.label);
             if (x.arg != null) o.put("arg", x.arg);
             if (x.mark != null) o.put("mark", x.mark).put("markFrom", x.markFrom);
+            if (x.side != null) o.put("side", x.side).put("part", x.part);
             a.put(o);
         }
         return a;
@@ -375,6 +382,11 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
                             if (r.speech != null) o.put("speech", r.speech);
                             if (r.error) o.put("error", true);
                             if (r.hero != null) o.put("hero", r.hero).put("heroNote", r.heroNote); // efrul-port: design
+                            if (!r.bars.isEmpty()) {
+                                org.json.JSONArray bars = new org.json.JSONArray();
+                                for (java.util.Map.Entry<String, Integer> b : r.bars.entrySet()) bars.put(b.getKey()).put(b.getValue());
+                                o.put("bars", bars);
+                            }
                             o.put("actions", writeActions(r.actions));
                             o.put("choices", writeActions(r.choices));
                         }

@@ -42,6 +42,9 @@ abstract class AssistantBase {
         /** המילים שחיפשו, להדגשה בצהוב בתוך label מהתו markFrom (הציטוט, בלי שם הספר). null = בלי. */
         String mark;
         int markFrom;
+        /** שורה עם ערך בצד השני ("סרטונים" ... "4.3 ג'יגה"), ופס דק באורך החלק שלו (0 עד 100). null = שורה רגילה. */
+        String side;
+        int part;
 
         Action(Kind k, String label, String arg) {
             kind = k;
@@ -81,6 +84,8 @@ abstract class AssistantBase {
         String heroNote;
         /** שורות מסודרות (מסלול, יציאות); במראה החדש מוצגות במקום text. */
         final List<CardRow> rows = new ArrayList<>();
+        /** פסים של כמה תפוס: טקסט -> אחוז. מוצגים מתחת לטקסט. */
+        final java.util.Map<String, Integer> bars = new java.util.LinkedHashMap<>();
 
         Reply(String text) {
             this.text = text;
@@ -183,6 +188,14 @@ abstract class AssistantBase {
     }
 
     Later pendingLater;
+
+    /** שאלה שהתשובה עליה היא טקסט חופשי ("לאיזה שם?"): המשפט הבא, עד דקה. */
+    interface Answer {
+        Reply run(String said);
+    }
+
+    Answer pendingAnswer;
+    long answerAt;
 
     /** תוכן לוח ההעתקה - MainActivity מעדכן לפני כל בקשה (קריאה מהלוח אפשרית רק בתהליכון הראשי). */
     static volatile String clip;
@@ -300,6 +313,15 @@ abstract class AssistantBase {
         t = t.replaceAll("(^| )([בלומה]?)עסר(ים|ה)?(?= |$)", "$1$2עשר$3").replaceAll("(^| )([בלומה]?)סלוש(ה|ים)?(?= |$)", "$1$2שלוש$3").replaceAll("(^| )([בלומה]?)סמונ(ה|ים)(?= |$)", "$1$2שמונ$3");
         t = t.replaceAll("(^| )(כמה|היום)( היום)? לאומר(?= |$)", "$1$2$3 לעומר");
         t = SeforimAsk.heard(t);
+        // קבצים (31.12.2026): "ניצגת את תיקיית...", "מייצג את הקבצים" -> הצג; "העלו קבצים" -> אילו; "באיזה מסמך כתום" -> כתוב; "לתיקי ההורדות"
+        String files = "(?:קבצים|קבצי|קובצי|מסמכים|מסמכי|תמונות|סרטונים|תיקיות|תיקיית|תיקית|תיקייה|תיקיה|תיקי)";
+        t = t.replaceAll("^[א-ת]{0,3}צ[יו]?ג[א-ת]?(?= (?:לי )?(?:את )?ה?" + files + "(?: |$))", "הצג");
+        t = t.replaceAll("^(?:העלו|העילו|הילו|עילו|אלו|אלה|אי לו)(?= " + files + " )", "אילו");
+        t = t.replaceAll("^(באיזה|באיזו|באילו) (מסמך|קובץ|מסמכים|קבצים) (?:כתום|כתומים|קטוב|כתובת|כותב|כתוף)(?= |$)", "$1 $2 כתוב");
+        t = t.replaceAll("(^| )([לבמ]?)תיקי(?= (?:ה\\S|תורדות|הורדות))", "$1$2תיקיית");
+        // "תזכיר לי כל יום משתיים" -> בשתיים. "משתיים עד ארבע" נשאר
+        if (t.matches("^(?:תזכירי?|הזכר|הזכירי|תעירי?|העירי?)(?: לי| אותי)? .*") && !t.contains(" עד "))
+            t = t.replaceAll("(כל (?:יום|בוקר|ערב|לילה)) מ(?=(?:אחת|שתיים|שתים|שלוש|ארבע|חמש|שש|שבע|שמונה|תשע|עשר|אחת עשרה|שתים עשרה)(?: |$))", "$1 ב");
         // "רבנו תם" (יומן 22.12.2026)
         t = t.replaceAll("(^| )(?:רב בן אדם|רבנו אדם|רבינו אדם|רב נותם)(?= |$)", "$1רבנו תם");
         // פעלים שנשמעו לא נכון בתחילת בקשה (יומן 11.12.2026): "תפיל את השיר", "תיפתח את..."
@@ -527,6 +549,7 @@ abstract class AssistantBase {
         pendingDeleteCmd = null;
         pendingRestore = false;
         pendingLater = null;
+        pendingAnswer = null;
         namingId = 0;
     }
 

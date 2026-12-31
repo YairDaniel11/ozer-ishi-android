@@ -57,4 +57,25 @@ public class FilesAppTest {
         AssistantBase.Reply r = new CorpusEvalTest.Phone().a.handle("מה תופס לי מקום?");
         assertTrue(r.text, r.text.contains("מנהל הקבצים") && !r.text.contains("http"));
     }
+
+    @Test public void spaceCard() {
+        String j = "{\"storages\":[{\"name\":\"זיכרון הטלפון\",\"total\":10737418240,\"free\":2147483648,\"rest\":3221225472,\"kinds\":["
+                + "{\"kind\":\"VIDEO\",\"title\":\"סרטונים\",\"bytes\":4294967296,\"size\":\"4 ג'יגה\"},{\"kind\":\"IMAGE\",\"title\":\"תמונות\",\"bytes\":1073741824,\"size\":\"1 ג'יגה\"}]}]}";
+        List<String[]> l = FilesApp.rows("space", j);
+        assertEquals(3, l.size());
+        assertEquals("100", l.get(0)[5]);
+        assertTrue(l.get(1)[0].startsWith("אפליקציות ומערכת  ·  3"));
+        assertEquals("apps", l.get(1)[1]);
+        assertEquals("1 ג'יגה", l.get(2)[4]);
+        assertEquals("25", l.get(2)[5]);
+        assertEquals("[80]", FilesApp.bars("space", j).values().toString());
+        assertTrue(FilesApp.bars("space", "{}").isEmpty() && FilesApp.bars("folders", j).isEmpty());
+    }
+
+    @Test public void ownFilesAreNotResults() {
+        for (String s : new String[]{"/sdcard/Ozer/clock-backup.json", "/sdcard/Ozer/notes-backup.json", "/sdcard/Ozer/sedarim-log.txt", "/sdcard/Ozer/log.txt", "/sdcard/Ozer/sub/x.json", "/sdcard/Download/notes-backup.json"})
+            assertTrue(s, FileScan.own(new java.io.File(s)));
+        for (String s : new String[]{"/sdcard/Ozer/recordings/הקלטה 1.m4a", "/sdcard/Ozer/תמלולים/שיעור.txt", "/sdcard/Download/חוזה.pdf", "/sdcard/Download/data.json", "/sdcard/Documents/backup.zip", "/sdcard/Ozer/shopping.txt"})
+            assertTrue(s, !FileScan.own(new java.io.File(s)));
+    }
 }

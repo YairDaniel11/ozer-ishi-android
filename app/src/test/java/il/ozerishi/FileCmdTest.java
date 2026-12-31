@@ -139,4 +139,50 @@ public class FileCmdTest {
                 "תשנה את השעון לשבע", "חפש בספרים אבות", "תוסיף קבצים לרשימה", "פתח קבצים", "תרשום פתק להעביר קבצים", "העתק", "תזכיר לי למחוק קבצים", "מה בתמונה"})
             assertNull(s + " -> " + p(s, false), p(s, false));
     }
+
+    /** 31.12.2026: "זה יכול לעבוד גם עם מספר קבצים גדול שאגיד לו את השם של כל קובץ?" */
+    @Test public void severalNames() {
+        is("העבר את הקבצים חוזה, תקציב ורשימת קניות להורדות", "MOVE kind=0+ names=[חוזה תקציב ורשימת קניות] to=@download");
+        is("מחק את הקבצים מים, אש", "DELETE kind=0+ names=[מים אש]");
+        is("העתק את הקובץ חוזה ואת הקובץ תקציב לכרטיס", "COPY kind=0+ names=[חוזה, תקציב] to=@card");
+        is("מחק את התמונות מהיום", "DELETE kind=2+ days=1@31.12.2026");
+        is("מחק את קובצי ה-PDF", "DELETE kind=0+ exts=1");
+        is("העתק את הקובץ מים ואש לכרטיס", "COPY kind=0 words=[מים, ואש] to=@card");
+        String raw = "העבר את הקבצים חוזה, תקציב, ורשימת קניות להורדות";
+        FileCmd c = FileCmd.parse(AssistantBase.normalize(raw), false, now());
+        c.commas(raw);
+        assertEquals("[חוזה, תקציב, ורשימת קניות]", c.names.toString());
+        final java.util.List<java.io.File> all = new java.util.ArrayList<>();
+        for (String n : new String[]{"חוזה.pdf", "תקציב.xlsx", "רשימת קניות.txt", "ורד.jpg", "הסכם שכירות.docx", "הסכם מכירה.docx"}) all.add(new java.io.File("/x/" + n));
+        FileCmd.Match m = new FileCmd.Match() {
+            @Override public int count(String name) { return FilesTalk.byName(all, name).size(); }
+        };
+        java.util.List<String> miss = new java.util.ArrayList<>();
+        assertEquals("[חוזה, תקציב, רשימת קניות]", FileCmd.pieces(c.names, m, miss).toString());
+        // בלי פסיקים, כמו בהכתבה
+        assertEquals("[חוזה, תקציב, ורד]", FileCmd.pieces(java.util.Arrays.asList("חוזה תקציב ורד"), m, miss).toString());
+        assertEquals("[]", miss.toString());
+        assertEquals("[חוזה, תקציב]", FileCmd.pieces(java.util.Arrays.asList("חוזה", "מכתב ישן ותקציב", "אין כזה"), m, miss).toString());
+        assertEquals("[מכתב ישן, אין כזה]", miss.toString());
+        assertEquals(2, FilesTalk.byName(all, "הסכם").size());
+        assertEquals(1, FilesTalk.byName(all, "הסכם שכירות").size());
+    }
+
+    @Test public void heardWrong() {
+        for (String s : new String[]{"ניצגת את תיקיית ההורדות", "מייצג את תיקיית ההורדות", "מציגת את התיקייה הורדות", "הציג לי את תיקיית ההורדות"}) is(s, "FOLDER kind=0 in=@download");
+        for (String s : new String[]{"העלו קבצים חדשים הגיעו היום", "אלו קבצים הגיעו היום"}) is(s, s.contains("חדשים") ? "LIST kind=0+ days=1@31.12.2026" : "LIST kind=0+ days=1@31.12.2026");
+        is("העברת קובץ חוזה לתיקי ההורדות", "MOVE kind=0 words=[חוזה] to=@download");
+        is("העברת קובץ חוזה לתיקי התורדות", "MOVE kind=0 words=[חוזה] to=התורדות");
+        assertEquals(FileCmd.DOWNLOAD, FileCmd.near("התורדות"));
+        assertNull(FileCmd.near("חתונות"));
+        assertNull(FileCmd.near("שמחות"));
+        is("באיזה מסמך כתום הסכם שכירות", "INSIDE kind=1 text=הסכם שכירות");
+        is("באיזה מסמך כתום", "INSIDE kind=0");
+        is("שנה את שם הקובץ מים", "RENAME kind=0 words=[מים]");
+        is("שנה את השם של הקובץ חוזה ישן", "RENAME kind=0 words=[חוזה, ישן]");
+        assertEquals("תזכיר לי כל יום בשתיים לקחת ויטמין", AssistantBase.normalize("תזכיר לי כל יום משתיים לקחת ויטמין"));
+        assertEquals("תזכיר לי כל יום משתיים עד שלוש ללמוד", AssistantBase.normalize("תזכיר לי כל יום משתיים עד שלוש ללמוד"));
+        assertNull(p("העברת שיחה", false));
+        assertNull(p("הנציג של התיקיות", false));
+    }
 }

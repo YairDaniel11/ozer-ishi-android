@@ -80,6 +80,7 @@ final class FilesTalk {
         if (m.matches() && named.containsKey(m.group(1).trim())) return folder(named.get(m.group(1).trim()));
         FileCmd c = FileCmd.parse(t, fresh(), System.currentTimeMillis());
         if (c == null) return named(t, false);
+        c.commas(raw);
         if (c.op == FileCmd.Op.STOP && !FileJobs.busy()) return t.matches("^ב.*|^תב.*") ? undo(t) : null;
         if (c.op == FileCmd.Op.STATE && !FileJobs.busy()) return null;
         Files.log("קבצים: " + c.op);
@@ -210,11 +211,17 @@ final class FilesTalk {
             return as.fail(no);
         }
         String n = l.size() == 1 ? (c.kind == FileCmd.PHOTO ? "תמונה אחת" : "אחד") : l.size() + " " + what;
-        return show(l, (c.big ? "הגדולים ביותר:" : c.recent ? "האחרונים:" : l.size() == 1 && c.kind != FileCmd.PHOTO ? "מצאתי אחד:" : "מצאתי " + n + (s.cutShort ? " ויותר" : "") + ":"));
+        if (c.big) {
+            show(l, "הגדולים ביותר:");
+            sizes = true;
+            return page(0);
+        }
+        return show(l, c.recent ? "האחרונים:" : l.size() == 1 && c.kind != FileCmd.PHOTO ? "מצאתי אחד:" : "מצאתי " + n + (s.cutShort ? " ויותר" : "") + ":");
     }
 
     /** מציג רשימה ממוספרת וזוכר אותה. */
     Reply show(List<File> l, String text) {
+        sizes = false;
         shown = new ArrayList<>(l);
         head = text;
         return page(0);
@@ -236,9 +243,12 @@ final class FilesTalk {
         return r;
     }
 
+    /** הגודל מוצג רק כשביקשו לפי גודל ("הקבצים הכי גדולים"). */
+    private boolean sizes;
+
     private String row(int i) {
         File f = shown.get(i);
-        return (i + 1) + ". " + name(f) + (f.isDirectory() ? "  ·  תיקייה" : "  ·  " + Tally.size(f.length()) + "  ·  " + FileScan.when(f.lastModified()));
+        return (i + 1) + ". " + name(f) + (f.isDirectory() ? "  ·  תיקייה" : (sizes ? "  ·  " + Tally.size(f.length()) : "") + "  ·  " + FileScan.when(f.lastModified()));
     }
 
     /** שם לתיקייה שאפשר לומר ולהדפיס בבקשה, ושמצביע רק עליה. */
@@ -294,6 +304,9 @@ final class FilesTalk {
 
     /** הקבצים של הפעולה אל out, או תשובה: לא נמצא, או שאלה איזה מהם. verb = "מחק", tail = " לכרטיס". */
     private Reply target(FileCmd c, String verb, String tail, List<File> out) {
+        skipped = null;
+        // "הקבצים טיול חנוכה": קודם קבצים שבשמם כל המילים, ורק אחר כך כמה שמות
+        if (c.names.size() > 1 || c.names.size() == 1 && scan(c.kind == FileCmd.PHOTO || c.kind == FileCmd.VIDEO).find(c, true).isEmpty()) return several(c, out);
         if (!c.pick.isEmpty()) {
             List<File> l = picked(c);
             if (l == null) return lost();
@@ -328,6 +341,50 @@ final class FilesTalk {
         }
         out.addAll(l);
         return null;
+    }
+
+    /** מה שלא נכלל בפעולה על כמה שמות, לשורה שמתחת לשאלה. null = הכול נמצא. */
+    private String skipped;
+
+    /** "את הקבצים חוזה, תקציב ורשימת קניות": מעבר אחד על הטלפון, ואז כל שם לבדו. שם שמתאים לכמה קבצים לא נכלל, ואומרים זאת. */
+    private Reply several(FileCmd c, List<File> out) {
+        if (c.folder != null && scan(false).folder(c.folder).isEmpty()) return as.fail("לא מצאתי תיקייה בשם \"" + say(c.folder) + "\".");
+        FileCmd every = new FileCmd();
+        every.kind = c.kind;
+        every.folder = c.folder;
+        every.exts.addAll(c.exts);
+        FileScan s = new FileScan(roots(), null, 20000);
+        final List<File> all = s.find(every, true);
+        List<String> missing = new ArrayList<>(), many = new ArrayList<>();
+        for (String n : FileCmd.pieces(c.names, new FileCmd.Match() {
+            @Override public int count(String name) { return byName(all, name).size(); }
+        }, missing)) {
+            List<File> l = byName(all, n);
+            if (l.size() > 1) many.add("\"" + n + "\" (" + l.size() + ")");
+            else if (!out.contains(l.get(0))) out.add(l.get(0));
+        }
+        StringBuilder b = new StringBuilder();
+        if (!missing.isEmpty()) b.append("לא מצאתי: ").append(AssistantBase.join(missing, ", ")).append(".");
+        if (!many.isEmpty()) b.append(b.length() > 0 ? "\n" : "").append("יש כמה קבצים בשם ").append(AssistantBase.join(many, ", ")).append(", ולכן הם לא נכללו. אפשר לבקש אותם אחר כך.");
+        if (out.isEmpty()) return as.fail(many.isEmpty() ? "לא מצאתי אף אחד מהקבצים האלה." : b.toString());
+        if (b.length() > 0) skipped = b.toString();
+        return null;
+    }
+
+    /** הקבצים בשם הזה: השם המדויק קודם; אחרת כל שם שיש בו כל המילים. */
+    static List<File> byName(List<File> all, String name) {
+        List<String> w = new ArrayList<>();
+        for (String x : FileFinder.norm(name).split("\\s+")) if (x.length() > 0) w.add(x);
+        List<File> exact = new ArrayList<>(), some = new ArrayList<>();
+        if (w.isEmpty()) return some;
+        FileFinder.Req q = new FileFinder.Req(w, java.util.Collections.<String>emptySet(), false);
+        String plain = AssistantBase.join(w, " ");
+        for (File f : all) {
+            String n = " " + FileFinder.norm(FileFinder.base(f.getName())).replaceAll("\\s+", " ") + " ";
+            if (n.trim().equals(plain) || FileFinder.norm(f.getName()).equals(plain)) exact.add(f);
+            else if (FileFinder.matches(f.getName(), q) > 1 + w.size()) some.add(f);
+        }
+        return exact.isEmpty() ? some : exact;
     }
 
     /** רשימה שבה לחיצה על שורה (או "השני") היא הבקשה המלאה על הקובץ הזה. */
@@ -377,7 +434,7 @@ final class FilesTalk {
         final List<File> l = new ArrayList<>();
         Reply r = target(c, "מחק את", "", l);
         if (r != null) return r;
-        return ask("למחוק " + amount(l) + "?", l.size() == 1 ? null : l, "כן, למחוק", "אפשר יהיה להחזיר מסל המחזור במשך 30 יום.", new Go() {
+        return ask("למחוק " + amount(l) + "?", l.size() == 1 ? null : l, "כן, למחוק", (skipped == null ? "" : skipped + "\n") + "אפשר יהיה להחזיר מסל המחזור במשך 30 יום.", new Go() {
             @Override public Reply run() {
                 return FileJobs.run(ctx, "מוחק", new FileJobs.Work() {
                     @Override public Ops.Result run(Ops o, Job j) { return o.delete(l, j); }
@@ -428,9 +485,9 @@ final class FilesTalk {
             }
         };
         // העתקה של קובץ אחד לתיקייה שקיימת לא דורסת כלום ואפשר לבטל אותה: בלי שאלה
-        if (!move && l.size() == 1 && !fresh && !l.get(0).isDirectory()) return go.run();
+        if (!move && l.size() == 1 && !fresh && skipped == null && !l.get(0).isDirectory()) return go.run();
         String where = FileJobs.access(ctx).place(into);
-        return ask((move ? "להעביר " : "להעתיק ") + amount(l) + " אל " + (fresh ? "תיקייה חדשה, " : "") + where + "?", l.size() == 1 ? null : l, move ? "כן, להעביר" : "כן, להעתיק", null, go);
+        return ask((move ? "להעביר " : "להעתיק ") + amount(l) + " אל " + (fresh ? "תיקייה חדשה, " : "") + where + "?", l.size() == 1 ? null : l, move ? "כן, להעביר" : "כן, להעתיק", skipped, go);
     }
 
     private static String to(String dest) {
@@ -439,12 +496,29 @@ final class FilesTalk {
 
     private Reply rename(final FileCmd c) {
         final List<File> l = new ArrayList<>();
-        Reply r = target(c, "שנה את השם של", " ל" + c.name, l);
+        Reply r = target(c, "שנה את השם של", c.name == null ? "" : " ל" + c.name, l);
         if (r != null) return r;
         if (l.size() != 1) return as.fail("אפשר לשנות שם לקובץ אחד בכל פעם.");
         final File f = l.get(0);
+        if (c.name == null) {
+            as.pendingAnswer = new AssistantBase.Answer() {
+                @Override public Reply run(String said) {
+                    String n = said.replaceAll("[.?!,]+$", "").replaceFirst("^(?:לשם |בשם |השם (?:הוא|יהיה) )", "").trim();
+                    return n.isEmpty() || n.split("\\s+").length > 8 ? null : rename(f, n);
+                }
+            };
+            as.answerAt = System.currentTimeMillis();
+            Reply q = new Reply("לאיזה שם לשנות את \"" + f.getName() + "\"?");
+            q.title = TITLE;
+            q.speech = "לאיזה שם?";
+            return q.act(Action.Kind.ASK, "ביטול", "ביטול");
+        }
+        return rename(f, c.name);
+    }
+
+    private Reply rename(final File f, String to) {
         String ext = f.isDirectory() ? "" : FileFinder.extOf(f.getName());
-        final String name = c.name.toLowerCase(java.util.Locale.ROOT).endsWith("." + ext) || ext.isEmpty() ? c.name : c.name + "." + f.getName().substring(f.getName().length() - ext.length());
+        final String name = to.toLowerCase(java.util.Locale.ROOT).endsWith("." + ext) || ext.isEmpty() ? to : to + "." + f.getName().substring(f.getName().length() - ext.length());
         if (!Paths.validName(name)) return as.fail(new FileError(FileError.Code.BAD_NAME, null).say());
         return ask("לשנות את השם של \"" + f.getName() + "\" ל-\"" + name + "\"?", null, "כן, לשנות", null, new Go() {
             @Override public Reply run() {
@@ -643,6 +717,7 @@ final class FilesTalk {
     private volatile long readAt;
 
     private Reply inside(FileCmd c) {
+        if (c.text == null) return as.fail("מה לחפש במסמכים? אפשר לומר למשל \"באיזה מסמך כתוב הסכם שכירות\".");
         if (!Prefs.docSearch(ctx)) {
             Prefs.setDocSearch(ctx, true);
             DocService.daily(ctx);
