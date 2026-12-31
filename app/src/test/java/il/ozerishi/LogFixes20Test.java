@@ -45,16 +45,16 @@ public class LogFixes20Test {
     }
 
     @Test public void tonesAfterAnswer() {
-        java.util.regex.Matcher m = AssistantPeople.TONES.matcher("אלי תא קולי אחרי שעונים כוכבית 2 5 80 כוכבית");
+        java.util.regex.Matcher m = AssistantPeople.TONES.matcher("אלי תא קולי אחרי שעונים כוכבית 1 2 34 כוכבית");
         assertTrue(m.find());
         assertEquals("אלי תא קולי", m.group(1));
-        assertEquals("*2580*", AssistantPeople.tones(m.group(2)));
-        m = AssistantPeople.TONES.matcher("אלי תא קולי אחרי שעונים תקיש 25-8-0 כוכבית");
+        assertEquals("*1234*", AssistantPeople.tones(m.group(2)));
+        m = AssistantPeople.TONES.matcher("אלי תא קולי אחרי שעונים תקיש 12-3-4 כוכבית");
         assertTrue(m.find());
         assertEquals("אלי תא קולי", m.group(1));
-        assertEquals("2580*", AssistantPeople.tones(m.group(2)));
-        assertEquals("2580*", AssistantPeople.tones("תקיש 2.5, 80, כוכבית"));
-        assertEquals("2580*", AssistantPeople.tones("תקיש 2, 580, כוכבית."));
+        assertEquals("1234*", AssistantPeople.tones(m.group(2)));
+        assertEquals("1234*", AssistantPeople.tones("תקיש 1.2, 34, כוכבית"));
+        assertEquals("1234*", AssistantPeople.tones("תקיש 1, 234, כוכבית."));
     }
 
     @Test public void callWithoutName() {
@@ -92,14 +92,14 @@ public class LogFixes20Test {
     }
 
     @Test public void calcBigNumbers() {
-        assertEquals(462.25, Calc.eval("5,547 לחלק ל-12").value, 1e-9);
-        assertEquals(462.25, Calc.eval("חמשת אלפים, חמש מאות ארבעים ושבע לחלק עליה 12").value, 1e-9);
+        assertEquals(263.5, Calc.eval("3,162 לחלק ל-12").value, 1e-9);
+        assertEquals(263.5, Calc.eval("שלושת אלפים, מאה שישים ושתיים לחלק עליה 12").value, 1e-9);
         assertEquals(2100, Calc.eval("ארבעת אלפים מאתיים לחלק לשתיים").value, 1e-9);
         assertEquals(2000, Calc.eval("אלף כפול שתיים").value, 1e-9);
         CorpusEvalTest.Phone p = new CorpusEvalTest.Phone();
         assertTrue(p.a.handle("אלף כפול שתיים.").text.endsWith("= 2000"));
         assertTrue(p.a.handle("ארבעת אלפים מאתיים לחלק לשתיים").text.endsWith("= 2100"));
-        assertTrue(p.a.handle("כמה זה 5,547 לחלק ל-12").text.endsWith("= 462.25"));
+        assertTrue(p.a.handle("כמה זה 3,162 לחלק ל-12").text.endsWith("= 263.5"));
     }
 
     @Test public void thanksTwice() {
@@ -112,10 +112,10 @@ public class LogFixes20Test {
         assertEquals("מרחק", f.heard);
         assertEquals("מחק", f.meant);
         assertFalse(HearingFixes.notAFix(f));
-        f = HearingFixes.parseCommand("כשאתה שומע טמבל, תבין שזה אתה");
+        f = HearingFixes.parseCommand("כשאתה שומע מחשב, תבין שזה אתה");
         assertTrue(HearingFixes.notAFix(f));
         CorpusEvalTest.Phone p = new CorpusEvalTest.Phone();
-        assertTrue(p.a.handle("כשאתה שומע טמבל, תבין שזה אתה").text.startsWith("לא שמרתי"));
+        assertTrue(p.a.handle("כשאתה שומע מחשב, תבין שזה אתה").text.startsWith("לא שמרתי"));
     }
 
     /** 20.12.2026 בלילה: OsmAnd לא מוצא "רחוב 600 מספר 25" - הרחוב לבד, ואז מספר הבית. */
@@ -171,45 +171,45 @@ public class LogFixes20Test {
         assertNull(r.actions.get(0).arg);
     }
 
-    /** 21.12.2026: "חשב לי את הסכום הכולל" - ענה "לא הבנתי" עם "מתי קו 150". שמות - לדוגמה. */
+    /** 21.12.2026: "חשב לי את הסכום הכולל" - ענה "לא הבנתי". שמות - לדוגמה. */
     @Test public void totalSum() {
-        List<Calc.Item> it = Calc.items("אבא 150 אמא 142");
+        List<Calc.Item> it = Calc.items("אבא 60 אמא 35");
         assertEquals(2, it.size());
         assertEquals("אבא", it.get(0).label);
-        assertEquals(142, it.get(1).value, 1e-9);
-        it = Calc.items("שמעון 550\nראובן 580\n\nלוי 1,200 ש\"ח");
+        assertEquals(35, it.get(1).value, 1e-9);
+        it = Calc.items("שמעון 40\nראובן 25\n\nלוי 1,300 ש\"ח");
         assertEquals(3, it.size());
         assertEquals("לוי", it.get(2).label);
-        assertEquals(1200, it.get(2).value, 1e-9);
+        assertEquals(1300, it.get(2).value, 1e-9);
         assertEquals("1,234.5", Calc.grouped(1234.5));
         CorpusEvalTest.Phone p = new CorpusEvalTest.Phone();
-        AssistantBase.Reply r = p.a.handle("חשב לי את הסכום הכולל הבא: אבא 150 אמא 142");
-        assertTrue(r.text, r.text.endsWith("סך הכל: 292"));
-        r = p.a.handle("חשב לי את הסכום הכולל הבא: 150 + 142");
-        assertTrue(r.text, r.text.contains("292"));
-        r = p.a.handle("תסכם לי:\nשמעון 550\nראובן 580\n\nלוי 1200");
-        assertTrue(r.text, r.text.endsWith("סך הכל: 2,330"));
+        AssistantBase.Reply r = p.a.handle("חשב לי את הסכום הכולל הבא: אבא 60 אמא 35");
+        assertTrue(r.text, r.text.endsWith("סך הכל: 95"));
+        r = p.a.handle("חשב לי את הסכום הכולל הבא: 60 + 35");
+        assertTrue(r.text, r.text.contains("95"));
+        r = p.a.handle("תסכם לי:\nשמעון 40\nראובן 25\n\nלוי 1300");
+        assertTrue(r.text, r.text.endsWith("סך הכל: 1,365"));
         r = p.a.handle("מה הסכום של 100 פחות 30");
         assertTrue(r.text, r.text.contains("70"));
         // בלי מספרים - לא סכום
         assertFalse(p.a.handle("סכום").text.startsWith("•"));
     }
 
-    /** 21.12.2026: רשימת הוצאות ארוכה מפתק - כותרת בלי מספר, שורות ריקות, ופסיק בשם ("חשמל, מים 600"). */
-    static final String LONG_LIST = "הוצאות\nשלוימי 550\nמוישי 580\nצהרון 130\nללי 1200\n\nמשכנתא 2100\nועד בית 244\nחשמל, מים 600\nעיתון 50\nטלפון 30\nביטוח חיים 40\nדירה 50\nביטוח לאומי 80\n \nמעשרות 930\nהשקעה 900";
+    /** רשימה ארוכה מפתק: כותרת בלי מספר, שורות ריקות, ופסיק בשם. הרשימה מומצאת. */
+    static final String LONG_LIST = "קניות\nעגבניות 12\nמלפפונים 9\nלחם 7\nגבינה 15\n\nמחברות 30\nעט כחול 4\nסרגל, מחדד 11\nדבק 6\nצבעים 25\nתיק 90\nקלמר 18\nמספריים 13\n \nבלונים 20\nנרות 8";
 
     @Test public void longPastedList() {
         List<Calc.Item> it = Calc.items(LONG_LIST);
         assertEquals(14, it.size());
-        assertEquals("שלוימי", it.get(0).label);
-        assertEquals("חשמל, מים", it.get(6).label);
+        assertEquals("עגבניות", it.get(0).label);
+        assertEquals("סרגל, מחדד", it.get(6).label);
         for (String q : new String[]{"חשב לי את הסכום הכולל הבא:\n" + LONG_LIST, "תסכם לי:\n" + LONG_LIST, LONG_LIST}) {
             AssistantBase.Reply r = new CorpusEvalTest.Phone().a.handle(q);
-            assertTrue(r.text, r.text.endsWith("סך הכל: 7,484"));
+            assertTrue(r.text, r.text.endsWith("סך הכל: 268"));
         }
         // אותה רשימה בשורה אחת (הדבקה לשדה של שורה אחת)
         AssistantBase.Reply r = new CorpusEvalTest.Phone().a.handle(LONG_LIST.replace('\n', ' '));
-        assertTrue(r.text, r.text.endsWith("סך הכל: 7,484"));
+        assertTrue(r.text, r.text.endsWith("סך הכל: 268"));
         assertFalse(Calc.isAmountPairs("קו 5 לתחנה 2186"));
         assertFalse(Calc.isAmountList("שורה אחת 5"));
     }

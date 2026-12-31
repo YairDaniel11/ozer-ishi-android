@@ -109,7 +109,8 @@ public class DocService extends Service {
         super.onDestroy();
     }
 
-    static void read(Context c, final Job j, boolean big) {
+    /** קריאה אחת בכל פעם: החיפוש והקריאה בטעינה יכולים להתחיל יחד. */
+    static synchronized void read(Context c, final Job j, boolean big) {
         Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
         long at = System.currentTimeMillis();
         String fail = null;

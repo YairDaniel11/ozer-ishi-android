@@ -72,6 +72,7 @@ adb shell am broadcast -a android.intent.action.MEDIA_MOUNTED -d file:///sdcard 
 tree(){ echo "TREE $1:"; adb shell "ls -R ${2:-/sdcard/Download /sdcard/Documents /sdcard/Pictures /sdcard/DCIM}" | tr -d '\r' | grep -v '^$' | tr '\n' '~'; echo; }
 LN=0
 sq(){ local n=$1; shift; echo "=== $n"; ask "$@"; sleep ${W8:-6}; clr >/dev/null; txt $n; logs > /tmp/l.txt; tail -n +$((LN+1)) /tmp/l.txt | grep -E "קבצים|תשובה:|שגיאה|מסמכים|כרטיס|קריסה" ; LN=$(wc -l < /tmp/l.txt); }
+if [ "$ROUND" = files ]; then
 sq list "הצג את תיקיית ההורדות"; shot list 0
 sq kinds "אילו קבצים הגיעו היום" "מה הקבצים הכי גדולים" "תמונות מירושלים" "תמונות מ-8 בדצמבר" "תמונות מהיום" "תמונות מחיפה"
 sq copy "העתק את הקובץ חוזה שכירות למסמכים"; tree copy
@@ -85,14 +86,20 @@ sq mk "צור תיקייה חדשה בשם ניסיון" "העתק את הקוב
 W8=40 sq inside "באיזה מסמך כתוב ערב קבלן"; shot inside 0
 sq inside2 "באיזה מסמך כתוב ארנונה" "חפש במסמכים את המילה תזמורת" "חפש בקבצי pdf את המילים הסכם שכירות" "באיזה מסמך כתוב מטוס סילון"; shot inside2 0
 adb shell ps | tr -d '\r' | grep ozerishi
+fi
+if [ $API != 28 ]; then
+echo "=== start time"; curl -sfL -o /tmp/16.apk https://github.com/YairDaniel11/ozer-ishi-android/releases/download/v1.6/ozer-ishi_lite.apk; ls -l /tmp/16.apk app/build/outputs/apk/debug/ozer-ishi_lite.apk
+tm(){ for i in 1 2 3 4 5 6 7; do adb shell am force-stop $A; sleep 3; adb shell am start -W -n $A/.MainActivity | tr -d '\r' | grep TotalTime | cut -d: -f2; sleep 4; done | tr '\n' ' '; echo; }
+echo "new:$(tm)"; adb shell pm uninstall $A >/dev/null; adb install $G /tmp/16.apk | tail -1; adb shell am start -W -n $A/.MainActivity >/dev/null; sleep 12; clr; echo "1.6:$(tm)"; adb shell pm uninstall $A >/dev/null; adb install $G app/build/outputs/apk/debug/ozer-ishi_lite.apk | tail -1; adb shell am start -W -n $A/.MainActivity >/dev/null; sleep 12; clr; echo "new:$(tm)"
+fi
 if [ $API = 19 ]; then
 echo "=== card"
 adb remount; adb shell mount -o remount,rw /system; adb shell setenforce 0; adb shell getenforce
 $ANDROID_HOME/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin/i686-linux-android19-clang -static -o /tmp/su ci/su.c && adb push /tmp/su /system/xbin/su && adb shell chmod 755 /system/xbin/su
-adb pull /system/framework/framework-res.apk /tmp/f.apk >/dev/null; python3 ci/fixed.py /tmp/f.apk /tmp/f2.apk; adb push /tmp/f2.apk /system/framework/framework-res.apk >/dev/null; adb shell chmod 644 /system/framework/framework-res.apk
+adb pull /system/framework/framework-res.apk /tmp/f.apk >/dev/null; python3 ci/fixed.py /tmp/f.apk /tmp/f2.apk; unzip -p /tmp/f.apk res/xml/storage_list.xml | tr -d "\\0" | strings | head -20; adb push /tmp/f2.apk /system/framework/framework-res.apk >/dev/null; adb shell chmod 644 /system/framework/framework-res.apk
 adb shell "mount -o remount,rw /; mkdir /storage/sdcard1; mount -t tmpfs -o size=90m,mode=0755 tmpfs /storage/sdcard1; echo hello > /storage/sdcard1/note.txt; chmod 644 /storage/sdcard1/note.txt"
-adb shell "stop; sleep 2; start"; sleep 45; boot; adb shell input keyevent 82; adb shell mount | grep sdcard; adb shell su -d; sleep 1; echo "id" | adb shell su | head -2
-sq cread "מה יש בכרטיס הזיכרון"
+adb shell "stop; sleep 2; start"; sleep 45; boot; adb shell input keyevent 82; adb shell mount | grep sdcard; timeout 10 adb shell su -d; sleep 1; timeout 10 adb shell "echo id | su"
+adb shell ls -l /storage; sq cread "מה יש בכרטיס הזיכרון"
 sq cno "העתק את הקובץ חוזה שכירות לכרטיס הזיכרון"; tree cno /storage/sdcard1
 pref root_card boolean true
 sq cyes "העתק את הקובץ חוזה שכירות לכרטיס הזיכרון" "העבר את הקובץ big video לכרטיס הזיכרון" "כן"; tree cyes /storage/sdcard1; adb shell "ls -l /storage/sdcard1 /sdcard/Download"

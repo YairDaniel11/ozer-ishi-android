@@ -380,6 +380,9 @@ final class Assistant extends AssistantLinks {
         // efrul-port: learned - "שכח מה שלמדת", "מה למדת"
         Reply learnedCmd = Learned.command(this, t);
         if (learnedCmd != null) return learnedCmd;
+        // "מה תופס לי מקום": נספר באפליקציה מנהל הקבצים
+        Reply disk = FilesApp.handle(this, t, raw);
+        if (disk != null) return disk;
         // ניהול קבצים (1.7): "הצג את תיקיית ההורדות", "מחק את הקובץ השני", "באיזה מסמך כתוב..."
         Reply filesReply = files.handle(t, raw);
         if (filesReply != null) return filesReply;
@@ -674,7 +677,7 @@ final class Assistant extends AssistantLinks {
         // לא זוהתה בקשה: אולי זה שם של ערך
         Reply r = lookup(t, false);
         if (r != null) return r;
-        // רשימת סכומים בשורה אחת ("שלוימי 550 מוישי 580 צהרון 130") - כשאין לה פירוש אחר
+        // רשימת סכומים בשורה אחת ("לחם 7 גבינה 15 דבק 6") - כשאין לה פירוש אחר
         if (Calc.isAmountPairs(raw)) {
             Reply sr = sumList(raw);
             if (sr != null) return sr;
@@ -694,7 +697,7 @@ final class Assistant extends AssistantLinks {
         // גיבוי/שחזור הגדרות - לפני ה"שומר" (אחרת "תשמור את ההגדרות" נרשם כפתק)
         Reply backup = settingsBackup(t);
         if (backup != null) return backup;
-        // סכום של רשימה: "חשב לי את הסכום הכולל הבא: אבא 150 אמא 142" (גם שורות מפתק) - לפני התחבורה ("קו 150")
+        // סכום של רשימה: "חשב לי את הסכום הכולל הבא: אבא 60 אמא 35" (גם שורות מפתק) - לפני התחבורה
         Matcher sm = Calc.SUM.matcher(raw.trim());
         if (sm.find()) {
             Reply sr = sumList(sm.group(1) != null ? sm.group(1) : sm.group(2));

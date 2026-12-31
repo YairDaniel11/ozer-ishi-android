@@ -37,6 +37,7 @@ final class Connected {
         }
         add(c, l, Sedarim.PKG, Sedarim.NAME, Link.available(c, Sedarim.PKG) ? "רישום הגעה ויציאה. למשל: \"סדר ב\", \"יצאתי מסדר א\". בסדר גמיש: \"למדתי שעתיים סדר ג\"" : "הגרסה הזו עוד לא מתחברת לעוזר. צריך לעדכן אותה");
         add(c, l, SeforimApp.PKG, SeforimApp.NAME, SeforimApp.on(c) ? "קריאה בספרים. למשל: \"פתח תהילים קיט\", \"תמשיך לקרוא\", \"פירוש רש\"י על שמות יג\"" : "הגרסה הזו עוד לא מתחברת לעוזר. צריך לעדכן אותה");
+        add(c, l, FilesApp.PKG, FilesApp.NAME, Link.available(c, FilesApp.PKG) ? "מה תופס מקום. למשל: \"מה תופס לי מקום\", \"כמה מקום תופסים הסרטונים\"" : "הגרסה הזו עוד לא מתחברת לעוזר. צריך לעדכן אותה");
         add(c, l, Moovidos.PKG, null, "אוטובוסים. למשל: \"מתי קו 9 בתחנה 2186\"");
         add(c, l, Minyanim.PKG, null, "מניינים. למשל: \"איפה יש מנחה קרוב\"");
         String music = Prefs.musicApp(c);

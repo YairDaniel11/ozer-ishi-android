@@ -235,7 +235,7 @@ final class Contacts {
             if (best >= 2) exact += best; else fuzzy++;
         }
         weak[0] = fuzzy;
-        // כמה מילים, ואף אחת לא באמת בשם: "אשר אילון" התאים ל"תחנה רחוב הרצוג/איש שלום" (צילום מסך, 22.12.2026)
+        // כמה מילים, ואף אחת לא באמת בשם: שם פרטי ושם משפחה התאימו לתחנת אוטובוס ששמורה באנשי הקשר (צילום מסך, 22.12.2026)
         if (exact == 0 && qw.length > 1 && nw.length != qw.length) return 0;
         int s = 40 + exact * 10 + fuzzy * 4 - Math.max(0, nw.length - qw.length) * 3;
         return Math.max(1, Math.min(99, s));
