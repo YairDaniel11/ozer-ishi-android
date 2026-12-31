@@ -81,7 +81,7 @@ final class FileCmd {
             + ")(?: את)?(?: ה?(?:מילה|מילים|ביטוי|משפט|טקסט|צירוף))? (.+)$", Pattern.CASE_INSENSITIVE);
     private static final Pattern IN_FOLDER = Pattern.compile("(?:^| )(?:מתוך |שב|מ|ב|של )?(?:ה)?(?:" + FOLDER_WORD + ") (.+)$");
     private static final Pattern OPEN_FOLDER = Pattern.compile("^(?:(?:" + SHOW + ")(?: לי)?(?: את)?|מה יש ב|מה נמצא ב|מה ב|אילו קבצים יש ב|איזה קבצים יש ב|אילו קבצים ב|רשימת הקבצים ב) ?(?:ה)?(?:" + FOLDER_WORD + ") (.+)$");
-    private static final Pattern OPEN_PLACE = Pattern.compile("^(?:מה יש ב|מה נמצא ב|אילו קבצים יש ב|איזה קבצים יש ב|(?:הצג|תציג|הראה|תראה)(?: לי)?(?: את)? (?:הקבצים ב|מה יש ב|ה)?)ה?(כרטיס(?: ה?זיכרון)?|זיכרון(?: הפנימי| של הטלפון| של המכשיר)?|הורדות|תיקיות)$");
+    private static final Pattern OPEN_PLACE = Pattern.compile("^(?:מה יש ב|מה נמצא ב|אילו קבצים יש ב|איזה קבצים יש ב|(?:הצג|תציג|הראה|תראה)(?: לי)?(?: את)? (?:הקבצים ב|מה יש ב|ה)?)ה?(כרטיס(?: ה?זיכרון)?|זיכרון(?: ה?פנימי| של הטלפון| של המכשיר)?|הורדות|תיקיות)$");
     private static final Pattern LIST = Pattern.compile("^(?:(?:(?:" + SHOW + ")(?: לי)?(?: את)?|אילו|איזה|איזו|אלו|מה|מהם|מהן|יש לי|יש) )?(?:כל )?(?:ה)?(קבצים|קבצי|קובצי|מסמכים|מסמכי|תמונות|צילומים|צילומי|סרטונים|סרטוני)(?= |$)\\s*(.*)$");
 
     /** shown = יש רשימת קבצים שהוצגה עכשיו, ואפשר לומר "מחק את השני". now = לתאריכים. null = לא בקשת קבצים. */
@@ -265,7 +265,7 @@ final class FileCmd {
         if (f.find()) {
             after = f.group(1);
             r = r.substring(0, f.start()) + " ";
-        } else if ((f = Pattern.compile(" (?:מ|ב|של )ה?(כרטיס(?: ה?זיכרון)?|הורדות|וואטסאפ|ווטסאפ|מצלמה|צילומי ה?מסך|זיכרון הפנימי|זיכרון של הטלפון)(?= )").matcher(r)).find()) {
+        } else if ((f = Pattern.compile(" (?:מ|ב|של )ה?(כרטיס(?: ה?זיכרון)?|הורדות|וואטסאפ|ווטסאפ|מצלמה|צילומי ה?מסך|זיכרון ה?פנימי|זיכרון של הטלפון)(?= )").matcher(r)).find()) {
             folder = folderKey(f.group(1));
             r = r.substring(0, f.start()) + r.substring(f.end());
         }
@@ -317,7 +317,7 @@ final class FileCmd {
     static String[] destination(String s) {
         Matcher m = Pattern.compile("^(.*?)(?: |^)(?:אל ה?|ל|לתוך ה?)(?:" + FOLDER_WORD + ") (.+)$").matcher(s);
         if (m.matches() && m.group(1).trim().length() > 0) return new String[]{m.group(1).trim(), folderKey(m.group(2))};
-        m = Pattern.compile("^(.+) (?:אל |לתוך |ל-?)(\\S+(?: ה?(?:זיכרון|הפנימי|פנימי|של הטלפון|של המכשיר))*)$").matcher(s);
+        m = Pattern.compile("^(.+) (?:אל |לתוך |ל-?)(\\S+(?: ה?(?:זיכרון|ה?פנימי|של הטלפון|של המכשיר))*)$").matcher(s);
         if (!m.matches()) return null;
         String k = folderKey(m.group(2));
         return new String[]{m.group(1).trim(), k};

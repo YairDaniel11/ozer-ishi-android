@@ -149,3 +149,4 @@
 - ONNX Runtime - MIT.
 - zstd-jni (BSD), aircompressor (Apache 2.0), XZ for Java (רשות הציבור).
 - Conscrypt (Google, Apache 2.0) - חיבור מאובטח באנדרואיד 4.4.
+- [PdfBox-Android](https://github.com/TomRoush/PdfBox-Android) (Apache 2.0) - קריאת הטקסט של קובצי PDF לחיפוש בתוך מסמכים.
