@@ -719,7 +719,7 @@ final class Phone {
 
     // ---------- WiFi ובלוטות' ----------
 
-    /** null בהצלחה; "settings" אם צריך לפתוח הגדרות (אנדרואיד חדש); אחרת הודעת שגיאה. */
+    /** null בהצלחה; "settings" אם צריך לפתוח הגדרות (אנדרואיד חדש); אחרת הודעת שגיאה. לפני הדלקה: WifiGuard. */
     @SuppressWarnings("deprecation")
     static String wifi(Context c, boolean on) {
         if (Build.VERSION.SDK_INT >= 29) return "settings";

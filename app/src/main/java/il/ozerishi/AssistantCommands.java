@@ -309,6 +309,8 @@ abstract class AssistantCommands extends AssistantTools {
         String[] pc = Commands.component(c.target);
         if (pc == null) return fail("הפקודה פגומה. אפשר למחוק אותה ולהוסיף מחדש בהגדרות > פקודות ומאקרו > פקודות שלי.");
         Intent i = new Intent(Intent.ACTION_MAIN).setClassName(pc[0], pc[1]).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        String no = WifiGuard.refuse(ctx, i);
+        if (no != null) return fail(no);
         return new Reply("פותח את " + c.label).act(Action.Kind.INTENT, null, uri(i));
     }
 
@@ -320,6 +322,8 @@ abstract class AssistantCommands extends AssistantTools {
             i = null;
         }
         if (i == null) return fail("קיצור הדרך פגום. אפשר למחוק אותו ולהוסיף מחדש בהגדרות > פקודות ומאקרו > פקודות שלי.");
+        String no = WifiGuard.refuse(ctx, i);
+        if (no != null) return fail(no);
         if (Intent.ACTION_CALL.equals(i.getAction()) && !granted(android.Manifest.permission.CALL_PHONE)) {
             return needPerm("כדי לחייג מקיצור הדרך צריך הרשאת חיוג.", c.name(), android.Manifest.permission.CALL_PHONE);
         }
