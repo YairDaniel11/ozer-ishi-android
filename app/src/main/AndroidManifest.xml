@@ -293,6 +293,37 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Keeps the offline speech model loaded for an instant voice assistant" />
         </service>
+        <!-- קריאת המסמכים לחיפוש בתוכם: בתהליך נפרד, כדי שקובץ פגום לא יפיל את העוזר -->
+        <service
+            android:name=".DocService"
+            android:exported="false"
+            android:process=":index"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Reads the user's documents for offline search inside them, when the user asks to search" />
+        </service>
+        <service
+            android:name=".DocService$Nightly"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":index" />
+        <receiver
+            android:name=".DocService$Read"
+            android:exported="false" />
+        <receiver
+            android:name=".DocService$Plug"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.ACTION_POWER_CONNECTED" />
+            </intent-filter>
+        </receiver>
+        <!-- אישור כתיבה לכרטיס הזיכרון, אנדרואיד 5 עד 10 -->
+        <activity
+            android:name=".CardActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <!-- מילת הפעלה (מאנדרואיד 4.4, רק כשמופעל בהגדרות) -->
         <service
             android:name=".WakeWord"

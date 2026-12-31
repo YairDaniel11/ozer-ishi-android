@@ -120,6 +120,11 @@ final class FileScan {
         KNOWN.put(FileCmd.RECORDS, "Recordings|Sounds|Ozer");
     }
 
+    /** איפה תיקייה מוכרת אמורה להיות, כשהיא עוד לא קיימת. */
+    static String known(String key) {
+        return KNOWN.get(key).split("\\|")[0];
+    }
+
     private static boolean has(List<File> l, File f) {
         for (File x : l) if (canon(x).equals(canon(f))) return true;
         return false;
@@ -263,14 +268,6 @@ final class FileScan {
     }
 
     // ---------- תצוגה ----------
-
-    static String size(long b) {
-        if (b < 1024) return b + " בתים";
-        if (b < 1024 * 1024) return Math.max(1, Math.round(b / 1024.0)) + " ק\"ב";
-        double m = b / 1048576.0;
-        if (m < 1000) return m < 10 ? String.format(Locale.ROOT, "%.1f", m).replace(".0", "") + " מ\"ב" : Math.round(m) + " מ\"ב";
-        return String.format(Locale.ROOT, "%.1f", m / 1024).replace(".0", "") + " ג\"ב";
-    }
 
     static String when(long t) {
         Calendar c = Calendar.getInstance();

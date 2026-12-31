@@ -272,6 +272,14 @@ final class Prefs {
     static boolean nearOnly(Context c) { return sp(c).getBoolean("near_only", false); }
     static void setNearOnly(Context c, boolean v) { sp(c).edit().putBoolean("near_only", v).apply(); }
 
+    /** אנדרואיד 4.4: כתיבה לכרטיס הזיכרון עם root. כבוי עד שמדליקים. */
+    static boolean rootCard(Context c) { return sp(c).getBoolean("root_card", false); }
+    static void setRootCard(Context c, boolean v) { sp(c).edit().putBoolean("root_card", v).apply(); }
+
+    /** חיפוש בתוך מסמכים: נדלק בבקשה הראשונה, ואז המסמכים נקראים גם בטעינה. */
+    static boolean docSearch(Context c) { return sp(c).getBoolean("doc_search", false); }
+    static void setDocSearch(Context c, boolean v) { sp(c).edit().putBoolean("doc_search", v).apply(); }
+
     /** מיקרופון האוזנייה כשמחוברות אוזניות בלוטות' (SCO). ברירת מחדל: פעיל. */
     static boolean btMic(Context c) { return sp(c).getBoolean("bt_mic", true); }
     static void setBtMic(Context c, boolean v) { sp(c).edit().putBoolean("bt_mic", v).apply(); }

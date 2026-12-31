@@ -115,11 +115,21 @@ public class FileCmdTest {
     }
 
     @Test public void undo() {
-        is("בטל את המחיקה", "UNDO kind=0");
-        is("בטל את ההעברה", "UNDO kind=0");
-        is("שחזר את הקובץ שמחקתי", "UNDO kind=0");
+        is("בטל את המחיקה", "UNDO kind=0 text=בטל את המחיקה");
+        is("בטל את ההעברה", "UNDO kind=0 text=בטל את ההעברה");
+        is("שחזר את הקובץ שמחקתי", "UNDO kind=0 text=שחזר את הקובץ שמחקתי");
         is("הצג את סל המחזור", "TRASH kind=0");
         is("רוקן את סל המחזור", "EMPTY kind=0");
+        is("החזר את מספר 2 מהסל", "RESTORE kind=0 pick=[1]");
+        is("תחזיר את הקובץ חוזה מסל המחזור", "RESTORE kind=0 words=[חוזה]");
+        is("עצור את הפעולה", "STOP kind=0");
+        is("כמה נשאר להעתקה", "STATE kind=0");
+        list("פתח את השלישי", "OPEN kind=0 pick=[2]");
+        list("מחק מספר 3", "DELETE kind=0 pick=[2]");
+        list("העתק את מספר 2 לכרטיס הזיכרון", "COPY kind=0 pick=[1] to=@card");
+        list("שנה את השם של מספר 2 לחוזה חדש", "RENAME kind=0 pick=[1] name=חוזה חדש");
+        is("פתח את השלישי", null);
+        list("פתח את וואטסאפ", null);
         is("בטל את התזכורת", null);
         is("בטל", null);
     }

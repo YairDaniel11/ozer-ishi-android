@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
  * "מחק תזכורת", "מחק את הפתק" ו"תעביר שיר" לא שלנו.
  */
 final class FileCmd {
-    enum Op { FOLDER, LIST, INSIDE, COPY, MOVE, DELETE, RENAME, UNDO, TRASH, EMPTY, MKDIR }
+    enum Op { FOLDER, LIST, INSIDE, OPEN, COPY, MOVE, DELETE, RENAME, UNDO, TRASH, RESTORE, EMPTY, MKDIR, STOP, STATE }
 
     static final int FILE = 0, DOC = 1, PHOTO = 2, VIDEO = 3, FOLDER = 4;
     /** בחירה מהרשימה שמוצגת: מספר מ-0, LAST = האחרון, THIS = "אותו" (היחיד שמוצג, או האחרון שנפתח). */
@@ -41,6 +41,8 @@ final class FileCmd {
     String when = "";
     /** תיקיית המקור, עיר (לתמונות), יעד, שם חדש, והטקסט לחיפוש בתוך מסמכים. */
     String folder, place, dest, name, text;
+    /** המילים שאחרי הפועל, בלי היעד: כדי לבנות מהן בקשה מלאה ("העתק את הקובץ חוזה" + " לכרטיס"). */
+    String what = "";
     /** big = לפי גודל, recent = האחרונים. */
     boolean big, recent;
 
@@ -60,10 +62,15 @@ final class FileCmd {
     private static final Pattern VERB = Pattern.compile("^(" + DO_COPY + "|" + DO_MOVE + "|" + DO_DELETE + ")(?: לי)?(?: בבקשה)? (.+)$");
     private static final Pattern HEAD = Pattern.compile("^(?:את )?(כל )?(?:ה)?(" + NOUN + ")(?= |$)\\s*(.*)$");
     private static final Pattern UNDO = Pattern.compile("^(?:בטל|תבטל|לבטל|החזר|תחזיר|להחזיר|שחזר|תשחזר|לשחזר)(?: לי)?(?: את)? (?:"
+            + "ה?פעולה האחרונה(?: על ה?קבצים)?|"
             + "ה?(?:מחיקה|העברה|העתקה|שינוי (?:ה)?שם)(?: האחרונה| האחרון)?(?: של ה?(?:" + NOUN + ").*)?"
             + "|ה?(?:" + NOUN + ") (?:האחרונה? |האחרונים |האחרונות )?(?:שמחקתי|שמחקת|שנמחקו?|שנמחקה|שהעברתי|שהעברת))$");
     private static final Pattern TRASH = Pattern.compile("^(?:(?:" + SHOW + ")(?: לי)?(?: את)? |מה יש ב)?(?:ה?סל (?:ה)?מחזור(?: של הקבצים)?|ה?קבצים (?:שמחקתי|שנמחקו|המחוקים)|ה?תמונות (?:שמחקתי|שנמחקו|המחוקות))$");
     private static final Pattern EMPTY = Pattern.compile("^(?:רוקן|תרוקן|לרוקן|נקה|תנקה|לנקות)(?: לי)?(?: את)? (?:ה?סל|סל (?:ה)?מחזור|סל הקבצים)$");
+    private static final Pattern RESTORE = Pattern.compile("^(?:החזר|תחזיר|להחזיר|שחזר|תשחזר|לשחזר)(?: לי)?(?: את)? (.+?)(?: מה?סל(?: ה?מחזור)?)$");
+    private static final Pattern STOP = Pattern.compile("^(?:עצור|תעצור|הפסק|תפסיק|בטל|תבטל)(?: את)? ה?(?:פעולה|העתקה|העברה|מחיקה)(?: של ה?קבצים)?$");
+    private static final Pattern STATE = Pattern.compile("^(?:כמה נשאר (?:להעתקה|להעברה|לפעולה)|מה מצב ה(?:העתקה|העברה|פעולה)|ה?(?:העתקה|העברה) הסתיימה|איפה ה(?:העתקה|העברה) עומדת)$");
+    private static final Pattern OPEN = Pattern.compile("^(?:פתח|תפתח|פתחי|תפתחי|הצג|תציג|הראה|תראה)(?: לי)? (.+)$");
     private static final Pattern MAKE = Pattern.compile("^(?:" + CREATE + ")(?: לי)? (?:ה)?(?:" + FOLDER_WORD + ")( חדשה)?(?: בשם| שנקראת| שקוראים לה| עם השם)? (.+)$");
     private static final Pattern RENAME = Pattern.compile("^(?:שנה|תשנה|שני|תשני|לשנות|החלף|תחליף)(?: לי)?(?: את)? (?:ה)?שם(?: של)?(?: (.*?))? ?(?<= )ל(?:שם |-)?(\\S.*)$");
     private static final Pattern NAMED = Pattern.compile("^(?:תקרא|קרא|תקראי|לקרוא|תן|תיתן) ל((?:" + NOUN + "|קובץ).*?) (?:בשם|את השם|שם) (.+)$");
@@ -82,7 +89,13 @@ final class FileCmd {
         t = t.trim().replaceAll("\\s+", " ");
         FileCmd c = new FileCmd();
         Matcher m;
-        if (UNDO.matcher(t).matches()) return c.op(Op.UNDO);
+        if (UNDO.matcher(t).matches()) {
+            c.text = t;
+            return c.op(Op.UNDO);
+        }
+        if (STOP.matcher(t).matches()) return c.op(Op.STOP);
+        if (STATE.matcher(t).matches()) return c.op(Op.STATE);
+        if ((m = RESTORE.matcher(t)).matches()) return c.target(m.group(1), true, now) || c.picks(m.group(1)) ? c.op(Op.RESTORE) : null;
         if (TRASH.matcher(t).matches()) return c.op(Op.TRASH);
         if (EMPTY.matcher(t).matches()) return c.op(Op.EMPTY);
         if ((m = MAKE.matcher(t)).matches() && (m.group(1) != null || t.matches("^(?:צור|תיצור|תצור|ליצור|יצור) .*"))) {
@@ -127,6 +140,7 @@ final class FileCmd {
                     c.dest = d[1];
                 }
             }
+            c.what = what;
             return c.target(what, shown, now) ? c.op(op) : null;
         }
         if ((m = INSIDE.matcher(t)).matches()) {
@@ -144,6 +158,9 @@ final class FileCmd {
             c.folder = m.group(1).equals("תיקיות") ? PHONE : folderKey(m.group(1));
             return c.op(Op.FOLDER);
         }
+        if (shown && (m = OPEN.matcher(t)).matches() && c.picks(m.group(1)) && !c.all) return c.op(Op.OPEN);
+        c.pick.clear();
+        c.all = false;
         if ((m = LIST.matcher(t)).matches()) {
             c.plural = true;
             c.noun(m.group(1));

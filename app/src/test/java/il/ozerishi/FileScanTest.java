@@ -104,8 +104,6 @@ public class FileScanTest {
         assertEquals("3 תיקיות ו-2 קבצים", FileScan.count(3, 2));
         assertEquals("תיקייה אחת וקובץ אחד", FileScan.count(1, 1));
         assertEquals("אין קבצים", FileScan.count(0, 0));
-        assertEquals("1.5 מ\"ב", FileScan.size(1572864));
-        assertEquals("2 ג\"ב", FileScan.size(2L << 30));
         assertTrue(FileScan.near(31.80, 35.22, "ירושלים"));
         assertFalse(FileScan.near(31.80, 35.22, "בית שמש"));
         assertFalse(FileScan.near(48.85, 2.35, "ירושלים"));
