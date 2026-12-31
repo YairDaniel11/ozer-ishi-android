@@ -660,6 +660,9 @@ final class Recognizer {
                         r.release();
                     }
                     if (ns != null) try { ns.release(); } catch (Throwable ignored) { }
+                    // ההקלטה נגמרה: "מעבד" כבר עכשיו, ולא רק כשהמודל מגיע לסוף התור. כשהוא נטען בזמן הדיבור
+                    // נשארו כמה שניות לעבד, והמסך כתב בהן "מקשיב" (31.12.2026)
+                    if (started && !s.micFailed) listener.onState(State.PROCESSING);
                     if (sco) BtMic.stop(audioCtx);
                     // צפצוף סיום, נמוך וקצר יותר: אפשר להפסיק לדבר (רק בעצירה אוטומטית)
                     if (endBeep) beep(587, 90, 0.3, 0);
@@ -727,7 +730,7 @@ final class Recognizer {
                 if (fin && !stopped) {
                     stopped = true;
                     finAt = System.currentTimeMillis();
-                    if (sink == null) listener.onState(State.PROCESSING);
+                    if (sink == null && s == null) listener.onState(State.PROCESSING); // מהמיקרופון: micThread כבר הודיע
                 }
                 if (s != null && s.micFailed) return;
                 // אחרי שקט: בלי ריפוד של 1.5 שניות, ורק החלונות שמכסים את הדיבור (asrFinish)

@@ -108,7 +108,7 @@ final class FileScan {
             return out;
         }
         List<File> part = new ArrayList<>();
-        String q = FileFinder.norm(key), bare = q.startsWith("ה") && q.length() > 3 ? q.substring(1) : q;
+        String q = FileFinder.plain(key), bare = q.startsWith("ה") && q.length() > 3 ? q.substring(1) : q;
         for (File r : roots) dirs(r, 0, q, bare, out, part);
         return out.isEmpty() ? part : out;
     }
@@ -151,9 +151,10 @@ final class FileScan {
         for (File f : l) {
             if (++visited > VISITS) return;
             if (!f.isDirectory() || skip(f)) continue;
-            String n = FileFinder.norm(f.getName());
+            String n = FileFinder.plain(f.getName());
             if ((n.equals(q) || n.equals(bare)) && !has(whole, f)) whole.add(f);
             else if (q.length() > 2 && (" " + n + " ").contains(" " + bare + " ") && !has(part, f)) part.add(f);
+            else if (q.indexOf(' ') > 0 && FileFinder.allIn(n, q) && !has(part, f)) part.add(f);
             dirs(f, depth + 1, q, bare, whole, part);
         }
     }

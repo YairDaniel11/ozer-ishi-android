@@ -120,7 +120,7 @@ public class UnderstandTest {
         if (r == null) return x.handler == null ? "EXC" : x.handler;
         String t = CorpusEvalTest.nz(r.title), s = CorpusEvalTest.nz(r.text);
         if (r.notUnderstood) return "nu";
-        if (t.contains("סידור") || s.contains(SiddurLink.APP) && !s.startsWith("פותח את " + SiddurLink.APP)
+        if (t.contains("סידור") || (s.contains("אמרי פי") || s.contains(SiddurLink.APP)) && !s.startsWith("פותח את אמרי פי") && !s.startsWith("פותח את " + SiddurLink.APP)
                 || t.startsWith("אמרי פי")) return "prayer";
         if (t.startsWith("חיפוש בספרים") || s.contains("ספרי אוצריא") || s.contains("בספרים")) return "books_search";
         if (t.startsWith("ספרים") || s.contains("הספרים")) return "books_list";

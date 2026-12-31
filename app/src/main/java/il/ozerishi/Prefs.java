@@ -233,9 +233,28 @@ final class Prefs {
     static int shabbatMode(Context c) { return sp(c).getInt("shabbat_mode", 0) == 1 ? 1 : 0; }
     static void setShabbatMode(Context c, int v) { sp(c).edit().putInt("shabbat_mode", v).apply(); }
 
-    /** התראה חצי שעה לפני הדלקת הנרות. */
+    /** כמה דקות לפני הדלקת הנרות להתריע (31.12.2026: "אני רוצה לאפשר כמה זמנים לבחירה"). 0 = כבוי. */
+    static final int[] CANDLES = {0, 10, 15, 20, 30, 45, 60, 90, 120};
+    static final String[] CANDLES_NAMES = {"כבויה", "10 דקות לפני", "רבע שעה לפני", "20 דקות לפני", "חצי שעה לפני", "שלושת רבעי שעה לפני",
+            "שעה לפני", "שעה וחצי לפני", "שעתיים לפני"};
+    /** תזכורת שהייתה פעילה לפני שהיה אפשר לבחור נשארת חצי שעה. */
+    static int candlesMinutes(Context c) {
+        if (!shabbatRemind(c)) return 0;
+        int m = sp(c).getInt("shabbat_remind_m", 30);
+        for (int x : CANDLES) if (x == m && x > 0) return m;
+        return 30;
+    }
+    static int candlesChoice(Context c) {
+        int m = candlesMinutes(c);
+        for (int i = 0; i < CANDLES.length; i++) if (CANDLES[i] == m) return i;
+        return 0;
+    }
+    static void setCandlesChoice(Context c, int i) {
+        android.content.SharedPreferences.Editor e = sp(c).edit().putBoolean("shabbat_remind", i > 0);
+        if (i > 0) e.putInt("shabbat_remind_m", CANDLES[i]);
+        e.apply();
+    }
     static boolean shabbatRemind(Context c) { return sp(c).getBoolean("shabbat_remind", false); }
-    static void setShabbatRemind(Context c, boolean v) { sp(c).edit().putBoolean("shabbat_remind", v).apply(); }
 
     /** מצב הצלצול לפני שמצב שבת השתיק (-1 = אין מה להחזיר). */
     static int shabbatSaved(Context c) { return sp(c).getInt("shabbat_saved", -1); }

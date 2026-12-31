@@ -79,7 +79,7 @@ final class FilesTalk {
         Matcher m = OPENED.matcher(raw.trim());
         if (m.matches() && named.containsKey(m.group(1).trim())) return folder(named.get(m.group(1).trim()));
         FileCmd c = FileCmd.parse(t, fresh(), System.currentTimeMillis());
-        if (c == null) return null;
+        if (c == null) return named(t, false);
         if (c.op == FileCmd.Op.STOP && !FileJobs.busy()) return t.matches("^ב.*|^תב.*") ? undo(t) : null;
         if (c.op == FileCmd.Op.STATE && !FileJobs.busy()) return null;
         Files.log("קבצים: " + c.op);
@@ -131,6 +131,28 @@ final class FilesTalk {
 
     // ---------- הצגה ----------
 
+    private static final Pattern FIND = Pattern.compile("^(?:ת?מצאי?|ת?חפשי?|איפה)(?: נמצאת?)?(?: לי)?(?: את)? (.+)$");
+
+    /**
+     * "מצא את ozer", "חפש לי ספרים פלוס אינדקס": שם בלי המילה "קובץ" או "תיקייה". last = אחרי שאף כלל לא הבין, ואז גם
+     * שם רגיל בעברית אחרי "מצא". null = אין כזה, והבקשה ממשיכה.
+     */
+    Reply named(String t, boolean last) {
+        Matcher m = FIND.matcher(t.replaceAll("[?!.]+$", ""));
+        if (!m.matches()) return null;
+        String n = m.group(1).trim();
+        if (last ? !t.matches("^ת?מצא.*") : !n.matches("[A-Za-z0-9][A-Za-z0-9 _.+-]{1,40}") && !n.matches(".+ (?:פלוס|\\+) .+")) return null;
+        int sdk = Build.VERSION.SDK_INT;
+        if (sdk >= 23 && sdk < 30 && !as.granted(android.Manifest.permission.READ_EXTERNAL_STORAGE) || Files.needAllFiles()) return null;
+        List<File> l = new FileScan(roots(), null, 4000).folder(n);
+        if (l.size() == 1) return folder(l.get(0));
+        if (l.size() > 1) return show(l, "יש כמה תיקיות כאלה. איזו להציג?");
+        FileCmd c = FileCmd.parse("חפש קובץ " + n, false, System.currentTimeMillis());
+        if (c == null || c.op != FileCmd.Op.LIST || c.words.isEmpty()) return null;
+        l = new FileScan(roots(), null, 4000).find(c, false);
+        return l.isEmpty() ? null : show(l, l.size() == 1 ? "מצאתי אחד:" : "מצאתי " + l.size() + " קבצים:");
+    }
+
     private Reply openFolder(FileCmd c) {
         List<File> l = scan(false).folder(c.folder);
         if (l.isEmpty()) return as.fail(FileCmd.CARD.equals(c.folder) ? "לא מצאתי כרטיס זיכרון במכשיר." : "לא מצאתי תיקייה בשם \"" + say(c.folder) + "\".");
@@ -171,6 +193,15 @@ final class FilesTalk {
         FileScan s = scan(media);
         List<File> l = s.find(c, false);
         String what = c.kind == FileCmd.PHOTO ? "תמונות" : c.kind == FileCmd.VIDEO ? "סרטונים" : c.kind == FileCmd.DOC ? "מסמכים" : "קבצים";
+        // "קובץ ההגדרות של ozer": אין קובץ בשם הזה, אבל יש תיקייה בשם הזה
+        if (l.isEmpty() && c.words.size() > 1 && c.folder == null && !media && c.from == 0 && !c.big && !c.recent) {
+            List<File> d = scan(false).folder(c.words.get(c.words.size() - 1));
+            if (d.size() == 1) {
+                Reply r = folder(d.get(0));
+                if (!r.error) r.text = head = "לא מצאתי קובץ בשם הזה, אבל יש תיקייה בשם הזה:\n" + r.text;
+                return r;
+            }
+        }
         if (l.isEmpty()) {
             String no = "לא מצאתי " + what + " כאלה.";
             if (c.place != null) no += " החיפוש לפי מקום מוצא רק תמונות שהמצלמה שמרה בהן מיקום.";

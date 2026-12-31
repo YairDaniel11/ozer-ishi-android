@@ -201,14 +201,18 @@ final class Downloads {
         return i <= 0 ? new String[]{title, "ספרים"} : new String[]{title.substring(0, i).trim(), title.substring(i + 3).trim()};
     }
 
-    /** מאגרי ה-ZIM. בלי רשת או כשהרשימה חסומה - הרשימה הידועה. */
-    static List<Item> zims(Context c) {
+    /**
+     * מאגרי ה-ZIM. כשרק דף הרשימה חסום - הרשימה הידועה. בלי רשת: רק מה שכבר בטלפון, ו-err[0] אומר למה
+     * (31.12.2026: "אין לי גלישה בטלפון, ולמרות זה מוצגת רשימת קבצי הZIM להורדה, זה מטעה").
+     */
+    static List<Item> zims(Context c, String[] err) {
         List<Item> out;
         try {
             out = parseZims(Updater.json(ZIM_API));
         } catch (Throwable t) {
             Files.log("רשימת קובצי ה-ZIM: " + t);
             out = new ArrayList<>();
+            if (!Updater.canDownload()) err[0] = NO_NET;
         }
         if (out.isEmpty()) for (String[] k : ZIM_KNOWN) out.add(zim(k[0], ZIM_BASE + k[0], Long.parseLong(k[1])));
         List<File> here = Files.cachedZims(c, new boolean[1]);
@@ -222,8 +226,16 @@ final class Downloads {
                 }
             }
         }
+        if (err[0] != null) {
+            for (int k = out.size() - 1; k >= 0; k--) {
+                if (out.get(k).have == null) out.remove(k);
+                else out.get(k).other = false; // אין איך לעדכן עכשיו
+            }
+        }
         return out;
     }
+
+    static final String NO_NET = "אין עכשיו חיבור לאינטרנט, ולכן אי אפשר להוריד.";
 
     /** קובצי ה-.zim מכל הגרסאות, מהחדשה; אותו שם - פעם אחת. */
     static List<Item> parseZims(String json) throws org.json.JSONException {

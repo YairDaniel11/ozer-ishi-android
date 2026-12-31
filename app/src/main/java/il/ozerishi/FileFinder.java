@@ -90,6 +90,18 @@ final class FileFinder {
         return s.toLowerCase(Locale.ROOT).replaceAll("[\"'׳״`]", "").replaceAll("[_\\-.,()\\[\\]]+", " ").trim();
     }
 
+    /** שם בלי "+", "פלוס" ומקפים: "ספרים + אינדקס - אוצריא" הוא "ספרים פלוס אינדקס אוצריא". */
+    static String plain(String s) {
+        return norm(s).replace('+', ' ').replaceAll("(^| )פלוס(?= |$)", " ").replaceAll("\\s+", " ").trim();
+    }
+
+    /** כל המילים של q נמצאות בשם, בכל סדר (גם בלי ה' הידיעה). */
+    static boolean allIn(String name, String q) {
+        String n = " " + name + " ";
+        for (String w : q.split(" ")) if (!n.contains(" " + w + " ") && !(w.startsWith("ה") && w.length() > 3 && n.contains(" " + w.substring(1) + " "))) return false;
+        return true;
+    }
+
     static String extOf(String name) {
         int i = name.lastIndexOf('.');
         return i <= 0 || i == name.length() - 1 ? "" : name.substring(i + 1).toLowerCase(Locale.ROOT);
@@ -107,6 +119,7 @@ final class FileFinder {
         String n = " " + norm(base(name)) + " ";
         int score = 1;
         for (String w : q.words) {
+            if (w.equals("+") || w.equals("פלוס")) continue;
             String bare = w.startsWith("ה") && w.length() > 2 ? w.substring(1) : w;
             if (n.contains(" " + w + " ") || n.contains(" " + bare + " ")) score += 3;
             else if (n.contains(w) || n.contains(bare)) score += 1;

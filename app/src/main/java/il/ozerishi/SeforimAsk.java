@@ -113,6 +113,22 @@ final class SeforimAsk {
         return num;
     }
 
+    private static final String SAGE = "(?:(?:מר |מר בר )?(?:רבי|רבה|רבא|רבינא|רבינו|רבן|רב|ריש|אביי|שמואל|עולא|לוי|זעירי|מר|ר'|ליה|להו|קרא|רחמנא)(?: (?:בר|בן|ברבי) (?:רב |רבי )?[א-ת']+| (?!אמר(?: |$))[א-ת']+(?: (?:בר|בן|ברבי) (?:רב |רבי )?[א-ת']+)?)?)";
+    private static final Pattern OPENING = Pattern.compile("^(?:(?:(?:ו|ד|כד|וכן )?אמר " + SAGE + "(?: |$))+|(?:ד|ו)?(?:תנו רבנן|תנא דבי|תניא|תנן|איתמר|מיתיבי|מתיב)(?: |$))");
+
+    /**
+     * פתיחה של ציטוט מהגמרא ("אמר רבי יהודה אמר שמואל...", "תנו רבנן..."): מה שכדאי לחפש ממנו, עד 5 מילים אחרי שמות
+     * החכמים. null = לא ציטוט כזה, או קצר מדי.
+     */
+    static String talmud(String t) {
+        String s = t == null ? "" : t.trim().replaceAll("[.,!?;:]+", " ").replaceAll("\\s+", " ").trim();
+        java.util.regex.Matcher m = OPENING.matcher(s);
+        if (s.split(" ").length < 5 || !m.find()) return null;
+        String[] w = s.substring(m.end()).trim().split(" ");
+        if (w.length < 3) return s;
+        return AssistantBase.join(java.util.Arrays.asList(w).subList(0, Math.min(5, w.length)), " ");
+    }
+
     /**
      * בקשה שלא הובנה ואולי היא ציטוט: רק עברית, 2-8 מילים, ולא מתחילה בפועל של בקשה או במילת שאלה.
      * כזו נבדקת גם בספרים.

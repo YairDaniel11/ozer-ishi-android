@@ -658,6 +658,14 @@ abstract class AssistantPeople extends AssistantBase {
         ZmanSpec z = zmanIn(rest);
         if (z != null) return remindZman(z, now);
         HebNum.When w = HebNum.parseWhen(rest, now);
+        // "בשעה וחצי": נשמע בלי השעה ("בשבע וחצי"), או "בעוד שעה וחצי"
+        Matcher half = w != null ? null : Pattern.compile("(?:^| )ב-?שעה ו(חצי|רבע)(?: (.*))?$").matcher(rest);
+        if (half != null && half.find()) {
+            String more = (rest.substring(0, half.start()) + " " + (half.group(2) == null ? "" : half.group(2))).trim(), in = "בעוד שעה ו" + half.group(1);
+            Reply r = new Reply("מתי להזכיר? שמעתי \"בשעה ו" + half.group(1) + "\", בלי השעה עצמה. אפשר לומר למשל \"בשבע ו" + half.group(1) + "\".");
+            r.error = true;
+            return r.act(Action.Kind.ASK, in, ("תזכיר לי " + in + " " + more).trim());
+        }
         if (w == null) {
             Reply r = new Reply("מתי להזכיר? למשל: \"תזכיר לי בעוד עשר דקות לכבות את הגז\" או \"תזכיר לי מחר בשמונה בבוקר להתקשר לאבא\".");
             r.error = true;

@@ -278,6 +278,123 @@ final class Calc {
         return x.matches("^(?:[^\\d\\n]*[א-ת][^\\d\\n]*\\s+\\d+(?:\\.\\d+)?\\s*(?:ש\"ח|שקל|שקלים|₪)?[,.]?\\s*){3,}$");
     }
 
+    // ---------- רשימה של שמות וסכומים, כמו שמדביקים מפתק (31.12.2026) ----------
+
+    /** מה נספר, ליד מה כתוב סימן שאלה, ולמי אין סכום. */
+    static final class Sum {
+        final List<Item> items = new ArrayList<>();
+        final List<String> unsure = new ArrayList<>(), none = new ArrayList<>();
+    }
+
+    private static final java.util.regex.Pattern AMOUNT = java.util.regex.Pattern.compile("\\d{1,3}(?:,\\d{3})+(?![\\d])(?:\\.\\d+)?|\\d+(?:\\.\\d+)?");
+    private static final String MONEY = "(?:ש\"ח|ש''ח|שקלים|שקל|שח|₪|דולרים|דולר|אירו)";
+    /** מילים של בקשה לסכום לפני הרשימה: "כמה זה סך הכל", "חשב את זה", "כמה זה חובות". */
+    private static final java.util.regex.Pattern ASK_WORD = java.util.regex.Pattern.compile("(?:ת?חשבי?|ת?סכמי?|ת?חברי?|תגידי?|אמור|לי|את|זה|זו|זאת|ה?הזו|ה?הזה|מה|כמה|ה?סך|ה?כו?ל|סה\"כ|בסה\"כ|ביחד|יחד|יוצאי?ם?"
+            + "|ה?סכום|ה?סכומים|ה?סיכום|ה?כולל|של|ה?חובות|ה?הוצאות|ה?רשימה|ה?באה?|ה?באים|בסך|כולם|יש|פה|כאן|בבקשה|עכשיו)[:,?]*");
+    private static final java.util.regex.Pattern ASKS = java.util.regex.Pattern.compile("(?:^| )(?:ת?חשבי?|ת?סכמי?|ת?חברי?|כמה|ה?סך|סה\"כ|ה?סכום|ה?סיכום)(?: |$)");
+    /** שורה שמתחילה כך היא בקשה, לא שם ברשימה. */
+    private static final java.util.regex.Pattern REQUEST = java.util.regex.Pattern.compile("^(?:ת?שלחי?|ת?כתובי?|ת?רשו?מי?|תוסיפי?|הוסף|תזכירי?|הזכר|תזכורת|פתק|תתקשר|התקשר|ת?חייג|ת?מחקי?|תפתח|פתח|נווט|תנווט|קו|תעיר|טיימר|תפעיל|הפעל|תעביר|העבר|ת?קרא|ת?חפש|ת?מצא|מתי|איפה|איך|מי|למה)(?: .*|$)");
+
+    /**
+     * רשימה של "שם - סכום": בשורות, או כמה זוגות בשורה אחת. גם "שם סכום", 1,200, 99.5, "224 - ?". אפשר עם בקשה לפניה.
+     * null = לא רשימה כזו. בלי בקשה צריך שהמבנה יהיה ברור: כדי שהודעה או כתובת עם מספרים לא תסוכם.
+     */
+    static Sum list(String raw) {
+        String s = raw.trim().replace('\u2013', '-').replace('\u2014', '-').replace('\u05BE', '-').replaceAll("[\u200e\u200f]", "");
+        String first = s.replaceAll("(?s)\\n.*", "").replaceAll("[ \\t]+", " ");
+        if (REQUEST.matcher(first).matches() && !first.matches("^(?:[^\\d]{1,20}) - ?\\d.*")) return null;
+        int at = 0;
+        java.util.regex.Matcher w = java.util.regex.Pattern.compile("\\S+").matcher(s);
+        while (w.find() && ASK_WORD.matcher(w.group()).matches()) {
+            String next = s.substring(w.end()).trim();
+            if (next.matches("(?s)^(?:- ?)?\\d.*") && at > 0) break; // "כמה זה חובות 300": המילה האחרונה היא התווית
+            at = w.end();
+        }
+        if (s.indexOf('\n') < 0 && s.matches(".*(?:^| )(?:לחלק|חלקי|כפול|אחוז|אחוזים)(?: .*|$)|.*\\d ?[*×/÷%+] ?.*")) return null; // תרגיל
+        boolean asked = ASKS.matcher(s.substring(0, at).replaceAll("[:,?\\s]+", " ")).find();
+        if (!asked) at = 0;
+        String[] lines = s.substring(at).split("\\r?\\n");
+        Sum out = new Sum();
+        int marks = 0, amounts = 0, plain = 0, named = 0;
+        for (String line : lines) {
+            String x = line.replaceAll("^\\s*[•*·]\\s*|^\\s*-\\s+", "").replaceAll("^\\s*\\d{1,2}[.)]\\s+(?=[^\\d\\s])", "").trim();
+            if (x.isEmpty()) continue;
+            if (!x.matches(".*\\d.*")) {
+                String l = label(x);
+                if (x.matches(".*(?:\\?|-)\\s*$") && l.length() > 0) out.none.add(l);
+                else if (amounts > 0) {
+                    if (l.split(" ").length > 4) return null;
+                    out.none.add(l);
+                } else if (x.split("\\s+").length > 5) return null; // כותרת קצרה - לא נספרת ולא מוזכרת
+                continue;
+            }
+            // תאריך, שעה, טלפון או קישור: לא סכום
+            if (x.matches(".*(?:\\d[/:]\\d|\\d\\.\\d+\\.\\d|\\d{7,}|0\\d{1,2}-\\d|://).*")) {
+                if (!asked) return null;
+                out.none.add(x);
+                continue;
+            }
+            java.util.regex.Matcher m = AMOUNT.matcher(x);
+            int last = 0;
+            String carry = "";
+            while (m.find()) {
+                String before = carry + x.substring(last, m.start()), l = label(before), rest = x.substring(m.end());
+                // "3 ילדים - 200": המספר הראשון שייך לשם
+                if (l.isEmpty() && last == 0 && rest.matches("^ [א-תa-zA-Z].*\\d.*") && !rest.matches("^ ?" + MONEY + "(?![א-ת]).*") && carry.isEmpty()) {
+                    carry = x.substring(0, m.end());
+                    last = m.end();
+                    continue;
+                }
+                // "משה 3 ילדים - 350": מספר קטן באמצע השם
+                if (!l.isEmpty() && !before.matches(".*[-:=]\\s*$") && m.group().matches("\\d|1[0-2]") && rest.matches("^ [א-ת][^\\d]*[-:=]\\s*\\d.*") && !rest.matches("^ ?" + MONEY + "(?![א-ת]).*")) {
+                    carry = before + m.group();
+                    last = m.end();
+                    continue;
+                }
+                carry = "";
+                last = m.end();
+                java.util.regex.Matcher cur = java.util.regex.Pattern.compile("^\\s*" + MONEY + "(?![א-ת])").matcher(rest);
+                if (cur.find()) {
+                    last += cur.end();
+                    plain++;
+                }
+                boolean minus = l.matches("^(?:פחות|מינוס)(?: .*|$)");
+                l = l.replaceFirst("^(?:פחות|מינוס|ועוד|פלוס)(?: |$)", "").trim();
+                if (l.split(" ").length > 6) return null;
+                double v = Double.parseDouble(m.group().replace(",", ""));
+                out.items.add(new Item(l, minus ? -v : v));
+                amounts++;
+                if (l.matches(".*[א-תa-zA-Z].*")) named++;
+                if (before.matches(".*[-:=]\\s*$")) marks++;
+                String after = x.substring(last);
+                java.util.regex.Matcher q = java.util.regex.Pattern.compile("^\\s*-?\\s*\\?+").matcher(after);
+                if (q.find()) {
+                    out.unsure.add(l.isEmpty() ? grouped(v) : l);
+                    last += q.end();
+                }
+            }
+            String tail = x.substring(last).replaceAll("[\\s,.;()\\-]+", " ").trim();
+            if (tail.length() > 0) {
+                Item e = out.items.isEmpty() ? null : out.items.get(out.items.size() - 1);
+                if (e == null || !asked || tail.split(" ").length > 6) return null;
+                if (e.label.isEmpty()) {
+                    out.items.set(out.items.size() - 1, new Item(tail, e.value)); // "350 משה"
+                    named++;
+                }
+            }
+        }
+        if (amounts < 2 || named < 2 || named * 2 < amounts) return null;
+        if (asked) return out;
+        // בלי בקשה: רוב הזוגות עם מקף, נקודתיים או מטבע; בלעדיהם צריך שלוש שורות, כמו קודם
+        int clear = Math.max(marks, plain);
+        if (lines.length > 1) return clear * 2 >= amounts || amounts >= 3 ? out : null;
+        return amounts >= 3 && marks * 3 >= amounts * 2 ? out : null;
+    }
+
+    private static String label(String s) {
+        return s.replaceAll("[+=:;,?\\t]", " ").replaceAll("(?:^|\\s)[-.]+(?=\\s|$)|[-.]+$|^[-.]+", " ").replaceAll("\\s+", " ").trim();
+    }
+
     /** 1234.5 -> "1,234.5" */
     static String grouped(double v) {
         String f = format(Math.abs(v));

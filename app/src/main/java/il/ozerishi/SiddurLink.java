@@ -25,10 +25,11 @@ final class SiddurLink {
 
     static final String PKG = "com.siduri.app";
     static final String ACTION = "il.ozerishi.action.OPEN_ITEM";
-    static final String APP = "אמרי פי";
+    static final String APP = "הגיון ליבי";
+    private static final String OLD = "אמרי פי";
 
     /** {חבילה, שם}: הסידור יוצא מחדש בשם "הגיון ליבי" ובחבילה אחרת, עם אותו חוזה. החדש קודם. */
-    static final String[][] APPS = {{"il.hegyonlibi", "הגיון ליבי"}, {PKG, APP}};
+    static final String[][] APPS = {{"il.hegyonlibi", APP}, {PKG, OLD}};
 
     static boolean installed(Context c) {
         return find(c) != null;
@@ -51,7 +52,7 @@ final class SiddurLink {
         return null;
     }
 
-    /** שם הסידור שמותקן ("אמרי פי" כשאין). */
+    /** שם הסידור שמותקן ("הגיון ליבי" כשאין). */
     static String app(Context c) {
         String[] a = find(c);
         return a == null ? APP : a[1];
@@ -124,6 +125,7 @@ final class SiddurLink {
             "אבינו מלכנו", "ברכת הגומל", "מודים דרבנן", "ספירת העומר", "ברכת המזון", "ברכה מעין שלוש",
             "מעין שלוש", "בורא נפשות", "אשר יצר", "תפילת הדרך", "קידוש לבנה", "תיקון חצות", "הבדלה",
             "תהילים יומי", "סליחות",
+            "נשמת כל חי", "נשמת", "אל אדון", "לכה דודי", "ישתבח", "מודה אני",
     };
 
     /** השמות המוכרים (ל-{@link Understand}). */
@@ -147,6 +149,10 @@ final class SiddurLink {
         NO_BARE.add("שמונה עשרה");
         NO_BARE.add("קריאת שמע");
         NO_BARE.add("תיקון חצות");
+        // גם שמות של שירים
+        NO_BARE.add("לכה דודי");
+        NO_BARE.add("אל אדון");
+        NO_BARE.add("מודה אני");
     }
 
     /** בלי ניקוד וטעמים, מרכאות וגרש; מקף ומקף עברי - רווח. */

@@ -95,7 +95,7 @@ final class Backup {
             b("night"), new Key("night_from_m", T_INT, 0, 24 * 60 - 1), new Key("night_to_m", T_INT, 0, 24 * 60 - 1),
             // מצב שבת
             b("shabbat"), i("shabbat_before", Prefs.SHABBAT_BEFORE.length), i("shabbat_mode", Prefs.SHABBAT_MODE_NAMES.length),
-            b("shabbat_remind"),
+            b("shabbat_remind"), new Key("shabbat_remind_m", T_INT, 10, 120),
             // עדכונים
             b("auto_update"),
     };
@@ -142,7 +142,7 @@ final class Backup {
             {"זמנים, לוח ותזכורות", "city", "candles", "adar_rule", "day30_rule", "reminder_show"},
             {"ספרים", "group_books"},
             {"מציאת הטלפון", "find_calls", "find_sms", "find_code", "find_loc"},
-            {"מצב לילה ומצב שבת", "night", "night_from_m", "night_to_m", "shabbat", "shabbat_before", "shabbat_mode", "shabbat_remind"},
+            {"מצב לילה ומצב שבת", "night", "night_from_m", "night_to_m", "shabbat", "shabbat_before", "shabbat_mode", "shabbat_remind", "shabbat_remind_m"},
             {"עדכונים", "auto_update"},
     };
 

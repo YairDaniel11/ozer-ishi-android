@@ -208,7 +208,8 @@ final class Meaning {
         if (k == 0) return;
         if (s.startsWith("לאיזו שעה")) a.askStem = "תעיר אותי";
         else if (k == 'p') a.askStem = "תתקשר ל";
-        else a.askStem = t;
+        // "תזכיר לי בשעה וחצי לקחת": השעה שתיאמר מחליפה את "בשעה וחצי"
+        else a.askStem = k == 'w' ? t.replaceFirst(" ב-?שעה ו(?:חצי|רבע)(?= |$)", "") : t;
         a.askKind = k;
         a.askAt = System.currentTimeMillis();
     }

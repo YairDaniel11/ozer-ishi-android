@@ -245,7 +245,11 @@ public class DownloadsActivity extends Activity {
         fill();
         if (zimOnly) {
             new Thread(new Runnable() {
-                @Override public void run() { got(null, Downloads.zims(DownloadsActivity.this), null); }
+                @Override public void run() {
+                    String[] e = {null};
+                    List<Downloads.Item> l = Downloads.zims(DownloadsActivity.this, e);
+                    got(null, l, e[0]);
+                }
             }, "zim-list").start();
             return;
         }
@@ -256,7 +260,7 @@ public class DownloadsActivity extends Activity {
                 try {
                     l = Downloads.books(DownloadsActivity.this);
                 } catch (Throwable t) {
-                    e = Files.why(t);
+                    e = Updater.canDownload() ? "לא הצלחתי לקבל את רשימת הספרים: " + Files.why(t) : Downloads.NO_NET;
                 }
                 got(l, null, e);
             }
@@ -270,10 +274,10 @@ public class DownloadsActivity extends Activity {
                 loading--;
                 if (b != null) {
                     books = b;
-                    booksError = err;
                 } else {
                     zims = z;
                 }
+                booksError = err;
                 boolean first = shown.isEmpty();
                 fill();
                 if (first && field.length() == 0 && !shown.isEmpty()) select();
@@ -310,7 +314,7 @@ public class DownloadsActivity extends Activity {
         }
         rows.notifyDataSetChanged();
         String m = loading > 0 ? "בודק מה אפשר להוריד..."
-                : booksError != null ? "לא הצלחתי לקבל את רשימת הספרים: " + booksError
+                : booksError != null ? booksError + (shown.isEmpty() ? "" : " אלה המאגרים שכבר בטלפון.")
                 : shown.isEmpty() ? (n.length() > 0 ? "אין ברשימה \"" + field.getText().toString().trim() + "\"" : "אין עדיין קבצים להורדה.")
                 : !zimOnly && n.length() == 0 && !Prefs.otzariaOpen(this) ? "ספרי אוצריא עוד לא נפתחו להורדה. הם מופיעים בסוף הרשימה." : "";
         empty.setText(m);

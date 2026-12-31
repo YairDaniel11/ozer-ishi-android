@@ -63,14 +63,8 @@ final class Updater {
 
     // ---------- גרסאות ----------
 
-    /** הגרסה כפי שמציגים אותה, עם מספר הבנייה: "v1.5 (43)". */
-    static String shown(Context c) {
-        try {
-            return SettingsActivity.versionText(current(c), c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode);
-        } catch (Exception e) {
-            return current(c);
-        }
-    }
+    /** הגרסה כפי שמציגים אותה: "v1.5". */
+    static String shown(Context c) { return SettingsActivity.versionText(current(c)); }
 
     static String current(Context c) {
         try {
@@ -116,6 +110,26 @@ final class Updater {
 
     /** כמה מחכים לתשובה ראשונה מהאתר. "מחובר" עדיין לא אומר שיש אינטרנט, ובלי זה בירור הכתובת לבדו חיכה חצי דקה ויותר. */
     static final int REACH_MS = 6000;
+    /** כשהטלפון עצמו אומר שאין רשת: ניסיון קצר בלבד (לא אפס - יש חיבורים דרך כבל שהוא לא מכיר). */
+    static final int OFFLINE_MS = 1200;
+    /** מתמלא ב-Core. */
+    static volatile Context app;
+
+    private static int reachMs() {
+        Context c = app;
+        return c == null || online(c) ? REACH_MS : OFFLINE_MS;
+    }
+
+    /** האתר שממנו מורידים עונה עכשיו. רשת - בתהליכון רקע. */
+    static boolean canDownload() {
+        try {
+            URL u = new URL("https://github.com/");
+            if (!viaProxy(u)) reach(u.getHost(), 443, Math.min(2500, reachMs()));
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
+    }
     private static volatile String reachedHost = "";
     private static volatile long reachedAt;
 
@@ -223,7 +237,7 @@ final class Updater {
     static HttpURLConnection open(String url, String accept, long from) throws IOException {
         for (int hop = 0; hop < 8; hop++) {
             URL u = new URL(url);
-            if (!viaProxy(u)) reach(u.getHost(), u.getPort() > 0 ? u.getPort() : u.getDefaultPort(), REACH_MS);
+            if (!viaProxy(u)) reach(u.getHost(), u.getPort() > 0 ? u.getPort() : u.getDefaultPort(), reachMs());
             HttpURLConnection c = connect(u, accept, from);
             int code = c.getResponseCode();
             if (code >= 300 && code < 400) {

@@ -108,4 +108,14 @@ public class FileScanTest {
         assertFalse(FileScan.near(31.80, 35.22, "בית שמש"));
         assertFalse(FileScan.near(48.85, 2.35, "ירושלים"));
     }
+
+    @Test public void folderWithPlusAndAnyOrder() throws Exception {
+        file(card, "ספרים + אינדקס - דוגמה/a.db", 14, 2);
+        for (String q : new String[]{"ספרים פלוס אינדקס דוגמה", "ספרים + אינדקס - דוגמה", "אינדקס ספרים", "ספרים פלוס אינדקס"}) {
+            List<File> l = scan().folder(q);
+            assertEquals(q, 1, l.size());
+            assertEquals("ספרים + אינדקס - דוגמה", l.get(0).getName());
+        }
+        assertTrue(scan().folder("אינדקס מוזיקה").isEmpty());
+    }
 }
