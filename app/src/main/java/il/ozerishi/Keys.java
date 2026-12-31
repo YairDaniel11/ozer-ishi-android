@@ -36,7 +36,9 @@ public class Keys extends AccessibilityService {
     private final Runnable longPress = new Runnable() {
         @Override public void run() {
             fired = true;
-            if (Prefs.fieldDictation(Keys.this) && startFieldDictation()) return;
+            AccessibilityNodeInfo f = field();
+            if (f != null) dropDigit(f); // גם כשנפתח העוזר עצמו: הספרה לא נשארת בשדה שמאחוריו
+            if (f != null && Prefs.fieldDictation(Keys.this) && startFieldDictation(f)) return;
             Intent i = new Intent(Keys.this, MainActivity.class);
             i.setAction(Widget.ACTION_LISTEN);
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -71,17 +73,42 @@ public class Keys extends AccessibilityService {
     /** שדה הכתיבה שהיה בפוקוס כשנלחץ הקיצור. */
     private static AccessibilityNodeInfo target;
 
-    /** הסמן בשדה טקסט של אפליקציה אחרת -> חלון הכתבה קטן. false = אין שדה כזה. */
-    private boolean startFieldDictation() {
-        if (Build.VERSION.SDK_INT < 18) return false;
+    /** שדה הכתיבה של אפליקציה אחרת שהסמן נמצא בו, או null. */
+    private AccessibilityNodeInfo field() {
+        if (Build.VERSION.SDK_INT < 18) return null;
         try {
             AccessibilityNodeInfo root = getRootInActiveWindow();
-            if (root == null) return false;
+            if (root == null) return none("המסך לא נקרא");
             AccessibilityNodeInfo f = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
-            if (f == null || !f.isEditable() || getPackageName().contentEquals(f.getPackageName())) return false;
-            if (f.isPassword()) return false;
+            // באנדרואיד 4.4 החיפוש הישיר מחזיר לפעמים null גם כשהסמן בשדה
+            if (f == null || !f.isEditable()) f = focused(root, new int[]{400});
+            if (f == null) return none("אין סמן בשדה");
+            if (getPackageName().contentEquals(f.getPackageName()) || f.isPassword()) return none("שדה סיסמה או שלנו");
+            return f;
+        } catch (Throwable t) {
+            return none(t.toString());
+        }
+    }
+
+    private static AccessibilityNodeInfo none(String why) {
+        Files.log("קיצור מקש: בלי הכתבה לשדה: " + why);
+        return null;
+    }
+
+    private static AccessibilityNodeInfo focused(AccessibilityNodeInfo n, int[] left) {
+        if (n == null || --left[0] < 0) return null;
+        if (n.isFocused() && n.isEditable()) return n;
+        for (int i = 0; i < n.getChildCount(); i++) {
+            AccessibilityNodeInfo f = focused(n.getChild(i), left);
+            if (f != null) return f;
+        }
+        return null;
+    }
+
+    /** חלון הכתבה קטן מעל השדה. false = לא נפתח. */
+    private boolean startFieldDictation(AccessibilityNodeInfo f) {
+        try {
             target = f;
-            dropDigit(f);
             Intent i = new Intent(this, DictateActivity.class);
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_HISTORY
                     | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);

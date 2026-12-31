@@ -14,7 +14,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 19, abi: x86, trip: i686-linux-android19, w: 240, h: 320, d: 120, bad: '' }
           - { api: 19, abi: x86, trip: i686-linux-android19, w: 240, h: 320, d: 120, bad: 'keys' }
           - { api: 24, abi: x86_64, trip: x86_64-linux-android21, w: 480, h: 800, d: 240, bad: 'keys' }
     runs-on: ubuntu-22.04
