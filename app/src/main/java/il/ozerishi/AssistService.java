@@ -34,7 +34,9 @@ public class AssistService extends VoiceInteractionService {
         AssistService s = running;
         if (s == null || Build.VERSION.SDK_INT < 23) return false;
         try {
-            s.showSession(new Bundle(), 0);
+            Bundle b = new Bundle();
+            b.putBoolean(WakeWord.EXTRA_WAKE, true);
+            s.showSession(b, 0);
             return true;
         } catch (Throwable t) {
             Files.log("פתיחת סשן העוזר: " + t);
@@ -62,6 +64,7 @@ public class AssistService extends VoiceInteractionService {
             Intent i = new Intent(getContext(), MainActivity.class);
             i.setAction(Widget.ACTION_LISTEN);
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (args != null && args.getBoolean(WakeWord.EXTRA_WAKE)) i.putExtra(WakeWord.EXTRA_WAKE, true);
             try {
                 getContext().startActivity(i);
             } catch (Throwable t) {
