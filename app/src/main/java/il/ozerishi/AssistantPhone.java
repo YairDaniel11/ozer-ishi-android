@@ -1096,7 +1096,7 @@ abstract class AssistantPhone extends AssistantPeople {
         if (hits.isEmpty()) {
             int n = Phone.songCount();
             Reply r = fail("לא מצאתי בטלפון שיר בשם \"" + q + "\"." + (n == 0 ? " לא מצאתי בטלפון שירים בכלל. אם הם בכרטיס זיכרון, כדאי לבדוק שהוא מחובר."
-                    : n > 0 ? " חיפשתי בין " + n + " שירים." : ""));
+                    : n == 1 ? " יש בטלפון שיר אחד בלבד." : n > 1 ? " חיפשתי בין " + n + " שירים." : ""));
             r.act(Action.Kind.ASK, "פתח את נגן המוזיקה", "תפעיל מוזיקה");
             return r;
         }

@@ -24,3 +24,4 @@ a = '                    r.startRecording();\n'
 assert a in s
 s = s.replace(a, a + '                    Files.log("@REC state=" + r.getRecordingState());\n')
 open(M + 'Recognizer.java', 'w', encoding='utf-8').write(s)
+ed('Core.java', ('        if (recognizer.hasModel()) r.run();\n', '        if (true) r.run();\n'))

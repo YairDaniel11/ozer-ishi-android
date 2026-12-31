@@ -60,6 +60,11 @@ final class Phone {
      * name[0] מקבל את השם כפי שנמצא (למשל שם התיקייה המלא).
      */
     static List<Song> songsBy(Context c, String query, char by, String[] name) {
+        List<Song> l = songsByIndex(c, query, by, name);
+        return l.isEmpty() && scanDisk(c) ? songsByIndex(c, query, by, name) : l;
+    }
+
+    private static List<Song> songsByIndex(Context c, String query, char by, String[] name) {
         List<String> qw = new ArrayList<>();
         for (String w : Commands.tokens(query)) {
             String k = Commands.key1(w);
@@ -300,33 +305,72 @@ final class Phone {
         }
     }
 
-    private static void addFromDisk(List<Indexed> list) {
+    private static void addFromDisk(Context c, List<Indexed> list) {
+        loadDisk(c);
         if (onDisk.isEmpty()) return;
         java.util.Set<String> known = new java.util.HashSet<>();
         for (Indexed x : list) known.add(x.path);
         for (String p : onDisk) if (known.add(p) && new java.io.File(p).isFile()) list.add(indexed(0, null, null, null, p));
     }
 
-    /** פעם בחצי שעה לכל היותר, ברקע: מה שנמצא נכנס לאינדקס, ונשלח לסריקה כדי שגם הנגנים יכירו אותו. */
-    private static void scanDisk(Context c) {
-        if (testSongs != null || diskAt > 0 && System.currentTimeMillis() - diskAt < 30 * 60 * 1000L) return;
-        diskAt = System.currentTimeMillis();
-        List<String> found = new ArrayList<>();
-        for (java.io.File r : FileJobs.access(c).roots()) walk(r, 8, diskAt + 20000, 20000, found);
-        java.util.Set<String> known = new java.util.HashSet<>();
-        List<Indexed> idx = songIndex;
-        if (idx != null) for (Indexed x : idx) if (x.id > 0) known.add(x.path);
-        List<String> fresh = new ArrayList<>();
-        for (String p : found) if (!known.contains(p)) fresh.add(p);
-        if (fresh.isEmpty()) return;
-        Files.log("שירים שלא במאגר המדיה: " + fresh.size() + " מתוך " + found.size() + ", " + (System.currentTimeMillis() - diskAt) + "ms");
-        onDisk = fresh;
-        songsDirty = true;
-        songIndex(c);
-        try {
-            android.media.MediaScannerConnection.scanFile(c.getApplicationContext(), fresh.subList(0, Math.min(fresh.size(), 2000)).toArray(new String[0]), null, null);
+    private static final Object DISK_LOCK = new Object();
+    private static boolean diskLoaded;
+
+    /** מה שנמצא בסריקה הקודמת: בפתיחה הבאה השירים האלה מוכרים מיד. */
+    private static java.io.File diskList(Context c) {
+        return new java.io.File(c.getCacheDir(), "songs-on-disk.txt");
+    }
+
+    private static void loadDisk(Context c) {
+        if (diskLoaded || testSongs != null) return;
+        diskLoaded = true;
+        java.io.File f = diskList(c);
+        if (!f.isFile()) return;
+        List<String> l = new ArrayList<>();
+        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(new java.io.FileInputStream(f), "UTF-8"))) {
+            for (String p; (p = r.readLine()) != null; ) if (p.length() > 0) l.add(p);
         } catch (Throwable t) {
-            Files.log("סריקת שירים: " + t);
+            Files.log("רשימת שירים מהסריקה: " + t);
+        }
+        if (onDisk.isEmpty()) onDisk = l;
+    }
+
+    private static void saveDisk(Context c, List<String> l) {
+        try (java.io.Writer w = new java.io.OutputStreamWriter(new java.io.FileOutputStream(diskList(c)), "UTF-8")) {
+            for (String p : l) w.write(p + "\n");
+        } catch (Throwable t) {
+            Files.log("שמירת שירים מהסריקה: " + t);
+        }
+    }
+
+    /**
+     * פעם בחצי שעה לכל היותר, ברקע או לפני שאומרים "לא מצאתי": מה שנמצא נכנס לאינדקס, ונשלח לסריקה כדי שגם הנגנים
+     * יכירו אותו. true = נוספו שירים שלא היו באינדקס.
+     */
+    private static boolean scanDisk(Context c) {
+        if (testSongs != null) return false;
+        synchronized (DISK_LOCK) { // סריקה שכבר רצה: מחכים לה
+            long t0 = System.currentTimeMillis();
+            if (diskAt > 0 && t0 - diskAt < 30 * 60 * 1000L) return false;
+            List<String> found = new ArrayList<>();
+            for (java.io.File r : FileJobs.access(c).roots()) walk(r, 8, t0 + 20000, 20000, found);
+            java.util.Set<String> known = new java.util.HashSet<>();
+            for (Indexed x : songIndex(c)) if (x.id > 0) known.add(x.path);
+            List<String> fresh = new ArrayList<>();
+            for (String p : found) if (!known.contains(p)) fresh.add(p);
+            diskAt = System.currentTimeMillis();
+            if (fresh.equals(onDisk)) return false;
+            Files.log("שירים שלא במאגר המדיה: " + fresh.size() + " מתוך " + found.size() + ", " + (diskAt - t0) + "ms");
+            onDisk = fresh;
+            saveDisk(c, fresh);
+            songsDirty = true;
+            songIndex(c);
+            if (!fresh.isEmpty()) try {
+                android.media.MediaScannerConnection.scanFile(c.getApplicationContext(), fresh.subList(0, Math.min(fresh.size(), 2000)).toArray(new String[0]), null, null);
+            } catch (Throwable t) {
+                Files.log("סריקת שירים: " + t);
+            }
+            return true;
         }
     }
 
@@ -373,7 +417,7 @@ final class Phone {
                 cur.close();
             }
             int known = list.size();
-            addFromDisk(list);
+            addFromDisk(c, list);
             songIndex = list;
             Files.log("אינדקס שירים: " + list.size() + " שירים" + (list.size() > known ? " (" + (list.size() - known) + " לא במאגר המדיה)" : "") + ", " + (System.currentTimeMillis() - t0) + "ms");
             return list;
@@ -528,7 +572,9 @@ final class Phone {
     }
 
     static List<Song> songs(Context c, String query, int max) {
-        return score(songIndex(c), query, max);
+        List<Song> l = score(songIndex(c), query, max);
+        // לפני "לא מצאתי": גם מה שמאגר המדיה לא מכיר
+        return l.isEmpty() && scanDisk(c) ? score(songIndex(c), query, max) : l;
     }
 
     /**
