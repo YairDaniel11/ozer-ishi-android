@@ -72,6 +72,10 @@
 
     <!-- אנדרואיד 11+: כדי לבדוק שיש אפליקציית שעון/הודעות לפני שפותחים אותה -->
     <queries>
+        <!-- WifiGuard: האם יש במכשיר מסך של הגדרות WiFi (בלי זה, מאנדרואיד 11 מסך קיים עלול להיראות חסר) -->
+        <intent>
+            <action android:name="android.settings.WIFI_SETTINGS" />
+        </intent>
         <!-- "מה המניין הקרוב" - האפליקציה "מניינים קרובים" (אם מותקנת) -->
         <package android:name="com.meir.minyanimkrovim" />
         <!-- "פקודות שלי": הפעלת מאקרו במאקרו דרואיד, ובחירת קיצור דרך מאפליקציות -->
@@ -286,7 +290,7 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Keeps the offline speech model loaded for an instant voice assistant" />
         </service>
-        <!-- מילת הפעלה (אנדרואיד 7+, רק כשמופעל בהגדרות) -->
+        <!-- מילת הפעלה (מאנדרואיד 4.4, רק כשמופעל בהגדרות) -->
         <service
             android:name=".WakeWord"
             android:exported="false"

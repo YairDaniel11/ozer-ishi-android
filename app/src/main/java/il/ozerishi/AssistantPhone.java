@@ -1319,11 +1319,16 @@ abstract class AssistantPhone extends AssistantPeople {
         boolean on = !off && t.matches(".*(הדלק|תדליק|הדליקי|תדליקי|הפעל|תפעיל|פתח|תפתח|חבר|תחבר|להדליק|להפעיל).*");
         String name = wifi ? "ה-WiFi" : "הבלוטות'";
         String settings = wifi ? android.provider.Settings.ACTION_WIFI_SETTINGS : android.provider.Settings.ACTION_BLUETOOTH_SETTINGS;
-        if ((!on && !off) || t.contains("הגדרות")) {
+        boolean screen = (!on && !off) || t.contains("הגדרות");
+        // מכשיר שה-WiFi חסום בו: לא מדליקים ולא פותחים. כיבוי - מותר
+        String no = wifi && (on || screen) ? WifiGuard.refuse(ctx) : null;
+        if (no != null) return fail(no);
+        if (screen) {
             return new Reply("פותח את הגדרות " + name).act(Action.Kind.INTENT, null, uri(new android.content.Intent(settings)));
         }
         String err = wifi ? Phone.wifi(ctx, on) : Phone.bluetooth(on);
         if ("settings".equals(err)) {
+            if (wifi && !on && (no = WifiGuard.refuse(ctx)) != null) return fail(no); // הכיבוי דורש את המסך החסום
             Reply r = new Reply("באנדרואיד הזה אפליקציות לא יכולות " + (on ? "להדליק" : "לכבות") + " את " + name + " - פותח את ההגדרות.");
             r.act(Action.Kind.INTENT, null, uri(new android.content.Intent(settings)));
             return r;

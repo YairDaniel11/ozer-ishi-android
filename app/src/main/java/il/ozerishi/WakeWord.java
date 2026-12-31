@@ -1,6 +1,5 @@
 package il.ozerishi;
 
-import android.annotation.TargetApi;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -23,12 +22,11 @@ import java.util.List;
 /**
  * מילת הפעלה ("עוזר"): שירות רקע שמקשיב כל הזמן, ומעביר למודל ההכתבה רק קטעים שיש בהם דיבור
  * (לפי עוצמה). כשהמודל שומע את מילת ההפעלה - העוזר נפתח במצב הקשבה.
- * רק מאנדרואיד 7 (29.12.2026, לבקשת המשתמש; קודם 8) ורק כשהמשתמש מפעיל (כבוי כברירת מחדל): ב-Qin ובמכשירים
+ * בכל גרסה מאנדרואיד 4.4 (30.12.2026, לבקשת המשתמש; קודם 7, ולפני כן 8) ורק כשהמשתמש מפעיל (כבוי כברירת מחדל): ב-Qin ובמכשירים
  * חלשים זה מרוקן את הסוללה ותופס את המעבד. עד אנדרואיד 9 רק אפליקציה אחת יכולה להקליט, ולכן שם משחררים את
  * המיקרופון בזמן שיחה, ואומרים את זה לפני ההפעלה. כשהמסך של העוזר פתוח, השירות לא מקשיב (שם יש מיקרופון משלו).
  * המודל נטען כאן במופע נפרד (כ-100MB) ומשוחרר בזמן שהעוזר פתוח.
  */
-@TargetApi(24)
 public class WakeWord extends Service {
 
     static final String DEFAULT_PHRASE = "עוזר";
@@ -43,7 +41,7 @@ public class WakeWord extends Service {
     private Thread thread;
 
     static boolean supported() {
-        return Build.VERSION.SDK_INT >= 24;
+        return true; // minSdk 19: ההתראה, ההרשאה והפעלת השירות מותאמות לגרסה
     }
 
     /** עד אנדרואיד 9 המיקרופון נתון לאפליקציה אחת: כל עוד מקשיבים, אחרות לא יכולות להקליט. */
@@ -62,7 +60,7 @@ public class WakeWord extends Service {
         Intent i = new Intent(c, WakeWord.class);
         try {
             if (Prefs.wakeWord(c)
-                    && c.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    && c.checkCallingOrSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                 if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i);
                 else c.startService(i);
             } else {
@@ -312,6 +310,13 @@ public class WakeWord extends Service {
         }
     }
 
+    /** FLAG_IMMUTABLE רק מאנדרואיד 6 (כמו ב-Background ו-Guard). */
+    private static int pendingFlags() {
+        int f = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= 23) f |= PendingIntent.FLAG_IMMUTABLE;
+        return f;
+    }
+
     /** ערוץ התראה מאנדרואיד 8; לפני כן - עדיפות. */
     @SuppressWarnings("deprecation")
     private Notification.Builder builder(String channel, String name, boolean loud) {
@@ -338,7 +343,7 @@ public class WakeWord extends Service {
                 .setOngoing(true)
                 .setShowWhen(false)
                 .setContentIntent(PendingIntent.getActivity(this, 20001, open,
-                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE))
+                        pendingFlags()))
                 .build();
     }
 
@@ -351,7 +356,7 @@ public class WakeWord extends Service {
                 .setContentText("לחץ כדי לדבר")
                 .setAutoCancel(true)
                 .setContentIntent(PendingIntent.getActivity(this, 20002, listen,
-                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE))
+                        pendingFlags()))
                 .build();
     }
 

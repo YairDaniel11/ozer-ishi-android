@@ -1,5 +1,5 @@
 name: Build APK
-# ענף בדיקה זמני: מנוע ההכתבה של 1.5 על מעבדי ARM שונים. בלי Release.
+# ענף בדיקה זמני: בלי Release ובלי העלאת קבצים.
 on:
   workflow_dispatch:
 permissions:
@@ -7,52 +7,44 @@ permissions:
   actions: read
 env:
   NDK_VERSION: 25.2.9519653
+  ASR_REV: ee769a2a13b887f91572eec349458bfb0fe79e7a
 jobs:
-  pack:
-    runs-on: ubuntu-22.04
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-      - name: Pack
-        run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;${NDK_VERSION}" "system-images;android-24;default;arm64-v8a" > /dev/null
-          sudo apt-get update -qq; sudo apt-get install -y -qq espeak-ng ffmpeg e2fsprogs > /dev/null
-          curl -sfL https://github.com/YairDaniel11/ozer-ishi-android/releases/download/v1.5/ozer-ishi.apk -o /tmp/rel.apk
-          mkdir -p p/w; python3 ci/eng/prep.py; cp /tmp/off.txt /tmp/rel.apk p/
-          curl -sfL https://raw.githubusercontent.com/intel/onnxruntime/v1.16.0/include/onnxruntime/core/session/onnxruntime_c_api.h -o ci/eng/onnxruntime_c_api.h
-          i=0; while read -r l t; do i=$((i+1)); espeak-ng -v $l -s 140 -w /tmp/x.wav "$t"; ffmpeg -loglevel error -y -i /tmp/x.wav -ar 16000 -ac 1 -af "adelay=400,apad=pad_dur=0.8" -f s16le p/w/$i.raw < /dev/null; done <<'T'
-          en send me the file please
-          en one two three four
-          es shalom ma shlomja hayom ani rotse lishmoa musika
-          T
-          B="$ANDROID_HOME/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          for a in "arm64-v8a aarch64-linux-android21" "armeabi-v7a armv7a-linux-androideabi21"; do set -- $a
-            mkdir -p p/$1; unzip -qoj /tmp/rel.apk "lib/$1/libonnxruntime.so" -d p/$1
-            $B/$2-clang++ -std=c++17 -O2 -static-libstdc++ -Iapp/src/main/cpp -Ici/eng ci/eng/main.cpp -o p/$1/engine -Lp/$1 -lonnxruntime -llog; done
-          for v in 1.16.3 1.20.0 1.22.0; do curl -sfL https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/$v/onnxruntime-android-$v.aar -o /tmp/$v.aar; mkdir -p p/m$v; unzip -qoj /tmp/$v.aar jni/arm64-v8a/libonnxruntime.so -d p/m$v; $B/aarch64-linux-android21-clang++ -std=c++17 -O2 -static-libstdc++ -Iapp/src/main/cpp -Ici/eng ci/eng/main.cpp -o p/m$v/engine -Lp/m$v -lonnxruntime -llog; done
-          mkdir -p p/system/bin p/system/lib p/system/lib64
-          for I in $(find $ANDROID_HOME/system-images/android-24 -name system.img); do echo $I; sudo mkdir -p /mnt/s; sudo mount -o loop,ro $I /mnt/s; R=/mnt/s; [ -d /mnt/s/system ] && R=/mnt/s/system
-            case $I in *arm64*) L=lib64; K=linker64;; *) L=lib; K=linker;; esac
-            sudo cp -L $R/bin/$K p/system/bin/; for l in libc libm libdl liblog libc++ libstdc++ libnetd_client libbacktrace libbase libunwind liblzma libcutils libutils; do sudo cp -L $R/$L/$l.so p/system/$L/ 2>/dev/null || true; done; sudo umount /mnt/s; done
-          sudo chown -R $USER p; sudo chmod -R a+rX p; chmod +x p/system/bin/* p/*/engine; ls p/system/*; tar czf p.tgz p
-      - uses: actions/upload-artifact@v4
-        with: { name: pack, path: p.tgz, retention-days: 1 }
-  run:
-    needs: pack
+  float:
     strategy:
       fail-fast: false
       matrix:
-        os: [ ubuntu-24.04-arm ]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+        include:
+          - { api: 19, abi: x86, trip: i686-linux-android19, w: 240, h: 320, d: 120, bad: '' }
+          - { api: 28, abi: x86_64, trip: x86_64-linux-android21, w: 480, h: 800, d: 240, bad: '' }
+          - { api: 34, abi: x86_64, trip: x86_64-linux-android21, w: 480, h: 800, d: 240, bad: '' }
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    env: { IMG: "system-images;android-${{ matrix.api }};default;${{ matrix.abi }}", BAD: "${{ matrix.bad }}", API: "${{ matrix.api }}", W: "${{ matrix.w }}", H: "${{ matrix.h }}", D: "${{ matrix.d }}" }
     steps:
-      - uses: actions/download-artifact@v4
-        with: { name: pack }
-      - name: Run
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - if: matrix.bad == 'silent'
+        run: sed -i 's/            wm.removeView(v);/            wm.hashCode();/' app/src/main/java/il/ozerishi/Overlay.java
+      - if: matrix.bad == 'throw'
+        run: sed -i 's/            wm.removeView(v);/            if (wm != null) throw new RuntimeException("test");/' app/src/main/java/il/ozerishi/Overlay.java
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: SDK
         run: |
-          tar xzf p.tgz; sudo cp -r p/system / ; sudo mkdir -p /data /dev/__properties__ 2>/dev/null || true
-          lscpu | head -20; uname -m; O=$(cat p/off.txt); W=$(ls -d $PWD/p/w/*.raw)
-          e(){ echo "== $1 th$4 beam$3"; LD_LIBRARY_PATH=$PWD/p/$2:/system/lib64 timeout 100 p/$2/engine p/rel.apk $O $4 $3 $W 2>&1 | grep -v linker: | head -12; }
-          for t in 1 2; do for b in 1 4; do e final m1.20.0 $b $t; done; done
-          sudo apt-get update -qq; sudo apt-get install -y -qq qemu-user > /dev/null
-          for c in cortex-a53 cortex-a55 cortex-a76 cortex-a710 max; do echo "== final qemu $c"; timeout 200 qemu-aarch64 -cpu $c -E LD_LIBRARY_PATH=$PWD/p/m1.20.0:/system/lib64 p/m1.20.0/engine p/rel.apk $O 1 4 $W 2>&1 | grep raw; done
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;${NDK_VERSION}" "emulator" "platform-tools" "$IMG" > /dev/null
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n qin -k "$IMG" --force
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.11.1' }
+      - name: Books, ORT stub, build
+        run: |
+          git clone -q --depth 1 --filter=blob:none --sparse --branch v1.16.0 https://github.com/intel/onnxruntime.git ort-src
+          git -C ort-src sparse-checkout set include/onnxruntime/core/session
+          D=app/src/main/cpp/ort; mkdir -p $D/lib/${{ matrix.abi }} $D/include; cp ort-src/include/onnxruntime/core/session/*.h $D/include/
+          echo 'const void* OrtGetApiBase(void){return 0;}' > /tmp/s.c
+          "$ANDROID_HOME/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin/${{ matrix.trip }}-clang" -shared -Wl,-soname,libonnxruntime.so -o $D/lib/${{ matrix.abi }}/libonnxruntime.so /tmp/s.c
+          sed -i "s/abiFilters .*/abiFilters '${{ matrix.abi }}'/; s/versionCode [0-9]*/versionCode ${{ github.run_number }}/; s/versionName \"[^\"]*\"/versionName \"v1.7\"/" app/build.gradle
+          gradle assembleDebug -Plite --no-daemon -q
+      - name: Emulator
+        run: bash ci/set.sh

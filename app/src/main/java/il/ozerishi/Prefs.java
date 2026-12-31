@@ -283,7 +283,7 @@ final class Prefs {
     static String seforimDir(Context c) { return sp(c).getString("seforim_dir", ""); }
     static void setSeforimDir(Context c, String v) { sp(c).edit().putString("seforim_dir", v == null ? "" : v).apply(); }
 
-    /** מילת הפעלה (WakeWord, אנדרואיד 7+): הקשבה ברקע. ברירת מחדל: כבוי. */
+    /** מילת הפעלה (WakeWord, מאנדרואיד 4.4): הקשבה ברקע. ברירת מחדל: כבוי. */
     static boolean wakeWord(Context c) { return sp(c).getBoolean("wake_word", false); }
     static void setWakeWord(Context c, boolean v) { sp(c).edit().putBoolean("wake_word", v).apply(); }
     static String wakePhrase(Context c) {

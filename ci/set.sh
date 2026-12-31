@@ -3,13 +3,10 @@ export LC_ALL=C.UTF-8
 export PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
 C=~/.android/avd/qin.avd/config.ini
 sed -i '/hw.lcd\|vm.heapSize\|hw.ramSize\|hw.dPad\|hw.mainKeys\|hw.keyboard/d' $C
-printf "hw.lcd.width=$W\nhw.lcd.height=$H\nhw.lcd.density=$D\nhw.ramSize=2048\nhw.dPad=yes\nhw.mainKeys=yes\nhw.keyboard=yes\nhw.audioInput=yes\nhw.audioOutput=yes\n" >> $C
+printf "hw.lcd.width=$W\nhw.lcd.height=$H\nhw.lcd.density=$D\nhw.ramSize=2048\nhw.dPad=yes\nhw.mainKeys=yes\nhw.keyboard=yes\n" >> $C
 [ $W = 240 ] && echo "hw.screen=no-touch" >> $C
 mksdcard 1200M /tmp/sd.img
-pulseaudio --start --exit-idle-time=-1; sleep 2
-pactl load-module module-null-sink sink_name=voice; pactl set-default-source voice.monitor; pactl set-default-sink voice; pactl info | grep Default
-export QEMU_AUDIO_DRV=pa
-emulator -avd qin -no-window -allow-host-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048 -sdcard /tmp/sd.img > /tmp/emu.log 2>&1 &
+emulator -avd qin -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048 -sdcard /tmp/sd.img > /tmp/emu.log 2>&1 &
 boot(){ for i in $(seq 90); do [ "$(timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done; sleep 8; }
 timeout 150 adb wait-for-device; boot
 adb root; sleep 3; timeout 30 adb wait-for-device; adb shell getprop ro.build.version.release; adb shell wm size
@@ -24,7 +21,7 @@ home(){ adb shell input keyevent 3; sleep 2; }
 ask(){ printf '%s\n' "$@" > /tmp/a.txt; for d in /sdcard/Ozer /sdcard/Android/data/$A/files; do adb shell mkdir -p $d; adb push /tmp/a.txt $d/autotest.txt >/dev/null 2>&1; done; adb shell am force-stop $A; adb shell am start -W -n $A/.MainActivity >/dev/null; sleep 9; for d in /sdcard/Ozer /sdcard/Android/data/$A/files; do adb shell rm -f $d/autotest.txt 2>/dev/null; done; }
 wait_popup(){ for i in $(seq 40); do adb shell dumpsys window windows | grep -q "Window{.*ReminderPopup" && { echo "POPUP after $i"; return; }; sleep 2; done; echo "NO POPUP"; }
 G=""; [ $API -ge 23 ] && G="-g"
-adb install $G -r app/build/outputs/apk/debug/ozer-ishi.apk | tail -1
+adb install $G -r app/build/outputs/apk/debug/ozer-ishi_lite.apk | tail -1
 adb shell input keyevent 82; adb shell wm dismiss-keyguard 2>/dev/null
 [ $API -ge 23 ] && adb shell appops set $A SYSTEM_ALERT_WINDOW allow
 
@@ -54,36 +51,26 @@ adb push /tmp/p.xml /sdcard/p.xml >/dev/null; adb shell "cat /sdcard/p.xml > $P"
 snd(){ sleep 1; [ $API -lt 24 ] && adb shell dumpsys media.player | tr -d "\r" | grep -iE "AudioOutput|state|loop|frames" | head -4; echo "SOUND $1: $(adb shell dumpsys media.audio_flinger | tr -d '\r' | grep -i 'standby:' | tr -s ' ' | tr '\n' ';') | $(adb shell dumpsys audio | tr -d '\r' | grep -E 'state:started|-- pack' | head -4 | tr -s ' ' | tr '\n' ';')"; }
 start(){ adb shell am start -W -n $A/.MainActivity >/dev/null; sleep 3; }
 notif(){ [ $API -ge 24 ] && adb shell cmd statusbar expand-notifications || adb shell service call statusbar 1 >/dev/null; sleep 2; }
-adb shell pm grant $A android.permission.RECORD_AUDIO
-clr; shot first 0
+adb shell mkdir -p /sdcard/Ozer; clr
+ask "מתי השקיעה"; clr; sleep 1; ask "מתי השקיעה"; clr; shot first 0
+bar(){ adb shell uiautomator dump /sdcard/u.xml >/dev/null; echo "BAR $1: $(adb shell cat /sdcard/u.xml | grep -o 'text="♪[^"]*"')"; }
+cat > /tmp/q.sh <<'Q'
+one(){ ask "$2" "${@:3}"; sleep ${W8:-4}; clr >/dev/null; top $1; txt $1; }
+Q
+. /tmp/q.sh
+
+
 logs(){ for f in /sdcard/Ozer/log.txt /sdcard/Android/data/$A/files/log.txt; do adb shell cat $f 2>/dev/null; done | tr -d '\r'; }
-svc(){ echo "SVC $1: $(adb shell dumpsys activity services $A | grep -E 'ServiceRecord.*WakeWord|isForeground' | tr -s ' ' | tr '\n' ';') NOTE: $(adb shell dumpsys notification --noredact | grep -E 'pkg=il.ozerishi' | cut -c1-160 | head -3 | tr '\n' ';')"; }
-quick(){ adb shell am force-stop $A; adb shell am start -W -n $A/.SettingsActivity >/dev/null; sleep 3; tap "פתיחה מהירה" 3; sleep 3; }
-# דיבור
-i=0; for p in "oz'er" "?oz'er" "oz'e@"; do i=$((i+1)); espeak-ng -v es -s 120 -a 180 -w /tmp/e$i.wav "[[$p]]"; done
-espeak-ng -v he -s 120 -a 180 -w /tmp/e4.wav "עוזר" || espeak-ng --voices | grep -i heb
-espeak-ng -v es -s 130 -a 180 -w /tmp/e5.wav "shalom oser"
-for w in /tmp/e?.wav; do ffmpeg -loglevel error -y -i $w -ar 48000 -ac 2 -af "adelay=300|300,apad=pad_dur=1.2" ${w%.wav}x.wav; done
-say(){ [ -f /tmp/e$1x.wav ] || return; if logs | grep -qE "@RMS [0-9]{4}" && [ ! -f /tmp/usefake ]; then paplay --device=voice /tmp/e$1x.wav; sleep 1.5; else touch /tmp/usefake; ffmpeg -loglevel error -y -i /tmp/e$1x.wav -ar 16000 -ac 1 -f s16le /tmp/fake.raw; adb push /tmp/fake.raw /sdcard/Ozer/fake0 >/dev/null 2>&1; adb shell mv /sdcard/Ozer/fake0 /sdcard/Ozer/fake.raw; sleep 6; fi; }
-# הגדרות: חלון האזהרה, ביטול ואישור
-quick; tap "מילת הפעלה" 5; sleep 2; txt ask; shot ask 0; tap "ביטול"; sleep 1; svc cancelled; txt cancelled
-[ $API -lt 29 ] && { tap "מילת הפעלה" 5; sleep 2; tap "להפעיל"; }; sleep 3; txt on; shot on 0; svc on
-home; sleep 8; logs | grep -E "מילת הפעלה|@MIC" | tail -5; notif; shot note 0; adb shell input keyevent 4; home
-adb emu avd hostmicon; paplay --device=voice /tmp/e1x.wav; paplay --device=voice /tmp/e5x.wav; sleep 1; logs | grep "@RMS" | tail -2; for i in 1 2 3 4 5; do say $i; done; ls /tmp/usefake
-sleep 2; echo "HEARD:"; logs | grep -E "@HEAR|נשמעה" | tail -20; top afterDefault
-logs | grep -q "נשמעה" && HIT=1
-# מילה לפי מה שהמודל שומע בקול המלאכותי
-if ! logs | grep -q "נשמעה"; then
- W=$(logs | grep -oE "@HEAR [0-9]+ .*" | cut -d' ' -f3- | grep -P "[\x{5d0}-\x{5ea}]{2}" | sort | uniq -c | sort -rn | head -1 | sed 's/^ *[0-9]* *//'); echo "PHRASE $W"
- [ -n "$W" ] && { pref wake_phrase string "$W"; start; home; sleep 10; for i in 1 2 3 4 5; do say $i; sleep 2; logs | grep -q "נשמעה" && { echo "HIT with $i"; HIT=$i; break; }; done; }
-fi
-sleep 3; top hit; txt hit; shot hit 0; logs | grep -E "מילת הפעלה|@MIC|@HEAR" | tail -8
-# שיחה: המיקרופון משתחרר
-home; sleep 8; echo "CALL"; adb emu gsm call 5550100; sleep 5; adb shell dumpsys audio | grep -iE "mode *[:=]" | head -3; logs | grep "@MIC" | tail -2; shot call 0; adb emu gsm cancel 5550100; sleep 5; home; sleep 8; logs | grep "@MIC" | tail -2
-# מסך כבוי
-adb shell input keyevent 223; sleep 10; svc screenoff; top off; logs | grep "@MIC" | tail -1; [ -n "$HIT" ] && { say $HIT; sleep 4; logs | grep -E "נשמעה|@MIC" | tail -3; adb shell dumpsys power | grep -E "mWakefulness=|Display Power: state" | head -2; }
-adb shell input keyevent 224; adb shell wm dismiss-keyguard; sleep 1
-# כיבוי
-quick; tap "מילת הפעלה" 5; sleep 3; svc off; txt off
-echo "@@LOG"; logs | grep -v "@wait" | tail -120
-echo "@@LOGCAT"; adb logcat -d | grep -E "FATAL EXCEPTION" -A8 | head -30; adb logcat -d | grep -iE "AndroidRuntime.*il.ozerishi|WindowLeaked|BadToken|did not then call" | head -20; echo "@@END"
+wf(){ echo "WIFI $1: $(adb shell dumpsys wifi | tr -d '\r' | grep -iE '^ *Wi-Fi is' | head -1) setting=$(adb shell settings get global wifi_on | tr -d '\r')"; }
+q(){ one "$1" "$2"; logs | grep "בדיקת WiFi" | tail -1; wf "$1"; home; }
+round(){ q $1-enable "הפעל וויפי"; shot $1 0; q $1-open "פתח וויפי"; q $1-connect "תתחבר לוויפי"; q $1-settings "הגדרות וויפי"; shot $1-settings 0; q $1-off "כבה וויפי"; q $1-bt "הדלק בלוטות'"; }
+adb shell svc wifi disable; sleep 3; wf start
+round normal
+S=$(logs | grep -oE "מסך קיים \([^)]*" | tail -1 | sed 's/.*(//'); echo "SCREEN $S"
+adb shell svc wifi disable; sleep 3
+for i in 1 2 3; do C=$(logs | grep -oE "מסך קיים \([^)]*" | tail -1 | sed 's/.*(//'); P=${C%%/*}; K=${C##*/}; adb shell "pm disable '$P/$P.$K'" ; [ $API -lt 21 ] || true; ask "הגדרות וויפי"; logs | grep "בדיקת WiFi" | tail -1 | tee /tmp/w; grep -q "מסך מושבת\|מסך חסר" /tmp/w && break; done
+home; round blocked
+adb shell "pm enable '$P/$P.$K'"; sleep 1; q again "הגדרות וויפי"
+[ $API -ge 28 ] && { adb shell pm set-user-restriction no_config_wifi 1; q restricted "הפעל וויפי"; adb shell pm set-user-restriction no_config_wifi 0; }
+echo "@@LOG"; for f in /sdcard/Ozer/log.txt /sdcard/Android/data/$A/files/log.txt; do adb shell cat $f 2>/dev/null; done | grep -v "@wait" | tail -170
+echo "@@LOGCAT"; adb logcat -d | grep -E "FATAL EXCEPTION" -A8 | head -30; adb logcat -d | grep -iE "FATAL|AndroidRuntime.*il.ozerishi|WindowLeaked|BadToken" | head -20; echo "@@END"
