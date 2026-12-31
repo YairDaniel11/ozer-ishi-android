@@ -1,0 +1,9 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="il.ozerishi.files" android:versionCode="1" android:versionName="1.0">
+ <uses-sdk android:minSdkVersion="19" android:targetSdkVersion="34"/>
+ <permission android:name="il.ozerishi.permission.LINK" android:protectionLevel="signature"/>
+ <uses-permission android:name="il.ozerishi.permission.LINK"/>
+ <application android:label="stub">
+  <provider android:name=".P" android:authorities="il.ozerishi.files.link" android:exported="true" android:permission="il.ozerishi.permission.LINK"/>
+  <activity android:name=".A" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter><intent-filter><action android:name="il.ozerishi.files.action.OPEN"/><category android:name="android.intent.category.DEFAULT"/></intent-filter></activity>
+ </application>
+</manifest>
