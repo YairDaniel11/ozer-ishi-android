@@ -3,12 +3,14 @@ adb(){ timeout 60 "$(type -P adb)" "$@"; }
 adb shell "echo test > /sys/power/wake_lock"; adb shell cat /sys/power/wake_lock
 bash ci/player/build.sh; adb install -r /tmp/player/player.apk | tail -1
 [ $API -ge 23 ] && adb shell pm grant $A android.permission.RECORD_AUDIO
-wl(){ sleep 1; echo "--- $1"; logs > /tmp/l.txt; tail -n +$((LN+1)) /tmp/l.txt | grep -E "@|מילת הפעלה|קריסה|שגיאה|מיקרופון|שירים|תשובה:" | head -40; LN=$(wc -l < /tmp/l.txt); }
+wl(){ sleep 1; echo "--- $1"; logs > /tmp/l.txt; tail -n +$((LN+1)) /tmp/l.txt | grep -E "@|מילת הפעלה|קריסה|שגיאה|מיקרופון|שירים|תשובה:" | head -40; LN=$(($(wc -l < /tmp/l.txt)-1)); }
 wl before >/dev/null
 pref wake_word boolean true; start; clr; sleep 2; home; sleep 5; wl service; notif; shot notif 0; txt notif; adb shell input keyevent 4; home; sleep 2
 adb shell touch /sdcard/Ozer/say; sleep 9; top wake1; shot wake1 0; txt wake1; wl wake1; sleep 10; home; sleep 18; wl back
+if [ $API -ge 23 ]; then
 adb shell input keyevent 26; sleep 4; adb shell dumpsys power | tr -d '\r' | grep -E "Display Power|mScreenOn=" | head -2
 adb shell touch /sdcard/Ozer/say; sleep 9; adb shell dumpsys power | tr -d '\r' | grep -E "Display Power|mScreenOn=" | head -2; top wake2; shot wake2 0; wl wake2
+fi
 adb shell input keyevent 82; pref wake_word boolean false; start; home
 echo "=== songs"
 python3 - <<'P'
