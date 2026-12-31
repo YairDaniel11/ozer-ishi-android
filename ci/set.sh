@@ -1,4 +1,5 @@
 #!/bin/bash
+[ "$API" = 19 ] || { echo "@@LOG"; echo "@@LOGCAT"; echo "@@END"; exit 0; } # הסבב הזה: 4.4 בלבד
 export LC_ALL=C.UTF-8
 export PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
 C=~/.android/avd/qin.avd/config.ini
@@ -6,7 +7,7 @@ sed -i '/hw.lcd\|vm.heapSize\|hw.ramSize\|hw.dPad\|hw.mainKeys\|hw.keyboard/d' $
 printf "hw.lcd.width=$W\nhw.lcd.height=$H\nhw.lcd.density=$D\nhw.ramSize=2048\nhw.dPad=yes\nhw.mainKeys=yes\nhw.keyboard=yes\n" >> $C
 [ $W = 240 ] && echo "hw.screen=no-touch" >> $C
 mksdcard 1200M /tmp/sd.img
-emulator -avd qin -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048 -sdcard /tmp/sd.img > /tmp/emu.log 2>&1 &
+emulator -avd qin -writable-system -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048 -sdcard /tmp/sd.img > /tmp/emu.log 2>&1 &
 boot(){ for i in $(seq 90); do [ "$(timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done; sleep 8; }
 timeout 150 adb wait-for-device; boot
 adb root; sleep 3; timeout 30 adb wait-for-device; adb shell getprop ro.build.version.release; adb shell wm size
@@ -68,8 +69,8 @@ again(){ adb shell "stop; sleep 2; start"; sleep 45; boot; adb shell input keyev
 adb shell svc wifi disable; sleep 3; wf start
 if [ $API = 19 ]; then
 adb shell "ls -l /system/bin/wpa_supplicant /sys/class/net; pm path com.android.settings; ls -l /system/priv-app/Settings*"
-adb remount; adb shell mount -o remount,rw /system
-short bare
+adb remount; adb shell mount -o remount,rw /system; adb shell "echo x > /system/rwtest; ls /system/rwtest; mount" | grep -E "rwtest|system"
+
 printf '<?xml version="1.0" encoding="utf-8"?>\n<permissions><feature name="android.hardware.wifi" /></permissions>\n' > /tmp/w.xml
 adb push /tmp/w.xml /system/etc/permissions/android.hardware.wifi.xml; adb shell chmod 644 /system/etc/permissions/android.hardware.wifi.xml
 again normal; short normal
