@@ -428,8 +428,8 @@ final class FilesTalk {
                 if (x.done > 0) {
                     actedAt = System.currentTimeMillis();
                     boolean named = one.startsWith("השם") || one.startsWith("התיקייה");
-                    b.append(named ? one + (x.now.isEmpty() ? "" : ": " + x.now.get(0).getName()) : x.done == 1 ? one + (x.now.size() == 1 ? ": " + x.now.get(0).getName() : " פריט אחד") : many + " " + x.done + " פריטים");
-                    if (into != null) b.append("\n").append("אל ".substring(0, named ? 0 : 3)).append(FileJobs.access(ctx).place(into));
+                    b.append(named ? one + (x.now.isEmpty() ? "" : ": " + x.now.get(0).getName()) : x.done == 1 ? one + (x.now.size() == 1 ? ": " + x.now.get(0).getName() : x.gone.size() == 1 ? ": " + x.gone.get(0).getName() : " פריט אחד") : many + " " + x.done + " פריטים");
+                    if (into != null) b.append("\n").append(named ? "ב: " : "אל ").append(FileJobs.access(ctx).place(into));
                     b.append(".");
                     shown = new ArrayList<>(x.now);
                     shownAt = System.currentTimeMillis();
@@ -625,7 +625,7 @@ final class FilesTalk {
         List<File> l = new ArrayList<>();
         try {
             for (DocIndex.Hit h : x.search(c.text, null, c.exts.isEmpty() ? 60 : 300)) {
-                if ((c.exts.isEmpty() || c.exts.contains(FileFinder.extOf(h.file.getName()))) && l.size() < 60) l.add(h.file);
+                if (!FileScan.own(h.file) && (c.exts.isEmpty() || c.exts.contains(FileFinder.extOf(h.file.getName()))) && l.size() < 60) l.add(h.file);
             }
         } catch (Throwable t) {
             Files.log("חיפוש במסמכים: " + t);
@@ -719,13 +719,24 @@ final class FilesTalk {
             }
         }
 
+        /** מה שחסר במאגר (קובץ שהועתק ולא נסרק) נקרא מהתמונה עצמה. */
         @Override public FileScan.Shot of(File f, boolean place) {
             FileScan.Shot s = all.get(f.getAbsolutePath());
             if (s == null) s = all.get(FileScan.canon(f));
-            if (!place || s != null && s.located()) return s;
+            boolean timed = s != null && s.time > 0;
+            if (timed && (!place || s.located()) || !f.getName().toLowerCase(java.util.Locale.ROOT).matches(".*\\.jpe?g")) return s;
             try {
+                ExifInterface x = new ExifInterface(f.getAbsolutePath());
                 float[] at = new float[2];
-                if (new ExifInterface(f.getAbsolutePath()).getLatLong(at)) return new FileScan.Shot(s == null ? 0 : s.time, at[0], at[1]);
+                boolean where = x.getLatLong(at);
+                String d = x.getAttribute(ExifInterface.TAG_DATETIME);
+                long time = timed ? s.time : 0;
+                if (!timed && d != null) {
+                    java.util.Date t = new java.text.SimpleDateFormat("yyyy:MM:dd HH:mm:ss", java.util.Locale.US).parse(d, new java.text.ParsePosition(0));
+                    if (t != null) time = t.getTime();
+                }
+                s = new FileScan.Shot(time, where ? at[0] : 0, where ? at[1] : 0);
+                all.put(f.getAbsolutePath(), s);
             } catch (Throwable ignored) {
             }
             return s;

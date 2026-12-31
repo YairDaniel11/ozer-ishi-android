@@ -74,6 +74,12 @@ final class FileScan {
         return p != null && p.getName().equals("Android") && (n.equals("data") || n.equals("obb"));
     }
 
+    /** היומן של העוזר עצמו: מתעדכן כל הזמן ויש בו כל בקשה, ולכן הוא לא תוצאה. */
+    static boolean own(File f) {
+        File p = f.getParentFile();
+        return p != null && (p.getName().equals("Ozer") || p.getName().equals("files")) && f.getName().matches("(?:log|autotest)[^/]*\\.txt");
+    }
+
     // ---------- תיקיות ----------
 
     /** התיקיות שמתאימות לשם או למפתח (FileCmd.DOWNLOAD...). ריק = אין. */
@@ -221,7 +227,7 @@ final class FileScan {
         for (File f : l) {
             if (++visited > VISITS) return;
             String n = f.getName();
-            if (n.startsWith(".")) continue;
+            if (n.startsWith(".") || own(f)) continue;
             if (f.isDirectory()) {
                 if (!skip(f)) walk(f, depth + 1, c, q, out, seen);
                 continue;
