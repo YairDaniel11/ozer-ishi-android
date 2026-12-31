@@ -246,9 +246,12 @@ final class FilesTalk {
     /** הגודל מוצג רק כשביקשו לפי גודל ("הקבצים הכי גדולים"). */
     private boolean sizes;
 
+    private static final String RTL = "\u200F";
+
     private String row(int i) {
         File f = shown.get(i);
-        return (i + 1) + ". " + name(f) + (f.isDirectory() ? "  ·  תיקייה" : (sizes ? "  ·  " + Tally.size(f.length()) : "") + "  ·  " + FileScan.when(f.lastModified()));
+        // הסימן שאחרי השם: בלעדיו "חוזה.pdf · 31.12.26" הוצג כשהסיומת והתאריך מעורבבים
+        return (i + 1) + ". " + RTL + name(f) + RTL + (f.isDirectory() ? "  ·  תיקייה" : (sizes ? "  ·  " + Tally.size(f.length()) : "") + "  ·  " + FileScan.when(f.lastModified()));
     }
 
     /** שם לתיקייה שאפשר לומר ולהדפיס בבקשה, ושמצביע רק עליה. */
@@ -416,16 +419,14 @@ final class FilesTalk {
         return r.act(Action.Kind.CONFIRM, yes, null).act(Action.Kind.CANCEL, "לא", null);
     }
 
-    /** "3 קבצים (12 מגה)"; לקובץ אחד - השם שלו. */
+    /** "3 קבצים"; לקובץ אחד - השם שלו. */
     private String amount(List<File> l) {
-        String size = "", words = l.size() + " פריטים";
+        String words = l.size() + " פריטים";
         try {
-            Tally t = Tally.of(l, new Job());
-            size = " (" + Tally.size(t.bytes) + ")";
-            words = t.words();
+            words = Tally.of(l, new Job()).words();
         } catch (FileError ignored) {
         }
-        return (l.size() == 1 ? (l.get(0).isDirectory() ? "את התיקייה \"" : "את \"") + l.get(0).getName() + "\"" + (l.get(0).isDirectory() ? ", " + words.replaceFirst("^תיקייה אחת (?:עם )?", "") : "") : words) + size;
+        return (l.size() == 1 ? (l.get(0).isDirectory() ? "את התיקייה \"" : "את \"") + l.get(0).getName() + "\"" + (l.get(0).isDirectory() ? ", " + words.replaceFirst("^תיקייה אחת (?:עם )?", "") : "") : words);
     }
 
     // ---------- הפעולות ----------

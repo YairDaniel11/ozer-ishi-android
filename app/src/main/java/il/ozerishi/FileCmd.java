@@ -258,35 +258,43 @@ final class FileCmd {
         List<String> out = new ArrayList<>();
         for (String n : names) {
             String[] w = n.trim().split("\\s+");
-            StringBuilder lost = new StringBuilder();
+            List<String> hits = new ArrayList<>(), said = new ArrayList<>();
+            boolean lost = false;
             for (int i = 0; i < w.length; ) {
                 String hit = null;
-                int next = i;
+                boolean and = false;
+                int next = i + 1;
                 for (int e = w.length; e > i && hit == null; e--) {
                     String s = AssistantBase.join(Arrays.asList(w).subList(i, e), " ");
-                    if ((i > 0 || out.size() + missing.size() > 0) && s.length() > 2 && s.startsWith("ו") && m.count(s.substring(1)) > 0) hit = s.substring(1);
-                    else if (m.count(s) > 0) hit = s;
-                    next = e;
+                    boolean joined = (i > 0 || !out.isEmpty() || !missing.isEmpty()) && s.length() > 2 && s.startsWith("ו");
+                    if (joined && m.count(s.substring(1)) > 0) {
+                        hit = s.substring(1);
+                        and = true;
+                    } else if (m.count(s) > 0) hit = s;
+                    if (hit != null) next = e;
                 }
-                if (hit == null) {
-                    // "ו" פותחת שם חדש, שגם הוא לא נמצא
-                    boolean and = lost.length() > 0 && w[i].length() > 3 && w[i].startsWith("ו");
-                    if (and) {
-                        missing.add(lost.toString());
-                        lost.setLength(0);
-                    }
-                    lost.append(lost.length() > 0 ? " " : "").append(and ? w[i].substring(1) : w[i]);
-                    i++;
-                    continue;
+                if (hit == null) and = i > 0 && w[i].length() > 3 && w[i].startsWith("ו");
+                // "ו" סוגרת את השם שלפניה. שם שחלק ממנו לא נמצא ("מכתב ישן", כשיש רק "מכתב לוועד") לא נמצא כולו: לא מנחשים קובץ אחר
+                if (and) {
+                    close(hits, said, lost, out, missing);
+                    lost = false;
                 }
-                if (lost.length() > 0) missing.add(lost.toString());
-                lost.setLength(0);
-                if (!out.contains(hit)) out.add(hit);
+                if (hit == null) lost = true;
+                else hits.add(hit);
+                String s = AssistantBase.join(Arrays.asList(w).subList(i, next), " ");
+                said.add(and ? s.substring(1) : s);
                 i = next;
             }
-            if (lost.length() > 0) missing.add(lost.toString());
+            close(hits, said, lost, out, missing);
         }
         return out;
+    }
+
+    private static void close(List<String> hits, List<String> said, boolean lost, List<String> out, List<String> missing) {
+        if (lost) missing.add(AssistantBase.join(said, " "));
+        else for (String h : hits) if (!out.contains(h)) out.add(h);
+        hits.clear();
+        said.clear();
     }
 
     private static final Pattern PICK = Pattern.compile("(?:מספר |מס' |ה-?)?(\\d{1,2})");

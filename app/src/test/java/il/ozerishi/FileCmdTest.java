@@ -164,6 +164,10 @@ public class FileCmdTest {
         assertEquals("[]", miss.toString());
         assertEquals("[חוזה, תקציב]", FileCmd.pieces(java.util.Arrays.asList("חוזה", "מכתב ישן ותקציב", "אין כזה"), m, miss).toString());
         assertEquals("[מכתב ישן, אין כזה]", miss.toString());
+        // "הסכם ישן" אינו "הסכם שכירות", ולא לוקחים אותו במקומו
+        miss.clear();
+        assertEquals("[חוזה]", FileCmd.pieces(java.util.Arrays.asList("חוזה", "ורשימת מתנות"), m, miss).toString());
+        assertEquals("[רשימת מתנות]", miss.toString());
         assertEquals(2, FilesTalk.byName(all, "הסכם").size());
         assertEquals(1, FilesTalk.byName(all, "הסכם שכירות").size());
     }
