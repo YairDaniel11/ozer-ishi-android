@@ -32,8 +32,10 @@ public final class Access implements Storage {
     private List<File> roots;
     private long rootsAt;
     /** תוצאת הבדיקה לכל שורש, לדקה */
-    private final Map<String, Object[]> writable = new HashMap<>();
-    private RootDisk rootDisk;
+    private final Map<String, Object[]> writable = new java.util.concurrent.ConcurrentHashMap<>();
+    /** בחירת הדרך יכולה לחכות לאישור root, ולכן לא נועלים איתה את roots ואת refresh, שנקראים מהמסך */
+    private final Object choosing = new Object();
+    private final Map<String, RootDisk> rootDisks = new HashMap<>();
 
     public Access(Context c, Settings s) {
         this.c = c.getApplicationContext();
@@ -108,6 +110,18 @@ public final class Access implements Storage {
         return in.length() == 0 ? name(r) : name(r) + " › " + in.replace("/", " › ");
     }
 
+    /** אותו קובץ בנתיב שהאפליקציה מכירה: ‎/sdcard/x הוא ‎/storage/emulated/0/x */
+    public File real(File f) {
+        if (Paths.root(this, f) != null) return f;
+        String p = f.getPath();
+        for (String a : new String[]{"/sdcard", "/mnt/sdcard", "/storage/sdcard0", "/storage/emulated/legacy", "/storage/emulated/0", "/storage/self/primary"}) {
+            if (!p.equals(a) && !p.startsWith(a + "/")) continue;
+            File r = new File(roots().get(0), p.substring(a.length()));
+            if (r.exists() || r.getParentFile().isDirectory()) return r;
+        }
+        return f;
+    }
+
     // ---------- הרשאות ----------
 
     /** יש הרשאה לראות את הקבצים. מאנדרואיד 11: "גישה לכל הקבצים". */
@@ -119,19 +133,34 @@ public final class Access implements Storage {
     /** לקרוא אחרי שההרשאות, ההגדרות או הכרטיס השתנו */
     public synchronized void refresh() {
         roots = null;
+        // מעטפת ה-root נשארת: אותו אישור, ולא מעטפת נוספת
         writable.clear();
-        rootDisk = null;
+        if (settings.rootAllowed()) return;
+        // כובה בהגדרות: סוגרים. לא מהמסך, כי העתקה שרצה נועלת
+        new Thread(new Runnable() {
+            @Override public void run() {
+                synchronized (choosing) {
+                    for (RootDisk d : rootDisks.values()) d.close();
+                    rootDisks.clear();
+                }
+            }
+        }, "su-close").start();
     }
 
-    @Override public synchronized Disk disk(File f) throws FileError {
+    @Override public Disk disk(File f) throws FileError {
         File root = Paths.root(this, f);
         if (root == null) throw new FileError(FileError.Code.READ_ONLY, f);
         if (!granted()) throw new FileError(FileError.Code.NEED_ACCESS, f);
         Object[] known = writable.get(root.getPath());
         if (known != null && SystemClock.elapsedRealtime() - (Long) known[1] < 60000) return (Disk) known[0];
-        Disk d = choose(root, f);
-        writable.put(root.getPath(), new Object[]{d, SystemClock.elapsedRealtime()});
-        return d;
+        synchronized (choosing) {
+            // מי שחיכה מקבל את מה שכבר נבחר
+            known = writable.get(root.getPath());
+            if (known != null && SystemClock.elapsedRealtime() - (Long) known[1] < 60000) return (Disk) known[0];
+            Disk d = choose(root, f);
+            writable.put(root.getPath(), new Object[]{d, SystemClock.elapsedRealtime()});
+            return d;
+        }
     }
 
     private Disk choose(File root, File f) throws FileError {
@@ -140,12 +169,10 @@ public final class Access implements Storage {
         if (Build.VERSION.SDK_INT < 21) {
             if (Build.VERSION.SDK_INT < 19 || !isCard(root) || Environment.MEDIA_MOUNTED_READ_ONLY.equals(state(root))) throw new FileError(FileError.Code.READ_ONLY, f);
             if (!settings.rootAllowed()) throw new FileError(FileError.Code.NEED_ROOT, f);
-            if (rootDisk == null) rootDisk = new RootDisk(c.getCacheDir());
-            if (!rootDisk.works(root)) {
-                rootDisk = null;
-                throw new FileError(FileError.Code.ROOT_REFUSED, f);
-            }
-            return rootDisk;
+            RootDisk d = rootDisks.get(root.getPath());
+            if (d == null) rootDisks.put(root.getPath(), d = new RootDisk(c.getCacheDir()));
+            if (!d.works(root)) throw new FileError(FileError.Code.ROOT_REFUSED, f, new java.io.IOException(d.why));
+            return d;
         }
         if (Build.VERSION.SDK_INT < 30) {
             Uri tree = tree(root);

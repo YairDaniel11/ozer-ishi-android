@@ -21,6 +21,8 @@ final class RootDisk extends Disk {
     private LinkedBlockingQueue<String> lines;
     /** הכרטיס, ואיך ה-root רואה אותו */
     private String card, seen;
+    /** ליומן: מה ה-su אמר בפעם האחרונה */
+    String why = "";
 
     RootDisk(File cache) {
         this.cache = cache;
@@ -29,16 +31,20 @@ final class RootDisk extends Disk {
     /** פותח את su ובודק שהוא באמת כותב לכרטיס הזה, ושהאפליקציה רואה את מה שנכתב */
     synchronized boolean works(File root) {
         card = root.getAbsolutePath();
+        why = "";
         String[] ways = {card, "/mnt/media_rw/" + root.getName()};
         String name = ".oz-" + Long.toString(System.nanoTime(), 36);
         for (String w : ways) {
             try {
                 seen = w;
                 File t = new File(root, name);
-                boolean ok = run("echo 1 > " + q(w + "/" + name), 60000) == 0 && t.exists();
+                int code = run("echo 1 > " + q(w + "/" + name), 60000);
+                boolean ok = code == 0 && t.exists();
+                if (!ok) why += w + ": " + code + (code == 0 ? " לא נראה" : "") + ". ";
                 run("rm -f " + q(w + "/" + name), 20000);
                 if (ok) return true;
             } catch (IOException e) {
+                why += w + ": " + (e.getCause() != null ? e.getCause() : e) + ". ";
                 close();
                 return false;
             }
@@ -114,7 +120,10 @@ final class RootDisk extends Disk {
             }
             if (s != null) {
                 int i = s.indexOf(END);
-                if (i < 0) continue;
+                if (i < 0) {
+                    if (why.length() < 300) why += s + ". ";
+                    continue;
+                }
                 int code = Integer.parseInt(s.substring(i + END.length()).trim());
                 if (code == -1) {
                     close();
@@ -138,7 +147,7 @@ final class RootDisk extends Disk {
         }
     }
 
-    private synchronized void close() {
+    synchronized void close() {
         Process x = p;
         p = null;
         if (x == null) return;
