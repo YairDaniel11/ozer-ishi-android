@@ -64,6 +64,13 @@ final class Recognizer {
      */
     private static final int MODEL_END_FRAMES = 200;
     /**
+     * סיום לפי המודל אף פעם לא קצר מההפסקה שנבחרה. עד 31.12.2026 הוא היה 2 שניות תמיד, ולכן מי שבחר 2.5 שניות נחתך
+     * באמצע משפט: המודל כותב מילה רק אחרי שהיא נגמרה, ולכן "2 שניות בלי מילה חדשה" הן פחות משנייה וחצי של שקט.
+     */
+    static int modelEndFrames(int end, boolean dial) {
+        return Math.max(dial ? MODEL_END_DIAL_FRAMES : MODEL_END_FRAMES, end <= 15 ? 0 : end * 10 + 150);
+    }
+    /**
      * בחיוג (longPause) מחכים כפול. עד 22.12.2026 הסיום לפי המודל לא פעל בחיוג בכלל: "תתקשר לאמא" ליד רעש רקע
      * המשיך להקשיב 31 שניות, עד לחיצה.
      */
@@ -108,7 +115,8 @@ final class Recognizer {
     /** כמה שקט (עשיריות שנייה) מסיים את ההקשבה: end = ההגדרה, quick = בקשה שלמה ומוכרת, dial = חיוג. */
     static int silenceNeeded(int end, boolean quick, boolean dial) {
         if (dial) return Math.max(end, end < 9 ? DIAL_SILENCE_SHORT : DIAL_SILENCE);
-        return quick ? Math.min(end, QUICK_SILENCE) : end;
+        // מי שבחר לחכות הרבה: גם אחרי "כן" או "תודה" יש זמן להמשיך
+        return quick ? Math.min(end, end >= 25 ? QUICK_SILENCE * 2 : QUICK_SILENCE) : end;
     }
     private volatile boolean loaded;
     /** ניסוי המנוע שהיה פעיל בטעינה האחרונה (Prefs.asrFlags) - לרישום ביומן. */
@@ -538,7 +546,7 @@ final class Recognizer {
                 boolean speech = false;
                 final int end = endSilence;
                 final boolean manual = end <= 0;
-                final int max = manual ? MAX_BUFFERS_MANUAL : MAX_BUFFERS;
+                final int max = manual ? MAX_BUFFERS_MANUAL : end >= 25 ? 2 * MAX_BUFFERS : MAX_BUFFERS;
                 double noise = -1, peak = 0, level = 0;
                 NoiseFloor floor = new NoiseFloor();
                 try {
@@ -555,6 +563,7 @@ final class Recognizer {
                     }
                     // ה-AudioRecord נוצר לפני הצפצוף (היצירה לוקחת זמן במכשירים ישנים), אבל ההקלטה
                     // מתחילה רק אחריו: בחלק מהמכשירים אין צליל יציאה כשההקלטה כבר פתוחה.
+                    WakeWord.letGo(); // עד אנדרואיד 9 רק מקליט אחד: מילת ההפעלה משחררת קודם
                     r = openRecord();
                     if (r == null) {
                         s.micFailed = true;
@@ -758,7 +767,7 @@ final class Recognizer {
                     }
                     if (s != null && t.length > 0 && !s.modelEnd && endSilence > 0) {
                         long[] st = Native.asrStats(handle);
-                        if (st.length > 7 && st[6] >= 0 && st[7] - st[6] >= (longPause ? MODEL_END_DIAL_FRAMES : MODEL_END_FRAMES)) s.modelEnd = true;
+                        if (st.length > 7 && st[6] >= 0 && st[7] - st[6] >= modelEndFrames(endSilence, longPause)) s.modelEnd = true;
                     }
                 }
                 if (fin) break;

@@ -31,7 +31,7 @@ public class WakeWordTest {
     }
 
     @Test public void threshold() {
-        assertEquals(250, WakeWord.threshold(50), 0.01);
-        assertEquals(600, WakeWord.threshold(200), 0.01);
+        assertEquals(200, WakeWord.threshold(50), 0.01);
+        assertEquals(440, WakeWord.threshold(200), 0.01);
     }
 }

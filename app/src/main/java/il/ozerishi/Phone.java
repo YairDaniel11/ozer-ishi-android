@@ -139,7 +139,12 @@ final class Phone {
     private static List<App> players;
     private static long playersAt;
 
-    /** האפליקציות שפותחות קובץ שמע, בשמות שלהן. */
+    static synchronized void playersChanged() { players = null; }
+
+    /**
+     * נגני מוזיקה, בשמות שלהם: מי שפותח קובץ שמע, מי שמוגדר כנגן, מי שמקבל חיפוש שיר, ומי שנותן לרכב ולשעון לעיין בשירים שלו.
+     * עד 1.7 רק מי שפותח קובץ, ונגן כמו "ספוטי דוס" לא הופיע בבחירה. אפליקציה אחרת שנבחרה בהגדרות נוספת גם היא.
+     */
     static synchronized List<App> players(Context c) {
         List<App> out = new ArrayList<>();
         if (testApps != null) {
@@ -149,12 +154,23 @@ final class Phone {
         if (players != null && System.currentTimeMillis() - playersAt < 5 * 60 * 1000L) return players;
         try {
             PackageManager pm = c.getPackageManager();
-            Intent v = new Intent(Intent.ACTION_VIEW).setDataAndType(android.net.Uri.parse("content://media/external/audio/media/1"), "audio/*");
             java.util.Set<String> seen = new java.util.HashSet<>();
-            for (ResolveInfo r : pm.queryIntentActivities(v, 0)) {
+            seen.add(c.getPackageName());
+            Intent[] ways = {new Intent(Intent.ACTION_VIEW).setDataAndType(android.net.Uri.parse("content://media/external/audio/media/1"), "audio/*"),
+                    new Intent(Intent.ACTION_VIEW).setDataAndType(android.net.Uri.parse("file:///sdcard/a.mp3"), "audio/mpeg"),
+                    new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MUSIC), new Intent("android.intent.action.MUSIC_PLAYER"),
+                    new Intent(android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)};
+            for (Intent v : ways) for (ResolveInfo r : pm.queryIntentActivities(v, 0)) {
                 String p = r.activityInfo.packageName;
-                if (!p.equals(c.getPackageName()) && seen.add(p)) out.add(new App(NowPlaying.label(c, p), p, r.activityInfo.name));
+                if (seen.add(p)) out.add(new App(NowPlaying.label(c, p), p, r.activityInfo.name));
             }
+            for (ResolveInfo r : pm.queryIntentServices(new Intent("android.media.browse.MediaBrowserService"), 0)) {
+                String p = r.serviceInfo.packageName;
+                // דפדפנים ואפליקציות מערכת בלי מסך משלהן לא נגנים
+                if (pm.getLaunchIntentForPackage(p) != null && seen.add(p)) out.add(new App(NowPlaying.label(c, p), p, r.serviceInfo.name));
+            }
+            String mine = Prefs.musicApp(c);
+            if (mine.length() > 0 && pm.getLaunchIntentForPackage(mine) != null && seen.add(mine)) out.add(new App(NowPlaying.label(c, mine), mine, ""));
         } catch (Throwable ignored) {
         }
         players = out;
@@ -260,6 +276,66 @@ final class Phone {
         return new Indexed(id, title, artist, path, Commands.key(title), hay.toArray(new String[0]), album);
     }
 
+    // ---------- שירים שמאגר המדיה של אנדרואיד לא מכיר ----------
+    // הועתקו מהמחשב ולא נסרקו, או שיש בתיקייה קובץ ‎.nomedia. בלי זה "לא מצאתי" על שיר שנמצא בטלפון (31.12.2026).
+
+    private static volatile List<String> onDisk = new ArrayList<>();
+    private static volatile long diskAt;
+    private static final java.util.regex.Pattern AUDIO = java.util.regex.Pattern.compile("(?i).*\\.(mp3|m4a|flac|ogg|opus|wma|aac|wav)");
+
+    /** תיקיות שיש בהן שמע שאינו שירים: נתוני אפליקציות, הודעות קוליות, צלצולים והקלטות. */
+    static boolean songFolder(String name) {
+        return !name.startsWith(".") && !name.matches("(?i)android|.*whatsapp.*|.*telegram.*|ringtones|notifications|alarms|recordings?|voice ?recorder|call ?recordings?|ozer|lost\\.dir");
+    }
+
+    /** קובצי שמע שנראים כמו שיר: סיומת מוכרת, ולפחות חצי מגה. עוצר אחרי max קבצים או בזמן until. */
+    static void walk(java.io.File dir, int depth, long until, int max, List<String> out) {
+        java.io.File[] l = dir.listFiles();
+        if (l == null) return;
+        for (java.io.File f : l) {
+            if (out.size() >= max || System.currentTimeMillis() > until) return;
+            if (f.isDirectory()) {
+                if (depth > 0 && songFolder(f.getName())) walk(f, depth - 1, until, max, out);
+            } else if (AUDIO.matcher(f.getName()).matches() && !f.getName().startsWith(".") && f.length() > 500 * 1024) out.add(f.getPath());
+        }
+    }
+
+    private static void addFromDisk(List<Indexed> list) {
+        if (onDisk.isEmpty()) return;
+        java.util.Set<String> known = new java.util.HashSet<>();
+        for (Indexed x : list) known.add(x.path);
+        for (String p : onDisk) if (known.add(p) && new java.io.File(p).isFile()) list.add(indexed(0, null, null, null, p));
+    }
+
+    /** פעם בחצי שעה לכל היותר, ברקע: מה שנמצא נכנס לאינדקס, ונשלח לסריקה כדי שגם הנגנים יכירו אותו. */
+    private static void scanDisk(Context c) {
+        if (testSongs != null || diskAt > 0 && System.currentTimeMillis() - diskAt < 30 * 60 * 1000L) return;
+        diskAt = System.currentTimeMillis();
+        List<String> found = new ArrayList<>();
+        for (java.io.File r : FileJobs.access(c).roots()) walk(r, 8, diskAt + 20000, 20000, found);
+        java.util.Set<String> known = new java.util.HashSet<>();
+        List<Indexed> idx = songIndex;
+        if (idx != null) for (Indexed x : idx) if (x.id > 0) known.add(x.path);
+        List<String> fresh = new ArrayList<>();
+        for (String p : found) if (!known.contains(p)) fresh.add(p);
+        if (fresh.isEmpty()) return;
+        Files.log("שירים שלא במאגר המדיה: " + fresh.size() + " מתוך " + found.size() + ", " + (System.currentTimeMillis() - diskAt) + "ms");
+        onDisk = fresh;
+        songsDirty = true;
+        songIndex(c);
+        try {
+            android.media.MediaScannerConnection.scanFile(c.getApplicationContext(), fresh.subList(0, Math.min(fresh.size(), 2000)).toArray(new String[0]), null, null);
+        } catch (Throwable t) {
+            Files.log("סריקת שירים: " + t);
+        }
+    }
+
+    /** כמה שירים יש באינדקס; ‎-1 = עוד לא נבנה. */
+    static int songCount() {
+        List<Indexed> l = songIndex;
+        return l == null ? -1 : l.size();
+    }
+
     private static List<Indexed> buildIndex(Context c) {
         if (testSongs != null) {
             List<Indexed> list = new ArrayList<>();
@@ -278,7 +354,9 @@ final class Phone {
                     android.provider.MediaStore.Audio.Media.DATA,
                     android.provider.MediaStore.Audio.Media.DATE_ADDED};
             Cursor cur = c.getContentResolver().query(android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cols,
-                    android.provider.MediaStore.Audio.Media.DURATION + ">20000", null, null);
+                    // קובץ שהמערכת לא הצליחה לקרוא את האורך שלו (0 או ריק) הוא עדיין שיר
+                    "(" + android.provider.MediaStore.Audio.Media.DURATION + ">20000 OR " + android.provider.MediaStore.Audio.Media.DURATION + " IS NULL OR "
+                            + android.provider.MediaStore.Audio.Media.DURATION + "=0)", null, null);
             if (cur == null) {
                 songsDirty = true;
                 return new ArrayList<>();
@@ -294,8 +372,10 @@ final class Phone {
             } finally {
                 cur.close();
             }
+            int known = list.size();
+            addFromDisk(list);
             songIndex = list;
-            Files.log("אינדקס שירים: " + list.size() + " שירים, " + (System.currentTimeMillis() - t0) + "ms");
+            Files.log("אינדקס שירים: " + list.size() + " שירים" + (list.size() > known ? " (" + (list.size() - known) + " לא במאגר המדיה)" : "") + ", " + (System.currentTimeMillis() - t0) + "ms");
             return list;
         }
     }
@@ -316,6 +396,7 @@ final class Phone {
                     songIndex(c);
                     songsWarming = false;
                     Meaning.warm(c); // החיפוש לפי צליל מוכן לפני הבקשה הראשונה
+                    scanDisk(c);
                 } catch (Throwable t) {
                     Files.log("בניית אינדקס שירים נכשלה: " + t);
                 } finally {
