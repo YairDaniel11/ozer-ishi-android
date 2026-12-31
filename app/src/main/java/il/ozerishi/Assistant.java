@@ -26,6 +26,7 @@ final class Assistant extends AssistantLinks {
 
     /** חיפוש באפליקציות חיצוניות (docs/assistant-app-integration.md). */
     final AppsChat apps = new AppsChat(this);
+    final FilesTalk files = new FilesTalk(this);
     /** efrul-port: learned - הבקשה האחרונה שלא הובנה וההצעות שלה (Learned). */
     final Learned.Watch learnWatch = new Learned.Watch();
     /** {בקשה, בחירה} שמחכה לראות אם הבחירה הצליחה. */
@@ -379,6 +380,9 @@ final class Assistant extends AssistantLinks {
         // efrul-port: learned - "שכח מה שלמדת", "מה למדת"
         Reply learnedCmd = Learned.command(this, t);
         if (learnedCmd != null) return learnedCmd;
+        // ניהול קבצים (1.7): "הצג את תיקיית ההורדות", "מחק את הקובץ השני", "באיזה מסמך כתוב..."
+        Reply filesReply = files.handle(t, raw);
+        if (filesReply != null) return filesReply;
         // "תפתח את נר לרגלי", "תחפש בנר לרגלי מים אחרונים": אפליקציית הספרים בשמה
         String books = SeforimApp.byName(raw);
         if (books != null) {

@@ -38,7 +38,7 @@ final class FileFinder {
     }
 
     /** מילה בעברית/אנגלית -> סיומות. */
-    private static final String[][] TYPES = {
+    static final String[][] TYPES = {
             {"pdf|פי די אף|פידיאף|פדף", "pdf"},
             {"וורד|ורד|word|דוק", "doc docx odt rtf"},
             {"אקסל|excel|גיליון|גליון", "xls xlsx ods csv"},

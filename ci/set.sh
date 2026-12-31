@@ -1,5 +1,4 @@
 #!/bin/bash
-[ "$API" = 19 ] || { echo "@@LOG"; echo "@@LOGCAT"; echo "@@END"; exit 0; } # הסבב הזה: 4.4 בלבד
 export LC_ALL=C.UTF-8
 export PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
 C=~/.android/avd/qin.avd/config.ini
@@ -64,24 +63,41 @@ Q
 logs(){ for f in /sdcard/Ozer/log.txt /sdcard/Android/data/$A/files/log.txt; do adb shell cat $f 2>/dev/null; done | tr -d '\r'; }
 wf(){ echo "WIFI $1: $(adb shell dumpsys wifi | tr -d '\r' | grep -iE '^ *Wi-Fi is' | head -1) setting=$(adb shell settings get global wifi_on | tr -d '\r')"; }
 q(){ one "$1" "$2"; logs | grep "בדיקת WiFi" | tail -1; wf "$1"; home; }
-short(){ q $1-enable "הפעל וויפי"; shot $1 0; q $1-settings "הגדרות וויפי"; q $1-off "כבה וויפי"; }
-again(){ adb shell "stop; sleep 2; start"; sleep 45; boot; adb shell input keyevent 82; adb shell am start -W -n $A/.MainActivity >/dev/null; sleep 10; adb shell am start -W -a android.settings.SETTINGS >/dev/null; sleep 5; txt $1-main; shot $1-main 0; home; adb shell pm list features | grep -i wifi; }
-adb shell svc wifi disable; sleep 3; wf start
+[ $API -ge 23 ] && [ $API -lt 30 ] && for x in READ WRITE; do adb shell pm grant $A android.permission.${x}_EXTERNAL_STORAGE; done
+[ $API -ge 29 ] && adb shell pm grant $A android.permission.ACCESS_MEDIA_LOCATION
+R=/sdcard; adb shell "mkdir -p $R/Download $R/Documents $R/DCIM/Camera $R/Pictures/שמחות"
+adb push ci/fx/contract.pdf "$R/Download/חוזה שכירות.pdf" >/dev/null; adb push ci/fx/letter.docx "$R/Documents/מכתב לוועד.docx" >/dev/null; adb push ci/fx/list.txt "$R/Download/רשימה.txt" >/dev/null
+adb push ci/fx/jer.jpg $R/DCIM/Camera/IMG_1.jpg >/dev/null; adb push ci/fx/plain.jpg $R/DCIM/Camera/IMG_2.jpg >/dev/null; dd if=/dev/urandom of=/tmp/big.bin bs=1M count=60 2>/dev/null; adb push /tmp/big.bin "$R/Download/big video.mp4" >/dev/null
+adb shell am broadcast -a android.intent.action.MEDIA_MOUNTED -d file:///sdcard >/dev/null 2>&1; for f in DCIM/Camera/IMG_1.jpg DCIM/Camera/IMG_2.jpg; do adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/$f >/dev/null; done; sleep 5
+tree(){ echo "TREE $1:"; adb shell "ls -R ${2:-/sdcard/Download /sdcard/Documents /sdcard/Pictures /sdcard/DCIM}" | tr -d '\r' | grep -v '^$' | tr '\n' '~'; echo; }
+LN=0
+sq(){ local n=$1; shift; echo "=== $n"; ask "$@"; sleep ${W8:-6}; clr >/dev/null; txt $n; logs > /tmp/l.txt; tail -n +$((LN+1)) /tmp/l.txt | grep -E "קבצים|תשובה:|שגיאה|מסמכים|כרטיס|קריסה" ; LN=$(wc -l < /tmp/l.txt); }
+sq list "הצג את תיקיית ההורדות"; shot list 0
+sq kinds "אילו קבצים הגיעו היום" "מה הקבצים הכי גדולים" "תמונות מירושלים" "תמונות מ-8 בדצמבר" "תמונות מהיום" "תמונות מחיפה"
+sq copy "העתק את הקובץ חוזה שכירות למסמכים"; tree copy
+sq move "העבר את הקובץ רשימה לתיקיית שמחות" "כן"; tree move
+sq undo "בטל את ההעברה"; tree undo
+sq del "הצג את תיקיית ההורדות" "מחק את השני"; shot del 0
+sq del2 "הצג את תיקיית ההורדות" "מחק את הקובץ רשימה" "כן"; tree del2; adb shell ls -a /sdcard/.ozer-trash
+sq trash "הצג את סל המחזור"; sq undel "בטל את המחיקה"; tree undel
+sq ren "שנה את השם של הקובץ רשימה לרשימת חתונה" "כן"; tree ren
+sq mk "צור תיקייה חדשה בשם ניסיון" "העתק את הקובץ big video לתיקיית ניסיון"; adb shell ls -l /sdcard/ניסיון
+W8=40 sq inside "באיזה מסמך כתוב ערב קבלן"; shot inside 0
+sq inside2 "באיזה מסמך כתוב ארנונה" "חפש במסמכים את המילה תזמורת" "חפש בקבצי pdf את המילים הסכם שכירות" "באיזה מסמך כתוב מטוס סילון"; shot inside2 0
+adb shell ps | tr -d '\r' | grep ozerishi
 if [ $API = 19 ]; then
-adb shell "ls -l /system/bin/wpa_supplicant /sys/class/net; pm path com.android.settings; ls -l /system/priv-app/Settings*"
-adb remount; adb shell mount -o remount,rw /system; adb shell "echo x > /system/rwtest; ls /system/rwtest; mount" | grep -E "rwtest|system"
-
-printf '<?xml version="1.0" encoding="utf-8"?>\n<permissions><feature name="android.hardware.wifi" /></permissions>\n' > /tmp/w.xml
-adb push /tmp/w.xml /system/etc/permissions/android.hardware.wifi.xml; adb shell chmod 644 /system/etc/permissions/android.hardware.wifi.xml
-again normal; short normal
-S=$(adb shell pm path com.android.settings | tr -d '\r' | sed 's/package://' | tail -1); adb pull $S /tmp/s.apk; python3 ci/norow.py /tmp/s.apk /tmp/s2.apk; ls -l /tmp/s.apk /tmp/s2.apk
-adb push /tmp/s2.apk $S; adb shell chmod 644 $S
-again norow; short norow; q norow-open "פתח וויפי"
-adb shell am start -W -a android.settings.WIFI_SETTINGS | head -3; top direct
-adb push /tmp/s.apk $S; adb shell chmod 644 $S; adb shell rm /system/etc/permissions/android.hardware.wifi.xml; adb shell "echo x > /system/bin/wpa_supplicant"
-again undeclared; short undeclared
-else
-short normal
+echo "=== card"
+adb remount; adb shell mount -o remount,rw /system; adb shell setenforce 0; adb shell getenforce
+$ANDROID_HOME/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin/i686-linux-android19-clang -static -o /tmp/su ci/su.c && adb push /tmp/su /system/xbin/su && adb shell chmod 755 /system/xbin/su
+adb pull /system/framework/framework-res.apk /tmp/f.apk >/dev/null; python3 ci/fixed.py /tmp/f.apk /tmp/f2.apk; adb push /tmp/f2.apk /system/framework/framework-res.apk >/dev/null; adb shell chmod 644 /system/framework/framework-res.apk
+adb shell "mount -o remount,rw /; mkdir /storage/sdcard1; mount -t tmpfs -o size=90m,mode=0755 tmpfs /storage/sdcard1; echo hello > /storage/sdcard1/note.txt; chmod 644 /storage/sdcard1/note.txt"
+adb shell "stop; sleep 2; start"; sleep 45; boot; adb shell input keyevent 82; adb shell mount | grep sdcard; adb shell su -d; sleep 1; echo "id" | adb shell su | head -2
+sq cread "מה יש בכרטיס הזיכרון"
+sq cno "העתק את הקובץ חוזה שכירות לכרטיס הזיכרון"; tree cno /storage/sdcard1
+pref root_card boolean true
+sq cyes "העתק את הקובץ חוזה שכירות לכרטיס הזיכרון" "העבר את הקובץ big video לכרטיס הזיכרון" "כן"; tree cyes /storage/sdcard1; adb shell "ls -l /storage/sdcard1 /sdcard/Download"
+sq cren "מה יש בכרטיס הזיכרון" "שנה את השם של הקובץ note לפתק'ים" "כן" ; tree cren /storage/sdcard1
+sq cdel "מחק את הקובץ big video" "כן"; tree cdel /storage/sdcard1; sq cundo "בטל את המחיקה"; tree cundo /storage/sdcard1
 fi
-echo "@@LOG"; for f in /sdcard/Ozer/log.txt /sdcard/Android/data/$A/files/log.txt; do adb shell cat $f 2>/dev/null; done | grep -v "@wait" | tail -170
+echo "@@LOG"; for f in /sdcard/Ozer/log.txt /sdcard/Android/data/$A/files/log.txt; do adb shell cat $f 2>/dev/null; done | grep -v "@wait" | tail -60
 echo "@@LOGCAT"; adb logcat -d | grep -E "FATAL EXCEPTION" -A8 | head -30; adb logcat -d | grep -iE "FATAL|AndroidRuntime.*il.ozerishi|WindowLeaked|BadToken" | head -20; echo "@@END"

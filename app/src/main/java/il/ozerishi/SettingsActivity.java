@@ -527,6 +527,24 @@ public class SettingsActivity extends Activity {
         musicRow();
         navRow();
         connectedRows();
+        addSection("קבצים");
+        toggleRow("לחפש גם בתוך מסמכים (הם נקראים בזמן טעינה)", Prefs.docSearch(this), new Toggle() {
+            @Override public void set(boolean v) {
+                Prefs.setDocSearch(SettingsActivity.this, v);
+                if (v) {
+                    DocService.daily(SettingsActivity.this);
+                    DocService.start(SettingsActivity.this, false);
+                } else DocService.forget(SettingsActivity.this);
+            }
+        });
+        if (Build.VERSION.SDK_INT < 21) {
+            toggleRow("לכתוב לכרטיס הזיכרון עם root (רק במכשיר שכבר יש בו root)", Prefs.rootCard(this), new Toggle() {
+                @Override public void set(boolean v) {
+                    Prefs.setRootCard(SettingsActivity.this, v);
+                    FileJobs.access(SettingsActivity.this).refresh();
+                }
+            });
+        }
         addSection("אפליקציות נלוות");
         for (int k = 0; k < Link.PKGS.length; k++) companionRow(k);
         addSection("אפליקציות שעונות לעוזר");
@@ -855,6 +873,7 @@ public class SettingsActivity extends Activity {
     static String searchAlias(String title) {
         if (title == null) return "";
         if (title.equals("הורדת מאגרים")) return "ZIM, ויקי, אנציקלופדיה";
+        if (title.contains("בתוך מסמכים")) return "קבצים, PDF, וורד, אינדקס";
         if (title.contains("יומן")) return "לוג, log, באג, תקלה, שגיאה";
         if (title.contains("היסטוריית")) return "היסטוריה, בקשות קודמות";
         if (title.contains("קיצור מקש") || title.contains("לחיצה ארוכה")) return "מקש, כפתור, קיצור";
@@ -2730,7 +2749,8 @@ public class SettingsActivity extends Activity {
             {"פתקים והכתבה", "פתקים, רשימת קניות, הכתבה ארוכה, והכתבה לאפליקציות אחרות"},
             {"ספרים וידע", "רשימת ספרי אוצריא, חיפוש בתוכן וקריאה. ערכים מאנציקלופדיה שבטלפון"},
             {"דרך ותחבורה", "ניווט, זמני אוטובוס ומניינים קרובים, דרך האפליקציות המותקנות"},
-            {"הטלפון", "פתיחת אפליקציות, מוזיקה, צילום והקלטה, קבצים, פנס, עוצמה ורשתות"},
+            {"קבצים ותמונות", "תיקיות, העתקה, העברה ומחיקה עם סל מחזור, חיפוש בתוך מסמכים"},
+            {"הטלפון", "פתיחת אפליקציות, מוזיקה, צילום והקלטה, פנס, עוצמה ורשתות"},
             {"חשבון", "חישובים, סכום של רשימה, המרת יחידות וגימטריה"},
             {"התאמה אישית", "פקודות שלי, כללים, כינויים, תיקוני שמיעה, גיבוי ושחזור"}};
 
@@ -2746,7 +2766,8 @@ public class SettingsActivity extends Activity {
             + "• ONNX Runtime (Microsoft) - רישיון MIT.\n\n"
             + "• סדר הרמב\"ם היומי ושמות ההלכות: hebcal (@hebcal/learning) - רישיון BSD-2.\n\n"
             + "• פענוח ZIM: zstd-jni (BSD), aircompressor (Apache 2.0), XZ for Java (רשות הציבור).\n\n"
-            + "• חיבור מאובטח באנדרואיד ישן: Conscrypt (Google) - רישיון Apache 2.0.\n\n"
+            + "• חיבור מאובטח באנדרואיד ישן: Conscrypt (Google) - רישיון Apache 2.0.\n"
+            + "• קריאת קובצי PDF לחיפוש: PdfBox-Android - רישיון Apache 2.0.\n\n"
             + "• ההקראה נעשית במנוע ההקראה המותקן במכשיר.";
 
     /** ההסבר: רשימת נושאים, וכל נושא בחלון קצר משלו - במקום טקסט אחד ארוך (צילום 42). */

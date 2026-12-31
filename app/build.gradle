@@ -107,6 +107,8 @@ dependencies {
     implementation 'com.github.luben:zstd-jni:1.5.5-6@aar'
     implementation 'io.airlift:aircompressor:0.27'
     implementation 'org.tukaani:xz:1.9'
+    // הטקסט של קובצי PDF, לחיפוש בתוך מסמכים. בלי ספריית ההצפנה (9MB): PDF נעול לא נכנס לחיפוש
+    implementation('com.tom-roush:pdfbox-android:2.0.27.0') { exclude group: 'org.bouncycastle' }
     // חיבור מאובטח באנדרואיד 4.4: ההצפנה המובנית בו לא מתחברת ל-GitHub (ModernTls)
     implementation 'org.conscrypt:conscrypt-android:2.5.2'
 
