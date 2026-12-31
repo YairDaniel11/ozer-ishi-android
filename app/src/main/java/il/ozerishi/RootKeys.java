@@ -47,6 +47,7 @@ public class RootKeys extends Service {
                 return;
             }
             Files.log("קיצור מקש (root): לחיצה ארוכה");
+            Keys.stillDown(-1);
             TypeIme.begin(RootKeys.this); // שדה כתיבה בפוקוס - הכתבה אליו; אחרת - העוזר
         }
     };

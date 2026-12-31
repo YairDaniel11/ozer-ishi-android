@@ -328,13 +328,36 @@ public class Keys extends AccessibilityService {
         @Override public void run() {
             if (MainActivity.foreground) return;
             Files.log("קיצור מקש: לחיצה ארוכה");
+            stillDown(downKey);
             longPress.run();
         }
     };
     private long lastDown;
 
+    /** המקש שפתח את העוזר עוד לחוץ: החזרות והשחרור שלו מגיעים למסך שנפתח, ובלי זה הם עצרו את ההקשבה והקלידו 0. */
+    private static volatile int heldKey = -1;
+    private static volatile long firedAt, heldAt;
+
+    static void stillDown(int key) {
+        heldKey = key;
+        firedAt = heldAt = android.os.SystemClock.uptimeMillis();
+    }
+
+    static boolean held(KeyEvent e) {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (firedAt == 0 || !held(e.getDownTime(), firedAt, e.getKeyCode() == heldKey, now - heldAt)) return false;
+        heldAt = now;
+        heldKey = e.getAction() == KeyEvent.ACTION_UP ? -1 : e.getKeyCode();
+        return true;
+    }
+
+    /** down: תחילת הלחיצה. מקלדת ששולחת חזרות בעצמה מחדשת אותו בכל חזרה, ולכן גם רצף צפוף של אותו מקש נחשב. */
+    static boolean held(long down, long fired, boolean same, long since) {
+        return down <= fired || same && since < 400;
+    }
+
     private boolean keypad(KeyEvent e, int key) {
-        if (MainActivity.foreground) return false;
+        if (MainActivity.foreground && downKey != key) return false;
         if (e.getAction() == KeyEvent.ACTION_DOWN) {
             long now = android.os.SystemClock.uptimeMillis();
             // מקלדת ששולחת חזרות בעצמה: עוד לחיצות "חדשות" בלי שחרור. שחרור שהלך לאיבוד - לחיצה חדשה אחרי הפסקה
