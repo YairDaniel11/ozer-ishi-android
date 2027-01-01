@@ -174,6 +174,24 @@ final class Calls {
         return !bare.equals(n) && a.knowsContact(bare) ? bare : null;
     }
 
+    /** איש הקשר שמוזכר בשאלה על יומן השיחות ("מתי אמא התקשרה"), או null. השם צריך להיות כתוב כך באנשי הקשר. */
+    static String nameIn(String s, Assistant a) {
+        String[] w = s.split(" ");
+        for (int n = 2; n > 0; n--) for (int i = 0; i + n <= w.length; i++) {
+            StringBuilder b = new StringBuilder();
+            boolean fill = false;
+            for (int j = i; j < i + n; j++) {
+                fill |= LOG_FILL.contains(w[j]) || w[j].length() < 2;
+                b.append(j > i ? " " : "").append(w[j]);
+            }
+            if (fill) continue;
+            String x = b.toString(), y = x.replaceFirst("^(?:מ|ל|של )(?=..)", "");
+            if (a.namesContact(x)) return x;
+            if (!y.equals(x) && a.namesContact(y)) return y;
+        }
+        return null;
+    }
+
     /** "ממי קיבלתי טלפון", "למי לא הספקתי לענות", "מתי אמא התקשרה". */
     private static String log(String s, Assistant a) {
         boolean missed = MISSED.matcher(s).matches();

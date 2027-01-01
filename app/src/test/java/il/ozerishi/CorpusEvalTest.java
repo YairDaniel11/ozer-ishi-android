@@ -341,6 +341,7 @@ public class CorpusEvalTest {
         if (s.startsWith("השעה ")) return "time";
         if (t.equals("תאריך לועזי")) return "date_convert";
         if (t.equals("תאריך עברי")) return "hebdate";
+        if (t.equals("תאריך")) return "date";
         if (s.startsWith("היום יום")) return "date";
         if (s.matches("(?s)^היום [א-ת]{1,2}['\"].*")) return "hebdate";
         if (t.startsWith("פרשת") || t.equals("בשבת הבאה") || s.startsWith("פרשת")) return "parasha";

@@ -467,20 +467,50 @@ abstract class AssistantPhone extends AssistantPeople {
 
     // ----- יומן שיחות -----
 
+    private static final Pattern CALLED_ME = Pattern.compile("(?:מי|ממי|מתי|מישהו|מישהי|כמה פעמים)(?: .*)? (?:ה|ש)?(?:תקשר(?:ה|ו)?|התקשר(?:ה|ו)?|צלצל(?:ה|ו)?|חיפש(?:ה|ו)?|טלפנ?(?:ה|ו)?|טלפן|חייג(?:ה|ו)?)(?: .*)?|.*(?:נכנסות|נכנסת|קיבלתי (?:טלפון|שיחה|שיחות)).*");
+    private static final Pattern I_CALLED = Pattern.compile("(?:למי|לאיזה|מתי|כמה פעמים|מי)(?: .*)? (?:התקשרתי|חייגתי|צלצלתי|טלפנתי)(?: .*)?|.*(?:יוצאות|יוצאת|שחייגתי|שהתקשרתי).*");
+
+    /** הטווח שנאמר: "אתמול", "ביום שלישי" (שעבר), "השבוע". null = לא נאמר. */
+    private static long[] past(String s) {
+        String p = " " + s + " ";
+        if (p.contains(" היום ") || p.contains(" מהיום ")) return new long[]{PhoneCalendar.dayStart(0), Long.MAX_VALUE};
+        if (p.contains(" השבוע ") || p.contains(" מהשבוע ")) return new long[]{PhoneCalendar.dayStart(-6), Long.MAX_VALUE};
+        int d = DayRef.offset(s.replaceAll("(?<=^| )מ(?=אתמול|שלשום|יום )", ""));
+        if (d > 0) d -= 7;
+        return d == 0 || d < -7 ? null : new long[]{PhoneCalendar.dayStart(d), PhoneCalendar.dayStart(d + 1), d};
+    }
+
+    private static String dayText(long[] w, String s) {
+        return w == null ? "" : w.length == 3 ? " " + DayRef.label((int) w[2]) : s.contains("שבוע") ? " השבוע" : " היום";
+    }
+
     Reply calls(boolean missed) {
+        String s = said.contains(" ואז ") ? "" : said;
+        boolean out = !missed && I_CALLED.matcher(s).matches(), in = !missed && !out && CALLED_ME.matcher(s).matches();
+        long[] w = past(s);
+        String who = Calls.nameIn(s, (Assistant) this);
         String retry = missed ? "שיחות שלא נענו" : "מי התקשר";
         if (!granted(android.Manifest.permission.READ_CALL_LOG)) {
             return needPerm("כדי לדעת מי התקשר צריך הרשאה ליומן השיחות.", retry, android.Manifest.permission.READ_CALL_LOG);
         }
         List<Phone.Call> l;
         try {
-            l = Phone.calls(ctx, missed, false, Prefs.callsCount(ctx));
+            List<Phone.Call> every = Phone.calls(ctx, missed, in, who != null || w != null || out ? 300 : Prefs.callsCount(ctx));
+            l = new ArrayList<>();
+            List<Contacts.Person> ps = who == null ? null : people(who, new Reply[1]);
+            for (Phone.Call c : every) {
+                if (out && c.type != android.provider.CallLog.Calls.OUTGOING_TYPE || w != null && (c.time < w[0] || c.time >= w[1])) continue;
+                if (who == null || of(c, who, ps)) l.add(c);
+            }
         } catch (SecurityException e) {
             return needPerm("כדי לדעת מי התקשר צריך הרשאה ליומן השיחות.", retry, android.Manifest.permission.READ_CALL_LOG);
         } catch (Throwable e) {
             return fail("לא הצלחתי לקרוא את יומן השיחות.");
         }
-        if (l.isEmpty()) return new Reply(missed ? "אין שיחות שלא נענו." : "יומן השיחות ריק.");
+        String more = (who == null ? "" : " עם " + who) + dayText(w, s);
+        if (l.isEmpty()) return new Reply(missed ? "אין שיחות שלא נענו" + more + "." : more.isEmpty() && !in && !out ? "יומן השיחות ריק." : "לא מצאתי ביומן שיחות" + (in ? " נכנסות" : out ? " יוצאות" : "") + more + ".");
+        int found = l.size();
+        if (found > Prefs.callsCount(ctx)) l = l.subList(0, Prefs.callsCount(ctx));
         StringBuilder sb = new StringBuilder(), sp = new StringBuilder();
         for (int i = 0; i < l.size(); i++) {
             Phone.Call c = l.get(i);
@@ -490,6 +520,7 @@ abstract class AssistantPhone extends AssistantPeople {
         // "תחזור אליו" = השיחה הנכנסת/שלא נענתה האחרונה
         lastCaller = null;
         lastPerson = null;
+        callerAt = System.currentTimeMillis();
         for (Phone.Call c : l) {
             if (c.type != android.provider.CallLog.Calls.OUTGOING_TYPE) {
                 lastCaller = c;
@@ -497,12 +528,24 @@ abstract class AssistantPhone extends AssistantPeople {
             }
         }
         Reply r = new Reply(sb.toString().trim());
-        r.title = missed ? "שיחות שלא נענו" : "שיחות אחרונות";
-        r.speech = (missed ? "שיחות שלא נענו: " : "שיחות אחרונות: ") + sp;
+        r.title = (missed ? "שיחות שלא נענו" : in ? "שיחות נכנסות" : out ? "שיחות יוצאות" : "שיחות אחרונות") + more + (who != null || found > l.size() ? " (" + found + ")" : "");
+        r.speech = r.title.replaceAll(" \\(\\d+\\)$", "") + ": " + (who != null && found > 1 ? found + " שיחות. " : "") + sp;
         if (lastCaller != null && !lastCaller.number.startsWith("מספר")) {
             r.act(Action.Kind.CALL, "התקשר בחזרה ל" + lastCaller.who(), lastCaller.number);
         }
         return r;
+    }
+
+    private static boolean of(Phone.Call c, String who, List<Contacts.Person> ps) {
+        if (c.name != null && (" " + Commands.key(c.name) + " ").contains(" " + Commands.key(who) + " ")) return true;
+        String a = tail(c.number);
+        if (ps != null && a.length() > 6) for (Contacts.Person p : ps) for (String n : p.numbers) if (tail(n).equals(a)) return true;
+        return false;
+    }
+
+    private static String tail(String n) {
+        String d = n.replaceAll("\\D", "");
+        return d.length() > 8 ? d.substring(d.length() - 8) : d;
     }
 
     private static final java.util.Set<String> BACK_WORDS = new java.util.HashSet<>(java.util.Arrays.asList(("תחזור חזור תחזרי תתקשר התקשר תחייג חייג תצלצל צלצל תחזיר תחזירי טלפון צלצול שיחה לשיחה "
@@ -551,7 +594,11 @@ abstract class AssistantPhone extends AssistantPeople {
 
     abstract Reply again(String name, String num);
 
+    /** מתי נקרא lastCaller. אחרי כמה דקות אולי התקשר מישהו אחר: קוראים שוב מהיומן. */
+    private long callerAt;
+
     Reply callBack() {
+        if (System.currentTimeMillis() - callerAt > 3 * 60 * 1000L) lastCaller = null;
         if (lastCaller == null) {
             if (!granted(android.Manifest.permission.READ_CALL_LOG)) {
                 return needPerm("כדי לחזור למי שהתקשר צריך הרשאה ליומן השיחות.", "תחזור אליו", android.Manifest.permission.READ_CALL_LOG);
@@ -559,6 +606,7 @@ abstract class AssistantPhone extends AssistantPeople {
             try {
                 List<Phone.Call> l = Phone.calls(ctx, false, true, 1);
                 if (!l.isEmpty()) lastCaller = l.get(0);
+                callerAt = System.currentTimeMillis();
             } catch (Throwable ignored) {
             }
         }
@@ -577,7 +625,18 @@ abstract class AssistantPhone extends AssistantPeople {
         if (from != null) from = from.trim().replaceFirst("^את ", "").trim();
         List<Phone.Sms> l;
         try {
-            l = Phone.inbox(ctx, unreadOnly, from, 5);
+            // "הודעות מהיום", "הודעה אחרונה ממי": לא רק מה שלא נקרא
+            String s = said.contains(" ואז ") ? "" : said;
+            if (unreadOnly && !s.matches(".*(?:חדש|לא נקרא|לא קראתי|נשלח|הגיע|קיבלתי|יש ).*") && s.matches(".*(?:הודע|סמס|מסרון|כתב|שלח).*")) unreadOnly = false;
+            boolean one = s.matches(".*(?:^| )ה?(?:הודעה|סמס|מסרון) (?:ה)?(?:אחרון|אחרונה)(?: .*)?");
+            long[] w = past(s);
+            l = Phone.inbox(ctx, unreadOnly, from, one && from == null ? 1 : w != null ? 200 : 5);
+            if (w != null) {
+                List<Phone.Sms> day = new ArrayList<>();
+                for (Phone.Sms x : l) if (x.time >= w[0] && x.time < w[1] && day.size() < 10) day.add(x);
+                l = day;
+                if (l.isEmpty()) return new Reply("לא קיבלת הודעות" + (from != null ? " מ" + from : "") + dayText(w, s) + ".").act(Action.Kind.ASK, "הודעות אחרונות", "הקרא את ההודעות האחרונות");
+            }
         } catch (SecurityException e) {
             return needPerm("כדי לקרוא הודעות צריך הרשאה להודעות SMS.", retry, android.Manifest.permission.READ_SMS);
         } catch (Throwable e) {
@@ -661,7 +720,10 @@ abstract class AssistantPhone extends AssistantPeople {
             return fail("מתי? למשל: \"תוסיף ליומן חתונה ביום שלישי בשמונה בערב\" או \"תרשום ביומן מחר בעשר רופא שיניים\".");
         }
         String title = w.rest.trim().replaceFirst("^(ל|ש|על|את)\\s+", "").trim();
-        if (title.length() == 0) title = "אירוע";
+        if (title.length() == 0) {
+            Matcher kind = Pattern.compile("(?:^| )(פגישה|ישיבה|תור|אסיפה|שיעור|חתונה|ברית|אירוע)(?= |$)").matcher(said);
+            title = kind.find() ? kind.group(1) : "אירוע";
+        }
         long begin = w.at.getTimeInMillis();
         android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_INSERT)
                 .setData(android.provider.CalendarContract.Events.CONTENT_URI)
@@ -765,6 +827,30 @@ abstract class AssistantPhone extends AssistantPeople {
     }
 
     /** אמן / תיקייה / כל השירים. null = לא בקשה כזו. */
+    /** "אילו זמרים יש לי": השמות וכמה שירים לכל אחד. קודם הוצגו כל השירים. */
+    private Reply singers() {
+        List<Phone.Song> all;
+        try {
+            all = Phone.present(Phone.songsBy(ctx, "", Phone.BY_ALL, new String[1]));
+        } catch (Throwable e) {
+            return fail("לא הצלחתי לחפש שירים בטלפון.");
+        }
+        final java.util.Map<String, Integer> n = new java.util.TreeMap<>();
+        for (Phone.Song s : all) if (s.artist != null && !s.artist.startsWith("<") && !s.artist.equals("לא ידוע") && s.artist.trim().length() > 0) n.put(s.artist, n.containsKey(s.artist) ? n.get(s.artist) + 1 : 1);
+        if (n.isEmpty()) return new Reply(all.isEmpty() ? "לא מצאתי שירים בטלפון." : "בשירים שבטלפון לא רשום שם של זמר.");
+        List<String> by = new ArrayList<>(n.keySet());
+        java.util.Collections.sort(by, new java.util.Comparator<String>() {
+            @Override public int compare(String a, String b) { return n.get(b) - n.get(a); }
+        });
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < by.size() && i < 40; i++) b.append("• ").append(by.get(i)).append(": ").append(n.get(by.get(i)) == 1 ? "שיר אחד" : n.get(by.get(i)) + " שירים").append('\n');
+        if (by.size() > 40) b.append("ועוד ").append(by.size() - 40);
+        Reply r = new Reply(b.toString().trim());
+        r.title = "הזמרים בטלפון (" + by.size() + ")";
+        r.speech = by.size() == 1 ? "זמר אחד: " + by.get(0) + "." : by.size() + " זמרים. " + join(by.subList(0, Math.min(5, by.size())), ", ") + ".";
+        return r;
+    }
+
     Reply musicList(String t, String raw) {
         Matcher m;
         boolean inside = t.endsWith(" בתוך העוזר");
@@ -773,6 +859,7 @@ abstract class AssistantPhone extends AssistantPeople {
         char by;
         String q;
         boolean show = false;
+        if (t.equals("רשימת הזמרים")) return singers();
         if ((m = SHOW_SONGS.matcher(t)).matches()) {
             show = true;
             by = m.group(1) == null ? Phone.BY_ALL : Phone.BY_ARTIST;
@@ -896,7 +983,7 @@ abstract class AssistantPhone extends AssistantPeople {
 
     /** "חפש קובץ X", "פתח את המסמך X": חיפוש לפי שם בזיכרון ובכרטיס, ופתיחה באפליקציה מתאימה. null = לא בקשה כזו. */
     Reply findFile(String t, String raw) {
-        FileFinder.Req q = FileFinder.parse(t);
+        FileFinder.Req q = FileFinder.parse(FileCmd.plain(t));
         if (q == null) return null;
         if (q.words.isEmpty() && q.exts.isEmpty()) {
             return new Reply("איזה קובץ לחפש? אמור למשל: \"חפש קובץ חוזה שכירות\", או \"חפש קבצי pdf\".");
@@ -1377,6 +1464,11 @@ abstract class AssistantPhone extends AssistantPeople {
         } catch (Throwable e) {
             a = null;
         }
+        if (n.matches("(?:ה)?מנהל (?:ה)?קבצים") && (a == null || !a.pkg.equals(FilesApp.PKG))) {
+            android.content.Intent i = Link.launch(ctx, FilesApp.PKG);
+            if (i != null) return new Reply("פותח את מנהל הקבצים").act(Action.Kind.INTENT, null, uri(i));
+            if (a == null) return new Reply("האפליקציה \"מנהל הקבצים\" לא מותקנת בטלפון.");
+        }
         if (a == null) return null; // אולי זו בקשה אחרת (למשל ערך באנציקלופדיה)
         trace("app_open", a.label);
         Reply r = new Reply("פותח את " + a.label);
@@ -1527,23 +1619,26 @@ abstract class AssistantPhone extends AssistantPeople {
     }
 
     Reply zmanim(String t) {
-        boolean tomorrow = t.contains("מחר");
+        int off = DayRef.offset(t);
         // כניסת ויציאת שבת
         if (t.matches(".*(הדלקת נרות|כניסת שבת|כניסת השבת|נכנסת שבת|נכנסת השבת|מתי שבת(?! (יוצאת|נגמרת|מסתיימת))).*")) return shabbat(true, NEXT_SHABBAT.matcher(t).find());
         if (t.matches(".*(יציאת שבת|יציאת השבת|מוצאי שבת|צאת שבת|יוצאת שבת|יוצאת השבת|שבת יוצאת|מוצ\"ש).*")) return shabbat(false, NEXT_SHABBAT.matcher(t).find());
         Calendar day = Calendar.getInstance();
-        if (tomorrow) day.add(Calendar.DAY_OF_MONTH, 1);
-        if (t.matches(".*(זמני היום|זמני תפילה|זמני התפילה|זמנים להיום|זמני מחר|כל הזמנים|לוח זמנים).*")) return zmanimList(day, tomorrow);
+        day.add(Calendar.DAY_OF_MONTH, off);
+        String when = DayRef.label(off), again = off == 0 ? "זמני היום" : off == 1 ? "זמני מחר" : "זמני " + when.replaceFirst("^ב", "").replaceFirst(" \\(.*", "");
+        if (t.matches(".*(זמני היום|זמני תפילה|זמני התפילה|זמנים להיום|זמני מחר|כל הזמנים|לוח זמנים).*|(?:מה )?(?:ה)?זמנים? (?:של |ל|ב)?(?:יום (?:ראשון|שני|שלישי|רביעי|חמישי|שישי)|שבת|מחרתיים)|(?:מה )?זמני (?:יום (?:ראשון|שני|שלישי|רביעי|חמישי|שישי)|(?:ה)?שבת|מחרתיים)")) {
+            return zmanimList(day, when);
+        }
         // חצות הלילה = 12 שעות אחרי חצות היום (באמצע בין השקיעה לנץ). קודם "חצות הלילה" ענה "חצות היום" (צילום 3)
         if (t.matches(".*חצות (ה)?לילה.*|.*חצות בלילה.*|.*לילה.*חצות.*") && !t.matches("^(מה זה|מה זאת|מה פירוש|מה הפירוש).*")) {
             Zmanim.City c = city();
             int[] z = Zmanim.of(day, c);
             if (z == null) return new Reply("לא ניתן לחשב את הזמנים למיקום הזה.");
-            String when = tomorrow ? "מחר בלילה" : "הלילה";
-            Reply r = new Reply("חצות הלילה " + when + ": " + Zmanim.hm(z[Zmanim.CHATZOT] + 720));
+            String night = off == 0 ? "הלילה" : when + " בלילה";
+            Reply r = new Reply("חצות הלילה " + night + ": " + Zmanim.hm(z[Zmanim.CHATZOT] + 720));
             r.title = c.name;
-            r.speech = "חצות הלילה " + when + " ב" + Zmanim.hm(z[Zmanim.CHATZOT] + 720);
-            r.act(Action.Kind.ASK, "כל זמני " + (tomorrow ? "מחר" : "היום"), tomorrow ? "זמני מחר" : "זמני היום");
+            r.speech = "חצות הלילה " + night + " ב" + Zmanim.hm(z[Zmanim.CHATZOT] + 720);
+            r.act(Action.Kind.ASK, "כל " + again, again);
             return r;
         }
         int idx = -1, len = 0;
@@ -1562,7 +1657,6 @@ abstract class AssistantPhone extends AssistantPeople {
         int[] z = Zmanim.of(day, c);
         if (z == null) return new Reply("לא ניתן לחשב את הזמנים למיקום הזה.");
         StringBuilder sb = new StringBuilder();
-        String when = tomorrow ? "מחר" : "היום";
         // ק"ש ותפילה - שתי השיטות לפי סדר הזמנים: מג"א (המוקדם) ואחריו גר"א
         if (idx == Zmanim.SHMA_MGA) idx = Zmanim.SHMA;
         if (idx == Zmanim.TFILA_MGA) idx = Zmanim.TFILA;
@@ -1582,7 +1676,7 @@ abstract class AssistantPhone extends AssistantPeople {
         } else {
             r.speech = Zmanim.NAMES[idx].replaceAll("\\(.*\\)", "") + " " + when + " ב" + Zmanim.hm(z[idx]);
             // היום: כמה זמן עבר / נשאר ("לפני כמה זמן הייתה השקיעה")
-            if (!tomorrow) {
+            if (off == 0) {
                 Calendar now = Calendar.getInstance();
                 int diff = z[idx] - (now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE));
                 if (diff != 0 && Math.abs(diff) <= 12 * 60) {
@@ -1594,11 +1688,11 @@ abstract class AssistantPhone extends AssistantPeople {
             }
             r.hero(Zmanim.hm(z[idx]), r.text.replace(": " + Zmanim.hm(z[idx]), "")); // efrul-port: design
         }
-        r.act(Action.Kind.ASK, "כל זמני " + (tomorrow ? "מחר" : "היום"), tomorrow ? "זמני מחר" : "זמני היום");
+        r.act(Action.Kind.ASK, "כל " + again, again);
         return r;
     }
 
-    Reply zmanimList(Calendar day, boolean tomorrow) {
+    Reply zmanimList(Calendar day, String when) {
         Zmanim.City c = city();
         int[] z = Zmanim.of(day, c);
         if (z == null) return new Reply("לא ניתן לחשב את הזמנים למיקום הזה.");
@@ -1607,8 +1701,8 @@ abstract class AssistantPhone extends AssistantPeople {
         sb.append("חצות הלילה: ").append(Zmanim.hm(z[Zmanim.CHATZOT] + 720)).append("\n");
         sb.append("(חישוב אסטרונומי בגובה פני הים - לא תחליף ללוח מוסמך)");
         Reply r = new Reply(sb.toString());
-        r.title = "זמני " + (tomorrow ? "מחר" : "היום") + " - " + c.name;
-        r.speech = "זמני " + (tomorrow ? "מחר" : "היום") + " ב" + c.name + ": הנץ " + Zmanim.hm(z[Zmanim.NETZ])
+        r.title = "זמני " + when.replaceFirst("^ב", "") + " - " + c.name;
+        r.speech = "זמני " + when.replaceFirst("^ב", "") + " ב" + c.name + ": הנץ " + Zmanim.hm(z[Zmanim.NETZ])
                 + ", סוף זמן קריאת שמע לפי הגר\"א " + Zmanim.hm(z[Zmanim.SHMA])
                 + ", שקיעה " + Zmanim.hm(z[Zmanim.SHKIA]) + ", צאת הכוכבים " + Zmanim.hm(z[Zmanim.TZEIT]);
         return r;
@@ -1752,6 +1846,8 @@ abstract class AssistantPhone extends AssistantPeople {
         return r;
     }
 
+    private static final Pattern FOR_TIME = Pattern.compile("(?:^| )(?:ל(?:חצי |רבע )?שעה|לשעתיים|ל-?\\S+ (?:דקות|שעות)|עד (?:ה?שעה |מחר|הבוקר|הערב|ש|ב?-?\\d).*)(?= |$)");
+
     Reply ringer(int mode) {
         String err = Device.ringer(ctx, mode);
         if ("dnd".equals(err)) {
@@ -1765,7 +1861,7 @@ abstract class AssistantPhone extends AssistantPeople {
             r.error = true;
             return r;
         }
-        if (mode == android.media.AudioManager.RINGER_MODE_SILENT) return new Reply("הטלפון במצב שקט");
+        if (mode == android.media.AudioManager.RINGER_MODE_SILENT) return new Reply("הטלפון במצב שקט" + (FOR_TIME.matcher(said).find() ? ".\nלהחזיר את הצלצול לבד אחרי זמן אני לא יודע. כשתרצה, אפשר לומר \"תפעיל צלצול\"." : ""));
         if (mode == android.media.AudioManager.RINGER_MODE_VIBRATE) return new Reply("הטלפון במצב רטט");
         return new Reply("הצלצול הופעל");
     }
@@ -1920,12 +2016,12 @@ abstract class AssistantPhone extends AssistantPeople {
     // ---------- לוח שנה ----------
 
     /** days: 0 = היום, -1 = מחר, 7 = שבעת הימים הקרובים. */
-    Reply agenda(int days) {
+    /** day = כמה ימים מהיום, count = כמה ימים (7 = השבוע, מעכשיו). */
+    Reply agenda(int day, int count) {
         long from, to;
         String label;
-        if (days == -1) { from = PhoneCalendar.dayStart(1); to = PhoneCalendar.dayStart(2); label = "מחר"; }
-        else if (days == 7) { from = System.currentTimeMillis(); to = PhoneCalendar.dayStart(8); label = "בשבוע הקרוב"; }
-        else { from = PhoneCalendar.dayStart(0); to = PhoneCalendar.dayStart(1); label = "היום"; }
+        if (count == 7) { from = System.currentTimeMillis(); to = PhoneCalendar.dayStart(8); label = "בשבוע הקרוב"; }
+        else { from = PhoneCalendar.dayStart(day); to = PhoneCalendar.dayStart(day + 1); label = DayRef.label(day); }
         List<PhoneCalendar.Event> ev;
         try {
             ev = PhoneCalendar.between(ctx, from, to);
@@ -1945,7 +2041,7 @@ abstract class AssistantPhone extends AssistantPeople {
         if (ev.isEmpty() && rem.isEmpty()) return new Reply("אין אירועים " + label + ".");
         StringBuilder sb = new StringBuilder(), sp = new StringBuilder();
         for (PhoneCalendar.Event e : ev) {
-            String when = (days == 7 ? e.day() + " " : "") + e.time();
+            String when = (count == 7 ? e.day() + " " : "") + e.time();
             sb.append("• ").append(when).append(": ").append(e.title).append('\n');
             sp.append(e.allDay ? "" : "ב-" + e.time() + " ").append(e.title).append(". ");
         }

@@ -584,6 +584,15 @@ abstract class AssistantLinks extends AssistantCommands {
 
     /** הפתקים החדשים קודם. q = חיפוש (או null). null = שגיאה בפנקס (ואז err[0] מלא). */
     List<AnyNote> findNotes(String q, int limit, Reply[] err) {
+        List<AnyNote> l = foundNotes(q, limit, err);
+        if (l == null || !l.isEmpty() || q == null || q.trim().indexOf(' ') < 0) return l;
+        // "הפתק עם המידות של הארון": אותן מילים, לא אותו רצף
+        List<AnyNote> all = foundNotes(null, 300, err);
+        if (all != null) for (AnyNote n : all) if (l.size() < limit && sameWords(n.text, q)) l.add(n);
+        return l;
+    }
+
+    private List<AnyNote> foundNotes(String q, int limit, Reply[] err) {
         List<AnyNote> out = new ArrayList<>();
         if (notesApp()) {
             Link.Result res = NotesLink.list(ctx, q, limit);

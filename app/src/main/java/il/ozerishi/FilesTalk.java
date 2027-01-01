@@ -329,7 +329,9 @@ final class FilesTalk {
         if (!c.narrowed()) {
             if (!c.all) return lost();
             if (!fresh()) return as.fail("אילו? אפשר לומר למשל \"מהיום\", \"מתיקיית הורדות\", או להציג רשימה ואז לומר \"את כולם\".");
-            out.addAll(shown);
+            // "העתק מסמכים לכרטיס" כשמוצגים סרטונים: לא הם
+            for (File f : shown) if (c.kind == FileCmd.FILE || FileScan.types(c.kind).contains(FileFinder.extOf(f.getName()))) out.add(f);
+            if (out.isEmpty()) return as.fail("אילו? ברשימה שמוצגת אין כאלה. אפשר לומר למשל \"מהיום\" או \"מתיקיית הורדות\".");
             return null;
         }
         if (c.folder != null && scan(false).folder(c.folder).isEmpty()) return as.fail("לא מצאתי תיקייה בשם \"" + say(c.folder) + "\".");
@@ -643,7 +645,9 @@ final class FilesTalk {
     private Reply restore(FileCmd c) {
         List<Trash.Item> l = bin.isEmpty() || c.pick.isEmpty() ? FileJobs.ops(ctx).trash.list() : bin;
         final List<Trash.Item> out = new ArrayList<>();
-        if (c.all && !c.narrowed()) out.addAll(l);
+        if (c.all && !c.narrowed()) {
+            for (Trash.Item i : l) if (c.kind == FileCmd.FILE || !i.dir && FileScan.types(c.kind).contains(FileFinder.extOf(i.name))) out.add(i);
+        }
         for (int i : c.pick) {
             int k = i == FileCmd.LAST ? l.size() - 1 : i;
             if (k >= 0 && k < l.size()) out.add(l.get(k));

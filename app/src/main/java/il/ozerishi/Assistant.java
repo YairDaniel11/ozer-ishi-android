@@ -224,8 +224,12 @@ final class Assistant extends AssistantLinks {
         return null;
     }
 
+    private static final Pattern NO_APP = Pattern.compile("^(?:תפתח|פתח|תפתחי|פתחי|היכנס ל|תיכנס ל|תכנס ל)(?: לי)? ?(?:את )?(?:ה?אפליקצי(?:ה|ית) )?(\\S{2,}(?: \\S+){0,2})$");
+
     Reply handle(String raw) {
         String t = normalize(raw);
+        if (t.contains("אימא")) t = t.replaceAll("(?<![א-ת])(ל|ש|מ|ב|ו)?אימא(?![א-ת])", "$1אמא"); // כך ההכתבה כותבת לפעמים
+        said = t;
         Reply last = lastAgain(t);
         if (last != null) return last;
         // הכתבה/רשימה שנשכחה פתוחה (10 דקות בלי דיבור): נשמרת ונסגרת, והבקשה מטופלת כרגיל
@@ -242,6 +246,13 @@ final class Assistant extends AssistantLinks {
         Reply r = handleInner(listItems == null ? polite(raw.trim()) : raw, t);
         r = Meaning.better(this, raw.trim(), t, r);
         r = Mishear.better(this, t, r);
+        if (r.notUnderstood) {
+            Matcher open = NO_APP.matcher(t);
+            if (open.matches()) {
+                r = new Reply("לא מצאתי בטלפון אפליקציה בשם \"" + open.group(1) + "\". אפשר לומר את השם כמו שהוא כתוב מתחת לסמל שלה.");
+                r.sure = true;
+            }
+        }
         Meaning.asked(this, t, r);
         Learned.after(this, t, r); // efrul-port: learned
         if (!r.notUnderstood) afterMusic = lastArtistAt != artistAt;
@@ -532,7 +543,7 @@ final class Assistant extends AssistantLinks {
             }
         }
         // efrul-port: skills - "תמשיך" כשהשיר מושהה = המשך השמעה
-        if (t.matches("^(המשך|תמשיך|נגן|תנגן|תמשיך לנגן|המשך לנגן|תמשיך את השיר|תמשיך להשמיע|הפעל|תפעיל)$") && paused()) {
+        if (t.matches("^(המשך|תמשיך|נגן|תנגן|תמשיך לנגן|המשך לנגן|(?:תמשיך|המשך)(?: עם)?(?: את)? (?:ה)?(?:שיר|שירים|מוזיקה|מוסיקה|ניגון|השמעה)|תמשיך להשמיע|הפעל|תפעיל)$") && paused()) {
             return new Reply("ממשיך").act(Action.Kind.PLAY, null, PLAY_RESUME);
         }
         if (t.matches("^(המשך|תמשיך|תמשיך לנגן|המשך לנגן|תמשיך את השיר|תמשיך להשמיע|תמשיך את המוזיקה)$") && !playing() && externalMusic()) {
@@ -571,8 +582,10 @@ final class Assistant extends AssistantLinks {
         if (t.matches(".*(מה התאריך|איזה תאריך|איזה יום היום|מה היום|תאריך היום|איזה יום).*")) return date(false);
 
         if (t.matches(".*(מה יש לי|מה מתוכנן|מה בלוח|לוח השנה|לוח שנה|יומן|אירועים|פגישות).*")) {
-            int days = t.contains("מחר") ? -1 : t.contains("שבוע") ? 7 : 0;
-            return agenda(days);
+            int off = DayRef.offset(t);
+            Matcher bare = Pattern.compile("^(?:מה )?(?:יש לי )?(?:ה|ב)?יומן (?:של |ל|ב)?(ראשון|שני|שלישי|רביעי|חמישי|שישי|שבת)$").matcher(t);
+            if (bare.find()) off = DayRef.to(bare.group(1), Calendar.getInstance().get(Calendar.DAY_OF_WEEK));
+            return off == 0 && t.contains("שבוע") ? agenda(0, 7) : agenda(off, 1);
         }
         // תוספות לחיוג (מהיומן, 17.12.2026): "תתקשר לאבא עוד ארבע דקות" - תזכורת; "התקשר שוב על רמקול" - רמקול
         if ((m = Pattern.compile("^(תתקשר|התקשר|חייג|תחייג|צלצל|תצלצל|תתקשרי|התקשרי)( אליו(?= )| אליה(?= )| אל(?= )| ל-| ל|)\\s*(.+?)\\s+(?:ב)?עוד\\s+(.+?(?:דקות|דקה|שעה|שעות|שניות))$").matcher(t)).find()

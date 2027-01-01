@@ -227,7 +227,7 @@ final class FileScan {
         return out;
     }
 
-    private static Set<String> types(int kind) {
+    static Set<String> types(int kind) {
         return kind == FileCmd.PHOTO ? PHOTOS : kind == FileCmd.VIDEO ? VIDEOS : kind == FileCmd.DOC ? DOCS : Collections.<String>emptySet();
     }
 

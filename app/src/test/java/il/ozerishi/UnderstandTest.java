@@ -190,6 +190,8 @@ public class UnderstandTest {
      * בלי פעולה) / acted (פעולה לא נכונה שבוצעה מיד).
      */
     static String outcome(CorpusEvalTest.Res x, List<String> trace, String want, String object) {
+        // "תפתח את החלון": "לא מצאתי אפליקציה בשם החלון" לא עשה דבר, כמו "לא הבנתי"
+        if (x.reply != null && x.reply.text != null && x.reply.text.startsWith("לא מצאתי בטלפון אפליקציה בשם")) return want.equals("none") || want.equals("other") ? "right" : "nu";
         String got = label(x);
         boolean asks = x.reply != null && ("התכוונת ל…?".equals(x.reply.title) || OBJECT_ASK.equals(x.reply.title));
         boolean acted = !asks && CorpusEvalTest.acted(x);

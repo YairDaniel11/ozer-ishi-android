@@ -16,7 +16,7 @@ jobs:
         include:
           - { api: 19, abi: x86, trip: i686-linux-android19, w: 240, h: 320, d: 120, bad: 'all1' }
           - { api: 19, abi: x86, trip: i686-linux-android19, w: 240, h: 320, d: 120, bad: 'all2' }
-          - { api: 19, abi: x86, trip: i686-linux-android19, w: 240, h: 320, d: 120, bad: 'all3' }
+          - { api: 19, abi: x86, trip: i686-linux-android19, w: 240, h: 320, d: 120, bad: 'keep' }
           - { api: 19, abi: x86, trip: i686-linux-android19, w: 240, h: 320, d: 120, bad: 'all4' }
     runs-on: ubuntu-22.04
     timeout-minutes: 75

@@ -918,6 +918,26 @@ abstract class AssistantBase {
         return left > 0 ? "בעוד " + left + " ימים" : "לפני " + (-left) + " ימים";
     }
 
+    private static String bare(String w) {
+        return w.length() > 3 ? w.replaceFirst("^[ולבמהכש]{1,2}(?=..)", "") : w;
+    }
+
+    /** כל מילות התוכן של q נמצאות בטקסט, גם עם אות שימוש אחרת: "הבנק" ב"להתקשר לבנק", "המידות של הארון" ב"מידות הארון". */
+    static boolean sameWords(String text, String q) {
+        java.util.Set<String> in = new java.util.HashSet<>();
+        for (String w : text.split("[^א-תa-zA-Z0-9\"']+")) {
+            in.add(w);
+            in.add(bare(w));
+        }
+        int n = 0;
+        for (String w : q.trim().split("\\s+")) {
+            if (w.length() < 2 || w.matches("של|על|את|עם|לגבי|בנושא")) continue;
+            n++;
+            if (!in.contains(w) && !in.contains(bare(w))) return false;
+        }
+        return n > 0;
+    }
+
     static String join(List<String> l, String sep) {
         StringBuilder sb = new StringBuilder();
         for (String s : l) {

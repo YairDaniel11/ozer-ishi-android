@@ -90,9 +90,16 @@ final class FileCmd {
     private static final Pattern OPEN_PLACE = Pattern.compile("^(?:מה יש ב|מה נמצא ב|אילו קבצים יש ב|איזה קבצים יש ב|(?:הצג|תציג|הראה|תראה)(?: לי)?(?: את)? (?:הקבצים ב|מה יש ב|ה)?)ה?(כרטיס(?: ה?זיכרון)?|זיכרון(?: ה?פנימי| של הטלפון| של המכשיר)?|הורדות|תיקיות)$");
     private static final Pattern LIST = Pattern.compile("^(?:(?:(?:" + SHOW + ")(?: לי)?(?: את)?|אילו|איזה|איזו|אלו|מה|מהם|מהן|יש לי|יש) )?(?:כל )?(?:ה)?(קבצים|קבצי|קובצי|מסמכים|מסמכי|תמונות|צילומים|צילומי|סרטונים|סרטוני)(?= |$)\\s*(.*)$");
 
+    /** "העבר הורדות לכרטיס", "תמחק את כל צילומי המסך": שם של תיקייה מוכרת במקום הקבצים שבה. "קובצי ה-PDF" = "קובצי PDF". */
+    static String plain(String t) {
+        t = t.replaceFirst("(?<=^| )(קובצי|קבצי|מסמכי) ה[- ]?(?=(?i:pdf|word|excel)|וורד|אקסל|פי די אף)", "$1 ");
+        t = t.replaceFirst("^((?:" + DO_COPY + "|" + DO_MOVE + "|" + DO_DELETE + ")(?: לי)?)(?: את)?(?: כל)? ה?הורדות(?= ל|$)", "$1 את כל הקבצים מתיקיית הורדות");
+        return t.replaceFirst("^((?:" + DO_COPY + "|" + DO_MOVE + "|" + DO_DELETE + "|" + SHOW + ")(?: לי)?)(?: את)?(?: כל)? ה?צילומי ה?מסך(?= |$)", "$1 את כל התמונות מתיקיית צילומי מסך");
+    }
+
     /** shown = יש רשימת קבצים שהוצגה עכשיו, ואפשר לומר "מחק את השני". now = לתאריכים. null = לא בקשת קבצים. */
     static FileCmd parse(String t, boolean shown, long now) {
-        t = t.trim().replaceAll("\\s+", " ");
+        t = plain(t.trim().replaceAll("\\s+", " "));
         FileCmd c = new FileCmd();
         Matcher m;
         if (UNDO.matcher(t).matches()) {
@@ -127,7 +134,7 @@ final class FileCmd {
                     }
                 }
             } else if (!HEAD.matcher(what).matches() && !(shown && (what.isEmpty() || c.picks(what)))) return null;
-            if (c.pick.isEmpty() && c.words.isEmpty()) c.pick.add(THIS);
+            if (c.pick.isEmpty() && c.words.isEmpty() && c.kind != FOLDER) c.pick.add(THIS);
             c.name = to;
             return c.op(Op.RENAME);
         }

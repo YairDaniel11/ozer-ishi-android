@@ -299,6 +299,7 @@ abstract class AssistantPeople extends AssistantBase {
             }
             if (ok) hits.add(n);
         }
+        if (hits.isEmpty()) for (Notes.Note n : all) if (sameWords(n.text, query)) hits.add(n);
         if (hits.isEmpty()) return new Reply("לא מצאתי פתק על \"" + query + "\".");
         StringBuilder sb = new StringBuilder(), sp = new StringBuilder();
         for (int i = 0; i < hits.size() && i < 10; i++) {
@@ -689,8 +690,31 @@ abstract class AssistantPeople extends AssistantBase {
 
     // ---------- תזכורות ----------
 
+    /** "כל שני וחמישי בשמונה שיעור": תזכורת קבועה לכל אחד מהימים. null = לא כמה ימים. */
+    private Reply remindDays(String rest) {
+        if (!rest.matches("(?:.* )?(?:ב?כל|בימי|ימי) .*")) return null;
+        String[] left = new String[1];
+        List<Integer> days = alarmDays(rest.replaceAll("(?<= )ו(?:ב|ל)?(?:כל )?(?:ב?יום )(?=" + DAY_RX + ")", "ו"), left);
+        if (days == null || days.size() < 2 || days.size() > 5) return null;
+        Reply first = null;
+        StringBuilder names = new StringBuilder();
+        for (int i = 0; i < days.size(); i++) {
+            String d = DayRef.NAMES[days.get(i) - 1];
+            Reply r = remind((d.equals("שבת") ? "כל " : "כל יום ") + d + " " + left[0]);
+            if (r.error || !"תזכורת חוזרת".equals(r.title)) return first == null ? r : first;
+            if (first == null) first = r;
+            names.append(i == 0 ? "" : i == days.size() - 1 ? " ו" : ", ").append(i == days.size() - 1 && i > 0 ? "יום " : "יום ").append(d);
+        }
+        String one = DayRef.NAMES[days.get(0) - 1];
+        first.text = first.text.replaceFirst("כל (?:יום )?" + one, "כל " + names).replaceFirst(" \\(הבאה:[^)]*\\)", "");
+        first.speech = first.text.replace('\n', ' ');
+        return first;
+    }
+
     Reply remind(String rest) {
         Calendar now = Calendar.getInstance();
+        Reply several = remindDays(rest);
+        if (several != null) return several;
         // חוזרת: "כל יום בשמונה...", "כל יום שישי ב...", "כל ערב שבת לפני הדלקת נרות"
         Matcher rp = REPEAT.matcher(rest);
         if (rp.find() && repeatIntended(rest, rp, now)) return remindRepeat(rest, rp, now);
@@ -739,19 +763,32 @@ abstract class AssistantPeople extends AssistantBase {
         }
     }
 
+    /** הבקשה כמו שנאמרה, לפני שהניסוח שלה הוחלף בניסוח מוכר: היום, הכיוון והשם נקראים ממנה. */
+    String said = "";
+
     Reply listReminders() {
         List<Reminders.Item> all = Reminders.all(ctx);
         if (all.isEmpty()) return new Reply("אין תזכורות פתוחות.");
         Calendar now = Calendar.getInstance();
         StringBuilder sb = new StringBuilder(), sp = new StringBuilder();
-        int k = 1;
+        // "מה יש לי להזכיר מחר": רק של אותו יום. המספרים נשארים לפי הרשימה המלאה, למחיקה
+        int day = DayRef.offset(said);
+        boolean one = day > 0 || (" " + said + " ").contains(" היום ");
+        long from = PhoneCalendar.dayStart(day), to = PhoneCalendar.dayStart(day + 1);
+        int k = 1, n = 0;
         for (Reminders.Item i : all) {
+            if (one && (i.at < from || i.at >= to)) {
+                k++;
+                continue;
+            }
+            n++;
             sb.append(k++).append(". ").append(i.when(now)).append(": ").append(i.text).append('\n');
             sp.append(i.text).append(", ").append(i.when(now)).append(". ");
         }
+        if (n == 0) return new Reply("אין תזכורות " + DayRef.label(day) + ".").act(Action.Kind.ASK, "כל התזכורות", "הצג תזכורות");
         sb.append("\nלמחיקה: \"מחק תזכורת 1\" (לפי המספר), או \"מחק את כל התזכורות\".");
         Reply r = new Reply(sb.toString().trim());
-        r.title = all.size() == 1 ? "תזכורת אחת" : all.size() + " תזכורות";
+        r.title = (n == 1 ? "תזכורת אחת" : n + " תזכורות") + (one ? " " + DayRef.label(day) : "");
         r.speech = r.title + ". " + sp;
         return r;
     }
@@ -824,6 +861,7 @@ abstract class AssistantPeople extends AssistantBase {
         else if (s.equals("הראשונה")) hits.add(all.get(0));
         else if (idx < 0) {
             for (Reminders.Item i : all) if (i.text.contains(s) || s.contains(i.text)) hits.add(i);
+            if (hits.isEmpty()) for (Reminders.Item i : all) if (sameWords(i.text, s)) hits.add(i);
         }
         if (hits.isEmpty()) return fail("לא מצאתי תזכורת כזו. אפשר לומר \"מה התזכורות\" ואז \"מחק תזכורת 2\".");
         if (hits.size() > 1) {
@@ -860,7 +898,7 @@ abstract class AssistantPeople extends AssistantBase {
         try {
             Reminders.Item it = Reminders.add(ctx, at, what);
             Reply r = new Reply(it.text + "\n" + z.describe() + " (" + city().name + ")"
-                    + (z.defaulted ? "\nלא נאמר כמה זמן לפני - קבעתי 10 דקות." : ""));
+                    + (z.defaulted ? "\nלא נאמר כמה זמן, וקבעתי 10 דקות." : ""));
             r.title = "אזכיר " + it.when(now);
             r.speech = "בסדר, אזכיר לך " + it.when(now) + ", " + z.describe() + ": " + it.text;
             return r;
@@ -942,7 +980,7 @@ abstract class AssistantPeople extends AssistantBase {
             Reminders.Item it = Reminders.add(ctx, at, reminderText(what), rule);
             String at24 = time.startsWith("z") ? "" : "ב-" + time;
             Reply r = new Reply(it.text + "\n" + (at24.isEmpty() ? it.when(now) : it.when(now).replaceFirst(at24, at24 + " " + partOfDay(time)))
-                    + (z != null && z.defaulted ? "\nלא נאמר כמה זמן לפני - קבעתי 10 דקות." : ""));
+                    + (z != null && z.defaulted ? "\nלא נאמר כמה זמן, וקבעתי 10 דקות." : ""));
             r.title = "תזכורת חוזרת";
             r.speech = "בסדר, אזכיר לך " + Reminders.ruleText(rule) + (at24.isEmpty() ? "" : " " + partOfDay(time)) + ": " + it.text;
             return r;

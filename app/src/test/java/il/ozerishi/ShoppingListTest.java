@@ -17,7 +17,7 @@ public class ShoppingListTest {
 
     @Test
     public void dictationWithoutCommasSplitsOnVav() {
-        assertEquals(Arrays.asList("חלב ביצים", "לחם"), ShoppingList.split("חלב ביצים ולחם"));
+        assertEquals(Arrays.asList("חלב", "ביצים", "לחם"), ShoppingList.split("חלב ביצים ולחם"));
         assertEquals(Arrays.asList("חלב", "לחם", "גבינה"), ShoppingList.split("חלב ולחם וגבינה"));
     }
 

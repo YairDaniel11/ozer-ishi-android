@@ -1,7 +1,7 @@
 # הכנת מכשיר מלא: אנשי קשר, יומן שיחות, הודעות, שירים, קבצים, כרטיס, ספרים ואפליקציות נלוות. הכול מומצא.
 svc(){ adb shell svc power stayon true; }; svc; adb shell settings put system screen_off_timeout 1800000
 sed -n '/^con(){/,/^con "יוסי/p' ci/joint.sh | sed '$d' > /tmp/con.sh; . /tmp/con.sh
-while read n p; do con "${n//_/ }" $p; done <<'C'
+while read n p; do con "${n//_/ }" $p </dev/null; done <<'C'
 אמא 0501111111
 אבא 0522222222
 סבתא 026543210
@@ -35,8 +35,9 @@ all1)
  sm(){ adb shell "content insert --uri content://sms/inbox --bind address:s:$1 --bind body:s:'$2' --bind date:l:$((now-$3*60000)) --bind read:i:$4"; }
  sm 0501234567 'השיעור מתחיל בשמונה' 200 1; sm 0503434343 'תודה על העזרה' 50 0; sm 0522222222 'אני חוזר בשבע' 20 0
  [ "$(adb shell content query --uri content://sms | grep -c Row)" = 0 ] && for s in "0501234567,$((now-12000000)),1,1,'השיעור מתחיל בשמונה'" "0503434343,$((now-3000000)),1,0,'תודה על העזרה'" "0522222222,$((now-1200000)),1,0,'אני חוזר בשבע'"; do echo "insert into sms(address,date,type,read,body,thread_id) values('${s%%,*}',${s#*,},1);" > /tmp/s.sql; adb push /tmp/s.sql /data/local/tmp/s.sql >/dev/null 2>&1; adb shell "sqlite3 /data/data/com.android.providers.telephony/databases/mmssms.db < /data/local/tmp/s.sql"; done
- echo "SMS $(adb shell content query --uri content://sms | grep -c Row) CALLS $(adb shell content query --uri content://call_log/calls | grep -c Row)";;
-all3)
+ printf '%s\n' "content insert --uri content://sms/inbox --bind address:s:0503434343 --bind body:s:'נתראה מחר' --bind date:l:\$(date +%s)000 --bind read:i:0 --bind seen:i:0" > /tmp/sms.sh; adb push /tmp/sms.sh /data/local/tmp/sms.sh >/dev/null 2>&1
+ echo "CON $(adb shell content query --uri content://com.android.contacts/raw_contacts --projection _id | grep -c Row) SMS $(adb shell content query --uri content://sms | grep -c Row) CALLS $(adb shell content query --uri content://call_log/calls | grep -c Row)";;
+all2)
  adb shell "content insert --uri 'content://com.android.calendar/calendars?caller_is_syncadapter=true&account_name=t&account_type=LOCAL' --bind account_name:s:t --bind account_type:s:LOCAL --bind name:s:t --bind calendar_displayName:s:t --bind calendar_access_level:i:700 --bind ownerAccount:s:t --bind visible:i:1 --bind sync_events:i:1"
  ev(){ adb shell "content insert --uri content://com.android.calendar/events --bind calendar_id:i:1 --bind title:s:'$1' --bind dtstart:l:$2 --bind dtend:l:$(( $2+3600000 )) --bind eventTimezone:s:Asia/Jerusalem"; }
  d=$(date -d 'today 20:00' +%s)000; ev "שיעור ערב" $d; ev "ברית אצל השכנים" $((d-43200000+86400000)); ev "אסיפת הורים" $((d+518400000))
@@ -66,11 +67,11 @@ w('DCIM/Camera/IMG_20270101_1.jpg',600,J); w('DCIM/Camera/IMG_20270101_2.jpg',90
 w('DCIM/Camera/VID_20261231_1.mp4',D,txt=os.urandom(3000000)); w('Pictures/Screenshots/Screenshot_2027-01-01-10-00-00.png',1200,J); w('Pictures/Screenshots/Screenshot_2026-12-30-10-00-00.png',2*D,J)
 w('מים/א.txt',2*D); w('מים/ב.txt',2*D); w('שלום/ג.txt',2*D); w('ישן/ד.txt',50*D); w('ספרים/ה.txt',50*D); w('שמחות/ו.txt',50*D)
 P
- adb push /tmp/fx/ /sdcard/ 2>&1 | tail -1; adb shell ls -l /sdcard/DCIM/Camera | tail -3
+ adb push /tmp/fx/. /sdcard/ 2>&1 | tail -1; adb shell ls -l /sdcard/DCIM/Camera | tail -3
  adb shell "mount -o remount,rw /; mkdir /storage/sdcard1; mount -t tmpfs -o size=90m,mode=0777 tmpfs /storage/sdcard1; echo hello > /storage/sdcard1/note.txt"
  adb shell mkdir -p /sdcard/Music; for f in /tmp/mus/*.mp3; do adb push $f /sdcard/Music/ >/dev/null 2>&1; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Music/$(basename $f) >/dev/null; done
  curl -sL https://github.com/YairDaniel11/ozer-seforim-index/releases/latest/download/index.json > /tmp/i.json; jq -r '.files[]|[.name,.title,.size]|@tsv' /tmp/i.json | head -60
- jq -r '[.files[]|select((.title//"")|test("^(תנ|תלמוד בבלי|מדרש|הלכה|מוסר)"))|select(.size<90000000)]|.[0:8][]|.url' /tmp/i.json | while read u; do f=/tmp/$(basename "$u" .zst); curl -sL "$u" | zstd -dq --long=31 > $f; ls -l $f | cut -c20-; adb push $f /sdcard/Ozer/ 2>&1 | tail -1; rm -f $f; done; adb shell df /sdcard | tail -1;;
+ jq -r '[.files[]|select((.title//"")|test("^(תנ|תלמוד בבלי|מדרש|הלכה|מוסר)"))|select(.size<90000000)]|.[0:8][]|.url' /tmp/i.json | while read u; do f=/tmp/$(basename "$u" .zst); curl -sL "$u" | zstd -dq --long=31 > $f; ls -l $f | cut -c20-; adb push $f /sdcard/Ozer/ 2>&1 | tail -1; rm -f $f; done; u=https://github.com/YairDaniel11/ozer-seforim-index/releases/download/idx-v44-20261218123905-z/seforim-pack-1.db.zst; curl -sL $u | zstd -dq --long=31 > /tmp/p1.db; ls -l /tmp/p1.db; adb push /tmp/p1.db /sdcard/Ozer/seforim-pack-1.db 2>&1 | tail -1; adb shell df /sdcard | tail -1;;
 esac
 adb shell am force-stop $A; adb shell am start -W -n $A/.MainActivity >/dev/null; sleep 8; clr
 python3 -u ci/all.py $BAD

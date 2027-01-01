@@ -142,7 +142,7 @@ final class Contacts {
         for (Row r : rows(c)) {
             int[] weak = {0};
             int s = r.norm.equals(q) ? 100 : score(r.words, r.keys, qw, qk, weak);
-            if (s <= 0) continue;
+            if (s <= 0 || weak[0] > 0 && otherKin(q, r.norm)) continue;
             Person p = byName.get(r.name);
             if (p == null) {
                 p = new Person(r.name);
@@ -169,10 +169,20 @@ final class Contacts {
         return top;
     }
 
+    private static final String[] KIN = {"אבא", "אמא", "סבא", "סבתא", "אחי", "אחותי", "בעלי", "אשתי", "חמי", "חמותי"};
+
+    /** "תתקשר לאבא" כשיש רק "אמא": נשמע דומה, אבל זה בטוח אדם אחר. */
+    private static boolean otherKin(String q, String name) {
+        String a = " " + q + " ", b = " " + name + " ";
+        for (String k : KIN) if (a.contains(" " + norm(k) + " ")) return !b.contains(" " + norm(k) + " ");
+        for (String k : KIN) if (b.contains(" " + norm(k) + " ")) return true;
+        return false;
+    }
+
     private static final java.util.regex.Pattern NOT_NAME = java.util.regex.Pattern.compile("[^\\p{L}\\p{N} ]");
 
     static String norm(String s) {
-        return SeforimRef.squeeze(NOT_NAME.matcher(HebText.fold(s)).replaceAll(" "));
+        return SeforimRef.squeeze(NOT_NAME.matcher(HebText.fold(s.indexOf("אימא") < 0 ? s : s.replaceAll("(?<![א-ת])(ל|ש|מ|ב|ו)?אימא(?![א-ת])", "$1אמא"))).replaceAll(" "));
     }
 
     static final int MOBILE = 1, HOME = 2, WORK = 3;

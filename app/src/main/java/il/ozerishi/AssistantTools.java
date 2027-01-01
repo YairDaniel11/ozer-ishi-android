@@ -362,14 +362,14 @@ abstract class AssistantTools extends AssistantPhone {
         boolean halacha = t.matches(".*(הדף היומי בהלכה|דף היומי בהלכה|דף יומי בהלכה|הלכה יומית|ההלכה היומית|הלכה היומית|משנה ברורה היומי|המשנה ברורה היומית|משנה ברורה יומי).*");
         boolean amud = t.matches(".*(העמוד היומי|עמוד היומי|עמוד יומי).*");
         if (halacha || amud || t.matches(".*(?<![א-ת])(ב|של |ה)?דרשו(?![א-ת]).*")) {
-            return dirshu(t.contains("מחר") ? 1 : t.contains("אתמול") ? -1 : 0, amud || !halacha, halacha || !amud);
+            return dirshu(DayRef.offset(t), amud || !halacha, halacha || !amud);
         }
         if (t.matches(".*(הדף היומי|דף יומי|דף היומי|הדף של היום|איזה דף היום|איזה דף לומדים).*")) {
-            return dafYomi(t.contains("מחר") ? 1 : t.contains("אתמול") ? -1 : 0);
+            return dafYomi(DayRef.offset(t));
         }
         if (t.matches(".*(רמב\"ם|רמבם|הרמב\"ם|הרמבם)( ה)? ?(יומי|היומי|להיום|של היום|של מחר|למחר).*")
                 || t.matches(".*(פרק|פרקי|שלושה פרקים|3 פרקים|פרק אחד) (ה)?(רמב\"ם|רמבם).*")) {
-            return rambamYomi(t.contains("מחר") ? 1 : t.contains("אתמול") ? -1 : 0);
+            return rambamYomi(DayRef.offset(t));
         }
         Reply d = dates(t);
         if (d != null) return d;
@@ -1029,7 +1029,7 @@ abstract class AssistantTools extends AssistantPhone {
         c.add(Calendar.DAY_OF_MONTH, offset);
         int[] d = DafYomi.of(c);
         if (d == null) return fail("לא הצלחתי לחשב את הדף היומי.");
-        String when = offset == 0 ? "היום" : offset == 1 ? "מחר" : "אתמול";
+        String when = DayRef.label(offset);
         Reply r = new Reply("מסכת " + DafYomi.NAMES[d[0]] + ", דף " + HebDate.gematria(d[1]) + "\n(מחזור " + d[2] + ")");
         r.title = "הדף היומי " + when;
         r.speech = "הדף היומי " + when + ": מסכת " + DafYomi.NAMES[d[0]] + ", דף " + d[1];
@@ -1045,7 +1045,7 @@ abstract class AssistantTools extends AssistantPhone {
         String day = StudyCalendar.key(c);
         java.util.TreeMap<String, String[]> cal = StudyCalendar.load(ctx, day);
         String[] e = cal.get(day);
-        String when = offset == 0 ? "היום" : offset == 1 ? "מחר" : "אתמול";
+        String when = DayRef.label(offset);
         StringBuilder text = new StringBuilder(), speech = new StringBuilder(), copy = new StringBuilder();
         boolean missing = false;
         if (wantAmud) {
@@ -1097,7 +1097,7 @@ abstract class AssistantTools extends AssistantPhone {
         String[] one = RambamYomi.one(c);
         String[][] three = RambamYomi.three(c);
         if (one == null || three == null) return fail("לא הצלחתי לחשב את הרמב\"ם היומי.");
-        String when = offset == 0 ? "היום" : offset == 1 ? "מחר" : "אתמול";
+        String when = DayRef.label(offset);
         String threeText = RambamYomi.joinThree(three);
         Reply r = new Reply("שלושה פרקים: " + threeText + "\nפרק אחד: " + one[0] + " " + one[1]);
         r.title = "הרמב\"ם היומי " + when;
@@ -1123,9 +1123,7 @@ abstract class AssistantTools extends AssistantPhone {
             HebNum.Num v = HebNum.parse(new String[]{n}, 0);
             return v == null || v.value > 3000 ? 0 : v.value;
         }
-        String[] days = {"ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"};
-        for (int i = 0; i < 7; i++) if (d.contains(days[i])) return (i + 1 - dow + 7) % 7;
-        return 0;
+        return DayRef.to(d, dow);
     }
 
     Reply dates(String t) {
