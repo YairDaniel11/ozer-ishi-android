@@ -2502,17 +2502,15 @@ public class SettingsActivity extends Activity {
         return versionName(this);
     }
 
-    /** "v1.5", 38 -> "v1.5 (38)", עם סימני כיוון. */
     /** מה שמוצג: "v1.7", בלי מספר הבנייה (31.12.2026: "לא אמור להיות רשום מה שבתוך הסוגריים, רק מספר הגרסה"). */
     static String versionText(String name) {
         return name != null && name.startsWith("v") ? name : "v" + name;
     }
 
-    /** ליומן התקלות: "v1.7 (146)", כדי לדעת מאיזו טיוטה הוא. */
+    /** ליומן התקלות: "v1.7 · בנייה 146", כדי לדעת מאיזו טיוטה הוא. בלי סוגריים ליד הגרסה גם שם (1.1.2027). */
     static String versionText(String name, int code) {
         String v = name != null && name.startsWith("v") ? name : "v" + name;
-        // סימני כיוון (LRM) משני הצדדים: בלעדיהם הסוגריים קופצים לצד השני בתוך משפט בעברית
-        return code > 1 ? "\u200E" + v + " (" + code + ")\u200E" : v;
+        return code > 1 ? "\u200E" + v + "\u200E · בנייה " + code : v;
     }
 
     static String versionName(android.content.Context c) {

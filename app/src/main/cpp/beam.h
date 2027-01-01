@@ -134,6 +134,7 @@ struct Hyp {
     double ctx = 0;             // בונוס ההקשר שנצבר
     int state = 0;              // מצב בגרף ההקשר
     int64_t lastFrame = -1;     // הפריים של הטוקן האחרון (לזיהוי סוף דיבור)
+    std::vector<int64_t> at;    // הפריים של כל טוקן (בלי שני ה-blanks)
     uint64_t key = 0;           // גיבוב של ys - לאיחוד השערות זהות
 
     double Total() const { return logp + ctx; }
@@ -219,6 +220,7 @@ inline void BeamStep(const ContextGraph& g, std::vector<Hyp>& hyps, const std::v
         if (c.token != 0) {
             n.ys.push_back(c.token);
             n.lastFrame = frame;
+            n.at.push_back(frame);
         }
         out.push_back(std::move(n));
     }

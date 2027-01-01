@@ -109,7 +109,7 @@ final class FilesApp {
     /** התשובה של מנהל הקבצים ככרטיס: פס, שורות וכפתור פתיחה. */
     private static Reply card(Req q, Link.Result x) {
         String say = x.str("say");
-        Reply r = new Reply(say == null ? "" : say);
+        Reply r = new Reply(say == null ? "" : Downloads.sizes(say));
         r.title = NAME;
         r.speech = say;
         for (String[] row : rows(q.method, x.str("json"))) {
@@ -194,7 +194,7 @@ final class FilesApp {
                 JSONObject s = st.getJSONObject(i);
                 long total = s.optLong("total"), free = s.optLong("free");
                 if (total <= 0 || free < 0 || free > total) continue;
-                out.put((st.length() > 1 ? s.optString("name") + "\n" : "") + "תפוס " + il.ozerishi.files.engine.Tally.size(total - free) + ", פנוי " + il.ozerishi.files.engine.Tally.size(free),
+                out.put((st.length() > 1 ? s.optString("name") + "\n" : "") + Downloads.sizes("תפוס " + il.ozerishi.files.engine.Tally.size(total - free) + ", פנוי " + il.ozerishi.files.engine.Tally.size(free)),
                         (int) Math.round((total - free) * 100.0 / total));
             }
         } catch (Exception e) {
@@ -245,6 +245,7 @@ final class FilesApp {
     }
 
     private static String[] row(String name, String size, long bytes, long max, String open, String text, String path) {
+        size = Downloads.sizes(size);
         return new String[]{name + "  ·  " + size, open, text, path, size, String.valueOf(max <= 0 ? 0 : (int) Math.max(1, Math.round(bytes * 100.0 / max)))};
     }
 }

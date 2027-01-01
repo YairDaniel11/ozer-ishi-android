@@ -81,7 +81,7 @@ public class WakeWord extends Service {
         String p = AssistantBase.normalize(phrase).replaceAll("[^א-תa-z0-9 ]", " ").replaceAll("\\s+", " ").trim();
         if (p.length() < 2) return false;
         return t.contains(" " + p + " ") || t.contains(" ה" + p + " ") || t.contains(" ו" + p + " ")
-                || t.contains(" היי " + p + " ");
+                || t.contains(" היי " + p + " ") || opens(text, phrase); // normalize מקדים את "תפתח" למילה
     }
 
     /**
@@ -106,6 +106,19 @@ public class WakeWord extends Service {
         String p = AssistantBase.normalize(phrase).replaceAll("[^א-תa-z0-9 ]", " ").replaceAll("\\s+", " ").trim().replace(" ", "  ");
         return heard(text, phrase) && t.replaceAll(" (?:[הו]|היי  )?" + java.util.regex.Pattern.quote(p) + " ", " ").trim().isEmpty();
     }
+
+    /** המשפט מתחיל במילה ("עוזר, תפתח את..."). "הוא עוזר לי" הוא דיבור רגיל. */
+    static boolean opens(String text, String phrase) {
+        String t = text.replaceAll("[^א-תa-z0-9 ]", " ").replaceAll("\\s+", " ").trim() + " ";
+        String p = AssistantBase.normalize(phrase).replaceAll("[^א-תa-z0-9 ]", " ").replaceAll("\\s+", " ").trim();
+        return p.length() > 1 && t.matches("(?:היי )?ה?" + java.util.regex.Pattern.quote(p) + " .+");
+    }
+
+    /**
+     * 5 שניות (בעשיריות) אחרי דיבור אחר לידו: כנראה שיחה, ואז המילה צריכה להישמע גם בהעדפה רגילה. בלי זה היא נפתחה
+     * משיחה ברקע (1.1.2027); על 12 דקות של דיבור רגיל: פעם אחת במקום שש.
+     */
+    private static final int TALK = 50;
 
     /** כמה מילים נשמעו בקטע. */
     static int words(String text) {
@@ -374,6 +387,8 @@ public class WakeWord extends Service {
         StringBuilder missed = new StringBuilder();
         boolean mid = false; // אחרי 3 שניות של דיבור רצוף: לא מתחילים קטע באמצע משפט, עד הפסקה קצרה
         int quiet = 0;
+        long clock = 0, talkAt = -TALK; // בעשיריות שנייה של שמע, לא בזמן השעון: בטלפון חלש הפענוח מפגר
+        boolean talk = false;
         long work = 0; // זמן הפענוח של הקטע הנוכחי, ליומן
         try {
             while (running && !hold()) {
@@ -382,6 +397,7 @@ public class WakeWord extends Service {
                     if (mic.end) return -1;
                     continue;
                 }
+                clock++;
                 double rms = rms(b);
                 boolean loud = rms > threshold(noise);
                 if (mid) {
@@ -407,6 +423,7 @@ public class WakeWord extends Service {
                     silent = 0;
                     chunks = 0;
                     parts++;
+                    talk = clock - talkAt < TALK;
                     low = rms;
                     seg.clear();
                     work = 0;
@@ -428,14 +445,17 @@ public class WakeWord extends Service {
                 low = Math.min(low, rms);
                 top = Math.max(top, rms);
                 silent = loud ? 0 : silent + 1;
-                if (silent == 2 && alone(tokens.text(Native.asrTokens(handle)), phrase)) return found(seg.size(), work, silent + mic.queue.size(), mic.lost);
+                if (silent == 2 && !talk && alone(tokens.text(Native.asrTokens(handle)), phrase)) return found(seg, work, silent + mic.queue.size(), mic.lost, talk);
                 if (silent >= END_SILENCE || chunks >= MAX_CHUNKS) {
                     t0 = System.currentTimeMillis();
                     Native.asrAccept(handle, null, 0, true);
                     work += System.currentTimeMillis() - t0;
                     String text = tokens.text(Native.asrTokens(handle));
-                    if (alone(text, phrase) || near(text, phrase) || heard(text, phrase) && sure(seg, phrase))
-                        return found(seg.size(), work, silent + mic.queue.size(), mic.lost);
+                    boolean just = alone(text, phrase);
+                    if (just && !talk || (just || opens(text, phrase)) && sure(seg, phrase))
+                        return found(seg, work, silent + mic.queue.size(), mic.lost, talk);
+                    // מי שחוזר על המילה כי היא לא נקלטה ("חוזר") לא נחשב לשיחה
+                    if (words(text) > 0 && !near(text, phrase)) talkAt = clock;
                     Thread.currentThread().setPriority(Thread.MIN_PRIORITY);
                     // ליומן רק מילה בודדת, כדי לדעת מה נשמע במקום מילת ההפעלה. משפטים שנאמרו ליד הטלפון לא נרשמים
                     int n1 = words(text);
@@ -476,8 +496,11 @@ public class WakeWord extends Service {
     }
 
     /** מדידה ליומן: אורך הקטע, זמן הפענוח, וכמה עבר מסוף הדיבור עד הזיהוי. */
-    private static int found(int chunks, long work, int behind, int lost) {
-        Files.log(String.format(java.util.Locale.ROOT, "מילת הפעלה: קטע של %.1f שניות, פענוח %.1f, מסוף הדיבור %.1f, אבד %.1f", chunks / 10.0, work / 1000.0, behind / 10.0, lost / 10.0));
+    private static int found(List<short[]> seg, long work, int behind, int lost, boolean talk) {
+        double top = 0;
+        for (short[] x : seg) top = Math.max(top, rms(x));
+        int chunks = seg.size();
+        Files.log(String.format(java.util.Locale.ROOT, "מילת הפעלה: קטע של %.1f שניות, פענוח %.1f, מסוף הדיבור %.1f, אבד %.1f, עוצמה %.0f%s", chunks / 10.0, work / 1000.0, behind / 10.0, lost / 10.0, top, talk ? ", תוך כדי דיבור" : ""));
         return 1;
     }
 

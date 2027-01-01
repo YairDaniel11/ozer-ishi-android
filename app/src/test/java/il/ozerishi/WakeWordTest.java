@@ -41,6 +41,11 @@ public class WakeWordTest {
         for (String t : new String[]{"הוא חוזר הביתה", "אומר", "שלום", "", "עוזרים", "מה"}) assertFalse(t, WakeWord.near(t, "עוזר"));
     }
 
+    @Test public void opensSentence() {
+        for (String t : new String[]{"עוזר, מה השעה", "היי עוזר תפתח", "העוזר בבית"}) assertTrue(t, WakeWord.opens(t, "עוזר"));
+        for (String t : new String[]{"הוא עוזר לי", "עוזרים לי", "עוזר", ""}) assertFalse(t, WakeWord.opens(t, "עוזר"));
+    }
+
     @Test public void aloneOrInSpeech() {
         for (String t : new String[]{"עוזר", "עוזר, עוזר.", "העוזר", "היי עוזר"}) assertTrue(t, WakeWord.alone(t, "עוזר"));
         for (String t : new String[]{"עוזר בסרט", "לא עוזר", "שלום", ""}) assertFalse(t, WakeWord.alone(t, "עוזר"));

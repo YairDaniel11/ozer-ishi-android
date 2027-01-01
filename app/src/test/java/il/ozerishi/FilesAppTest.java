@@ -36,7 +36,7 @@ public class FilesAppTest {
     @Test public void rows() {
         List<String[]> l = FilesApp.rows("space", "{\"storages\":[{\"name\":\"זיכרון הטלפון\",\"kinds\":[{\"kind\":\"VIDEO\",\"title\":\"סרטונים\",\"bytes\":5,\"size\":\"4.3 ג'יגה\"},{\"kind\":\"APK\",\"title\":\"התקנה\",\"bytes\":0,\"size\":\"0\"}]}]}");
         assertEquals(1, l.size());
-        assertEquals("סרטונים  ·  4.3 ג'יגה", l.get(0)[0]);
+        assertEquals("סרטונים  ·  \u200E4.3\u00A0GB\u200E", l.get(0)[0]);
         assertEquals("VIDEO", l.get(0)[2]);
         l = FilesApp.rows("folders", "{\"folders\":[{\"name\":\"Download\",\"path\":\"/x/Download\",\"bytes\":9,\"size\":\"2 ג'יגה\"}]}");
         assertEquals("/x/Download", l.get(0)[3]);
@@ -64,9 +64,9 @@ public class FilesAppTest {
         List<String[]> l = FilesApp.rows("space", j);
         assertEquals(3, l.size());
         assertEquals("100", l.get(0)[5]);
-        assertTrue(l.get(1)[0].startsWith("אפליקציות ומערכת  ·  3"));
+        assertTrue(l.get(1)[0].startsWith("אפליקציות ומערכת  ·  \u200E3"));
         assertEquals("apps", l.get(1)[1]);
-        assertEquals("1 ג'יגה", l.get(2)[4]);
+        assertEquals("\u200E1\u00A0GB\u200E", l.get(2)[4]);
         assertEquals("25", l.get(2)[5]);
         assertEquals("[80]", FilesApp.bars("space", j).values().toString());
         assertTrue(FilesApp.bars("space", "{}").isEmpty() && FilesApp.bars("folders", j).isEmpty());

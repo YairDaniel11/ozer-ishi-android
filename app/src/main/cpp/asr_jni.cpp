@@ -83,6 +83,7 @@ struct Asr {
     std::vector<OrtValue*> states;
     FeatStream fs;                       // שמע ופריימים - רק מה שעוד נחוץ (זיכרון קבוע בכל אורך)
     int64_t processed = 0;               // הפריים הראשון של חלון ה-encoder הבא
+    std::vector<int64_t> tokenFrames;    // הפריים של כל טוקן ב-hyp (בלי שני ה-blanks)
     int64_t lastTokenFrame = -1;         // הפריים (בקצב הקלט, 10ms) שבו נפלט הטוקן האחרון; -1 = אין
     std::vector<int64_t> hyp;            // מתחיל ב-2 blanks (context_size=2)
     std::vector<float> decOut;           // בגודל joinerDim תמיד (jDec מצביע עליו)
@@ -354,6 +355,7 @@ bool ResetStream(Asr* a) {
     a->fs.Reset();
     a->processed = 0;
     a->lastTokenFrame = -1;
+    a->tokenFrames.clear();
     a->hyp.assign(2, 0);
     a->chunks = 0;
     a->encNs = a->decodeNs = a->maxChunkNs = a->featNs = 0;
@@ -457,6 +459,7 @@ void BeamPublish(Asr* a, bool final) {
     const Hyp& b = BestHyp(a->ctx, a->hyps, final);
     a->hyp = b.ys;
     a->lastTokenFrame = b.lastFrame;
+    a->tokenFrames = b.at;
 }
 
 // מריץ את ה-encoder על חלון אחד ומפענח
@@ -515,6 +518,7 @@ bool RunChunk(Asr* a) {
         ok = Joiner(a, e + t * a->joinerDim, &best);
         if (ok && best != 0 && best != kUnk) {
             a->lastTokenFrame = frame;
+            a->tokenFrames.push_back(frame);
             a->hyp.push_back(best);
             ok = RunDecoder(a);
         }
@@ -735,6 +739,19 @@ Java_il_ozerishi_Native_asrTokens(JNIEnv* env, jclass, jlong h) {
     if (out && n > 0) {
         std::vector<jint> t(static_cast<size_t>(n));
         for (jsize i = 0; i < n; ++i) t[i] = static_cast<jint>(a->hyp[i + 2]);
+        env->SetIntArrayRegion(out, 0, n, t.data());
+    }
+    return out;
+}
+
+/** הפריים (10ms) של כל טוקן, באותו סדר כמו asrTokens. */
+JNIEXPORT jintArray JNICALL
+Java_il_ozerishi_Native_asrFrames(JNIEnv* env, jclass, jlong h) {
+    Asr* a = FromHandle(h);
+    const jsize n = a ? static_cast<jsize>(a->tokenFrames.size()) : 0;
+    jintArray out = env->NewIntArray(n);
+    if (out && n > 0) {
+        std::vector<jint> t(a->tokenFrames.begin(), a->tokenFrames.end());
         env->SetIntArrayRegion(out, 0, n, t.data());
     }
     return out;

@@ -104,6 +104,20 @@ final class Downloads {
         return "\u200E" + bytes(b).replace(' ', '\u00A0') + "\u200E";
     }
 
+    private static final java.util.regex.Pattern WORDS = java.util.regex.Pattern.compile("(?<![\\d.,])(\\d+(?:\\.\\d+)?) (קילו|מגה|ג'יגה|טרה)(?![א-ת\\w'\"])");
+
+    /** גדלים על המסך: "342 קילו" -> "342 KB", גם מגה, ג'יגה וטרה. ההקראה נשארת במילים. */
+    static String sizes(String text) {
+        if (text == null) return null;
+        java.util.regex.Matcher m = WORDS.matcher(text);
+        StringBuffer b = new StringBuffer();
+        while (m.find()) {
+            String u = m.group(2);
+            m.appendReplacement(b, "\u200E" + m.group(1) + "\u00A0" + (u.equals("קילו") ? "KB" : u.equals("מגה") ? "MB" : u.equals("טרה") ? "TB" : "GB") + "\u200E");
+        }
+        return m.appendTail(b).toString();
+    }
+
     /** חבילות הספרים (או האינדקס, כשיש בטלפון את המאגר המלא). רשת - בתהליכון רקע. */
     static List<Item> books(Context c) throws Exception {
         boolean full = Seforim.haveFull(c);
