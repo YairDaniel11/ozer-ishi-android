@@ -203,8 +203,9 @@ final class Diag {
 
     static String line(Req q) {
         DiagText.Obj o = new DiagText.Obj().put("at", q.at).put("src", q.source)
-                .put("text", DiagText.clip(q.text, DiagText.MAX_FIELD)).put("ms", q.ms);
-        o.put("heard", takeHeard(q.source, q.text));
+                .put("text", DiagText.clip(DiagText.request(q.text), DiagText.MAX_FIELD)).put("ms", q.ms);
+        DiagText.Obj heard = takeHeard(q.source, q.text);
+        if (DiagText.request(q.text).equals(q.text)) o.put("heard", heard);
         Verdict v = verdict;
         if (v != null) {
             String n;
@@ -222,10 +223,11 @@ final class Diag {
     }
 
     private static DiagText.Obj reply(Assistant.Reply r) {
-        DiagText.Obj o = new DiagText.Obj().put("title", r.title).put("text", DiagText.clip(r.text, DiagText.MAX_FIELD));
-        if (r.speech != null && !r.speech.equals(r.text)) o.put("speech", DiagText.clip(r.speech, DiagText.MAX_FIELD));
+        DiagText.Obj o = new DiagText.Obj().put("title", r.title).put("text", r.secret ? DiagText.PRIVATE : DiagText.clip(r.text, DiagText.MAX_FIELD));
+        if (r.speech != null && !r.secret && !r.speech.equals(r.text)) o.put("speech", DiagText.clip(r.speech, DiagText.MAX_FIELD));
         o.flag("error", r.error).flag("miss", r.notUnderstood).flag("append", r.append);
         o.put("origin", r.origin);
+        if (r.secret) return o;
         o.put("actions", actions(r.actions));
         o.put("choices", actions(r.choices));
         o.put("offer", actions(r.offer));

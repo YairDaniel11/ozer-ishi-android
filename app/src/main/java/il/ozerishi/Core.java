@@ -725,7 +725,7 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
                 @Override public void run() { RequestLog.add(app, text); }
             });
         }
-        Files.log("בקשה: " + text);
+        Files.log("בקשה: " + DiagText.request(text));
         final String src = Diag.takeSource(); // efrul-port: diag
         brain.execute(new Runnable() {
             @Override public void run() {
@@ -770,7 +770,7 @@ final class Core implements Recognizer.Listener, Speaker.Listener {
 
     /** תשובה שלא נוצרה מבקשה (תזכורת שהגיעה, שגיאה). */
     void deliver(final Assistant.Reply r) {
-        Files.log("תשובה: " + (r.title != null ? r.title + " | " : "") + r.text.replace('\n', ' '));
+        Files.log("תשובה: " + (r.title != null ? r.title + " | " : "") + (r.secret ? DiagText.PRIVATE : r.text.replace('\n', ' ')));
         main.post(new Runnable() {
             @Override public void run() {
                 synchronized (history) {

@@ -38,6 +38,34 @@ public class Log31Test {
         assertTrue(r.text, r.text.contains("גימל"));
     }
 
+    /** הסכום של פתק, בלי להדביק אותו (1.1.2027). */
+    @Test public void sumOfNote() throws Exception {
+        for (String[] x : new String[][]{{"סכם לי את הסכום הכולל בפתק חובות בפנקס", "חובות"}, {"מסכם את רשימת החובות", "החובות"}, {"כמה יוצא בפתק טיול שנתי", "טיול שנתי"},
+                {"מה הסכום של הפתק האחרון", "האחרון"}, {"תעשה סיכום לרשימה הוצאות שבפנקס", "הוצאות"}, {"כמה יש בסך הכל בפתק חובות", "חובות"}, {"סכם את הפתק", ""}})
+            assertEquals(x[0], x[1], AssistantLinks.sumNoteName(AssistantBase.normalize(x[0])));
+        for (String q : new String[]{"כמה זה 5 ועוד 7", "כמה סוללה יש", "תקרא את הפתק חובות", "מה השעה", "כמה פתקים יש לי"}) assertNull(q, AssistantLinks.sumNoteName(q));
+        p.a.addNote("דוגמה\nאלף - 100\nבית 250\nגימל - ?");
+        p.a.addNote("קניות: חלב ולחם");
+        AssistantBase.Reply r = say("סכם לי את הסכום הכולל בפתק דוגמה בפנקס");
+        assertTrue(r.text, r.text.contains("350"));
+        assertTrue("לא ביומן", r.secret);
+        r = p.a.sumOf("דוגמה\n\nאלף - 100\nבית 250\nגימל - ?");
+        assertTrue(r.text, r.text.contains("350") && r.text.contains("גימל"));
+        assertTrue(say("מסכם את רשימת הדוגמה").text.contains("350"));
+        assertTrue(say("סכם את הפתק שאין").text.contains("לא מצאתי פתק"));
+        assertTrue(say("סכם את הפתק האחרון").text.contains("לא מצאתי סכומים"));
+        assertEquals("(רשימת סכומים, 3 שורות)", DiagText.request("אלף - 100\nבית - 200\nגימל - 300"));
+        assertEquals("תתקשר ל-050 123", DiagText.request("תתקשר ל-050 123"));
+    }
+
+    @Test public void allAlarms() {
+        for (String q : new String[]{"תפעיל לי את כל השעונים המעוררים", "תפעיל את כל השעונים המעוררים שמכובים", "תכבה את כל השעונים", "תבטל לי את כל השעונים המעוררים", "הפעל את השעונים הכבויים"}) {
+            AssistantBase.Reply r = say(q);
+            assertTrue(q + ": " + r.text, r.text.contains("כל השעונים המעוררים"));
+        }
+        assertFalse(say("תכבה את השעון של שש").text.contains("כל השעונים"));
+    }
+
     @Test public void quoteIsNotARequest() {
         int before = Reminders.all(p.ctx).size();
         say("אמר רבי פלוני אמר רבי אלמוני הלכה כדברי האומר תזכורת בשעה שבע");

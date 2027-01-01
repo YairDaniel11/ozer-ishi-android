@@ -195,10 +195,14 @@ public class Keys extends AccessibilityService {
     private void tell(final AccessibilityNodeInfo f, final CharSequence clean, final int at) {
         if (told != null) h.removeCallbacks(told);
         told = new Runnable() {
+            private int tries;
             @Override public void run() {
-                told = null;
                 try {
-                    if (!f.refresh()) return;
+                    // החלון שלנו מכסה את השדה: עד שהוא נסגר השדה לא תמיד נקרא
+                    if (!f.refresh()) {
+                        if (++tries < 12) h.postDelayed(this, 1500);
+                        return;
+                    }
                     CharSequence cur = f.getText();
                     int key = Prefs.KEY_CODES[Prefs.shortcutKey(Keys.this)];
                     boolean left = digit(key) && stayed(clean, at, cur, (char) ('0' + key - KeyEvent.KEYCODE_0));
@@ -207,7 +211,7 @@ public class Keys extends AccessibilityService {
                 }
             }
         };
-        h.postDelayed(told, 350);
+        h.postDelayed(told, 1500); // פחות מזה, ב-4.4 עוד נקרא הטקסט שלפני המחיקה
     }
 
     /** הספרה עדיין בשדה: clean = הטקסט בלעדיה, at = המקום שבו היא נכתבה. */

@@ -94,7 +94,7 @@ echo "new:$(tm)"; adb shell pm uninstall $A >/dev/null; adb install $G /tmp/16.a
 fi
 [ "$ROUND" = users ] && . ci/users.sh
 [ "$ROUND" = log31 ] && . ci/log31.sh
-[ "$ROUND" = on151 ] && if [ "$BAD" = wake ]; then . ci/onwake.sh; elif [ "$BAD" = keys ]; then . ci/on151keys.sh; else . ci/on151.sh; fi
+[ "$ROUND" = on151 ] && if [ "$BAD" = wake ]; then . ci/onwake.sh; elif [ "$BAD" = links ]; then . ci/onlinks.sh; elif [ "$BAD" = keys ]; then . ci/on151keys.sh; else . ci/on151.sh; fi
 if [ "$ROUND" = card ]; then
 echo "=== card"
 adb remount; adb shell mount -o remount,rw /system; adb shell setenforce 0; adb shell getenforce

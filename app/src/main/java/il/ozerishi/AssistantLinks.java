@@ -96,6 +96,7 @@ abstract class AssistantLinks extends AssistantCommands {
             return nextAlarm();
         }
         if (t.matches("^(מחק|תמחק|מחקי|מרחק)( את)? (כל )?(ה)?שעונים( ה?מעוררים)?$")) return deleteAllAlarms();
+        if ((m = ALL_ALARMS.matcher(t)).matches()) return allAlarms(!m.group(1).matches(ALARMS_OFF));
         if (t.matches("^(אל|לא) (תעיר|תעירי|להעיר) אותי מחר$|^(בטל|תבטל|דלג על|תדלג על)( את)? (ה)?(שעון|השכמה)( ה?מעורר)? של מחר$")) {
             return skipTomorrow();
         }
@@ -248,6 +249,44 @@ abstract class AssistantLinks extends AssistantCommands {
         r.title = delete ? "השעון נמחק" : "השעון כובה";
         r.speech = (delete ? "מחקתי את השעון של " : "כיביתי את השעון של ") + String.format(Locale.ROOT, "%02d:%02d", o.optInt("hour"), o.optInt("minute"));
         return r;
+    }
+
+    private static final String ALARMS_OFF = "(?:ת|ל)?כבי?ה|כבי|תכבי|לכבות|(?:ת|ל)?בטלי?|(?:ת|ל)?השבתי?|תשביתי?|להשבית|הפסק|תפסיקי?|להפסיק";
+    /** "תפעיל לי את כל השעונים המעוררים (שמכובים)", "תכבה את כל השעונים". בלי "כל" - כששעונים ברבים. */
+    private static final Pattern ALL_ALARMS = Pattern.compile("^(הפעל|הפעילי|תפעילי?|להפעיל|הדלק|הדליקי|תדליקי?|להדליק|תחזירי?|החזר|" + ALARMS_OFF + ")(?: לי)?(?: בחזרה)?(?: את)? (?:כל )?(?:ה)?שעונים"
+            + "(?: (?:ה)?(?:מעוררים|מעוררות|מאוררים|מעורים))?(?: (?:ש?מכובים|ש?כבויים|ה?כבויים|ש?פעילים|ה?פעילים|ש?דולקים|שלי|שיש לי|האלה|בחזרה|כולם))*$");
+
+    /** כל השעונים ביחד: שואל קודם, עם המספר והשעות. */
+    Reply allAlarms(final boolean on) {
+        if (!ClockLink.available(ctx)) return noClock(on ? "להפעיל את כל השעונים המעוררים" : "לכבות את כל השעונים המעוררים");
+        Link.Result res = ClockLink.list(ctx);
+        if (!res.ok) return linkFail(res, Link.CLOCK);
+        if (res.list().isEmpty()) return new Reply("אין שעונים מעוררים.");
+        final List<JSONObject> l = new ArrayList<>();
+        for (JSONObject o : res.list()) if (o.optBoolean("enabled", true) != on) l.add(o);
+        if (l.isEmpty()) return new Reply(on ? "כל השעונים המעוררים כבר פעילים." : "כל השעונים המעוררים כבר כבויים.");
+        pendingLater = new Later() {
+            @Override public Reply run() {
+                int done = 0;
+                Link.Result bad = null;
+                for (JSONObject o : l) {
+                    Link.Result x = on ? ClockLink.enable(ctx, o.optLong("id")) : ClockLink.disable(ctx, o.optLong("id"));
+                    if (x.ok) done++;
+                    else bad = x;
+                }
+                if (done == 0) return linkFail(bad, Link.CLOCK);
+                String n = done == 1 ? "שעון אחד" : done + " שעונים";
+                return openButton(new Reply((on ? "הפעלתי " : "כיביתי ") + n + "." + (done < l.size() ? " " + (l.size() - done) + " לא השתנו." : "")), Link.CLOCK, "פתח את השעון");
+            }
+        };
+        StringBuilder b = new StringBuilder(l.size() == 1 ? (on ? "להפעיל שעון אחד שכבוי?" : "לכבות את השעון הפעיל?") : on ? "להפעיל " + l.size() + " שעונים שכבויים?" : "לכבות " + l.size() + " שעונים?");
+        String ask = b.toString();
+        for (int i = 0; i < l.size() && i < 8; i++) b.append("\n• ").append(alarmLine(l.get(i)).replace(" (כבוי)", ""));
+        if (l.size() > 8) b.append("\nועוד ").append(l.size() - 8);
+        Reply r = new Reply(b.toString());
+        r.title = "שעונים מעוררים";
+        r.speech = ask;
+        return r.act(Action.Kind.CONFIRM, on ? "כן, להפעיל" : "כן, לכבות", null).act(Action.Kind.CANCEL, "לא", null);
     }
 
     Reply deleteAllAlarms() {
@@ -549,6 +588,80 @@ abstract class AssistantLinks extends AssistantCommands {
         return true;
     }
 
+    private static final String SUM_VERB = "(?:ת|ל|מ)?סכ(?:ם|מי)|סיכום|ה?סכום|ה?סכומים|סך|(?:ת|ל)?חש(?:ב|בי|וב)|(?:ת|ל)?חבר";
+    private static final Pattern SUM_ASK = Pattern.compile("^(?:(?:תגיד|תגידי|אמור|תראה|תעשה|עשה|תן|תביא|מה|מהו|כמה)(?: לי)? )?(?:זה |יוצא |יש )?(?:את )?(?:" + SUM_VERB + ")(?: .*|$)|^כמה (?:יוצא |יש |זה )?(?:ביחד |יחד |בסך הכל )?ב(?:ה?פתק|ה?רשימה)(?: .*|$)|^כמה .*(?:בסך הכל|ביחד|בפנקס|בפתק .*)$");
+    private static final Pattern SUM_WORDS = Pattern.compile("(?:" + SUM_VERB + "|ה?כולל|ה?כללי|לי|לנו|את|של|מה|מהו|כמה|יוצא|יש|זה|תגידי?|אמור|תראה|תעשה|עשה|תן|תביא|כל|הכל|הכול|סה\"כ|ביחד|יחד|בסך|בבקשה|ישר|מתוך|מ|ב|שלי"
+            + "|ש?[מבשהל]?ה?פתק|ש?[מבשהל]?ה?פנקס|ש?[מבשהל]?ה?רשימה|[מבשהל]?רשימת|שכתוב|שכתובים|שרשום|שרשומים|שרשמתי|שכתבתי|בשם|שנקרא|שנקראת|שם|כתוב|רשום|ב?תוך|ה?מספרים|שב)");
+
+    /** השם של הפתק בבקשה לסכום: "סכם לי את הסכום הכולל בפתק חובות בפנקס" -> "חובות". "" = לא נאמר שם. null = לא בקשה כזו. */
+    static String sumNoteName(String t) {
+        if (t.matches(".*\\d.*") || !SUM_ASK.matcher(t).matches()) return null;
+        StringBuilder b = new StringBuilder();
+        for (String w : t.split(" ")) if (!SUM_WORDS.matcher(w).matches()) b.append(b.length() > 0 ? " " : "").append(w);
+        return b.toString();
+    }
+
+    private static boolean titled(String title, String name) {
+        String a = " " + Commands.key(title) + " ", b = Commands.key(name);
+        return b.length() > 1 && (a.contains(" " + b + " ") || a.contains(" ה" + b + " ") || b.startsWith("ה") && b.length() > 3 && a.contains(" " + b.substring(1) + " "));
+    }
+
+    /** "סכם לי את הסכום הכולל בפתק חובות בפנקס": קורא את הפתק לבד, בלי הדבקה. null = לא בקשה כזו. */
+    Reply noteSum(String t) {
+        String name = sumNoteName(t);
+        if (name == null) return null;
+        boolean said = t.matches(".*(?:פתק|פנקס).*"), last = name.matches("(?:ה?אחרון|ה?אחרונה)?");
+        if (last && !said) return null;
+        Reply[] err = {null};
+        List<AnyNote> l = findNotes(null, last ? 1 : 200, err), hits = new ArrayList<>();
+        if (l == null) return said ? err[0] : null;
+        if (last) hits.addAll(l);
+        else for (AnyNote n : l) if (titled(n.title.length() > 0 ? n.title : n.text.split("[\\n,:.]")[0], name)) hits.add(n);
+        // "סכם את רשימת החובות", בלי לומר שהיא בפנקס: רק כשיש פתק בשם הזה
+        if (hits.isEmpty() && !said) return null;
+        if (hits.isEmpty()) {
+            List<AnyNote> in = findNotes(name, 5, err);
+            if (in != null) hits.addAll(in);
+        }
+        if (hits.isEmpty()) return fail(last ? "אין פתקים." : "לא מצאתי פתק בשם \"" + name + "\".");
+        if (hits.size() > 1) for (AnyNote n : hits) if (Commands.key(n.title).equals(Commands.key(name))) {
+            hits = new ArrayList<>(java.util.Collections.singletonList(n));
+            break;
+        }
+        if (hits.size() > 1) {
+            Reply r = new Reply("איזה פתק לסכם?");
+            for (AnyNote n : hits) {
+                String s = n.title.length() > 0 ? n.title : n.text.split("\\n")[0];
+                if (s.length() > 40) s = s.substring(0, 40);
+                if (r.choices.size() < 6) r.choices.add(new Action(Action.Kind.ASK, s, "סכם את הפתק " + s.replaceAll("[\\d:,.\\-]+", " ").trim()));
+            }
+            r.secret = true;
+            return r;
+        }
+        AnyNote n = hits.get(0);
+        String body = n.text, title = n.title.length() > 0 ? n.title : last ? "הפתק האחרון" : name;
+        if (n.uid != null) { // ברשימה יש רק את תחילת הפתק
+            Link.Result g = NotesLink.get(ctx, n.uid, 0);
+            if (!g.ok) return linkFail(g, Link.NOTES);
+            if (g.str("text") != null) body = g.str("text");
+            else if (g.str("body") != null) body = g.str("body");
+        }
+        Reply r = sumOf(body);
+        if (r == null) {
+            r = new Reply("בפתק \"" + title + "\" לא מצאתי סכומים לספור.");
+            r.sure = true;
+        } else r.title = title + ": " + r.title;
+        r.secret = true;
+        if (n.uid != null) r.act(Action.Kind.INTENT, "פתח בפנקס", uri(NotesLink.open(n.uid)));
+        return r;
+    }
+
+    /** הסכום של טקסט שכולו רשימה (פתק). null = אין בו סכומים. */
+    Reply sumOf(String body) {
+        Reply r = pastedList("סכם:\n" + body);
+        return r != null ? r : body.matches("(?s).*\\d.*") ? sumList(body) : null;
+    }
+
     Reply notesCommands(String t) {
         Matcher m;
         if (t.matches("^(קרא|תקרא|הקרא|תקריא|הקריאי|תקריאי|מה)( לי)?( את)?( כתוב ב| רשום ב)? ?(ה)?פתק (ה)?אחרון$")) return readNote(null);
@@ -578,6 +691,7 @@ abstract class AssistantLinks extends AssistantCommands {
         Reply r = new Reply(n.text);
         r.title = q == null ? "הפתק האחרון (" + ago(n.time) + ")" : "פתק (" + ago(n.time) + ")";
         r.speech = n.text;
+        r.secret = true;
         if (n.uid != null) r.act(Action.Kind.INTENT, "פתח בפנקס", uri(NotesLink.open(n.uid)));
         if (l.size() > 1 && q != null) r.act(Action.Kind.ASK, "כל הפתקים על " + q, "מה רשמתי על " + q);
         return r;
@@ -751,6 +865,7 @@ abstract class AssistantLinks extends AssistantCommands {
         Reply r = new Reply(sb.toString().trim());
         r.title = l.size() == 1 ? "פתק אחד" : l.size() + " פתקים" + (l.size() >= 10 ? " אחרונים" : "");
         r.speech = r.title + ". " + sp;
+        r.secret = true;
         return openButton(r, Link.NOTES, "פתח את הפנקס");
     }
 

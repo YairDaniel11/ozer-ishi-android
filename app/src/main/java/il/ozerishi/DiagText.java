@@ -17,6 +17,19 @@ import java.util.regex.Pattern;
  * "מאיפה בקוד באה התשובה", ושאר עזרים. בלי אנדרואיד - נבדק ב-DiagTextTest.
  */
 final class DiagText {
+    static final String PRIVATE = "(תוכן פרטי, לא נרשם)";
+
+    /** הבקשה כמו שהיא נכתבת ביומן: רשימת שמות וסכומים שהודבקה לא נכנסת אליו (31.12.2026). */
+    static String request(String text) {
+        try {
+            if (text == null || !text.matches("(?s).*\\d.*\\d.*")) return text;
+            Calc.Sum s = Calc.list(text);
+            return s == null ? text : "(רשימת סכומים, " + s.items.size() + " שורות)";
+        } catch (Throwable t) {
+            return text;
+        }
+    }
+
     private DiagText() {}
 
     /** כמה תווים לכל היותר נשמרים מטקסט אחד (ערך מוויקיפדיה יכול להיות ארוך מאוד). */
