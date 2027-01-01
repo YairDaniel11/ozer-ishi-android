@@ -105,7 +105,7 @@ public class RequestsTest {
     /** OZER_REQ = קבצים מופרדים בפסיק (נתיב, או שם ב-corpus); OZER_OUT = לאן לכתוב את הפירוט, רק לקבצים שאינם held. */
     @Test public void requests() throws IOException {
         String want = System.getenv("OZER_REQ");
-        for (String n : (want != null ? want : "requests-dev.tsv,requests-held.tsv,requests-new-dev.tsv,requests-new-held.tsv,requests-garbled-held.tsv,requests-new-garbled-held.tsv").split(",")) {
+        for (String n : (want != null ? want : "requests-calls-dev.tsv,requests-calls-held.tsv,requests-dev.tsv,requests-held.tsv,requests-new-dev.tsv,requests-new-held.tsv,requests-garbled-held.tsv,requests-new-garbled-held.tsv").split(",")) {
             InputStream in = n.startsWith("/") ? new FileInputStream(n) : RequestsTest.class.getResourceAsStream("/corpus/" + n);
             PrintWriter w = System.getenv("OZER_OUT") == null || n.contains("held") ? null : new PrintWriter(new File(System.getenv("OZER_OUT"), new File(n).getName()), "UTF-8");
             long t0 = System.nanoTime();
@@ -118,5 +118,5 @@ public class RequestsTest {
     }
 
     /** מעט מתחת לתוצאה ביום הכתיבה (1.1.2027: 88%, 76%, 98%; לפני המאגר 77%, 50%, 81%). */
-    private static final Object[] FLOOR = {"requests-held.tsv", 84, "requests-new-held.tsv", 71, "requests-dev.tsv", 95, "requests-new-dev.tsv", 94};
+    private static final Object[] FLOOR = {"requests-held.tsv", 84, "requests-new-held.tsv", 71, "requests-dev.tsv", 95, "requests-new-dev.tsv", 94, "requests-calls-dev.tsv", 94, "requests-calls-held.tsv", 90};
 }

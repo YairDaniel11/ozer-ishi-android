@@ -106,6 +106,10 @@ final class ShoppingList {
      * פירוק טקסט לפריטים: לפי פסיקים; בלי פסיקים (הכתבה) - לפי מילים שמתחילות ב-ו'
      * ("חלב ביצים ולחם" -> חלב ביצים / לחם). "שני לחם" נשאר פריט אחד.
      */
+    private static final java.util.Set<String> ALONE = new java.util.HashSet<>(java.util.Arrays.asList(("חלב ביצים לחם גבינה קוטג' שמנת חמאה סוכר מלח קמח אורז שמן "
+            + "עגבניות מלפפונים גזר בצל שום תפוחי חסה כרוב בננות תפוחים תפוזים ענבים לימונים חלות חלה יין מיץ קפה תה עוף בשר דגים טונה פסטה פתיתים קטניות "
+            + "שמרים דבש חומוס טחינה זיתים במבה ביסלי עוגיות עוגה חיתולים מגבונים סבון שמפו נרות מפיות").split(" ")));
+
     static List<String> split(String text) {
         List<String> out = new ArrayList<>();
         String t = text.replace('،', ',').replace(';', ',').replace(" וגם ", ",");
@@ -117,7 +121,12 @@ final class ShoppingList {
             return out;
         }
         StringBuilder cur = new StringBuilder();
+        boolean list = t.contains(" ו"); // "חלב ביצים וגבינה": רשימה, ושני מצרכים שלא הולכים יחד הם שניים
         for (String w : t.trim().split("\\s+")) {
+            if (list && cur.length() > 0 && ALONE.contains(cur.toString()) && ALONE.contains(w)) {
+                out.add(cur.toString());
+                cur.setLength(0);
+            }
             if (w.length() > 2 && w.charAt(0) == 'ו' && cur.length() > 0) {
                 out.add(cur.toString());
                 cur.setLength(0);

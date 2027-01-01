@@ -1107,11 +1107,44 @@ abstract class AssistantTools extends AssistantPhone {
         return r;
     }
 
+    private static final Pattern OTHER_DAY = Pattern.compile("^(?:תגיד(?: לי)? )?(?:(?:מה |איזה )?(?:ה)?תאריך|איזה יום|מה היום)(?: (?:ה)?(?:לועזי|עברי))?"
+            + "(?: (?:יהיה|היה|יוצא|יש|זה|של))?(?: (?:ה)?תאריך)? ((?:מחר|מחרתיים|אתמול|שלשום)|ב?יום (?:ראשון|שני|שלישי|רביעי|חמישי|שישי)(?: הקרוב)?|ב?שבת(?: הקרובה)?|(?:ב)?עוד (?:\\S+ ימים|יומיים|שבוע|שבועיים))$");
+
+    /** כמה ימים מהיום, או 0 אם לא ברור. */
+    private static int dayOffset(String d, int dow) {
+        if (d.equals("מחר")) return 1;
+        if (d.equals("מחרתיים") || d.endsWith("יומיים")) return 2;
+        if (d.equals("אתמול")) return -1;
+        if (d.equals("שלשום")) return -2;
+        if (d.endsWith("שבועיים")) return 14;
+        if (d.endsWith("שבוע")) return 7;
+        if (d.endsWith("ימים")) {
+            String n = d.replaceFirst("^ב?עוד ", "").replace(" ימים", "");
+            HebNum.Num v = HebNum.parse(new String[]{n}, 0);
+            return v == null || v.value > 3000 ? 0 : v.value;
+        }
+        String[] days = {"ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"};
+        for (int i = 0; i < 7; i++) if (d.contains(days[i])) return (i + 1 - dow + 7) % 7;
+        return 0;
+    }
+
     Reply dates(String t) {
         Matcher m;
         Calendar now = Calendar.getInstance();
         long today = HebDate.rdOf(now);
         int gy = now.get(Calendar.YEAR);
+        // "איזה יום יהיה מחר", "תאריך מחרתיים", "מה התאריך ביום שלישי": לא התאריך של היום
+        if ((m = OTHER_DAY.matcher(t)).matches()) {
+            int off = dayOffset(m.group(1), now.get(Calendar.DAY_OF_WEEK));
+            if (off != 0) {
+                if (t.contains("עברי")) return hebrewOf(today + off, today);
+                Calendar c = HebDate.toCalendar(today + off);
+                Reply r = new Reply(dayName(c) + ", " + gregText(c) + " (" + relDays(off) + ")\n" + HebDate.of(c));
+                r.title = "תאריך";
+                r.speech = dayName(c) + ", " + gregText(c) + ", " + HebDate.of(c);
+                return r;
+            }
+        }
         // לועזי -> עברי: "מה התאריך העברי של 5 במרץ", "...של 12.3.2027"
         if (t.matches(".*(תאריך העברי|תאריך עברי|בלוח העברי|העברי של|עברי של).*")) {
             int[] g = DateTalk.gregorian(t);

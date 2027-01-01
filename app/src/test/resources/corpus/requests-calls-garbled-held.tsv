@@ -1,0 +1,55 @@
+# קבוצה, תווית, נושא, סגנון, בקשה. 300 בקשות נפוצות ועוד רשימה של מה שהעוזר לא יודע לעשות. כל השמות והסכומים מומצאים.
+# ~ לפני תווית = ביטוי שצריך להופיע בתשובה.
+# שיחות טלפון, עם מילה ששובשה. נשמרו בצד.
+701 call	call	אמא	garbled	תתאקשר לאמא שלי דחוף
+704 call	call	אמא	garbled	ישיג לי את אמא
+705 call	call	אמא	garbled	אני קוזה להתקשר לאמא
+711 call	call	אמא	garbled	עפולה לי את אמא על הקו
+716 call	call	אמא	garbled	תתגשר לאמא ותגיד לי כשעונים
+719 call	call	אמא	garbled	אני חי לדבר עם אמא עכשיו
+721 call	call	משה כהן	garbled	קשור למשה כהן בנייד
+723 call	call	משה כהן	garbled	את משה כהן חשיכה לי
+725 call	call	משה כהן	garbled	למשה כהן תקשרי
+730 call	call	משה כהן	garbled	תתקשר שויב למשה כהן
+733 call	call	משה כהן	garbled	משה כהן לא הווה תתקשר עוד פעם
+735 call	call	משה כהן	garbled	עוד ניצן למשה כהן
+739 call	call	משה כהן	garbled	אני פירק לחזור למשה כהן
+741 call	call	יוסי לוי	garbled	יוסי לוי לא עלי תנסה שוב
+743 call	call	יוסי לוי	garbled	טריק ליוסי לוי ברמקול
+744 call	call	יוסי לוי	garbled	כשר ליוסי לוי על ספיקר
+750 call	call	יוסי לוי	garbled	דלן אל יוסי לוי
+753 call	call	יוסי לוי	garbled	חבר בית ליוסי לוי
+755 call	call	יוסי לוי	garbled	יתחשב בחזרה ליוסי לוי
+758 call	call	יוסי לוי	garbled	צרית את יוסי לוי בטלפון
+759 call	call	יוסי לוי	garbled	מהחיים ליוסי לוי
+760 call	call	יוסי לוי	garbled	יתקשרו ל יוסי לוי
+769 back	~אין שיחה נכנסת	-	garbled	תתקשר למי שצלצל ילאי
+772 back	~אין שיחה נכנסת	-	garbled	מקצר אליה בטלפון
+776 back	~אין שיחה נכנסת	-	garbled	הקשר בחזרה למי שחיפש אותי
+778 back	~אין שיחה נכנסת	-	garbled	מישהו התקשר תחזיור אליו
+782 redial	~לא מצאתי שיחה יוצאת	-	garbled	תתקשר עוד פום
+783 redial	~לא מצאתי שיחה יוצאת	-	garbled	תנסה שותה לחייג
+788 redial	~לא מצאתי שיחה יוצאת	-	garbled	ממאי שדיברתי איתו תתקשר שוב
+789 redial	~לא מצאתי שיחה יוצאת	-	garbled	לא עני תנסה שוב
+790 redial	~לא מצאתי שיחה יוצאת	-	garbled	לא עונים תתקשר שהבב
+792 redial	~לא מצאתי שיחה יוצאת	-	garbled	שתקע תתקשר שוב
+793 redial	~לא מצאתי שיחה יוצאת	-	garbled	הפחה נותקה תתקשר שוב
+795 redial	~לא מצאתי שיחה יוצאת	-	garbled	תחיו מחדש
+800 log	calls_log|~יומן השיחות	-	garbled	מי צלצל הלוכי
+802 log	calls_log|~יומן השיחות	-	garbled	מי ניסה להזיג אותי
+803 log	calls_log|~יומן השיחות	-	garbled	ממי הייתה השהחה האחרונה
+806 log	calls_log|~יומן השיחות	-	garbled	מגיד לי מי התקשר
+807 log	calls_log|~יומן השיחות	-	garbled	מי היה בלפור קודם
+815 log	calls_log|~יומן השיחות	-	garbled	משא התקשר אליי
+817 log	calls_log|~יומן השיחות	-	garbled	מתי דיברתי עם איש
+818 log	calls_log|~יומן השיחות	-	garbled	מי התקשר בבוק
+821 missed	calls_log|~יומן השיחות	-	garbled	יש שיחוך שלא עניתי להן
+826 missed	calls_log|~יומן השיחות	-	garbled	ההיב שיחות שפספסתי
+827 missed	calls_log|~יומן השיחות	-	garbled	אתרים את השיחות שלא עניתי
+828 missed	calls_log|~יומן השיחות	-	garbled	מי התקשר זמן שישנתי
+830 missed	calls_log|~יומן השיחות	-	garbled	פספסתם שיחה
+832 missed	calls_log|~יומן השיחות	-	garbled	רע הייתה השיחה שלא נענתה
+833 missed	calls_log|~יומן השיחות	-	garbled	זיחהו אחרונה שלא נענתה
+838 number	contact_number	אמא	garbled	תבחרו את המספר של אמא
+842 number	contact_number	אמא	garbled	יש לך את מהטלפון של אמא
+843 number	contact_number	אמא	garbled	שלה לי את הטלפון של אמא

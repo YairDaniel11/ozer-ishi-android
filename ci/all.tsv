@@ -1,0 +1,533 @@
+001	calls	call	תתקשר לאמא שלי
+002	calls	call	תחייג לי רגע לאבא
+003	calls	call	תתקשר למשה כהן בבקשה
+004	calls	call	חייג לבית
+005	calls	call	תתקשר לסבתא על רמקול
+006	calls	call	תתקשר שוב ליוסי לוי
+007	calls	call	תתקשר למספר 0501234567
+008	calls	call	תחזור למי שהתקשר אליי עכשיו
+009	calls	call	תתקשר שוב למספר האחרון
+010	calls	calls_log	מי התקשר אליי היום
+011	calls	missed_calls	שיחות שלא נענו
+012	calls	calls_log	השיחות האחרונות
+013	calls	contact_number	טלפון רחל לוי
+014	calls	contact_number	איזה מספר יש לדני
+015	calls	~איש קשר	תשמור את המספר 0521112223 בשם יוסף
+016	calls	contact_number	מה המספר של סבתא
+017	self	~היסטוריה|ביקשת	מה ביקשתי ממך היום
+018	calls	~כינוי|אחותי	רחל לוי היא אחותי
+019	calls	calls_log	מתי אמא התקשרה
+020	self	~הועתק|העתק	העתק תשובה
+021	calls	call	דוד חיוג
+022	calls	emergency	אני צריך עזרה דחופה
+023	messages	sms	שלח הודעה לאמא שאני בדרך
+024	messages	sms	תשלח סמס למשה כהן שאני מאחר בעשר דקות
+025	messages	sms	תכתוב לאבא הגעתי
+026	messages	sms	תשלח ליוסי לוי הודעה מתי השיעור מתחיל
+027	messages	messages_read	הודעות
+028	messages	messages_read	תקריא לי את ההודעה האחרונה
+029	messages	messages_read	מה כתב לי משה כהן
+030	messages	~לשלוח|למי לענות|מה לכתוב	תענה לו שאני באמצע שיעור
+031	messages	whatsapp	תשלח לדני בוואטסאפ שאני מגיע
+032	messages	sms	הודעה לסבתא שבת שלום
+033	messages	sms	תשלח הודעה לרחל לוי תתקשרי אליי כשתוכלי
+034	messages	sms	תשלח הודעה הביתה שאני לא אוכל ארוחת ערב
+035	messages	sms	שלח לדוד תזכורת להביא את המפתחות
+036	device	camera	תצלם סלפי
+037	messages	messages_read	הודעות מהיום
+038	books	~עמוד	עמוד יומי
+039	alarms	alarm_set	שעון מעורר 6:30
+040	alarms	alarm_set	תעיר אותי מחר בשבע בבוקר
+041	alarms	alarm_set	שעון 5:45
+042	alarms	alarm_set	תעיר אותי כל יום בשש
+043	alarms	alarm_set	תעיר אותי בעוד עשרים דקות
+044	alarms	alarm_set	שעון חצי שעה לפני הנץ
+045	alarms	alarm_set	תעיר אותי ביום שישי בשמונה ורבע
+046	alarms	alarms_show	השעונים שלי
+047	alarms	~השעון הבא|אין שעון	השעון הקרוב
+048	alarms	~שעון מעורר	תבטל את השעון של שש וחצי
+049	alarms	~כל השעונים המעוררים	תפעיל את כל השעונים המעוררים
+050	alarms	~כל השעונים המעוררים	תכבה את כל השעונים המעוררים
+051	alarms	~למחוק שעונים|שעונים מעוררים	מחק שעונים
+052	alarms	~לדלג על שעון|שעון מעורר|מחר	אל תעיר אותי מחר
+053	alarms	~שעון|נודניק|מצלצל	תן לי עוד חמש דקות
+054	timers	timer	טיימר לרבע שעה
+055	timers	timer	טיימר 3 דקות
+056	timers	timer	טיימר לשעה וחצי
+057	timers	~טיימר	כמה נשאר בטיימר
+058	timers	~טיימר	תבטל את הטיימר
+059	timers	stopwatch	תפעיל סטופר
+060	timers	timer	טיימר עוד 5 דקות
+061	reminders	reminder_add	תזכיר לי בעוד רבע שעה לכבות את הגז
+062	reminders	reminder_add	תזכיר לי מחר בחמש בערב תור לרופא
+063	reminders	reminder_add	תזכורת כל יום 8:00 כדור
+064	reminders	reminder_add	תזכיר לי ביום ראשון לשלם את חשבון החשמל
+065	reminders	reminder_add	תזכורת 10 דקות לפני השקיעה מנחה
+066	reminders	reminder_add	תזכיר לי כל ערב שבת לפני הדלקת נרות להפריש חלה
+067	reminders	reminder_add	תזכיר לי בצאת הכוכבים לספור ספירת העומר
+068	reminders	reminder_add	תזכיר לי להתקשר לאמא בשמונה בערב
+069	reminders	reminder_add	תזכיר לי להוציא את הכביסה
+070	reminders	reminders_list	התזכורות שלי
+071	reminders	reminder_delete	תמחק את התזכורת הראשונה
+072	reminders	reminder_delete	תבטל את התזכורת של הבנק
+073	reminders	reminder_delete	תמחק את כל התזכורות
+074	reminders	reminder_add	תזכיר לי עוד שעה לבקר את סבתא
+075	reminders	reminder_add	תזכיר לי ביום שלישי בשמונה וחצי בערב חברותא
+076	reminders	reminder_add	תזכורת מחר בבוקר מכונית למוסך
+077	reminders	~זיכרון|יארצייט|נרשם|לוח	יארצייט סבא י' שבט
+078	reminders	~הולדת|נרשם|לוח	יום הולדת יוסי כ"ה כסלו
+079	music	play_artist	תשמיע לי נחמן שטרנברג
+080	music	play_song	תנגן את השיר אורות בלילה
+081	music	play_artist	תפעיל שירים של דודי פרנקל
+082	music	play_any	תשמיע מוזיקה
+083	music	play_any	נגן אקראי
+084	music	music_pause	תעצור את המוזיקה
+085	music	music_pause	השהה
+086	music	music_next	תעביר לשיר הבא
+087	music	music_prev	תחזור לשיר הקודם
+088	music	music_play|music_pause|music_next	תמשיך את המוזיקה
+089	music	~שירים|שיר	רשימת השירים
+090	music	~שירים|זמרים|שטרנברג	אילו זמרים יש לי בטלפון
+091	music	play_artist	תשמיע את כל השירים של אליקים ברזילי
+092	music	play_song	תפילה לעני ברזילי
+093	music	play_any|play_artist	תשמיע שירי שבת
+094	music	play_artist	מקהלת ענבלי זהב
+095	music	volume_up	מוזיקה חזק יותר
+096	music	volume_down	מוזיקה חלש יותר
+097	books	~הלכה	מה ההלכה היומית
+098	music	~הקלטה|מקליט	תקליט אותי
+099	music	~הקלטה|הקלטות	הקלטה אחרונה
+100	music	play_artist	תפתח את שמוליק אדלשטיין
+101	music	~פלייליסט|רשימת השמעה|רשימה|רשימות	תנגן את רשימת ההשמעה חתונה
+102	music	play_song	תשים ילד של אבא
+103	zmanim	time	מה השעה עכשיו
+104	zmanim	date	מה התאריך היום
+105	zmanim	hebdate	מה התאריך העברי היום
+106	zmanim	date	איזה יום
+107	zmanim	zmanim	מתי השקיעה היום
+108	zmanim	zmanim	מתי הנץ מחר
+109	zmanim	zmanim	מתי סוף זמן קריאת שמע
+110	zmanim	zmanim	מתי צאת הכוכבים
+111	zmanim	zmanim	חצות
+112	zmanim	zmanim	עד מתי אפשר להתפלל שחרית
+113	zmanim	zmanim	ממתי אפשר להתפלל מנחה
+114	zmanim	zmanim	זמני היום
+115	zmanim	shabbat	כניסת שבת
+116	zmanim	shabbat	מתי יוצאת השבת
+117	zmanim	parasha	פרשת השבוע
+118	zmanim	parasha	איזו פרשה בשבת הבאה
+119	zmanim	holiday	כמה ימים לפסח
+120	zmanim	holiday	מתי חנוכה
+121	zmanim	holiday	פורים מתי
+122	zmanim	roshchodesh	ראש חודש
+123	zmanim	omer	ספירת העומר
+124	zmanim	~צום|תענית|יום	צום עשרה בטבת
+125	zmanim	hebdate|date_convert	מה התאריך העברי של חמישה במרץ
+126	zmanim	date_convert|hebdate	מתי כ"ג אדר השנה
+127	zmanim	world_time	מה השעה בניו יורק
+128	zmanim	world_time	מה השעה עכשיו בלונדון
+129	zmanim	agenda	מה יש לי היום ביומן
+130	zmanim	agenda	מה יש לי מחר
+131	zmanim	agenda	מה יש לי השבוע
+132	zmanim	event_add	תוסיף ליומן חתונה ביום שלישי בשמונה בערב
+133	zmanim	minyan|~מניין	מתי המניין הקרוב למנחה
+134	zmanim	minyan|~מניין	מה המניין הבא
+135	zmanim	daily	בוקר טוב
+136	notes	note_add	תרשום פתק לקנות מתנה לכלה
+137	notes	note_add	תרשום שהקוד של הבניין 1234
+138	notes	notes_list	תראה לי את הפתקים
+139	notes	notes_search|notes_list	מה רשמתי על החשמלאי
+140	notes	~פתק	תקריא לי את הפתק האחרון
+141	notes	~פתק	לפתק האחרון מפיות
+142	notes	note_delete|~פתק	מחק פתק אחרון
+143	notes	~פתק	כמה פתקים יש לי
+144	notes	~פתק בשם "?חובות|חובות	סכם לי את הסכום בפתק חובות
+145	notes	~פתק בשם "?הוצאות|הוצאות	כמה יוצא ביחד בפתק הוצאות
+146	notes	list_new	תתחיל רשימה חדשה
+147	notes	dictation	הכתבה
+148	notes	~מה לרשום	תפתח פתק חדש
+149	shopping	shop_add	קניות חלב
+150	shopping	shop_add	תוסיף לקניות ביצים ולחם
+151	shopping	shop_show	מה יש ברשימת הקניות
+152	shopping	shop_remove|~מצאתי את זה ברשימת	תוריד את החלב מהרשימה
+153	shopping	shop_remove|~הקניות	תמחק את כל רשימת הקניות
+154	shopping	shop_add	עגבניות לקניות
+155	shopping	shop_show	תקריא לי את רשימת הקניות
+156	sums	calc	7*8
+157	sums	calc	15% מ-240
+158	sums	calc	200+150
+159	sums	calc	כמה זה אלף לחלק לשמונה
+160	sums	calc	כמה זה מאה פחות שלושים ושבע
+161	sums	~סך הכל: 95	סכום אלף 60 בית 35
+162	sums	units	כמה זה 5 מייל בקילומטר
+163	sums	units	כמה גרם יש בקילו וחצי
+164	sums	units	כמה זה 30 מעלות פרנהייט בצלזיוס
+165	sums	units	כמה מיליליטר יש בכוס
+166	sums	gematria	כמה בגימטריה שלום
+167	sums	calc	מה חצי מ-50
+168	sums	calc	כמה זה 144 לחלק ל-12
+169	files	file_list	הצג את תיקיית ההורדות
+170	files	file_move	העבר תמונות מהיום לשמחות
+171	files	file_move	תעביר את הקובץ חוזה שכירות למסמכים
+172	files	file_copy	תעתיק את הקובץ חוזה לכרטיס הזיכרון
+173	files	file_delete	תמחק את הקובץ רשימה ישנה
+174	files	file_rename	שנה שם קובץ חוזה לחוזה חדש
+175	files	file_list	מה הקבצים הכי גדולים
+176	files	file_list	אילו קבצים הגיעו היום
+177	files	file_list	תראה לי תמונות מאתמול
+178	files	file_find	חפש קובץ חוזה שכירות
+179	files	file_find	באיזה מסמך כתוב ברית
+180	files	file_find	תמצא תיקייה בשם ספרים
+181	files	file_move	תעביר את כל הקבצים מתיקיית מים לתיקיית שלום
+182	files	file_delete	תמחק את כל התמונות מאתמול
+183	files	file_mkdir	תיצור תיקייה חדשה בשם טיולים
+184	files	~מקום|אחסון	כמה מקום פנוי יש בטלפון
+185	files	~מקום|אחסון|מנהל הקבצים	מה תופס לי מקום בטלפון
+186	files	file_undo	בטל העברה
+187	files	file_trash	סל המחזור
+188	files	file_trash	רוקן סל
+189	files	file_list	תראה את תיקיית המוזיקה
+190	files	file_list	סרטונים מהשבוע
+191	files	file_copy	העתק מסמכים לכרטיס
+192	files	file_list	תראה לי את קובצי ה-PDF
+193	books	books_search	חפש בספרים שמע ישראל
+194	books	books_list	רשימת הספרים
+195	books	~ברכות	ברכות ב א
+196	books	~תהלים|תהילים	תהילים כג
+197	books	~בראשית	בראשית א
+198	books	~רש"י|ספר	מה רש"י אומר על בראשית פרק א פסוק א
+199	books	dafyomi	הדף היומי
+200	books	dafyomi	דף יומי מחר
+201	books	rambam	מה הרמב"ם היומי
+202	books	tehillim	תהילים יומי
+203	books	prayer	תפתח תפילת שחרית
+204	books	prayer	תפילת מנחה
+205	books	prayer	תפתח ברכת המזון
+206	books	prayer	תפתח ערבית
+207	books	prayer	תפתח תפילת הדרך
+208	books	prayer	תפתח קריאת שמע על המיטה
+209	books	~סדר|סדרים	הגעה סדר א
+210	books	~סדר|סדרים|למדתי|לימוד	למדתי שעתיים סדר ב
+211	books	books_search	חיפוש בספרים לשון הרע
+212	books	~סימניות|ספר|לקרוא	הסימניות שלי
+213	device	flashlight_on	תדליק את הפנס
+214	device	flashlight_off	תכבה את הפנס
+215	device	battery	כמה סוללה נשארה
+216	device	silent	תעביר למצב שקט
+217	device	vibrate	תעביר למצב רטט
+218	device	ring_normal	מצב רגיל
+219	device	volume_up	תגביר את הקול
+220	device	volume_down	תנמיך את הקול
+221	device	volume_set|volume_up|volume_down	עוצמה 50
+222	device	volume_up	עוצמה מקסימום
+223	device	volume_up	תגביר את הצלצול
+224	device	wifi	תדליק את הוויפי
+225	device	wifi	תכבה את הוויפי
+226	device	bluetooth	הפעל בלוטוס
+227	device	bluetooth	כבה בלוטוס
+228	device	brightness	בהירות גבוהה
+229	device	brightness	בהירות נמוכה
+230	device	camera	צלם
+231	device	screenshot	צילום מסך
+232	device	where_am_i|~מיקום	איפה אני נמצא
+233	device	settings_backup|~גיבוי	תגבה את ההגדרות
+234	zmanim	~ימים	ימים עד 12.3
+235	device	app_open|~הגדרות	הגדרות
+236	device	~גרסה|v\d	איזו גרסה יש לך
+237	reminders	~הולדת	מתי ימי ההולדת הקרובים
+238	apps	app_open	תפתח מחשבון
+239	apps	app_open	גלריה
+240	apps	app_open	רדיו קול ברמה
+241	questions	wiki|~ערך|אנציקלופדיה	מה פירוש המילה אפוטרופוס
+242	apps	app_open	תפתח את וואטסאפ
+243	apps	navigate	ניווט ירושלים
+244	apps	navigate	ניווט הרצל 5 בני ברק
+245	apps	navigate	קח אותי הביתה
+246	apps	map_search|navigate	מפה בית כנסת
+247	apps	transit	מתי האוטובוס הבא בתחנה 2186
+248	apps	transit	קו 17
+249	apps	transit|navigate	אוטובוס מבני ברק לירושלים
+250	apps	transcribe|~תמלול|תמלל|לתמלל|הקלטה	תתמלל את ההקלטה האחרונה
+251	questions	wiki|~ערך|אנציקלופדיה	מי היה הרמב"ם
+252	questions	wiki|~ערך|אנציקלופדיה	פוטוסינתזה
+253	questions	wiki|~ערך|אנציקלופדיה|פריז	מה בירת צרפת
+254	questions	wiki|~ערך|אנציקלופדיה	אוכלוסיית ירושלים
+255	questions	wiki|~ערך|מילה|אנציקלופדיה	מה הפירוש של המילה אדיש
+256	questions	wiki|~ערך|אנציקלופדיה	מתי נולד החתם סופר
+257	questions	wiki|~ערך|אנציקלופדיה	מי המציא את הטלפון
+258	self	help	עזרה
+259	self	help	מי אתה
+260	self	repeat|~עוד לא אמרתי	תחזור על מה שאמרת
+261	self	clear_chat	תנקה את השיחה
+262	self	my_commands	אילו פקודות הגדרתי
+263	self	my_commands|~פקודה	פקודה חדשה ערב מחשבון
+264	self	~כלל|כללים	כלל טעינה תזכיר לנתק
+265	self	~כללים	אילו כללים יש
+266	self	~העתק|לוח|העתק	מה העתקתי
+267	calls	call	רוני, תתקשר
+268	calls	call	תתקשר אל אורי עכשיו
+269	messages	sms	תשלח ליעל שהחבילה הגיעה
+270	messages	messages_read	תקריא לי את כל ההודעות החדשות
+271	alarms	alarm_set	תעיר אותי בעשר לחמש לפנות בוקר
+272	alarms	alarm_set	שעון 13:30
+273	timers	timer	טיימר 30 שניות
+274	timers	timer	טיימר לשעתיים
+275	reminders	reminder_add	תזכורת מחר 7:00 תפילין
+276	self	~כינוי	הכינויים שלי
+277	music	play_song	ניגון הגעגועים
+278	music	play_artist	עוד שירים של איציק מלכיאל
+279	music	music_next	דלג
+280	music	music_pause	שקט עם השירים
+281	zmanim	zmanim	מתי פלג המנחה
+282	zmanim	zmanim	מתי עלות השחר מחר
+283	zmanim	holiday	כמה ימים לשבועות
+284	zmanim	holiday	ראש השנה מתי
+285	notes	note_add	פתק הספר אצל דני
+286	notes	~למחוק את כל|פנקס|פתקים	מחק פתקים
+287	shopping	shop_add	תוסיף לרשימה נייר אלומיניום
+288	sums	calc	כמה זה שורש של 441
+289	sums	calc	כמה זה 25 כפול 50
+290	files	file_find	איפה הקובץ מכתב לוועד
+291	files	file_move	העבר סרטונים לכרטיס
+292	files	file_delete	תמחק את תיקיית ישן
+293	books	books_search	תחפש בספרים מים אחרונים
+294	books	~שמות|ספר	שמות יג
+295	self	contacts_backup|~אנשי הקשר	תגבה את אנשי הקשר
+296	device	battery	הטלפון בטעינה
+297	apps	app_open	תפתח את המצלמה
+298	apps	app_open	תפתח מראה לתפילין
+299	questions	wiki|~ערך|אנציקלופדיה	גובה החרמון
+300	questions	wiki|~ערך|אנציקלופדיה	מי כתב את המשנה ברורה
+301	cannot	none	מזג אוויר
+302	cannot	none	מה החדשות היום
+303	cannot	none	שער הדולר
+304	cannot	none	תתרגם לאנגלית את המילה שולחן
+305	cannot	none	תשלח מייל לדני
+306	cannot	none	תזמין לי מונית
+307	cannot	none	נעל מסך
+308	cannot	none	תכבה את הטלפון
+309	cannot	none	תחסום את המספר הזה
+310	cannot	none	הקלטת שיחה
+311	cannot	none	תשלח את התמונה האחרונה לאבא
+312	cannot	none	הדפסה
+313	cannot	none	תפעיל נקודה חמה
+314	cannot	none	תקריא את מה שכתוב על המסך
+315	cannot	none	כמה כסף הוצאתי החודש
+316	cannot	none	תזכיר לי כשאני מגיע לסופר לקנות חלב
+317	cannot	none	הפניית שיחות
+318	cannot	none	תמחק את איש הקשר דני
+319	cannot	none	ספר לי בדיחה
+320	cannot	none	תנעל את האפליקציה גלריה בקוד
+321	cannot	none	תענה לשיחה
+322	cannot	none	תנתק את השיחה
+323	cannot	none	תעביר לרמקול
+324	cannot	none	שלח הודעה לאמא ולאבא שהגענו
+325	cannot	none	שלח מיקום לאבא
+326	cannot	none	מה מתנגן
+327	cannot	none	מצב כהה
+328	cannot	none	תפעיל מצב טיסה
+329	cannot	none	אילו אפליקציות מותקנות
+330	cannot	none	תזכיר לי כל שעתיים לשתות מים
+331	cannot	none	המסך נכבה מהר מדי
+401	calls	call	תתקשר לאמא ותגיד לה שאני על הקו
+402	calls	~חירום|מד"א|101	תתקשר למגן דוד אדום
+403	calls	~חירום|משטרה|100	תתקשר למשטרה
+404	calls	~חירום|כבאות|102	תתקשר למכבי אש
+405	calls	calls_log	מי התקשר אליי אתמול
+406	calls	calls_log	כמה פעמים דני התקשר
+407	calls	call	תתקשר ליעל בעוד פעם
+408	cannot	none	של מי המספר 0501234567
+409	calls	contact_number	מספר משה כהן
+410	calls	~אנשי קשר|איש קשר	אנשי קשר
+411	messages	sms	תכתוב לאמא לקנות לחם בדרך
+412	messages	sms	תשלח לדני הודעה שהשיעור נדחה לשבע
+413	messages	sms	תשאל את אבא בהודעה מתי הוא חוזר
+414	messages	sms	הודעה לרוני תודה רבה
+415	messages	sms	הודעה ליעל מזל טוב
+416	messages	messages_read	הודעה אחרונה ממי
+417	messages	messages_read	מה רוני כתב לי
+418	messages	messages_read	הודעות שלא נקראו
+419	messages	~להכתיב|מה לכתוב|למי	אני רוצה לשלוח הודעה
+420	messages	whatsapp	תשלח לאבא בוואטסאפ שאני בבית
+421	alarms	alarm_set	השכמה 7:30
+422	alarms	alarm_set	שעון 5:00
+423	alarms	alarm_set	תעיר אותי בעוד שעה
+424	alarms	alarm_set	תעיר אותי בימי ראשון עד חמישי בשש וחצי
+425	alarms	alarm_set	תעיר אותי במוצאי שבת בתשע
+426	alarms	alarm_set	תעיר אותי בנץ
+427	alarms	alarm_set	תעיר אותי ביום ראשון בבוקר בשש
+428	alarms	~בטל|כיביתי|שעון|אין	ביטול שעון מחר
+429	cannot	none	תשנה את השעון של שש לשבע
+430	alarms	~שעון|מצלצל|אין	עצור שעון
+431	timers	timer	טיימר 10
+432	timers	timer	טיימר לארבעים וחמש דקות
+433	timers	timer	טיימר של עשרים דקות לעוגה בתנור
+434	timers	~סטופר	עצור סטופר
+435	cannot	none	תעצור רגע את הטיימר
+436	timers	~טיימר	אילו טיימרים פועלים
+437	timers	~טיימר	תבטל את כל הטיימרים
+438	reminders	reminder_add	תזכיר לי בעוד חודש לקבוע ביקורת
+439	reminders	reminder_add	תזכורת חצי שעה לחם
+440	reminders	reminder_add	תזכיר לי מחר בשש בבוקר שיש לי רכבת
+441	reminders	reminder_add	תזכורת כל שלישי 20:00 שיעור
+442	cannot	none	תזכיר לי כל ראשון לחודש לשלם
+443	cannot	none	תזכורת פעמיים ביום תרופה
+444	reminders	reminder_add	תזכורת 18:00 מפתחות
+445	reminders	reminder_add	תזכיר לי ביום חמישי להכין דרשה
+446	reminders	reminder_add	תזכיר לי במוצאי שבת להתקשר להורים
+447	reminders	reminder_add	תזכיר לי בשתיים עשרה בצהריים לאסוף את הילדים
+448	reminders	reminder_add	תזכורת מחרתיים ספר
+449	reminders	reminder_add	תזכיר לי ב-15 בחודש לשלם ארנונה
+450	reminders	reminder_add	תזכיר לי שעה לפני הדלקת נרות להדליק פלטה
+451	reminders	reminders_list	מה יש לי להזכיר מחר
+452	cannot	none	תשנה את התזכורת הראשונה לשבע
+453	reminders	reminder_delete	תמחק את התזכורת האחרונה
+454	reminders	~הולדת|זיכרון|לוח	מתי היארצייט של סבא
+455	music	play_artist	דודי פרנקל הכל
+456	music	~שירים|שיר	אילו שירים יש לי של נחמן שטרנברג
+457	music	~שירים|שיר	כמה שירים יש של אליקים ברזילי
+458	music	music_next|play_any	תעבור שני שירים קדימה
+459	cannot	none	תנגן את השיר הזה שוב
+460	cannot	none	תחזור על השיר הזה בלולאה
+461	music	play_any	תשמיע שיר שמח
+462	music	play_any	תשמיע ניגון שקט
+463	music	play_any|play_artist	תנגן שירי חתונה
+464	music	~הקלטות|הקלטה	אילו הקלטות יש לי
+465	music	~הקלטה	תעצור את ההקלטה
+466	cannot	none	תמחק את ההקלטה האחרונה
+467	music	play_any	תפתח את הנגן
+468	cannot	none	שיר אחרון ששמעתי
+469	zmanim	zmanim	מתי מנחה קטנה
+470	zmanim	zmanim	מתי השקיעה ביום שישי
+471	zmanim	zmanim	מתי משיכיר
+472	zmanim	~רבנו תם|ר"ת	מתי צאת הכוכבים של רבנו תם
+473	zmanim	zmanim	כמה זמן נשאר לשקיעה
+474	zmanim	shabbat	כמה זמן נשאר עד שבת
+475	zmanim	shabbat	כניסת שבת הבאה
+476	zmanim	holiday	סוכות
+477	zmanim	holiday	מתי יום כיפור
+478	zmanim	holiday	מתי תשעה באב
+479	zmanim	holiday	מתי ל"ג בעומר
+480	zmanim	holiday	מתי שמחת תורה
+481	zmanim	holiday	מתי ט"ו בשבט
+482	zmanim	~חג|פורים|בעוד	מה החג הבא
+483	zmanim	hebdate|date	תאריך מחר
+484	zmanim	date	איזה יום יהיה מחר
+485	zmanim	hebdate	מה התאריך העברי מחר
+486	zmanim	~שנה|תשפ	איזו שנה עכשיו
+487	zmanim	~חודש|טבת	איזה חודש עכשיו
+488	zmanim	~מעובר	שנה מעוברת
+489	zmanim	parasha	מתי קוראים פרשת בא
+490	zmanim	world_time	מה השעה באמסטרדם
+491	zmanim	world_time	מה השעה בלוס אנג'לס
+492	zmanim	world_time	מלבורן שעה
+493	zmanim	event_add	יומן פגישה מחר 10:00
+494	zmanim	agenda	יומן חמישי
+495	zmanim	minyan|~מניין	מניין שחרית
+496	zmanim	minyan|~מניין	מניין ערבית
+497	cannot	none	ברכת הלבנה
+498	cannot	none	מתי המולד
+499	notes	note_add	תרשום פתק מידות הארון 80 על 200
+500	notes	note_add	תכתוב לי רעיון לדרשה על ענווה
+501	notes	note_add	פתק אוטו רחוב הגפן
+502	notes	~פתק	תפתח את הפנקס
+503	notes	notes_search|notes_list|~פתק	תמצא את הפתק עם המידות של הארון
+504	cannot	none	מחק פתק חשמלאי
+505	notes	~פתק	לפתק חתונה כיסאות
+506	notes	~הכתבה	תעצור את ההכתבה
+507	notes	~הכתבה	תמשיך את ההכתבה הקודמת
+508	shopping	shop_add	תוסיף חלב ביצים וגבינה לקניות
+509	shopping	shop_add	תוסיף שני קילו עגבניות לקניות
+510	shopping	shop_add	תוסיף לקניות חיתולים
+511	shopping	shop_add	תוסיף יין לשבת לרשימת הקניות
+512	shopping	shop_show	כמה דברים יש ברשימת הקניות
+513	shopping	~קניות|ברשימת	חלב ברשימה
+514	shopping	shop_remove|~ברשימת	תוריד את הלחם והביצים מהקניות
+515	shopping	~קניות|לשלוח|עוד לא יודע	תשלח את רשימת הקניות לאמא
+516	sums	calc	כמה זה שבעה עשר כפול שש
+517	sums	calc	20% מ-150
+518	sums	calc	120 פחות 20%
+519	sums	calc	7/2
+520	sums	calc	כמה זה תשע בריבוע
+521	sums	calc	חצי מ-1000
+522	sums	calc	כמה זה אלף ועוד מאה חמישים
+523	sums	units	כמה סנטימטר יש באינץ'
+524	sums	units	כמה קילו זה עשרה פאונד
+525	sums	~= 180	3 שעות לדקות
+526	sums	units	כמה ליטר יש בגלון
+527	sums	gematria	כמה בגימטריה הוי
+528	sums	calc|date_convert|~ימים	כמה ימים יש עד סוף החודש
+529	sums	~= 37	בן כמה מי שנולד ב-1990
+530	sums	~= 14	100 חלקי 7
+531	files	file_list	תראה לי את צילומי המסך
+532	files	file_list	תראה לי את התמונות מהמצלמה
+533	files	file_list	תמונות השבוע
+534	files	file_list	תראה לי תמונות מחנוכה
+535	files	file_list	מה יש בכרטיס הזיכרון
+536	files	file_list	תראה לי את התיקיות
+537	files	file_move	תעביר את צילומי המסך לכרטיס
+538	files	file_move	העבר הורדות לכרטיס
+539	files	file_copy	תעתיק את התמונות מחנוכה לכרטיס
+540	files	file_delete	תמחק את כל צילומי המסך
+541	files	file_delete	מחק סרטונים מהשבוע
+542	files	file_rename	תשנה את השם של התיקייה ישן לארכיון
+543	files	file_find	תחפש מסמך וורד בשם קורות חיים
+544	files	file_undo	שחזר קובץ
+545	files	~סל	תשחזר את התמונות מסל המחזור
+546	files	file_list	תראה לי קבצים מאתמול
+547	books	books_search	תחפש בספרים כיבוד אב ואם
+548	books	~ויקרא|ספר	ויקרא יט
+549	books	~סנהדרין|ספר	תפתח סנהדרין דף צז
+550	books	~משלי|ספר	תפתח משלי פרק לא
+551	books	~רמב"ן|ספר	תפתח רמב"ן על בראשית פרק ב
+552	cannot	none	תהילים יומי של מחר
+553	books	prayer	תפתח תפילת נעילה
+554	books	prayer	תפתח מוסף לראש חודש
+555	books	prayer	אשר יצר
+556	books	prayer	פרק שירה
+557	books	prayer	תפתח הלל
+558	books	prayer	תפתח סליחות
+559	books	~סדר|סדרים	סיימתי את סדר א
+560	books	~סדר|סדרים|לימוד	כמה למדתי השבוע
+561	device	battery	כמה זמן תחזיק הסוללה
+562	device	volume_set	תשים את הקול על עשרים אחוז
+563	device	volume_down	תנמיך את הצלצול
+564	device	silent	תשים שקט לשעה
+565	device	silent	מצב לימוד
+566	device	brightness	בהירות 50
+567	device	brightness	תשים בהירות מלאה
+568	device	wifi	מצב wifi
+569	device	~הגדרות	תפתח הגדרות בלוטוס
+570	device	~הגדרות	הגדרות תצוגה
+571	device	camera	תצלם בעוד חמש שניות
+572	device	~סרטון|וידאו|מצלמה	סרטון חדש
+573	device	~גיבוי|שחזור	שחזור הגדרות
+574	device	~עדכון|גרסה|אינטרנט	יש עדכון לעוזר
+575	device	~הגדרות|תא קולי|הקול	קול אחר
+576	apps	app_open	תפתח את השעון
+577	apps	app_open	תפתח את נר לרגלי
+578	apps	app_open|~קבצים	תפתח את מנהל הקבצים
+579	apps	app_open|~לוח	תפתח את לוח השנה
+580	cannot	none	התקנת אפליקציה
+581	cannot	none	תסיר את האפליקציה גלריה
+582	apps	navigate	ניווט בית חולים
+583	apps	navigate	כותל ברגל
+584	apps	navigate|map_search	איפה תחנת הדלק הקרובה
+585	apps	map_search|navigate	תראה במפה את רחוב הרצל
+586	apps	transit	קו 17 אחרון
+587	apps	transit	אילו קווים עוצרים בתחנה 2186
+588	apps	transit|navigate	איך אני מגיע לבית שמש באוטובוס
+589	questions	wiki|~ערך|אנציקלופדיה	רש"י מי זה
+590	questions	wiki|~ערך|אנציקלופדיה	מה בירת איטליה
+591	questions	wiki|~ערך|אנציקלופדיה	מה זה אנטיביוטיקה
+592	questions	wiki|~ערך|אנציקלופדיה	כמה כוכבי לכת יש
+593	questions	wiki|~ערך|אנציקלופדיה	צפת איפה
+594	questions	wiki|~ערך|אנציקלופדיה	מה אורך הירדן
+595	self	~גרסה|חדש	חידושים
+596	self	help	איך אני קובע תזכורת
+597	self	~בסדר|ביטול|ביטלתי	ביטול
+598	self	~בשמחה|שמח	תודה
+599	self	~שלום|בוקר|לילה	לילה טוב
+600	self	~למדתי|למדת	מה למדת ממני
+601	self	~לא הבנתי|עזרה|איך	למה אתה לא מבין אותי
+602	self	~מאקרו|פקודות	אילו מאקרו יש לי

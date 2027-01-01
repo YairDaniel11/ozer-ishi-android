@@ -246,6 +246,15 @@ abstract class AssistantPeople extends AssistantBase {
         }
     }
 
+    /** יש איש קשר שהמילים האלה כתובות בשמו, לא רק נשמעות דומה ("מטה" / "משה"). */
+    boolean namesContact(String name) {
+        try {
+            Reply[] err = {null};
+            for (Contacts.Person p : people(name, err)) if ((" " + Commands.key(p.name) + " ").contains(" " + Commands.key(name) + " ")) return true;
+        } catch (Throwable ignored) { } // אין הרשאה
+        return false;
+    }
+
     // efrul-port: whatsapp
     /** "שלח בוואטסאפ לאבא שאני בדרך": אותו אישור כמו SMS, ואחריו וואטסאפ נפתח עם ההודעה. null = לא בקשת וואטסאפ. */
     Reply whatsapp(String t) {

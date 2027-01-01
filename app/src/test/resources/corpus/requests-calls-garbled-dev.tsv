@@ -1,0 +1,95 @@
+# קבוצה, תווית, נושא, סגנון, בקשה. 300 בקשות נפוצות ועוד רשימה של מה שהעוזר לא יודע לעשות. כל השמות והסכומים מומצאים.
+# ~ לפני תווית = ביטוי שצריך להופיע בתשובה.
+# שיחות טלפון, עם מילה ששובשה.
+702 call	call	אמא	garbled	וחג עכשיו לאמא
+703 call	call	אמא	garbled	אמא והטלפון בבקשה
+706 call	call	אמא	garbled	צהיך להתקשר לאמא
+707 call	call	אמא	garbled	תקשר אדיב עם אמא
+708 call	call	אמא	garbled	תגי לי צלצול לאמא
+709 call	call	אמא	garbled	בוא נצלל לאמא
+710 call	call	אמא	garbled	תן לי לדבריה עם אמא
+712 call	call	אמא	garbled	כלפון לאמא
+713 call	call	אמא	garbled	איגי לאמא
+714 call	call	אמא	garbled	שיעי לאמא
+715 call	call	אמא	garbled	הצלצול לאמא
+717 call	call	אמא	garbled	אסורה לחייג לאמא
+718 call	call	אמא	garbled	תוכל לצרצל לאמא
+720 call	call	אמא	garbled	מתקשרן לאמא
+722 call	call	משה כהן	garbled	משה כהן תכסה אליו
+724 call	call	משה כהן	garbled	והחוג למשה כהן מהכרטיס הראשון
+726 call	call	משה כהן	garbled	הדרשה שיחה עם משה כהן
+727 call	call	משה כהן	garbled	דתחיל שיחה עם משה כהן
+728 call	call	משה כהן	garbled	תבבר איתי עם משה כהן בטלפון
+729 call	call	משה כהן	garbled	תפור שיחה למשה כהן
+731 call	call	משה כהן	garbled	תנועה עוד פעם את משה כהן
+732 call	call	משה כהן	garbled	משה כהן לא ענה תנסה זעק
+734 call	call	משה כהן	garbled	נציע שוב למשה כהן
+736 call	call	משה כהן	garbled	תאושר למשה כהן
+737 call	call	משה כהן	garbled	תכסיס צלצול למשה כהן
+738 call	call	משה כהן	garbled	תחזיר מלון למשה כהן
+740 call	call	משה כהן	garbled	משה כהן זיק שאתקשר תחייג אליו
+742 call	call	יוסי לוי	garbled	יוסי לוי וה תפוס תתקשר שוב
+745 call	call	יוסי לוי	garbled	תתקשר ליוסי לוי בטבילה רמקול
+746 call	call	יוסי לוי	garbled	שחה ברמקול ליוסי לוי
+747 call	call	יוסי לוי	garbled	ליוסי לוי הרמקול
+748 call	call	יוסי לוי	garbled	חייכו יוסי לוי
+749 call	call	יוסי לוי	garbled	תקצר יוסי לוי
+751 call	call	יוסי לוי	garbled	תצלס אל יוסי לוי
+752 call	call	יוסי לוי	garbled	התקשרו לבית של יוסי לוי
+754 call	call	יוסי לוי	garbled	ודבר עם יוסי לוי
+756 call	call	יוסי לוי	garbled	ניתק לי השאה עם יוסי לוי תתקשר שוב
+757 call	call	יוסי לוי	garbled	הפייה עם יוסי לוי נותקה תחייג שוב
+761 back	~אין שיחה נכנסת	-	garbled	תחזור למי שחיפש תוככי
+762 back	~אין שיחה נכנסת	-	garbled	תחזור למה שהתקשר אליי
+763 back	~אין שיחה נכנסת	-	garbled	תחזור למא שצלצל
+764 back	~אין שיחה נכנסת	-	garbled	קסל למי שהתקשר עכשיו
+765 back	~אין שיחה נכנסת	-	garbled	תדקשר חזרה
+766 back	~אין שיחה נכנסת	-	garbled	תחייג זרה
+767 back	~אין שיחה נכנסת	-	garbled	תחזיר צלמון למי שהתקשר
+768 back	~אין שיחה נכנסת	-	garbled	התחבר לשיחה האחרונה שנכנסה
+770 back	~אין שיחה נכנסת	-	garbled	תחזור למספר לתקשר
+771 back	~אין שיחה נכנסת	-	garbled	בקשר אליו
+773 back	~אין שיחה נכנסת	-	garbled	חצר למי שניסה להשיג אותי
+774 back	~אין שיחה נכנסת	-	garbled	וחג למי שהתקשר אחרון
+775 back	~אין שיחה נכנסת	-	garbled	מי אתקשר תחזור אליו
+777 back	~אין שיחה נכנסת	-	garbled	נחזור טלפון למי שהתקשר
+779 redial	~לא מצאתי שיחה יוצאת	-	garbled	תחייגי שוב
+780 redial	~לא מצאתי שיחה יוצאת	-	garbled	תתקשר וטובה
+781 redial	~לא מצאתי שיחה יוצאת	-	garbled	חיוג המוזר
+784 redial	~לא מצאתי שיחה יוצאת	-	garbled	תחייג שוב את בו מספר
+785 redial	~לא מצאתי שיחה יוצאת	-	garbled	תתקשר שוב לאותו משפת
+786 redial	~לא מצאתי שיחה יוצאת	-	garbled	כקשר למספר האחרון שחייגתי
+787 redial	~לא מצאתי שיחה יוצאת	-	garbled	תחייג למי שהתקשרתה אליו אחרון
+791 redial	~לא מצאתי שיחה יוצאת	-	garbled	אר תפוס תנסה שוב
+794 redial	~לא מצאתי שיחה יוצאת	-	garbled	תחזור על חעוג האחרון
+796 redial	~לא מצאתי שיחה יוצאת	-	garbled	פושע לחייג עוד פעם
+797 redial	~לא מצאתי שיחה יוצאת	-	garbled	תתקן לאחרון שחייגתי אליו
+798 redial	~לא מצאתי שיחה יוצאת	-	garbled	תחייג את המספר האחרון שור
+799 log	calls_log|~יומן השיחות	-	garbled	מי הדקשל אליי היום
+801 log	calls_log|~יומן השיחות	-	garbled	מי חיפשי אותי בטלפון
+804 log	calls_log|~יומן השיחות	-	garbled	מני קיבלתי טלפון
+805 log	calls_log|~יומן השיחות	-	garbled	איזה מעסיקות היו לי היום
+808 log	calls_log|~יומן השיחות	-	garbled	מי כשרה כשלא הייתי
+809 log	calls_log|~יומן השיחות	-	garbled	כלאה יומן שיחות
+810 log	calls_log|~יומן השיחות	-	garbled	מה היו השיחות זכרונות
+811 log	calls_log|~יומן השיחות	-	garbled	עם מי בעברית היום
+812 log	calls_log|~יומן השיחות	-	garbled	עם מי דיפרתה אחרון
+813 log	calls_log|~יומן השיחות	-	garbled	ריחות של היום
+814 log	calls_log|~יומן השיחות	-	garbled	גאווה התקשר
+816 log	calls_log|~יומן השיחות	-	garbled	מתי את התקשרה
+819 missed	calls_log|~יומן השיחות	-	garbled	יונה שיחות פספסתי
+820 missed	calls_log|~יומן השיחות	-	garbled	מי תחביר ולא עניתי
+822 missed	calls_log|~יומן השיחות	-	garbled	שיחות היצר נענו
+823 missed	calls_log|~יומן השיחות	-	garbled	כמה ושכחת לא נענו
+824 missed	calls_log|~יומן השיחות	-	garbled	למי לא הספקתי חלומות
+825 missed	calls_log|~יומן השיחות	-	garbled	יש לי הצגות שלא נענו
+829 missed	calls_log|~יומן השיחות	-	garbled	פספסת מישהו
+831 missed	calls_log|~יומן השיחות	-	garbled	אישית שיחה שלא שמעתי
+835 number	contact_number	אמא	garbled	מה הטלפוני של אמא
+836 number	contact_number	אמא	garbled	תגיד לי את הומספל של אמא
+837 number	contact_number	אמא	garbled	ההר מספר יש לאמא
+839 number	contact_number	אמא	garbled	הספר של אמא
+840 number	contact_number	אמא	garbled	טאון של אמא
+841 number	contact_number	אמא	garbled	מה משל הנייד של אמא
+844 number	contact_number	אמא	garbled	אני שרים את המספר של אמא
+845 number	contact_number	אמא	garbled	למוצא לי את המספר של אמא

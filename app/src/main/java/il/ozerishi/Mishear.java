@@ -287,6 +287,8 @@ final class Mishear {
 
     // ---------- בשרשרת הכללים ----------
 
+    static boolean isName(Assistant a, String f) { return name(f, names(a)); }
+
     private static Set<String> names(Assistant a) {
         try {
             return TypoRescue.names(a.ctx, a.commandNames());
@@ -315,7 +317,7 @@ final class Mishear {
         return run(a, t, l.subList(0, 1), n);
     }
 
-    private static boolean skip(Assistant a, String t) {
+    static boolean skip(Assistant a, String t) {
         if (depth > 0 || off || Meaning.busy() || TypoRescue.busy() || NluHook.busy() || Phrasing.busy() || Learned.busy() || a.stepping || a.commandDepth > 0 || a.listItems != null) return true;
         if (t.length() < 4 || t.length() > 90 || t.startsWith("כש")) return true;
         load();

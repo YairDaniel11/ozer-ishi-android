@@ -150,6 +150,16 @@ final class Units {
             }
             if (from != null) break;
         }
+        // "בקילו וחצי", "שני ליטר ורבע"
+        for (Hit h : hits) {
+            if (from != null && h != from || h.word + h.len >= w.length) continue;
+            String more = w[h.word + h.len];
+            double add = more.equals("וחצי") ? 0.5 : more.equals("ורבע") ? 0.25 : 0;
+            if (add == 0) continue;
+            from = h;
+            amount += add;
+            break;
+        }
         if (from != null) {
             for (Hit h : hits) if (h != from) { to = h; break; }
         } else {

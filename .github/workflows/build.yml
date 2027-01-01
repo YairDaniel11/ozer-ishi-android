@@ -14,9 +14,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 19, abi: x86, trip: i686-linux-android19, w: 240, h: 320, d: 120, bad: 'keep' }
+          - { api: 19, abi: x86, trip: i686-linux-android19, w: 240, h: 320, d: 120, bad: 'all1' }
+          - { api: 19, abi: x86, trip: i686-linux-android19, w: 240, h: 320, d: 120, bad: 'all2' }
+          - { api: 19, abi: x86, trip: i686-linux-android19, w: 240, h: 320, d: 120, bad: 'all3' }
+          - { api: 19, abi: x86, trip: i686-linux-android19, w: 240, h: 320, d: 120, bad: 'all4' }
     runs-on: ubuntu-22.04
-    timeout-minutes: 40
+    timeout-minutes: 75
     env: { IMG: "system-images;android-${{ matrix.api }};default;${{ matrix.abi }}", BAD: "${{ matrix.bad }}", API: "${{ matrix.api }}", W: "${{ matrix.w }}", H: "${{ matrix.h }}", D: "${{ matrix.d }}" }
     steps:
       - uses: actions/checkout@v4
@@ -50,7 +53,9 @@ jobs:
             unzip -qoj /tmp/rel.apk lib/x86_64/libonnxruntime.so -d $D/lib/x86_64
             mkdir -p app/src/main/assets/asr; unzip -qoj /tmp/rel.apk 'assets/asr/*' -d app/src/main/assets/asr
           fi
+          sed -i '/super.onNewIntent(intent);/a autotest();' app/src/main/java/il/ozerishi/MainActivity.java
           sed -i "s/abiFilters .*/abiFilters '${{ matrix.abi }}'/; s/versionCode [0-9]*/versionCode ${{ github.run_number }}/; s/versionName \"[^\"]*\"/versionName \"v1.7\"/" app/build.gradle
           if [ '${{ matrix.bad }}' = wake ]; then gradle assembleDebug --no-daemon -q; cp app/build/outputs/apk/debug/ozer-ishi.apk app/build/outputs/apk/debug/ozer-ishi_lite.apk; else gradle assembleDebug -Plite --no-daemon -q; fi
       - name: Emulator
+        env: { GH_TOKEN: "${{ github.token }}" }
         run: OLDKEYS=${{ matrix.bad }} ROUND=on151 bash ci/set.sh

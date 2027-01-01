@@ -403,7 +403,9 @@ final class Assistant extends AssistantLinks {
         if (t.matches("^(חירום|מצב חירום|עזרה דחופה|הצילו|קריאת חירום|שיחת חירום|אני צריך עזרה דחופה|אני צריכה עזרה דחופה|תעזור לי דחוף|עזרה מהר)$")) {
             return emergency();
         }
-        Reply heard = Mishear.early(this, t);
+        Reply heard = Mishear.skip(this, t) ? null : Calls.heard(this, t);
+        if (heard != null) return heard;
+        heard = Mishear.early(this, t);
         if (heard != null) return heard;
         // אותה בקשה בסדר מילים אחר ("מחר בחמש יש לי רופא, תזכיר לי"): לפני שכלל אחר תופס את תחילת המשפט
         if (!rewording && !stepping && listItems == null) {

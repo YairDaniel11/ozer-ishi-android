@@ -1529,8 +1529,8 @@ abstract class AssistantPhone extends AssistantPeople {
     Reply zmanim(String t) {
         boolean tomorrow = t.contains("מחר");
         // כניסת ויציאת שבת
-        if (t.matches(".*(הדלקת נרות|כניסת שבת|כניסת השבת|נכנסת שבת|נכנסת השבת|מתי שבת(?! (יוצאת|נגמרת|מסתיימת))).*")) return shabbat(true);
-        if (t.matches(".*(יציאת שבת|יציאת השבת|מוצאי שבת|צאת שבת|יוצאת שבת|יוצאת השבת|שבת יוצאת|מוצ\"ש).*")) return shabbat(false);
+        if (t.matches(".*(הדלקת נרות|כניסת שבת|כניסת השבת|נכנסת שבת|נכנסת השבת|מתי שבת(?! (יוצאת|נגמרת|מסתיימת))).*")) return shabbat(true, NEXT_SHABBAT.matcher(t).find());
+        if (t.matches(".*(יציאת שבת|יציאת השבת|מוצאי שבת|צאת שבת|יוצאת שבת|יוצאת השבת|שבת יוצאת|מוצ\"ש).*")) return shabbat(false, NEXT_SHABBAT.matcher(t).find());
         Calendar day = Calendar.getInstance();
         if (tomorrow) day.add(Calendar.DAY_OF_MONTH, 1);
         if (t.matches(".*(זמני היום|זמני תפילה|זמני התפילה|זמנים להיום|זמני מחר|כל הזמנים|לוח זמנים).*")) return zmanimList(day, tomorrow);
@@ -1615,11 +1615,15 @@ abstract class AssistantPhone extends AssistantPeople {
     }
 
     /** enter: הדלקת נרות ביום שישי הקרוב; אחרת: יציאת שבת. */
-    Reply shabbat(boolean enter) {
+    private static final Pattern NEXT_SHABBAT = Pattern.compile("(?:^| )[בהל]?שבת הבאה(?: |$)|(?:^| )ב?שבוע הבא(?: |$)");
+
+    /** next: "השבת הבאה" = זו שאחרי הקרובה, כמו בפרשה. */
+    Reply shabbat(boolean enter, boolean next) {
         Zmanim.City c = city();
         Calendar d = Calendar.getInstance();
         int target = enter ? Calendar.FRIDAY : Calendar.SATURDAY;
         while (d.get(Calendar.DAY_OF_WEEK) != target) d.add(Calendar.DAY_OF_MONTH, 1);
+        if (next) d.add(Calendar.DAY_OF_MONTH, 7);
         int[] z = Zmanim.of(d, c);
         if (z == null) return new Reply("לא ניתן לחשב את הזמנים למיקום הזה.");
         String date = HebDate.of(d).toString();
