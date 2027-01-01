@@ -431,7 +431,10 @@ final class Recognizer {
         if (pref > 0 && (hwEnc == null || now - hwAt > HOTWORDS_REFRESH_MS || !hwSongs && Phone.songsReady())) {
             try {
                 new Thread(new Runnable() {
-                    @Override public void run() { Contacts.warm(app); }
+                    @Override public void run() {
+                        Contacts.warm(app);
+                        Mishear.warm(); // כללי ההבנה: בפעם הראשונה הם נטענים בזמן הדיבור ולא אחריו
+                    }
                 }, "contacts").start();
                 hwSongs = Phone.songsReady(); // בפתיחה רשימת השירים עוד נבנית: כשתהיה מוכנה - אוספים שוב, פעם אחת
                 List<String> phrases = Hotwords.collect(app);

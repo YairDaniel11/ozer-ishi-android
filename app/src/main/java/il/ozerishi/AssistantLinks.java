@@ -247,6 +247,7 @@ abstract class AssistantLinks extends AssistantCommands {
     Reply noClock(String what) {
         Reply r = fail(what + " אפשר רק באפליקציה \"שעון\" של העוזר. את השעון של המכשיר אי אפשר לשנות מבחוץ - "
                 + "אפשר לפתוח אותו ולעשות זאת שם.");
+        r.sure = true; // הבקשה הובנה: לא מחפשים לה פירוש אחר (טיימר)
         return r.act(Action.Kind.INTENT, "פתח את השעון", uri(new Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)));
     }
 
@@ -377,7 +378,7 @@ abstract class AssistantLinks extends AssistantCommands {
             boolean once = parts.length < 3 || parts[2].trim().length() == 0;
             java.util.regex.Matcher hm = Pattern.compile("ב-\\d\\d?:\\d\\d").matcher(r.text);
             // פעם אחת: "שעון מעורר: היום ב-06:30" (בלי לחזור על השעה); חוזר: מוסיפים מתי הצלצול הקרוב
-            if (once && hm.find()) r.text = r.text.substring(0, hm.start()) + whenText(next) + r.text.substring(hm.end());
+            if (once && hm.find()) r.text = r.text.substring(0, hm.start()).replaceFirst("מחר $", "") + whenText(next) + r.text.substring(hm.end());
             else r.text = r.text + "\nהצלצול הקרוב: " + whenText(next) + ".";
         }
         return openButton(r, Link.CLOCK, "פתח את השעון");
@@ -641,7 +642,12 @@ abstract class AssistantLinks extends AssistantCommands {
         if (last) hits.addAll(l);
         else for (AnyNote n : l) if (titled(n.title.length() > 0 ? n.title : n.text.split("[\\n,:.]")[0], name)) hits.add(n);
         // "סכם את רשימת החובות", בלי לומר שהיא בפנקס: רק כשיש פתק בשם הזה
-        if (hits.isEmpty() && !said) return null;
+        if (hits.isEmpty() && !said) {
+            if (!t.matches(".*(?:^| )(?:ה)?רשימ\\S*.*") || t.matches(".*\\d.*")) return null;
+            Reply r = fail("לא מצאתי פתק בשם \"" + name + "\". אפשר לומר את השם המדויק: \"סכם את הפתק ...\", או להדביק כאן את הרשימה עצמה.");
+            r.sure = true;
+            return r;
+        }
         if (hits.isEmpty()) {
             List<AnyNote> in = findNotes(name, 5, err);
             if (in != null) hits.addAll(in);
@@ -739,6 +745,19 @@ abstract class AssistantLinks extends AssistantCommands {
                 best = n;
                 bestLen = k.length();
             }
+        }
+        // "לפתק חתונה כיסאות" והפתק מתחיל ב"חתונה אולם ותזמורת": המילה הראשונה, כשיש רק פתק אחד כזה
+        if (best == null) {
+            String first = Commands.key(rest.trim().split("\\s+")[0]);
+            int same = 0;
+            if (first.length() > 2) for (AnyNote n : l) {
+                String k = Commands.key(n.title.length() > 0 ? n.title : n.text.split("[\\n,:.]")[0]) + " ";
+                if (!k.startsWith(first + " ")) continue;
+                best = n;
+                same++;
+            }
+            if (same == 1) bestLen = first.length();
+            else best = null;
         }
         if (best == null) {
             Reply r = fail("לא מצאתי פתק בשם שבתחילת הבקשה. אפשר לומר \"תוסיף לפתק האחרון ...\" או \"רשום פתק ...\".");

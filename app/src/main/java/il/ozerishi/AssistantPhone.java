@@ -1734,7 +1734,7 @@ abstract class AssistantPhone extends AssistantPeople {
             // אין גישה ישירה לנורה - אולי יש במכשיר אפליקציית פנס
             Phone.App a = null;
             if (on) try { a = Phone.findApp(ctx, "פנס"); } catch (Throwable ignored) { }
-            if (a != null) {
+            if (a != null && a.label.matches("(?i).*(?:פנס|flash|torch).*")) { // "פנקס" דומה ל"פנס"
                 return new Reply("פותח את " + a.label).act(Action.Kind.INTENT, null, uri(a.intent()));
             }
             Reply r = new Reply(err.startsWith("אין פנס")

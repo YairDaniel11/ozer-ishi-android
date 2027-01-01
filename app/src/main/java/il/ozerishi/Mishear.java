@@ -44,6 +44,14 @@ final class Mishear {
     private static Set<String> whole;
     private static final int STAR = 0, START = 1, END = 2;
 
+    static void warm() {
+        try {
+            load();
+            Cannot.is("-");
+            Reword.known("-", null);
+        } catch (Throwable ignored) { } // ייטען בבקשה עצמה
+    }
+
     static synchronized void load() {
         if (ids != null) return;
         List<String> w = new ArrayList<>(), f = new ArrayList<>();
@@ -298,6 +306,7 @@ final class Mishear {
             odd |= f.length() > 1 && f.charAt(0) >= 'א' && !ids.containsKey(f) && !name(f, n) && Lexicon.exact(f).isEmpty() && !Lexicon.filler(f) && !Vocab.contains(f);
         }
         if (!odd) return null;
+        if (Cannot.is(t) || Reword.known(t, a) != null) return null; // ניסוח מוכר: אין מה לתקן
         List<Fix> l = new ArrayList<>();
         for (Fix x : fixes(t, n)) if (x.known && x.cost < 0.3) l.add(x);
         if (l.isEmpty()) return null;
@@ -313,8 +322,12 @@ final class Mishear {
         // סיפור, או משפט שרוב המילים שלו אינן של בקשות: דיבור רגיל
         Set<String> n = names(a);
         int odd = 0, all = 0;
+        boolean named = false;
         for (String x : t.split(" ")) {
             String f = Lexicon.fold(x);
+            boolean content = named; // השם שאחרי "תיקיית", "קובץ", "בשם": כל מילה
+            named = x.matches("(?:ה|ל|ב|מ|מה)?(?:תיקיית|תיקייה|קובץ|פתק|שיר)|בשם|ששמה");
+            if (content) continue;
             if (f.length() < 2 || Character.isDigit(f.charAt(0))) continue;
             all++;
             if (ids.containsKey(f) || name(f, n) || !Lexicon.exact(f).isEmpty() || Lexicon.filler(f)) continue;
@@ -433,7 +446,7 @@ final class Mishear {
         return false;
     }
 
-    private static AssistantBase.Reply question(List<String> ask) {
+    static AssistantBase.Reply question(List<String> ask) {
         AssistantBase.Reply r = new AssistantBase.Reply(ask.size() == 1 ? "התכוונת ל\"" + ask.get(0) + "\"?" : "התכוונת ל:\n• " + ask.get(0) + "\n• " + ask.get(1));
         r.title = TITLE;
         r.speech = "התכוונת ל" + AssistantBase.join(ask, ", או ל") + "?" + (ask.size() == 1 ? "" : " אמור 'הראשון' או 'השני'.");

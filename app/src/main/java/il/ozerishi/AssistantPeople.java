@@ -103,6 +103,8 @@ abstract class AssistantPeople extends AssistantBase {
         String said = rest;
         rest = left[0].replaceAll("\\s*,\\s*|\\s*:(?!\\d\\d)\\s*", " ").trim();
         HebNum.When w = alarmTime(said, rest, now);
+        // "למחר בצלו בבוקר": השעה השתבשה בהכתבה, ונשארה שעת ברירת מחדל. שואלים
+        if (w != null && w.rest.matches("(?:.* )?\\S+ ב(?:בוקר|ערב|לילה|צהריים)(?: .*)?")) w = null;
         if (w == null) {
             Reply r = new Reply("לאיזו שעה? למשל: \"תעיר אותי בשש וחצי\" או \"שעון מעורר לשבע בבוקר\".");
             r.error = true;
@@ -700,6 +702,9 @@ abstract class AssistantPeople extends AssistantBase {
             r.error = true;
             return r;
         }
+        // "מחר בחמש יש לי רופא": בתזכורת ליום אחר, בלי חלק יום, 1 עד 6 הן אחר הצהריים - כמו בתזכורת חוזרת
+        int h = w.at.get(Calendar.HOUR_OF_DAY);
+        if (w.seconds == 0 && w.at.get(Calendar.DAY_OF_YEAR) != now.get(Calendar.DAY_OF_YEAR) && !rest.matches("(?:.* )?(?:ב?עוד|ב?תוך) .*")) w.at.add(Calendar.HOUR_OF_DAY, repeatHour(h, rest) - h);
         // מסירים רק מילת קישור עומדת בפני עצמה ("על הפגישה", "ש אני") - לא את ה-ל' של "לכבות"
         String what = w.rest.trim().replaceFirst("^(ל|ש|על|את)\\s+", "").trim();
         boolean blank = what.length() == 0;

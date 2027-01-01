@@ -105,7 +105,7 @@ public class RequestsTest {
     /** OZER_REQ = קבצים מופרדים בפסיק (נתיב, או שם ב-corpus); OZER_OUT = לאן לכתוב את הפירוט, רק לקבצים שאינם held. */
     @Test public void requests() throws IOException {
         String want = System.getenv("OZER_REQ");
-        for (String n : (want != null ? want : "requests-dev.tsv,requests-held.tsv,requests-garbled-dev.tsv,requests-garbled-held.tsv").split(",")) {
+        for (String n : (want != null ? want : "requests-dev.tsv,requests-held.tsv,requests-new-dev.tsv,requests-new-held.tsv,requests-garbled-held.tsv,requests-new-garbled-held.tsv").split(",")) {
             InputStream in = n.startsWith("/") ? new FileInputStream(n) : RequestsTest.class.getResourceAsStream("/corpus/" + n);
             PrintWriter w = System.getenv("OZER_OUT") == null || n.contains("held") ? null : new PrintWriter(new File(System.getenv("OZER_OUT"), new File(n).getName()), "UTF-8");
             long t0 = System.nanoTime();
@@ -113,9 +113,10 @@ public class RequestsTest {
             UnderstandTest.Sum[] s = measure(rows, w);
             if (w != null) w.close();
             System.out.println(n + " " + s[0] + (s[1].all > 0 ? " | מה שאין: " + s[1] : "") + " | " + (System.nanoTime() - t0) / 1000000 / rows.size() + "ms לבקשה");
-            if (n.equals("requests-held.tsv")) assertTrue(s[0].toString(), s[0].pct("right") >= MIN);
+            for (int i = 0; i < FLOOR.length; i += 2) if (n.equals(FLOOR[i])) assertTrue(n + " " + s[0], s[0].pct("right") >= (Integer) FLOOR[i + 1]);
         }
     }
 
-    private static final double MIN = 50;
+    /** מעט מתחת לתוצאה ביום הכתיבה (1.1.2027: 88%, 76%, 98%; לפני המאגר 77%, 50%, 81%). */
+    private static final Object[] FLOOR = {"requests-held.tsv", 84, "requests-new-held.tsv", 71, "requests-dev.tsv", 95, "requests-new-dev.tsv", 94};
 }
