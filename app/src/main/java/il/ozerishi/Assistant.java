@@ -347,6 +347,8 @@ final class Assistant extends AssistantLinks {
         // רשימת סכומים שהודבקה: לפני הכול, כדי שלא תובן כהודעה לאיש קשר ששמו ברשימה (יומן 31.12.2026)
         Reply pasted = raw.matches("(?s).*\\d.*\\d.*") ? pastedList(raw) : null;
         if (pasted != null) return pasted;
+        Reply ofNote = noteSum(t);
+        if (ofNote != null) return ofNote;
         if (t.matches("^(?:ת?חשבי?|ת?סכ(?:ם|מי))(?: לי)?(?: את)? (?:זה|הרשימה|הסכומים)$|^כמה (?:זה )?(?:יוצא )?(?:סך הכל|סך הכול|ביחד|בסך הכל)$")) {
             return new Reply("איזו רשימה? אפשר להדביק כאן שורות של שם וסכום, ואגיד את סך הכל.");
         }

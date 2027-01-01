@@ -293,7 +293,7 @@ final class Calc {
             + "|ה?סכום|ה?סכומים|ה?סיכום|ה?כולל|של|ה?חובות|ה?הוצאות|ה?רשימה|רשימת|ת?עשה|ה?באה?|ה?באים|בסך|כולם|יש|פה|כאן|בבקשה|עכשיו)[:,?]*");
     private static final java.util.regex.Pattern ASKS = java.util.regex.Pattern.compile("(?:^| )(?:ת?חשבי?|ת?סכ(?:ם|מי)|ת?חברי?|כמה|ה?סך|סה\"כ|ה?סכום|ה?סיכום)(?: |$)");
     /** שורה שמתחילה כך היא בקשה, לא שם ברשימה. */
-    private static final java.util.regex.Pattern REQUEST = java.util.regex.Pattern.compile("^(?:ת?שלחי?|ת?כתובי?|ת?רשו?מי?|תוסיפי?|הוסף|תזכירי?|הזכר|תזכורת|פתק|תתקשר|התקשר|ת?חייג|ת?מחקי?|תפתח|פתח|נווט|תנווט|קו|תעיר|טיימר|תפעיל|הפעל|תעביר|העבר|ת?קרא|ת?חפש|ת?מצא|מתי|איפה|איך|מי|למה)(?: .*|$)");
+    private static final java.util.regex.Pattern REQUEST = java.util.regex.Pattern.compile("^(?:ת?שלחי?|ת?כתובי?|ת?רשו?מי?|ת?רשום|תוסיפי?|הוסף|תזכירי?|הזכר|תזכורת|פתק|תתקשר|התקשר|ת?חייג|ת?מחקי?|תפתח|פתח|נווט|תנווט|קו|תעיר|טיימר|תפעיל|הפעל|תעביר|העבר|ת?קרא|ת?חפש|ת?מצא|מתי|איפה|איך|מי|למה)(?: .*|$)");
 
     /**
      * רשימה של "שם - סכום": בשורות, או כמה זוגות בשורה אחת. גם "שם סכום", 1,200, 99.5, "224 - ?". אפשר עם בקשה לפניה.
@@ -302,7 +302,7 @@ final class Calc {
     static Sum list(String raw) {
         String s = raw.trim().replace('\u2013', '-').replace('\u2014', '-').replace('\u05BE', '-').replaceAll("[\u200e\u200f]", "");
         String first = s.replaceAll("(?s)\\n.*", "").replaceAll("[ \\t]+", " ");
-        if (REQUEST.matcher(first).matches() && !first.matches("^(?:[^\\d]{1,20}) - ?\\d.*")) return null;
+        if (REQUEST.matcher(first).matches() && !first.matches("^[^\\d\\s]+(?: [^\\d\\s]+)? - ?\\d.*")) return null;
         int at = 0;
         java.util.regex.Matcher w = java.util.regex.Pattern.compile("\\S+").matcher(s);
         while (w.find() && ASK_WORD.matcher(w.group()).matches()) {

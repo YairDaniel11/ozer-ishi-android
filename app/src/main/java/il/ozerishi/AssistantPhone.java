@@ -1880,6 +1880,7 @@ abstract class AssistantPhone extends AssistantPeople {
         String sum = Calc.grouped(total);
         sb.append("סך הכל: ").append(sum);
         Reply r = new Reply(sb.toString());
+        r.secret = true;
         r.title = "סכום כולל (" + items.size() + (items.size() == 1 ? " פריט)" : " פריטים)");
         r.speech = "סך הכל " + Calc.format(total).replace("-", "מינוס ");
         r.hero(sum, "סך הכל");
