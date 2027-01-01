@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 19, abi: x86, trip: i686-linux-android19, w: 240, h: 320, d: 120, bad: 'five' }
+          - { api: 19, abi: x86, trip: i686-linux-android19, w: 240, h: 320, d: 120, bad: 'keep' }
     runs-on: ubuntu-22.04
     timeout-minutes: 40
     env: { IMG: "system-images;android-${{ matrix.api }};default;${{ matrix.abi }}", BAD: "${{ matrix.bad }}", API: "${{ matrix.api }}", W: "${{ matrix.w }}", H: "${{ matrix.h }}", D: "${{ matrix.d }}" }

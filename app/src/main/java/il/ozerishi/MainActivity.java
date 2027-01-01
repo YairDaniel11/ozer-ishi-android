@@ -120,9 +120,46 @@ public class MainActivity extends Activity implements Core.Screen {
     /** המסך הראשי מוצג (קיצור המקש הגלובלי לא פועל כשכבר נמצאים בעוזר - שם ✱ מקשיב). */
     static volatile boolean foreground;
 
+    /**
+     * "המסך לא כבה כשהעוזר פתוח": עד 5 דקות בלי שימוש. בלי הגבלה, אחרי שיחה שחויגה מהעוזר (הטלפון חוזר אליו) או כשהמסך הודלק
+     * מעליו, הוא נשאר דלוק בלי סוף (המשתמש, 1.1.2027: "כן, להגביל ל-5 דקות"). שימוש: מקש, נגיעה, הקשבה והקראה.
+     */
+    private static final long KEEP_MS = 5 * 60 * 1000L;
+    private final Runnable letScreenOff = new Runnable() {
+        @Override public void run() {
+            if (isFinishing()) return;
+            if (core.recognizer.isBusy() || core.speaker.isSpeaking()) feed.postDelayed(this, 30 * 1000L);
+            else {
+                keeping = false;
+                getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                Files.log("המסך יכול להיכבות: 5 דקות בלי שימוש");
+            }
+        }
+    };
+    private boolean keeping;
+    private long keptAt;
+
+    private void keepScreen() {
+        feed.removeCallbacks(letScreenOff);
+        keptAt = android.os.SystemClock.uptimeMillis();
+        boolean on = Prefs.keepScreenOn(this);
+        if (on && !keeping) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else if (!on) getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        keeping = on;
+        if (on) feed.postDelayed(letScreenOff, KEEP_MS);
+    }
+
+    /** מקש או נגיעה. לא יותר מפעם בשנייה: לא להכביד על גלילה. */
+    @Override
+    public void onUserInteraction() {
+        super.onUserInteraction();
+        if (foreground && (keeping || Prefs.keepScreenOn(this)) && android.os.SystemClock.uptimeMillis() - keptAt > 1000) keepScreen();
+    }
+
     @Override
     protected void onPause() {
         foreground = false;
+        feed.removeCallbacks(letScreenOff);
         NowPlaying.screen(this, null);
         poundHeld = false;
         // מסך שלא בחזית לא פותח הקשבה לבד (18.12.2026: ההקשבה נפתחה "בלי שבחרתי")
@@ -158,8 +195,7 @@ public class MainActivity extends Activity implements Core.Screen {
             return;
         }
         core.speaker.setRate(Prefs.RATES[Prefs.rate(this)]);
-        if (Prefs.keepScreenOn(this)) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        keepScreen();
         // בקשה שההגדרות השאירו (למשל "תן שם לפקודה החדשה" - ואז המיקרופון נפתח לשם)
         final boolean[] voice = {false};
         final String ask = core.takeReturnAsk(voice);
@@ -1858,6 +1894,7 @@ public class MainActivity extends Activity implements Core.Screen {
             input.setHint(processing ? "מעבד..." : idleHint());
         }
         // תמלול חלקי מוצג בצבע מעומעם עד שמגיע הטקסט הסופי
+        if (foreground && (listening || processing || keeping)) keepScreen(); // גם בקשה בלי מגע (מילת ההפעלה) היא שימוש
         input.setTextColor(listening || processing ? ui.onSurfaceVariant : ui.onSurface);
         if (listening || processing) {
             // המודל עוד נטען: ההקלטה כבר רצה, והזיהוי יתחיל כשיהיה מוכן
@@ -1999,6 +2036,7 @@ public class MainActivity extends Activity implements Core.Screen {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        if (foreground && e.getAction() == KeyEvent.ACTION_DOWN) onUserInteraction(); // גם מקש שלא ממשיך הלאה
         if (Keys.held(e)) return true;
         int code = e.getKeyCode();
         boolean down = e.getAction() == KeyEvent.ACTION_DOWN;

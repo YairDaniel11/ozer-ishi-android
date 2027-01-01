@@ -371,7 +371,7 @@ public class SettingsActivity extends Activity {
         toggleRow("מסך קטן: שורת הקלדה נמוכה", Prefs.compactBar(this), new Toggle() {
             @Override public void set(boolean v) { Prefs.setCompactBar(SettingsActivity.this, v); }
         });
-        toggleRow("המסך לא כבה כשהעוזר פתוח", Prefs.keepScreenOn(this), new Toggle() {
+        toggleRow("המסך לא כבה כשהעוזר פתוח (עד 5 דקות בלי שימוש)", Prefs.keepScreenOn(this), new Toggle() {
             @Override public void set(boolean v) { Prefs.setKeepScreenOn(SettingsActivity.this, v); }
         });
     }
