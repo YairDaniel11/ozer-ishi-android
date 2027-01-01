@@ -108,6 +108,12 @@ abstract class AssistantPeople extends AssistantBase {
             r.error = true;
             return r;
         }
+        // "תעיר אותי ביום חמישי בשש": השעון מצלצל בשעה הקרובה, כלומר ביום אחר ממה שנאמר
+        if (days == null && w.at.getTimeInMillis() - now.getTimeInMillis() > 86400000L) {
+            String at = new SimpleDateFormat("H:mm", Locale.ROOT).format(w.at.getTime()), day = WEEK_DAYS[w.at.get(Calendar.DAY_OF_WEEK) - 1];
+            return fail("שעון חד-פעמי אפשר לקבוע רק ל-24 השעות הקרובות. ליום רחוק יותר אפשר תזכורת, או שעון קבוע בכל שבוע: \"תעיר אותי כל יום " + day + " ב-" + at + "\".")
+                    .act(Action.Kind.ASK, "תזכורת ליום " + day, "תזכיר לי ביום " + day + " ב-" + at + " לקום");
+        }
         String label = w.rest.trim().replaceFirst("^(כדי |ש|ל)\\s+", "").trim();
         String hm = new SimpleDateFormat("HH:mm", Locale.ROOT).format(w.at.getTime());
         boolean tomorrow = days == null && w.at.get(Calendar.DAY_OF_YEAR) != now.get(Calendar.DAY_OF_YEAR);

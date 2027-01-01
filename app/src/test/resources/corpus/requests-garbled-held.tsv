@@ -1,0 +1,200 @@
+# קבוצה, תווית, נושא, סגנון, בקשה. 300 בקשות נפוצות ועוד רשימה של מה שהעוזר לא יודע לעשות. כל השמות והסכומים מומצאים.
+# ~ לפני תווית = ביטוי שצריך להופיע בתשובה.
+# כמו הקודם, נשמרו בצד.
+001 calls	call	אמא	garbled	אני רוצוי לדבר עם אמא
+004 calls	call	הבית	garbled	ככר הביתה
+007 calls	call	-	garbled	תחייג לי לאפס חמש אפס אחת שתיים שלוש ארבע יחנו שש שבע
+009 calls	call	-	garbled	החיוג עוד פעם לאחרון שדיברתי איתו
+010 calls	calls_log	-	garbled	מי שמלצר אליי
+011 calls	missed_calls	-	garbled	יש לי זיות שלא עניתי
+012 calls	calls_log	-	garbled	עם מי בברלי אתמול
+013 calls	contact_number	רחל לוי	garbled	מה הנספאר של רחל לוי
+017 self	~היסטוריה|ביקשת	-	garbled	והשראה לי את הבקשות הקודמות
+018 calls	~כינוי|אחותי	-	garbled	תשקר את רחל לוי בתור אחותי
+019 calls	calls_log	-	garbled	מתי ביבשת עם אמא
+020 self	~הועתק|העתק	-	garbled	אבתיך את התשובה
+021 calls	call	דוד	garbled	בוע נתקשר לדוד
+022 calls	emergency	-	garbled	הזעיקו עזרה
+023 messages	sms	אמא	garbled	תכתוב לאמא שאני כבר תדריך
+024 messages	sms	משה כהן	garbled	מודו למשה כהן שאני אאחר קצת
+025 messages	sms	אבא	garbled	הגיית לאבא שהגעתי
+026 messages	sms	יוסי לוי	garbled	תשאר את יוסי לוי מתי מתחיל השיעור
+027 messages	messages_read	-	garbled	יש לי אבות חדשות
+030 messages	~לשלוח|למי לענות|מה לכתוב	-	garbled	תחזיר לו הודעה שאן בשיעור
+031 messages	whatsapp	-	garbled	תכתב לדני בווצאפ שאני מגיע
+032 messages	sms	סבתא	garbled	מתחיל לסבתא בהודעה שבת שלום
+033 messages	sms	רחל לוי	garbled	תבקש מרחל לוי בהודעה שתתקשר כי
+035 messages	sms	דוד	garbled	תכתוב לדוד שיביא את המבתחות
+037 messages	messages_read	-	garbled	מי דלת לי הודעה היום
+038 books	~עמוד	-	garbled	מה העט היומי
+039 alarms	alarm_set	6:30	garbled	תעיר אותי בסיס וחצי
+040 alarms	alarm_set	7:00	garbled	מערת אני צריך לקום בשבע
+041 alarms	alarm_set	5:45	garbled	תעיר אותי בקו לשש
+044 alarms	alarm_set	-	garbled	עירו אותי חצי שעה לפני הנץ
+045 alarms	alarm_set	8:15	garbled	ביטוח שישי אני רוצה לקום בשמונה ורבע
+046 alarms	alarms_show	-	garbled	אילו שעונים מוצאם יש לי
+047 alarms	~השעון הבא|אין שעון	-	garbled	מתי השעון הדו
+048 alarms	~שעון מעורר	-	garbled	אני לא יצרנית את השעון של שש וחצי
+051 alarms	~למחוק שעונים|שעונים מעוררים	-	garbled	תחכה את כל השעונים המעוררים
+052 alarms	~לדלג על שעון|שעון מעורר|מחר	-	garbled	מחר אני לא ריש השכמה
+054 timers	timer	-	garbled	דמבוד לי רבע שעה
+055 timers	timer	-	garbled	תפעיל טיימר לשלוש דכוהת לביצה
+056 timers	timer	-	garbled	הצפצפה לי עוד שעה וחצי
+057 timers	~טיימר	-	garbled	עוד כמה שכם הטיימר נגמר
+058 timers	~טיימר	-	garbled	תכבה את תאמר
+060 timers	timer	-	garbled	תאסיף חמש דקות לטיימר
+061 reminders	reminder_add	לכבות את הגז	garbled	עוד פי שעה תגיד לי לכבות את הגז
+063 reminders	reminder_add	כדור	garbled	תכיר לי כל יום בשמונה בבוקר לקחת כדור
+065 reminders	reminder_add	מנחה	garbled	תציל לי עשר דקות לפני השקיעה להתפלל מנחה
+066 reminders	reminder_add	חלה	garbled	כל יום שלא לפני נרות תזכיר להפריש חלה
+070 reminders	reminders_list	-	garbled	הוילו תזכורות יש לי
+072 reminders	reminder_delete	-	garbled	לא צריך כבר את התזכורת יתקשר לבנק
+073 reminders	reminder_delete	-	garbled	יתבטלו את כל התזכורות שלי
+074 reminders	reminder_add	סבתא	garbled	בבואו שעה תזכיר לי ללכת לסבתא
+076 reminders	reminder_add	מכונית	garbled	תזכר לי מחר בבוקר לקחת את המכונית למוסך
+077 reminders	~זיכרון|יארצייט|נרשם|לוח	-	garbled	תיסף יום זיכרון לסבא בי' שבט
+078 reminders	~הולדת|נרשם|לוח	-	garbled	יאסוף יום הולדת ליוסי בכ"ה כסלו
+080 music	play_song	אורות בלילה	garbled	שלם לי את אורות בלילה
+082 music	play_any	-	garbled	תשים לי איזה אישרה
+083 music	play_any	-	garbled	תנגן לי שישים בערבוב
+084 music	music_pause	-	garbled	תפסיק לנגוח
+085 music	music_pause	-	garbled	תשהה את הזכירה
+087 music	music_prev	-	garbled	ותשים שוב את השיר שהיה לפני
+089 music	~שירים|שיר	-	garbled	איט שירים יש לי
+090 music	~שירים|זמרים|שטרנברג	-	garbled	כנה את שמות הזמרים
+091 music	play_artist	אליקים ברזילי	garbled	אני רוצה ולשימוש רק אליקים ברזילי
+092 music	play_song	תפילה לעני	garbled	תשב תפילה לעני של אליקים ברזילי
+094 music	play_artist	מקהלת ענבלי זהב	garbled	לנגן את מקהלת ענבלי זהב
+095 music	volume_up	-	garbled	מגדיר את המוזיקה
+096 music	volume_down	-	garbled	תנוחה את המוזיקה
+098 music	~הקלטה|מקליט	-	garbled	דייל להקליט
+099 music	~הקלטה|הקלטות	-	garbled	תשמיע את ההקלטה האחרון
+100 music	play_artist	שמוליק אדלשטיין	garbled	תן לי לשמוע שאת שמוליק אדלשטיין
+102 music	play_song	ילד של אבא	garbled	שנון את השיר ילד של אבא בבקשה
+103 zmanim	time	-	garbled	תגידו לי מה השעה
+105 zmanim	hebdate	-	garbled	מה וכך בתאריך העברי
+106 zmanim	date	-	garbled	המצה יום היום
+109 zmanim	zmanim	-	garbled	עד מתי אפלה לקרוא קריאת שמע
+111 zmanim	zmanim	-	garbled	מתי השעות הלילה
+113 zmanim	zmanim	-	garbled	מתי מתחיל זמן מעניק
+114 zmanim	zmanim	-	garbled	כל למינוי היום
+115 zmanim	shabbat	-	garbled	מתי כניסך השבת
+117 zmanim	parasha	-	garbled	מה פרישתו השבוע
+118 zmanim	parasha	-	garbled	מה הפרשה של והצביע הבא
+119 zmanim	holiday	פסח	garbled	כמה ושים נשארו לפסח
+120 zmanim	holiday	חנוכה	garbled	מתי חנוכה השינה
+121 zmanim	holiday	פורים	garbled	באיזה כמ פורים
+122 zmanim	roshchodesh	-	garbled	מתי להו חודש
+123 zmanim	omer	-	garbled	כמה ויוסי לעומר
+124 zmanim	~צום|תענית|יום	-	garbled	מתי הציון הבא
+129 zmanim	agenda	-	garbled	מה מדון לי היום
+134 zmanim	minyan|~מניין	-	garbled	יש מניין קרוב להצבת
+135 zmanim	daily	-	garbled	מה קר היום
+138 notes	notes_list	-	garbled	מה ישנתי
+139 notes	notes_search|notes_list	חשמלאי	garbled	כץ את הפתק עם החשמלאי
+140 notes	~פתק	-	garbled	מה כתוב בפתק הארוך
+141 notes	~פתק	-	garbled	תוסיף לפתק האחרון גם המהות
+142 notes	note_delete|~פתק	-	garbled	תמחה את הפתק האחרון
+147 notes	dictation	-	garbled	אני הרווקה להכתיב טקסט ארוך
+148 notes	~מה לרשום	-	garbled	אני רוצה לשון פתק
+149 shopping	shop_add	חלב	garbled	תויף חלב לרשימת הקניות
+150 shopping	shop_add	ביצים	garbled	תרשום בקניות ביצים לוק
+152 shopping	shop_remove|~מצאתי את זה ברשימת	-	garbled	כבר קניתי חלב, תמחק אותו מוהקניות
+153 shopping	shop_remove|~הקניות	-	garbled	סיפרתי את הקניות תרוקן את הרשימה
+154 shopping	shop_add	עגבניות	garbled	שים פרסמתי הקניות עגבניות
+155 shopping	shop_show	-	garbled	מה כתיב לי בקניות
+156 sums	calc	56	garbled	כמה זה בואו כפול שמונה
+157 sums	calc	36	garbled	כמה זה 15 חיסל מ-240
+158 sums	calc	350	garbled	כמה זה 200 הו 150
+160 sums	calc	63	garbled	מאה מינעס שלושים ושבע
+161 sums	~סך הכל: 95	-	garbled	חשהב לי את הסכום הכולל אלף 60 בית 35
+162 sums	units	-	garbled	תמיר לי חמישה נעילת לקילומטרים
+163 sums	units	-	garbled	קילו המצוי כמה זה בגרמים
+165 sums	units	-	garbled	מוס אחת כמה זה מיליליטר
+167 sums	calc	25	garbled	כמה זה מצויה של חמישים
+168 sums	calc	12	garbled	מאה ארבעים וארבע כחלק שתים עשרה
+170 files	file_move	שמחות	garbled	תעיד את התמונות מהיום לתיקיית שמחות
+172 files	file_copy	כרטיס	garbled	תעשה עודד של החוזה בכרטיס
+173 files	file_delete	-	garbled	אני לא צרי את הקובץ רשימה ישנה, תמחק
+174 files	file_rename	-	garbled	תשנה את השם של הקובץ קרי לחוזה חדש
+175 files	file_list	-	garbled	איזה קבצים תאופסים הכי הרבה מקום
+178 files	file_find	חוזה שכירות	garbled	תחפש את הקודר חוזה שכירות
+179 files	file_find	ברית	garbled	תורשה לי מסמך שכתובה בו המילה ברית
+184 files	~מקום|אחסון	-	garbled	יזהר מקום בזיכרון
+186 files	file_undo	-	garbled	תבטל את בעפרה האחרונה
+187 files	file_trash	-	garbled	מה יש בסל המחשור
+188 files	file_trash	-	garbled	תרוץ את סל המחזור
+189 files	file_list	מוזיקה	garbled	מה יש דתיקייה של המוזיקה
+190 files	file_list	-	garbled	תמסא סרטונים מהשבוע
+191 files	file_copy	-	garbled	אודותיך את כל המסמכים לכרטיס
+192 files	file_list	-	garbled	לי קבצי פי די אף יש לי
+193 books	books_search	שמע ישראל	garbled	מחפש בספרים שמע ישראל
+194 books	books_list	-	garbled	אלא ספרים יש לי
+195 books	~ברכות	-	garbled	לפיתוח ברכות דף ב עמוד א
+196 books	~תהלים|תהילים	-	garbled	התפתחה תהילים פרק כג
+197 books	~בראשית	-	garbled	התפתח בראשית פרק א
+199 books	dafyomi	-	garbled	מה מדפי היומי היום
+200 books	dafyomi	-	garbled	מה בדף היומי מחר
+201 books	rambam	-	garbled	איזה פרק רמב"ם ולילדים היום
+202 books	tehillim	-	garbled	מה התהלים היומי
+203 books	prayer	שחרית	garbled	אני תודה להתפלל שחרית
+204 books	prayer	מנחה	garbled	תיפתח את תפילת מנחה
+209 books	~סדר|סדרים	-	garbled	הגעתי להסברת א
+211 books	books_search	לשון הרע	garbled	מה הטוב בספרים על לשון הרע
+212 books	~סימניות|ספר|לקרוא	-	garbled	איפה עצרתי בספל
+218 device	ring_normal	-	garbled	תחזיר את צלצלו
+219 device	volume_up	-	garbled	אני לא שאנו טוב, תגביר
+221 device	volume_set|volume_up|volume_down	-	garbled	תשים את הקול על חמישים כץ
+222 device	volume_up	-	garbled	רעים את הקול על הכי חזק
+224 device	wifi	-	garbled	תחבר לאינטרנט ארוחת
+225 device	wifi	-	garbled	התינוק את הוויפי
+226 device	bluetooth	-	garbled	תחולק בלוטוס
+227 device	bluetooth	-	garbled	יעכבו את הבלוטוס
+228 device	brightness	-	garbled	תגבר את הבהירות
+229 device	brightness	-	garbled	תחליב את האור של המסך
+230 device	camera	-	garbled	תאלץ תמונה
+231 device	screenshot	-	garbled	כולם את המסך
+233 device	settings_backup|~גיבוי	-	garbled	טלמור עותק של ההגדרות
+234 zmanim	~ימים	-	garbled	כמה שרים עד 12 במרץ
+235 device	app_open|~הגדרות	-	garbled	תפתח את גדרות
+236 device	~גרסה|v\d	-	garbled	איזה הרצה מותקנת
+239 apps	app_open	גלריה	garbled	פתוח את הגלריה
+240 apps	app_open	רדיו קול ברמה	garbled	לפתח רדיו קול ברמה
+243 apps	navigate	ירושלים	garbled	תנווד לירושלים
+244 apps	navigate	-	garbled	תמווט לרחוב הרצל 5 בבני ברק
+245 apps	navigate	-	garbled	תוביל אודי הביתה
+246 apps	map_search|navigate	-	garbled	החופש במפה בית כנסת
+248 apps	transit	-	garbled	מתי מבאי קו 17
+249 apps	transit|navigate	-	garbled	איך נוסעם מבני ברק לירושלים באוטובוס
+250 apps	transcribe|~תמלול|תמלל|לתמלל|הקלטה	-	garbled	דווקא את ההקלטה לטקסט
+251 questions	wiki|~ערך|אנציקלופדיה	-	garbled	צפורי לי על הרמב"ם
+254 questions	wiki|~ערך|אנציקלופדיה	-	garbled	כמה תוושבים יש בירושלים
+255 questions	wiki|~ערך|מילה|אנציקלופדיה	-	garbled	מה זאת אומרת אחוזה
+258 self	help	-	garbled	מה אתה אתא לעשות
+260 self	repeat|~עוד לא אמרתי	-	garbled	לא שמתי עוד פעם
+263 self	my_commands|~פקודה	-	garbled	שאינני אומר ערב תפתח את המחשבון
+264 self	~כלל|כללים	-	garbled	הטלפון מתחיל להיטען תזכיר לי אחרי שעה לנתק
+265 self	~כללים	-	garbled	תר לי את הכללים
+267 calls	call	רוני	garbled	תנסה הזוג את רוני
+268 calls	call	אורי	garbled	אני צריך את אורי בטלפום
+271 alarms	alarm_set	4:50	garbled	אני קם המחיר בעשר לחמש בבוקר, תעיר אותי
+272 alarms	alarm_set	13:30	garbled	תעיר אותי באחת סיה בצהריים
+273 timers	timer	-	garbled	טיימס לחצי דקה
+274 timers	timer	-	garbled	מזלזל לי בעוד שעתיים
+275 reminders	reminder_add	תפילין	garbled	שהכיר לי מחר בשבע בבוקר לקחת תפילין
+276 self	~כינוי	-	garbled	ויו כינויים שמרתי
+277 music	play_song	ניגון הגעגועים	garbled	משמעה את ניגון הגעגועים
+278 music	play_artist	איציק מלכיאל	garbled	תמצא לי צעירים של איציק מלכיאל
+279 music	music_next	-	garbled	דלקו על השיר הזה
+280 music	music_pause	-	garbled	די עם מוזילה
+285 notes	note_add	הספר	garbled	תרשום לי בפתק שהספר אצל בניא
+286 notes	~למחוק את כל|פנקס|פתקים	-	garbled	תמיד את כל הפתקים
+287 shopping	shop_add	נייר אלומיניום	garbled	קצף בבית נייר אלומיניום, תוסיף לקניות
+291 files	file_move	-	garbled	תעזור את כל הסרטונים לכרטיס הזיכרון
+293 books	books_search	מים אחרונים	garbled	בלע ספר מדובר על מים אחרונים
+294 books	~שמות|ספר	-	garbled	תפתח שמות פלקי יג
+296 device	battery	-	garbled	כמה אחוז סוללה יש לי חשיבה
+297 apps	app_open	מצלמה	garbled	לקנס למצלמה
+298 apps	app_open	מראה לתפילין	garbled	אני עצרות את המראה לתפילין
+299 questions	wiki|~ערך|אנציקלופדיה	-	garbled	מה קוזה של הר החרמון
+300 questions	wiki|~ערך|אנציקלופדיה	-	garbled	מי סופר את המשנה ברורה

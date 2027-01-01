@@ -74,7 +74,7 @@ final class Understand {
         }
     }
 
-    private static final class Tok {
+    static final class Tok {
         String raw, f;
         Set<String> c = Collections.emptySet();
         int clause;
@@ -92,9 +92,9 @@ final class Understand {
         String said;
     }
 
-    private final World w;
-    private final List<Tok> t = new ArrayList<>();
-    private final List<Guess> out = new ArrayList<>();
+    final World w;
+    final List<Tok> t = new ArrayList<>();
+    final List<Guess> out = new ArrayList<>();
     private int clauses;
 
     private Understand(World w) {
@@ -274,31 +274,31 @@ final class Understand {
         return nameWords.contains(f) || f.length() > 3 && PRE.indexOf(f.charAt(0)) >= 0 && nameWords.contains(f.substring(1));
     }
 
-    private boolean has(String... any) {
+    boolean has(String... any) {
         return at(any) >= 0;
     }
 
-    private int at(String... any) {
+    int at(String... any) {
         for (int i = 0; i < t.size(); i++) for (String c : any) if (t.get(i).c.contains(c)) return i;
         return -1;
     }
 
-    private void mark(Set<Integer> used, String... any) {
+    void mark(Set<Integer> used, String... any) {
         for (int i = 0; i < t.size(); i++) for (String c : any) if (t.get(i).c.contains(c)) used.add(i);
     }
 
-    private Set<Integer> used(String... any) {
+    Set<Integer> used(String... any) {
         Set<Integer> u = new HashSet<>();
         mark(u, any);
         return u;
     }
 
-    private static void span(Set<Integer> used, Hit h) {
+    static void span(Set<Integer> used, Hit h) {
         for (int i = h.from; i < h.to; i++) used.add(i);
     }
 
     /** כמה המשפט נשאר לא מוסבר. main = המילים של הפעולה (לדעת באיזה חלק של המשפט היא). */
-    private double unexplained(Set<Integer> used) {
+    double unexplained(Set<Integer> used) {
         Set<Integer> mainClause = new HashSet<>();
         for (int i : used) mainClause.add(t.get(i).clause);
         double same = 0, other = 0, heard = 0;
@@ -334,7 +334,7 @@ final class Understand {
 
     private static final Set<String> ASKS = new HashSet<>(java.util.Arrays.asList("Q", "WHEN", "WHO", "WHERE", "UNTIL"));
 
-    private Guess add(String intent, String canon, double base, Set<Integer> used) {
+    Guess add(String intent, String canon, double base, Set<Integer> used) {
         // הפועל היחיד בהווה ("אבא כותב", "לא שומעים"): תיאור ולא בקשה
         boolean now = false, order = false;
         for (int i : used) {
@@ -353,7 +353,7 @@ final class Understand {
     private static final String PRE = "לבמהושכ";
 
     /** השם הכי דומה במשפט, או null. strict = שמות קצרים ("אבי", "דני") רק בדיוק. */
-    private Hit find(List<Name> names, boolean partial, double min) {
+    Hit find(List<Name> names, boolean partial, double min) {
         Hit best = null;
         for (Name n : names) {
             if (n.words.length == 0 || n.all.length() < 2) continue;
@@ -464,7 +464,7 @@ final class Understand {
     // ---------- טקסט חופשי ----------
 
     /** המילים שלא נוצלו, כמו שנאמרו ולפי הסדר. dropFiller = בלי מילות נימוס בקצוות. */
-    private String rest(Set<Integer> used, boolean dropFiller) {
+    String rest(Set<Integer> used, boolean dropFiller) {
         int a = 0, b = t.size();
         List<Integer> keep = new ArrayList<>();
         for (int i = a; i < b; i++) if (!used.contains(i)) keep.add(i);
@@ -489,7 +489,7 @@ final class Understand {
     }
 
     /** מילות הנימוס שסביב הפועל שייכות אליו ("תרשום לי בבקשה"). */
-    private void around(Set<Integer> used, int i) {
+    void around(Set<Integer> used, int i) {
         for (int j = i + 1; j < t.size() && edge(t.get(j)) && t.get(j).clause <= t.get(i).clause + 1; j++) used.add(j);
         for (int j = i - 1; j >= 0 && (edge(t.get(j)) || t.get(j).filler) && t.get(j).clause == t.get(i).clause; j--) used.add(j);
     }
@@ -514,6 +514,7 @@ final class Understand {
         books();
         files();
         table();
+        Frames.add(this);
         names(true);
     }
 
@@ -602,24 +603,24 @@ final class Understand {
         }
     }
 
-    private void drop(Set<Integer> used, String words) {
+    void drop(Set<Integer> used, String words) {
         Set<String> s = new HashSet<>();
         for (String x : words.split(" ")) s.add(Lexicon.fold(x));
         for (int i = 0; i < t.size(); i++) if (s.contains(t.get(i).f)) used.add(i);
     }
 
-    private double storyBefore(int i) {
+    double storyBefore(int i) {
         for (int j = 0; j < i; j++) if (t.get(j).story && t.get(j).clause == t.get(i).clause) return 0.5;
         return i > 0 && t.get(i - 1).c.contains("NEG") ? 0.5 : 0;
     }
 
-    private boolean plural(String c) {
+    boolean plural(String c) {
         int i = at(c);
         return i >= 0 && (t.get(i).f.endsWith("ימ") || t.get(i).f.endsWith("ות"));
     }
 
     /** השעה שבמשפט, בניסוח ש-HebNum מכיר; מסמן ב-used את המילים שלה. null = אין. */
-    private String time(Set<Integer> used) {
+    String time(Set<Integer> used) {
         StringBuilder b = new StringBuilder();
         List<Integer> idx = new ArrayList<>();
         for (int i = 0; i < t.size(); i++) {
@@ -949,7 +950,7 @@ final class Understand {
         return best;
     }
 
-    private boolean word(String x) {
+    boolean word(String x) {
         String f = Lexicon.fold(x);
         for (Tok k : t) if (k.f.equals(f)) return true;
         return false;

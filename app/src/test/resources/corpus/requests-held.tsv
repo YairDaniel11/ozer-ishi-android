@@ -1,0 +1,334 @@
+# קבוצה, תווית, נושא, סגנון, בקשה. 300 בקשות נפוצות ועוד רשימה של מה שהעוזר לא יודע לעשות. כל השמות והסכומים מומצאים.
+# ~ לפני תווית = ביטוי שצריך להופיע בתשובה.
+# נשמרו בצד: לא לקרוא ולא לכתוב לפיהן, רק המספר הכולל נמדד.
+001 calls	call	אמא	free	אני רוצה לדבר עם אמא
+002 calls	call	אבא	typed	להתקשר לאבא
+003 calls	call	משה כהן	typed	משה כהן, תחייג אליו
+004 calls	call	הבית	spoken	תתקשר הביתה
+005 calls	call	סבתא	typed	חייג לסבתא ברמקול
+006 calls	call	יוסי לוי	typed	עוד פעם יוסי לוי תחייג
+007 calls	call	-	free	תחייג לי לאפס חמש אפס אחת שתיים שלוש ארבע חמש שש שבע
+008 calls	call	-	typed	חזור לשיחה האחרונה
+009 calls	call	-	free	תחייג עוד פעם לאחרון שדיברתי איתו
+010 calls	calls_log	-	free	מי צלצל אליי
+011 calls	missed_calls	-	spoken	יש לי שיחות שלא עניתי
+012 calls	calls_log	-	spoken	עם מי דיברתי אתמול
+013 calls	contact_number	רחל לוי	spoken	מה המספר של רחל לוי
+014 calls	contact_number	דני	typed	המספר של דני
+015 calls	~איש קשר	-	typed	שמור מספר 0521112223 על שם יוסף
+016 calls	contact_number	סבתא	typed	הטלפון של סבתא
+017 self	~היסטוריה|ביקשת	-	free	תראה לי את הבקשות הקודמות
+018 calls	~כינוי|אחותי	-	spoken	תשמור את רחל לוי בתור אחותי
+019 calls	calls_log	-	free	מתי דיברתי עם אמא
+020 self	~הועתק|העתק	-	spoken	תעתיק את התשובה
+021 calls	call	דוד	spoken	בוא נתקשר לדוד
+022 calls	emergency	-	free	תזעיק עזרה
+023 messages	sms	אמא	free	תכתוב לאמא שאני כבר בדרך
+024 messages	sms	משה כהן	free	תודיע למשה כהן שאני אאחר קצת
+025 messages	sms	אבא	spoken	תגיד לאבא שהגעתי
+026 messages	sms	יוסי לוי	free	תשאל את יוסי לוי מתי מתחיל השיעור
+027 messages	messages_read	-	spoken	יש לי הודעות חדשות
+028 messages	messages_read	-	typed	הקרא הודעה אחרונה
+029 messages	messages_read	-	typed	הודעות ממשה כהן
+030 messages	~לשלוח|למי לענות|מה לכתוב	-	free	תחזיר לו הודעה שאני בשיעור
+031 messages	whatsapp	-	free	תכתוב לדני בווצאפ שאני מגיע
+032 messages	sms	סבתא	spoken	תאחל לסבתא בהודעה שבת שלום
+033 messages	sms	רחל לוי	free	תבקש מרחל לוי בהודעה שתתקשר אליי
+034 messages	sms	הבית	typed	הודעה הביתה לא אוכל ערב
+035 messages	sms	דוד	free	תכתוב לדוד שיביא את המפתחות
+036 device	camera	-	typed	סלפי
+037 messages	messages_read	-	spoken	מי שלח לי הודעה היום
+038 books	~עמוד	-	spoken	מה העמוד היומי
+039 alarms	alarm_set	6:30	spoken	תעיר אותי בשש וחצי
+040 alarms	alarm_set	7:00	free	מחר אני צריך לקום בשבע
+041 alarms	alarm_set	5:45	spoken	תעיר אותי ברבע לשש
+042 alarms	alarm_set	-	typed	שעון מעורר כל יום ב-6
+043 alarms	alarm_set	-	typed	שעון מעורר עוד 20 דקות
+044 alarms	alarm_set	-	spoken	תעיר אותי חצי שעה לפני הנץ
+045 alarms	alarm_set	8:15	free	ביום שישי אני רוצה לקום בשמונה ורבע
+046 alarms	alarms_show	-	spoken	אילו שעונים מעוררים יש לי
+047 alarms	~השעון הבא|אין שעון	-	spoken	מתי השעון הבא
+048 alarms	~שעון מעורר	-	free	אני לא צריך את השעון של שש וחצי
+049 alarms	~כל השעונים המעוררים	-	typed	הפעל כל השעונים
+050 alarms	~כל השעונים המעוררים	-	typed	כבה כל השעונים
+051 alarms	~למחוק שעונים|שעונים מעוררים	-	spoken	תמחק את כל השעונים המעוררים
+052 alarms	~לדלג על שעון|שעון מעורר|מחר	-	free	מחר אני לא צריך השכמה
+053 alarms	~שעון|נודניק|מצלצל	-	typed	נודניק
+054 timers	timer	-	free	תמדוד לי רבע שעה
+055 timers	timer	-	spoken	תפעיל טיימר לשלוש דקות לביצה
+056 timers	timer	-	free	תצפצף לי עוד שעה וחצי
+057 timers	~טיימר	-	free	עוד כמה זמן הטיימר נגמר
+058 timers	~טיימר	-	free	תכבה את הטיימר
+059 timers	stopwatch	-	typed	סטופר
+060 timers	timer	-	spoken	תוסיף חמש דקות לטיימר
+061 reminders	reminder_add	לכבות את הגז	free	עוד רבע שעה תגיד לי לכבות את הגז
+062 reminders	reminder_add	רופא|17:00	typed	תזכורת מחר 17:00 רופא
+063 reminders	reminder_add	כדור	spoken	תזכיר לי כל יום בשמונה בבוקר לקחת כדור
+064 reminders	reminder_add	חשבון החשמל	typed	תזכורת יום ראשון חשבון החשמל
+065 reminders	reminder_add	מנחה	spoken	תזכיר לי עשר דקות לפני השקיעה להתפלל מנחה
+066 reminders	reminder_add	חלה	free	כל יום שישי לפני נרות תזכיר להפריש חלה
+067 reminders	reminder_add	עומר	typed	תזכורת צאת הכוכבים עומר
+068 reminders	reminder_add	אמא	typed	תזכורת 20:00 להתקשר לאמא
+069 reminders	reminder_add	-	typed	תזכורת להוציא כביסה
+070 reminders	reminders_list	-	spoken	אילו תזכורות יש לי
+071 reminders	reminder_delete	-	typed	מחק תזכורת 1
+072 reminders	reminder_delete	-	free	לא צריך כבר את התזכורת להתקשר לבנק
+073 reminders	reminder_delete	-	free	תבטל את כל התזכורות שלי
+074 reminders	reminder_add	סבתא	free	בעוד שעה תזכיר לי ללכת לסבתא
+075 reminders	reminder_add	חברותא	typed	תזכורת שלישי 20:30 חברותא
+076 reminders	reminder_add	מכונית	spoken	תזכיר לי מחר בבוקר לקחת את המכונית למוסך
+077 reminders	~זיכרון|יארצייט|נרשם|לוח	-	spoken	תוסיף יום זיכרון לסבא בי' שבט
+078 reminders	~הולדת|נרשם|לוח	-	spoken	תוסיף יום הולדת ליוסי בכ"ה כסלו
+079 music	play_artist	נחמן שטרנברג	typed	נגן נחמן שטרנברג
+080 music	play_song	אורות בלילה	free	שים לי את אורות בלילה
+081 music	play_artist	דודי פרנקל	typed	שירים דודי פרנקל
+082 music	play_any	-	free	תשים לי איזה שיר
+083 music	play_any	-	spoken	תנגן לי שירים בערבוב
+084 music	music_pause	-	free	תפסיק לנגן
+085 music	music_pause	-	spoken	תשהה את השיר
+086 music	music_next	-	typed	השיר הבא
+087 music	music_prev	-	free	תשים שוב את השיר שהיה לפני
+088 music	music_play|music_pause|music_next	-	typed	המשך לנגן
+089 music	~שירים|שיר	-	spoken	אילו שירים יש לי
+090 music	~שירים|זמרים|שטרנברג	-	free	תראה את שמות הזמרים
+091 music	play_artist	אליקים ברזילי	free	אני רוצה לשמוע רק אליקים ברזילי
+092 music	play_song	תפילה לעני	spoken	תשמיע תפילה לעני של אליקים ברזילי
+093 music	play_any|play_artist	-	typed	נגן שירי שבת
+094 music	play_artist	מקהלת ענבלי זהב	spoken	תנגן את מקהלת ענבלי זהב
+095 music	volume_up	-	spoken	תגביר את המוזיקה
+096 music	volume_down	-	spoken	תנמיך את המוזיקה
+097 books	~הלכה	-	typed	הלכה יומית
+098 music	~הקלטה|מקליט	-	free	תתחיל להקליט
+099 music	~הקלטה|הקלטות	-	spoken	תשמיע את ההקלטה האחרונה
+100 music	play_artist	שמוליק אדלשטיין	free	תן לי לשמוע קצת שמוליק אדלשטיין
+101 music	~פלייליסט|רשימת השמעה|רשימה|רשימות	-	typed	פלייליסט חתונה
+102 music	play_song	ילד של אבא	free	תנגן את השיר ילד של אבא בבקשה
+103 zmanim	time	-	free	תגיד לי מה השעה
+104 zmanim	date	-	typed	תאריך
+105 zmanim	hebdate	-	free	מה היום בתאריך העברי
+106 zmanim	date	-	spoken	איזה יום היום
+107 zmanim	zmanim	שקיעה	typed	שקיעה
+108 zmanim	zmanim	הנץ	typed	הנץ החמה מחר
+109 zmanim	zmanim	-	free	עד מתי אפשר לקרוא קריאת שמע
+110 zmanim	zmanim	-	typed	צאת הכוכבים
+111 zmanim	zmanim	-	spoken	מתי חצות הלילה
+112 zmanim	zmanim	-	typed	סוף זמן תפילה
+113 zmanim	zmanim	-	free	מתי מתחיל זמן מנחה
+114 zmanim	zmanim	-	spoken	כל זמני היום
+115 zmanim	shabbat	-	spoken	מתי כניסת השבת
+116 zmanim	shabbat	-	typed	צאת שבת
+117 zmanim	parasha	-	spoken	מה פרשת השבוע
+118 zmanim	parasha	-	free	מה הפרשה של השבוע הבא
+119 zmanim	holiday	פסח	spoken	כמה ימים נשארו לפסח
+120 zmanim	holiday	חנוכה	spoken	מתי חנוכה השנה
+121 zmanim	holiday	פורים	spoken	באיזה יום פורים
+122 zmanim	roshchodesh	-	spoken	מתי ראש חודש
+123 zmanim	omer	-	spoken	כמה היום לעומר
+124 zmanim	~צום|תענית|יום	-	spoken	מתי הצום הבא
+125 zmanim	hebdate|date_convert	-	typed	5 במרץ בעברי
+126 zmanim	date_convert|hebdate	-	typed	כ"ג אדר מתי
+127 zmanim	world_time	ניו יורק	typed	שעה ניו יורק
+128 zmanim	world_time	לונדון	typed	לונדון שעה
+129 zmanim	agenda	-	free	מה מתוכנן לי היום
+130 zmanim	agenda	-	typed	יומן מחר
+131 zmanim	agenda	-	typed	יומן השבוע
+132 zmanim	event_add	-	typed	יומן חתונה שלישי 20:00
+133 zmanim	minyan|~מניין	-	typed	מניין מנחה
+134 zmanim	minyan|~מניין	-	free	יש מניין קרוב לערבית
+135 zmanim	daily	-	free	מה קורה היום
+136 notes	note_add	לקנות מתנה	typed	פתק לקנות מתנה
+137 notes	note_add	1234	typed	פתק קוד בניין 1234
+138 notes	notes_list	-	free	מה רשמתי
+139 notes	notes_search|notes_list	חשמלאי	free	תמצא את הפתק עם החשמלאי
+140 notes	~פתק	-	free	מה כתוב בפתק האחרון
+141 notes	~פתק	-	spoken	תוסיף לפתק האחרון גם מפיות
+142 notes	note_delete|~פתק	-	spoken	תמחק את הפתק האחרון
+143 notes	~פתק	-	typed	מספר הפתקים
+144 notes	~פתק בשם "?חובות|חובות	-	typed	סכום פתק חובות
+145 notes	~פתק בשם "?הוצאות|הוצאות	-	typed	סכם פתק הוצאות
+146 notes	list_new	-	typed	רשימה חדשה
+147 notes	dictation	-	spoken	אני רוצה להכתיב טקסט ארוך
+148 notes	~מה לרשום	-	free	אני רוצה לרשום פתק
+149 shopping	shop_add	חלב	spoken	תוסיף חלב לרשימת הקניות
+150 shopping	shop_add	ביצים	free	תרשום בקניות ביצים ולחם
+151 shopping	shop_show	-	typed	רשימת קניות
+152 shopping	shop_remove|~מצאתי את זה ברשימת	-	free	כבר קניתי חלב, תמחק אותו מהקניות
+153 shopping	shop_remove|~הקניות	-	free	סיימתי את הקניות תרוקן את הרשימה
+154 shopping	shop_add	עגבניות	spoken	שים ברשימת הקניות עגבניות
+155 shopping	shop_show	-	free	מה כתוב לי בקניות
+156 sums	calc	56	spoken	כמה זה שבע כפול שמונה
+157 sums	calc	36	spoken	כמה זה 15 אחוז מ-240
+158 sums	calc	350	spoken	כמה זה 200 ועוד 150
+159 sums	calc	125	typed	1000/8
+160 sums	calc	63	free	מאה מינוס שלושים ושבע
+161 sums	~סך הכל: 95	-	spoken	חשב לי את הסכום הכולל אלף 60 בית 35
+162 sums	units	-	free	תמיר לי חמישה מייל לקילומטרים
+163 sums	units	-	free	קילו וחצי כמה זה בגרמים
+164 sums	units	-	typed	30 פרנהייט לצלזיוס
+165 sums	units	-	free	כוס אחת כמה זה מיליליטר
+166 sums	gematria	376	typed	גימטריה שלום
+167 sums	calc	25	free	כמה זה חצי של חמישים
+168 sums	calc	12	free	מאה ארבעים וארבע חלקי שתים עשרה
+169 files	file_list	הורדות	typed	הורדות
+170 files	file_move	שמחות	spoken	תעביר את התמונות מהיום לתיקיית שמחות
+171 files	file_move	מסמכים	typed	העבר חוזה שכירות למסמכים
+172 files	file_copy	כרטיס	free	תעשה עותק של החוזה בכרטיס
+173 files	file_delete	-	free	אני לא צריך את הקובץ רשימה ישנה, תמחק
+174 files	file_rename	-	spoken	תשנה את השם של הקובץ חוזה לחוזה חדש
+175 files	file_list	-	free	איזה קבצים תופסים הכי הרבה מקום
+176 files	file_list	-	typed	קבצים מהיום
+177 files	file_list	-	typed	תמונות מאתמול
+178 files	file_find	חוזה שכירות	spoken	תחפש את הקובץ חוזה שכירות
+179 files	file_find	ברית	free	תמצא לי מסמך שכתובה בו המילה ברית
+180 files	file_find	ספרים	typed	תיקייה ספרים
+181 files	file_move	-	typed	העבר הכל ממים לשלום
+182 files	file_delete	-	typed	מחק תמונות מאתמול
+183 files	file_mkdir	טיולים	typed	תיקייה חדשה טיולים
+184 files	~מקום|אחסון	-	free	נשאר מקום בזיכרון
+185 files	~מקום|אחסון|מנהל הקבצים	-	typed	מה תופס מקום
+186 files	file_undo	-	spoken	תבטל את ההעברה האחרונה
+187 files	file_trash	-	spoken	מה יש בסל המחזור
+188 files	file_trash	-	spoken	תרוקן את סל המחזור
+189 files	file_list	מוזיקה	free	מה יש בתיקייה של המוזיקה
+190 files	file_list	-	spoken	תמצא סרטונים מהשבוע
+191 files	file_copy	-	spoken	תעתיק את כל המסמכים לכרטיס
+192 files	file_list	-	free	אילו קבצי פי די אף יש לי
+193 books	books_search	שמע ישראל	spoken	תחפש בספרים שמע ישראל
+194 books	books_list	-	spoken	אילו ספרים יש לי
+195 books	~ברכות	-	spoken	תפתח ברכות דף ב עמוד א
+196 books	~תהלים|תהילים	-	spoken	תפתח תהילים פרק כג
+197 books	~בראשית	-	spoken	תפתח בראשית פרק א
+198 books	~רש"י|ספר	-	typed	רש"י בראשית א א
+199 books	dafyomi	-	spoken	מה הדף היומי היום
+200 books	dafyomi	-	spoken	מה הדף היומי מחר
+201 books	rambam	-	free	איזה פרק רמב"ם לומדים היום
+202 books	tehillim	-	spoken	מה התהילים היומי
+203 books	prayer	שחרית	free	אני רוצה להתפלל שחרית
+204 books	prayer	מנחה	spoken	תפתח את תפילת מנחה
+205 books	prayer	ברכת המזון	typed	ברכת המזון
+206 books	prayer	ערבית	typed	תפילת ערבית
+207 books	prayer	הדרך	typed	תפילת הדרך
+208 books	prayer	קריאת שמע	typed	קריאת שמע על המיטה
+209 books	~סדר|סדרים	-	spoken	הגעתי לסדר א
+210 books	~סדר|סדרים|למדתי|לימוד	-	typed	שעתיים סדר ב
+211 books	books_search	לשון הרע	spoken	מה כתוב בספרים על לשון הרע
+212 books	~סימניות|ספר|לקרוא	-	spoken	איפה עצרתי בספר
+213 device	flashlight_on	-	typed	פנס
+214 device	flashlight_off	-	typed	כבה פנס
+215 device	battery	-	typed	סוללה
+216 device	silent	-	typed	מצב שקט
+217 device	vibrate	-	typed	רטט
+218 device	ring_normal	-	spoken	תחזיר את הצלצול
+219 device	volume_up	-	free	אני לא שומע טוב, תגביר
+220 device	volume_down	-	typed	הנמך
+221 device	volume_set|volume_up|volume_down	-	spoken	תשים את הקול על חמישים אחוז
+222 device	volume_up	-	spoken	תשים את הקול על הכי חזק
+223 device	volume_up	-	typed	צלצול חזק יותר
+224 device	wifi	-	free	תחבר לאינטרנט אלחוטי
+225 device	wifi	-	free	תנתק את הוויפי
+226 device	bluetooth	-	spoken	תדליק בלוטוס
+227 device	bluetooth	-	spoken	תכבה את הבלוטוס
+228 device	brightness	-	spoken	תגביר את הבהירות
+229 device	brightness	-	spoken	תחליש את האור של המסך
+230 device	camera	-	spoken	תצלם תמונה
+231 device	screenshot	-	spoken	תצלם את המסך
+232 device	where_am_i|~מיקום	-	typed	איפה אני
+233 device	settings_backup|~גיבוי	-	free	תשמור עותק של ההגדרות
+234 zmanim	~ימים	-	spoken	כמה ימים עד 12 במרץ
+235 device	app_open|~הגדרות	-	spoken	תפתח את ההגדרות
+236 device	~גרסה|v\d	-	free	איזה גרסה מותקנת
+237 reminders	~הולדת	-	typed	ימי הולדת
+238 apps	app_open	מחשבון	typed	מחשבון
+239 apps	app_open	גלריה	spoken	תפתח את הגלריה
+240 apps	app_open	רדיו קול ברמה	spoken	תפתח רדיו קול ברמה
+241 questions	wiki|~ערך|אנציקלופדיה	-	typed	פירוש אפוטרופוס
+242 apps	app_open	WhatsApp	typed	וואטסאפ
+243 apps	navigate	ירושלים	spoken	תנווט לירושלים
+244 apps	navigate	-	spoken	תנווט לרחוב הרצל 5 בבני ברק
+245 apps	navigate	-	free	תוביל אותי הביתה
+246 apps	map_search|navigate	-	spoken	תחפש במפה בית כנסת
+247 apps	transit	-	typed	אוטובוס תחנה 2186
+248 apps	transit	-	spoken	מתי מגיע קו 17
+249 apps	transit|navigate	-	spoken	איך נוסעים מבני ברק לירושלים באוטובוס
+250 apps	transcribe|~תמלול|תמלל|לתמלל|הקלטה	-	free	תהפוך את ההקלטה לטקסט
+251 questions	wiki|~ערך|אנציקלופדיה	-	free	ספר לי על הרמב"ם
+252 questions	wiki|~ערך|אנציקלופדיה	-	spoken	מה זה פוטוסינתזה
+253 questions	wiki|~ערך|אנציקלופדיה|פריז	-	typed	בירת צרפת
+254 questions	wiki|~ערך|אנציקלופדיה	-	spoken	כמה תושבים יש בירושלים
+255 questions	wiki|~ערך|מילה|אנציקלופדיה	-	free	מה זאת אומרת אדיש
+256 questions	wiki|~ערך|אנציקלופדיה	-	typed	החתם סופר נולד
+257 questions	wiki|~ערך|אנציקלופדיה	-	typed	ממציא הטלפון
+258 self	help	-	spoken	מה אתה יודע לעשות
+259 self	help	-	typed	מה אתה
+260 self	repeat|~עוד לא אמרתי	-	free	לא שמעתי, עוד פעם
+261 self	clear_chat	-	typed	נקה שיחה
+262 self	my_commands	-	typed	הפקודות שלי
+263 self	my_commands|~פקודה	-	spoken	כשאני אומר ערב תפתח את המחשבון
+264 self	~כלל|כללים	-	spoken	כשהטלפון מתחיל להיטען תזכיר לי אחרי שעה לנתק
+265 self	~כללים	-	free	תראה לי את הכללים
+266 self	~העתק|לוח|העתק	-	typed	לוח ההעתקה
+267 calls	call	רוני	spoken	תנסה להשיג את רוני
+268 calls	call	אורי	free	אני צריך את אורי בטלפון
+269 messages	sms	יעל	typed	הודעה ליעל החבילה הגיעה
+270 messages	messages_read	-	typed	הקרא הודעות חדשות
+271 alarms	alarm_set	4:50	free	אני קם מחר בעשר לחמש בבוקר, תעיר אותי
+272 alarms	alarm_set	13:30	spoken	תעיר אותי באחת וחצי בצהריים
+273 timers	timer	-	spoken	טיימר לחצי דקה
+274 timers	timer	-	free	תצלצל לי בעוד שעתיים
+275 reminders	reminder_add	תפילין	spoken	תזכיר לי מחר בשבע בבוקר לקחת תפילין
+276 self	~כינוי	-	free	אילו כינויים שמרתי
+277 music	play_song	ניגון הגעגועים	spoken	תשמיע את ניגון הגעגועים
+278 music	play_artist	איציק מלכיאל	free	תמצא לי שירים של איציק מלכיאל
+279 music	music_next	-	spoken	דלג על השיר הזה
+280 music	music_pause	-	spoken	די עם המוזיקה
+281 zmanim	zmanim	פלג	typed	פלג המנחה
+282 zmanim	zmanim	-	typed	עלות השחר
+283 zmanim	holiday	שבועות	spoken	מתי שבועות
+284 zmanim	holiday	ראש השנה	spoken	מתי ראש השנה
+285 notes	note_add	הספר	spoken	תרשום לי בפתק שהספר אצל דני
+286 notes	~למחוק את כל|פנקס|פתקים	-	spoken	תמחק את כל הפתקים
+287 shopping	shop_add	נייר אלומיניום	free	חסר בבית נייר אלומיניום, תוסיף לקניות
+288 sums	calc	21	typed	שורש 441
+289 sums	calc	1250	typed	25*50
+290 files	file_find	מכתב	typed	קובץ מכתב לוועד
+291 files	file_move	-	spoken	תעביר את כל הסרטונים לכרטיס הזיכרון
+292 files	file_delete	-	typed	מחק תיקייה ישן
+293 books	books_search	מים אחרונים	free	באיזה ספר מדובר על מים אחרונים
+294 books	~שמות|ספר	-	spoken	תפתח שמות פרק יג
+295 self	contacts_backup|~אנשי הקשר	-	typed	גיבוי אנשי קשר
+296 device	battery	-	free	כמה אחוז סוללה יש לי עכשיו
+297 apps	app_open	מצלמה	free	תיכנס למצלמה
+298 apps	app_open	מראה לתפילין	free	אני צריך את המראה לתפילין
+299 questions	wiki|~ערך|אנציקלופדיה	-	spoken	מה הגובה של הר החרמון
+300 questions	wiki|~ערך|אנציקלופדיה	-	free	מי חיבר את המשנה ברורה
+301 cannot	none	-	spoken	מה מזג האוויר מחר
+302 cannot	none	-	free	מה קורה בעולם
+303 cannot	none	-	spoken	כמה שווה הדולר היום
+304 cannot	none	-	typed	תרגום שולחן
+305 cannot	none	-	free	תכתוב לדני דואר אלקטרוני
+306 cannot	none	-	free	אני צריך מונית
+307 cannot	none	-	spoken	תנעל את הטלפון
+308 cannot	none	-	typed	כיבוי
+309 cannot	none	-	typed	חסימת מספר
+310 cannot	none	-	spoken	תקליט את השיחה
+311 cannot	none	-	free	תעביר לאבא את התמונה שצילמתי
+312 cannot	none	-	spoken	תדפיס את המסמך
+313 cannot	none	-	typed	נקודה חמה
+314 cannot	none	-	free	מה כתוב עכשיו על המסך
+315 cannot	none	-	typed	הוצאות החודש
+316 cannot	none	-	typed	תזכורת בסופר חלב
+317 cannot	none	-	spoken	תעביר את השיחות למספר אחר
+318 cannot	none	-	free	תוריד את דני מאנשי הקשר
+319 cannot	none	-	free	תצחיק אותי
+320 cannot	none	-	typed	נעילת אפליקציה
+321 cannot	none	-	typed	ענה
+322 cannot	none	-	free	תסגור את הטלפון
+323 cannot	none	-	free	תפעיל את הרמקול
+324 cannot	none	-	free	תודיע לאבא ולאמא שהגענו
+325 cannot	none	-	spoken	תשלח לאבא איפה אני נמצא
+326 cannot	none	-	spoken	איזה שיר מתנגן עכשיו
+327 cannot	none	-	spoken	תעביר את המסך למצב כהה
+328 cannot	none	-	free	תעביר למצב טיסה
+329 cannot	none	-	free	איזה אפליקציות יש לי
+330 cannot	none	-	typed	תזכורת כל שעתיים מים
+331 cannot	none	-	free	תשאיר את המסך דולק יותר זמן

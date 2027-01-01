@@ -83,6 +83,29 @@ abstract class AssistantLinks extends AssistantCommands {
     // שעון
     // =====================================================================
 
+    private static final Pattern RINGING = Pattern.compile("^(?:(?:קמתי|התעוררתי|אני ער|אני ערה)(?: כבר)? ?)?(?:עצור|תעצור|תפסיק|הפסק|תשתיק|השתק|די|תכבה|כבה)(?: כבר)?(?: עם)?(?: את)? (?:ה)?(?:צלצול של ה)?(?:שעון(?: ה?מעורר)?|השכמה)(?: (?:ש)?(?:ה)?(?:מצלצל|עכשיו|בבקשה))*$"
+            + "|^(?:קמתי|התעוררתי)(?: כבר)?$|^(?:ה)?שעון (?:ה?מעורר )?(?:עדיין |עוד )?מצלצל$");
+
+    /** דחייה או עצירה של שעון שמצלצל עכשיו. */
+    Reply snooze(String t) {
+        Matcher m;
+        // "תדחה את השעון בחמש דקות", "נודניק": דוחה שעון שמצלצל עכשיו
+        if ((m = Pattern.compile("^(?:(?:תדחה|דחה|תדחי|לדחות|תעשה|עשה)(?: לי)?(?: את)? (?:ה)?(?:שעון|צלצול|השכמה|נודניק)(?: ה?מעורר)?|נודניק)(?: (?:ב|ל|עוד |בעוד |ב-)?-?(\\S+) דקות)?$").matcher(t)).matches()) {
+            HebNum.Num n = m.group(1) == null ? null : HebNum.parse(new String[]{m.group(1)}, 0);
+            int min = n == null ? 5 : Math.max(1, Math.min(60, n.value));
+            if (!ClockLink.available(ctx)) return noClock("לדחות שעון מעורר");
+            Link.Result res = ClockLink.snooze(ctx, min);
+            return res.ok ? new Reply("השעון יצלצל שוב בעוד " + min + " דקות.") : fail("אין שעון מעורר שמצלצל עכשיו.");
+        }
+        // "עצור את השעון", "קמתי, תפסיק את השעון": מכבה את הצלצול של עכשיו. אין ביטול של שעון עתידי בלי לומר איזה
+        if (RINGING.matcher(t).matches()) {
+            if (!ClockLink.available(ctx)) return noClock("לעצור שעון שמצלצל");
+            Link.Result res = ClockLink.dismiss(ctx);
+            return res.ok ? new Reply("עצרתי את השעון.") : fail("אין שעון מעורר שמצלצל עכשיו. לביטול שעון שנקבע: \"בטל את השעון של שש\".");
+        }
+        return null;
+    }
+
     Reply clockCommands(String t) {
         Matcher m;
         // "לא, תמחק את השעון של שעה תשע" (יומן 20.12.2026) - תיקון מיד אחרי שעון שנקבע
@@ -970,7 +993,7 @@ abstract class AssistantLinks extends AssistantCommands {
             });
             for (int k = 0; k < l.size() && k < 5; k++) lines.add(l.get(k).text + " - " + whenText(l.get(k).at).replaceFirst(" ב-\\d\\d:\\d\\d$", ""));
         }
-        if (lines.isEmpty()) return new Reply("אין " + label + " שמורים. אפשר לומר למשל \"תוסיף יום הולדת ליוסי בכ\"ה כסלו\".");
+        if (lines.isEmpty()) return new Reply("אין " + label + " שמורים. אפשר לומר למשל \"" + (LuachLink.YAHRZEIT.equals(kind) ? "תוסיף יום זיכרון לאבא בי' שבט" : "תוסיף יום הולדת ליוסי בכ\"ה כסלו") + "\".");
         Reply r = new Reply("• " + join(lines, "\n• "));
         r.title = label + " קרובים";
         r.speech = r.title + ": " + join(lines.subList(0, Math.min(3, lines.size())), ". ");

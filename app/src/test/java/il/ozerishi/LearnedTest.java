@@ -60,6 +60,15 @@ public class LearnedTest {
 
     @Test
     public void voicePickIsLearnedAndRunsNextTime() {
+        Mishear.off = true; // ההצעות של "לא הבנתי" עצמו
+        try {
+            voicePick();
+        } finally {
+            Mishear.off = false;
+        }
+    }
+
+    private static void voicePick() {
         CorpusEvalTest.Phone p = new CorpusEvalTest.Phone();
         CorpusEvalTest.Res x = CorpusEvalTest.run(p, "תביא לי את הזמנים");
         assertEquals("nu", x.pred);

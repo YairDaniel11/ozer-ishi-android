@@ -1,0 +1,205 @@
+# קבוצה, תווית, נושא, סגנון, בקשה. 300 בקשות נפוצות ועוד רשימה של מה שהעוזר לא יודע לעשות. כל השמות והסכומים מומצאים.
+# ~ לפני תווית = ביטוי שצריך להופיע בתשובה.
+# 200 הבקשות שנוספו, נשמרו בצד: לא לקרוא ולא לכתוב לפיהן.
+401 calls	call	אמא	typed	אמא שיחה עכשיו
+402 calls	~חירום|מד"א|101	-	free	אני צריך אמבולנס
+403 calls	~חירום|משטרה|100	-	free	תזעיק משטרה
+404 calls	~חירום|כבאות|102	-	typed	מכבי אש
+405 calls	calls_log	-	typed	שיחות מאתמול
+406 calls	calls_log	-	free	דני התקשר אליי היום
+407 calls	call	יעל	free	תגיע אליי ליעל בטלפון
+408 cannot	none	-	typed	0501234567 של מי
+409 calls	contact_number	משה כהן	spoken	תקריא לי את המספר של משה כהן
+410 calls	~אנשי קשר|איש קשר	-	spoken	כמה אנשי קשר יש לי
+411 messages	sms	אמא	typed	הודעה לאמא תקני לחם בדרך
+412 messages	sms	דני	free	תעדכן את דני בהודעה שהשיעור נדחה לשבע
+413 messages	sms	אבא	free	תכתוב לאבא מתי אתה חוזר
+414 messages	sms	רוני	spoken	תגיד לרוני תודה רבה בהודעה
+415 messages	sms	יעל	spoken	תשלח ליעל מזל טוב
+416 messages	messages_read	-	spoken	מי כתב לי אחרון
+417 messages	messages_read	רוני	typed	הודעות רוני
+418 messages	messages_read	-	spoken	כמה הודעות לא קראתי
+419 messages	~להכתיב|מה לכתוב|למי	-	typed	הודעה חדשה
+420 messages	whatsapp	-	typed	וואטסאפ אבא אני בבית
+421 alarms	alarm_set	7:30	spoken	תעיר אותי בשבע וחצי
+422 alarms	alarm_set	-	spoken	תעיר אותי בחמש לפנות בוקר
+423 alarms	alarm_set	-	typed	שעון עוד שעה
+424 alarms	alarm_set	-	typed	שעון ראשון עד חמישי 6:30
+425 alarms	alarm_set	-	free	במוצאי שבת בתשע בערב תעיר אותי
+426 alarms	alarm_set	-	typed	שעון בנץ
+427 alarms	alarm_set	-	typed	שעון ראשון 6:00
+428 alarms	~בטל|כיביתי|שעון|אין	-	spoken	תבטל את השעון של מחר
+429 cannot	none	-	typed	שעון 6 ל-7
+430 alarms	~שעון|מצלצל|אין	-	spoken	תפסיק לצלצל
+431 timers	timer	-	spoken	טיימר לעשר דקות
+432 timers	timer	-	typed	טיימר 45 דקות
+433 timers	timer	-	free	העוגה בתנור תצפצף עוד עשרים דקות
+434 timers	~סטופר	-	spoken	תעצור את הסטופר
+435 cannot	none	-	typed	השהה טיימר
+436 timers	~טיימר	-	typed	טיימרים
+437 timers	~טיימר	-	typed	בטל כל הטיימרים
+438 reminders	reminder_add	ביקורת	typed	תזכורת עוד חודש ביקורת
+439 reminders	reminder_add	לחם	spoken	תזכיר לי בעוד חצי שעה לקנות לחם
+440 reminders	reminder_add	רכבת	free	יש לי רכבת מחר בשש בבוקר תזכיר לי
+441 reminders	reminder_add	שיעור	spoken	תזכיר לי כל יום שלישי בשמונה בערב שיעור
+442 cannot	none	משכנתא	free	בכל תחילת חודש תזכיר לי לשלם
+443 cannot	none	תרופה	spoken	תזכיר לי פעמיים ביום לקחת תרופה
+444 reminders	reminder_add	מפתחות	spoken	תזכיר לי בשש בערב להחזיר מפתחות
+445 reminders	reminder_add	דרשה	typed	תזכורת חמישי דרשה
+446 reminders	reminder_add	הורים	typed	תזכורת מוצ"ש הורים
+447 reminders	reminder_add	-	free	בצהריים בשתיים עשרה תזכיר לי לאסוף את הילדים
+448 reminders	reminder_add	-	spoken	תזכיר לי מחרתיים להחזיר ספר
+449 reminders	reminder_add	-	free	ב-15 לחודש תזכיר לי ארנונה
+450 reminders	reminder_add	-	typed	תזכורת שעה לפני נרות פלטה
+451 reminders	reminders_list	-	free	אילו תזכורות יש מחר
+452 cannot	none	-	typed	תזכורת 1 לשעה 7
+453 reminders	reminder_delete	-	free	התזכורת האחרונה לא נחוצה תמחק אותה
+454 reminders	~הולדת|זיכרון|לוח	-	typed	יארצייט סבא
+455 music	play_artist	דודי פרנקל	spoken	תנגן לי את כל דודי פרנקל
+456 music	~שירים|שיר	-	free	תראה את השירים של נחמן שטרנברג
+457 music	~שירים|שיר	-	free	כמה שירים של ברזילי יש בטלפון
+458 music	music_next|play_any	-	free	תדלג על שני השירים הבאים
+459 cannot	none	-	typed	שוב את השיר
+460 cannot	none	-	typed	לולאה על השיר
+461 music	play_any	-	free	בא לי משהו שמח
+462 music	play_any	-	free	שים לי משהו רגוע
+463 music	play_any|play_artist	-	typed	שירי חתונה
+464 music	~הקלטות|הקלטה	-	free	תראה לי את ההקלטות שלי
+465 music	~הקלטה	-	free	סיימתי להקליט
+466 cannot	none	-	free	ההקלטה האחרונה לא טובה תמחק אותה
+467 music	play_any	-	free	תיכנס לנגן המוזיקה
+468 cannot	none	-	spoken	מה ניגנתי אחרון
+469 zmanim	zmanim	-	typed	מנחה קטנה
+470 zmanim	zmanim	-	typed	שקיעה שישי
+471 zmanim	zmanim	-	typed	משיכיר
+472 zmanim	~רבנו תם|ר"ת	-	typed	רבנו תם
+473 zmanim	zmanim	-	typed	עוד כמה לשקיעה
+474 zmanim	shabbat	-	free	כמה שעות עד כניסת שבת
+475 zmanim	shabbat	-	spoken	מתי נכנסת שבת הבאה
+476 zmanim	holiday	-	spoken	מתי סוכות
+477 zmanim	holiday	-	typed	יום כיפור
+478 zmanim	holiday	-	free	באיזה תאריך יוצא תשעה באב
+479 zmanim	holiday	-	free	עוד כמה ימים ל"ג בעומר
+480 zmanim	holiday	-	typed	שמחת תורה
+481 zmanim	holiday	-	free	כמה ימים נשארו לט"ו בשבט
+482 zmanim	~חג|פורים|בעוד	-	typed	חג הבא
+483 zmanim	hebdate|date	-	spoken	מה התאריך מחר
+484 zmanim	date	-	free	מחר זה יום שבת
+485 zmanim	hebdate	-	typed	תאריך עברי מחר
+486 zmanim	~שנה|תשפ	-	free	באיזו שנה עברית אנחנו
+487 zmanim	~חודש|טבת	-	typed	חודש עברי
+488 zmanim	~מעובר	-	spoken	השנה מעוברת
+489 zmanim	parasha	-	free	באיזו שבת פרשת בא
+490 zmanim	world_time	-	typed	שעה אמסטרדם
+491 zmanim	world_time	-	typed	לוס אנג'לס שעה
+492 zmanim	world_time	-	spoken	מה השעה במלבורן
+493 zmanim	event_add	-	spoken	תוסיף ליומן פגישה מחר בעשר
+494 zmanim	agenda	-	spoken	מה יש לי ביום חמישי
+495 zmanim	minyan|~מניין	-	spoken	מתי המניין הבא לשחרית
+496 zmanim	minyan|~מניין	-	spoken	מתי המניין הקרוב לערבית
+497 cannot	none	-	spoken	מתי ברכת הלבנה
+498 cannot	none	-	free	מתי המולד של החודש הבא
+499 notes	note_add	-	typed	פתק ארון 80 על 200
+500 notes	note_add	-	free	יש לי רעיון לדרשה על ענווה תרשום
+501 notes	note_add	-	spoken	תרשום שהשארתי את האוטו ברחוב הגפן
+502 notes	~פתק	-	free	תיכנס לפנקס
+503 notes	notes_search|notes_list|~פתק	-	typed	פתקים ארון
+504 cannot	none	-	spoken	תמחק את הפתק על החשמלאי
+505 notes	~פתק	-	spoken	תוסיף לפתק קניות לחתונה כיסאות
+506 notes	~הכתבה	-	free	סיימתי להכתיב
+507 notes	~הכתבה	-	typed	המשך הכתבה
+508 shopping	shop_add	-	free	חסר לנו חלב ביצים וגבינה תוסיף לרשימה
+509 shopping	shop_add	-	typed	קניות 2 קילו עגבניות
+510 shopping	shop_add	-	typed	חיתולים לרשימה
+511 shopping	shop_add	-	typed	קניות יין לשבת
+512 shopping	shop_show	-	typed	מספר פריטים בקניות
+513 shopping	~קניות|ברשימת	-	spoken	יש חלב ברשימת הקניות
+514 shopping	shop_remove|~ברשימת	-	free	לחם וביצים כבר יש תמחק מהקניות
+515 shopping	~קניות|לשלוח|עוד לא יודע	-	typed	רשימת קניות לאמא בהודעה
+516 sums	calc	102	free	שבע עשרה כפול שש כמה יוצא
+517 sums	calc	30	spoken	כמה זה עשרים אחוז ממאה וחמישים
+518 sums	calc	96	spoken	כמה זה 120 פחות 20 אחוז
+519 sums	calc	3.5	spoken	כמה זה שבע חלקי שתיים
+520 sums	calc	81	free	תשע בחזקת שתיים
+521 sums	calc	500	spoken	כמה זה חצי מאלף
+522 sums	calc	1150	free	תוסיף מאה חמישים לאלף
+523 sums	units	-	free	אינץ' אחד זה כמה סנטימטר
+524 sums	units	-	typed	10 פאונד לקילו
+525 sums	~= 180	-	spoken	כמה דקות יש בשלוש שעות
+526 sums	units	-	typed	גלון לליטר
+527 sums	gematria	21	typed	גימטריה הוי
+528 sums	calc|date_convert|~ימים	-	typed	ימים עד סוף חודש
+529 sums	~= 37	-	free	נולדתי ב-1990 בן כמה אני
+530 sums	~= 14	-	spoken	כמה זה מאה שקל מחולק לשבעה אנשים
+531 files	file_list	-	typed	צילומי מסך
+532 files	file_list	-	typed	תמונות מהמצלמה
+533 files	file_list	-	spoken	תראה לי תמונות מהשבוע
+534 files	file_list	-	free	איפה התמונות מחנוכה
+535 files	file_list	-	free	תפתח את כרטיס הזיכרון
+536 files	file_list	-	typed	תיקיות
+537 files	file_move	-	typed	העבר צילומי מסך לכרטיס
+538 files	file_move	-	spoken	תעביר את ההורדות לכרטיס
+539 files	file_copy	-	free	תגבה את התמונות של חנוכה לכרטיס
+540 files	file_delete	-	free	צילומי המסך תופסים מקום תמחק אותם
+541 files	file_delete	-	spoken	תמחק את הסרטונים מהשבוע
+542 files	file_rename	-	free	תקרא לתיקייה ישן בשם ארכיון
+543 files	file_find	-	free	איפה קורות החיים שלי
+544 files	file_undo	-	spoken	תחזיר את הקובץ שמחקתי
+545 files	~סל	-	free	תוציא את התמונות מסל המחזור
+546 files	file_list	-	free	אילו קבצים נוספו אתמול
+547 books	books_search	-	free	איפה כתוב על כיבוד אב ואם
+548 books	~ויקרא|ספר	-	spoken	תפתח ויקרא פרק יט
+549 books	~סנהדרין|ספר	-	typed	סנהדרין צז
+550 books	~משלי|ספר	-	free	תקריא לי אשת חיל ממשלי
+551 books	~רמב"ן|ספר	-	typed	רמב"ן בראשית ב
+552 cannot	none	-	typed	תהילים מחר
+553 books	prayer	-	typed	נעילה
+554 books	prayer	-	typed	מוסף
+555 books	prayer	-	spoken	תפתח אשר יצר
+556 books	prayer	-	spoken	תפתח פרק שירה
+557 books	prayer	-	free	אני רוצה לומר הלל
+558 books	prayer	-	free	תביא לי את הסליחות
+559 books	~סדר|סדרים	-	typed	סוף סדר א
+560 books	~סדר|סדרים|לימוד	-	typed	סיכום לימוד השבוע
+561 device	battery	-	free	הסוללה תספיק לי עד הערב
+562 device	volume_set	-	typed	קול 20
+563 device	volume_down	-	free	הצלצול חזק מדי
+564 device	silent	-	free	שעה אחת בלי צלצולים
+565 device	silent	-	free	אני נכנס לתפילה תשתיק
+566 device	brightness	-	spoken	תשים את הבהירות על חמישים אחוז
+567 device	brightness	-	free	המסך הכי בהיר שאפשר
+568 device	wifi	-	spoken	הוויפי מחובר
+569 device	~הגדרות	-	typed	הגדרות בלוטוס
+570 device	~הגדרות	-	spoken	תפתח הגדרות תצוגה
+571 device	camera	-	typed	צילום עוד 5 שניות
+572 device	~סרטון|וידאו|מצלמה	-	spoken	תצלם סרטון
+573 device	~גיבוי|שחזור	-	spoken	תשחזר את ההגדרות
+574 device	~עדכון|גרסה|אינטרנט	-	free	תבדוק אם יש גרסה חדשה
+575 device	~הגדרות|תא קולי|הקול	-	spoken	תשנה את הקול שלך
+576 apps	app_open	-	typed	אפליקציית שעון
+577 apps	app_open	נר לרגלי	typed	נר לרגלי
+578 apps	app_open|~קבצים	-	free	אני רוצה לראות את מנהל הקבצים
+579 apps	app_open|~לוח	-	free	תראה לי את הלוח
+580 cannot	none	-	spoken	תתקין אפליקציה
+581 cannot	none	-	typed	הסרת גלריה
+582 apps	navigate	-	spoken	תנווט לבית החולים
+583 apps	navigate	-	spoken	תנווט לכותל ברגל
+584 apps	navigate|map_search	-	free	תמצא לי תחנת דלק קרובה
+585 apps	map_search|navigate	-	free	איפה זה רחוב הרצל
+586 apps	transit	-	spoken	מתי האוטובוס האחרון של קו 17
+587 apps	transit	-	typed	קווים תחנה 2186
+588 apps	transit|navigate	-	free	אני צריך להגיע לבית שמש בתחבורה ציבורית
+589 questions	wiki|~ערך|אנציקלופדיה	-	spoken	מי היה רש"י
+590 questions	wiki|~ערך|אנציקלופדיה	-	typed	בירת איטליה
+591 questions	wiki|~ערך|אנציקלופדיה	-	typed	אנטיביוטיקה מה זה
+592 questions	wiki|~ערך|אנציקלופדיה	-	typed	כוכבי לכת
+593 questions	wiki|~ערך|אנציקלופדיה	-	spoken	איפה נמצאת צפת
+594 questions	wiki|~ערך|אנציקלופדיה	-	free	כמה קילומטר אורך הירדן
+595 self	~גרסה|חדש	-	spoken	מה חדש בגרסה
+596 self	help	-	typed	עזרה תזכורות
+597 self	~בסדר|ביטול|ביטלתי	-	spoken	עזוב לא משנה
+598 self	~בשמחה|שמח	-	spoken	תודה רבה לך
+599 self	~שלום|בוקר|לילה	-	free	אני הולך לישון לילה טוב
+600 self	~למדתי|למדת	-	typed	מה למדת
+601 self	~לא הבנתי|עזרה|איך	-	free	שוב לא הבנת
+602 self	~מאקרו|פקודות	-	typed	מאקרו

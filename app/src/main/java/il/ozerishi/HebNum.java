@@ -175,11 +175,11 @@ final class HebNum {
     }
 
     private static final Pattern LESS = Pattern.compile("(^| )(בשעה |לשעה |ב |ל-?|ב-?)?([א-ת]+|\\d{1,2}) פחות (רבע|חמישה|חמש|עשרה|עשר|עשרים)(?: דקות)?(?= |$)"),
-            TO = Pattern.compile("(^| )(?:[בל]-?)?(רבע|חמישה|עשרה|עשרים) ל-?([א-ת]+|\\d{1,2})(?= |$)");
+            TO = Pattern.compile("(^| )(?:[בל]-?)?(רבע|חמישה|עשרה|עשרים|עשר|חמש) ל-?([א-ת]+|\\d{1,2})(?= |$)");
 
     /** "שבע פחות רבע", "רבע לשבע" -> "בשעה 6:45". רק כשהמספר הוא שעה. */
     static String less(String s) {
-        if (s.indexOf("פחות") < 0 && !s.matches(".*(רבע|חמישה|עשרה|עשרים) ל.*")) return s;
+        if (s.indexOf("פחות") < 0 && !s.matches(".*(רבע|חמישה|עשרה|עשרים|עשר|חמש) ל.*")) return s;
         Matcher m = LESS.matcher(s);
         if (m.find()) {
             Num n = parse(new String[]{m.group(3)}, 0);
@@ -200,6 +200,8 @@ final class HebNum {
         return "בשעה " + (hour == 1 ? 12 : hour - 1) + ":" + (60 - m);
     }
 
+    private static final String[] MONTHS = {"ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"};
+
     /** כמה ימים מהיום: "מחר" 1, "מחרתיים" 2, "ביום חמישי" / "יום חמישי" - עד החמישי הקרוב. words[0] = כמה מילים. 0 = לא. */
     private static int dayAhead(String[] w, int i, Calendar now, int[] words) {
         words[0] = 1;
@@ -212,6 +214,29 @@ final class HebNum {
                 words[0] = 2;
                 int a = (k + 1 - now.get(Calendar.DAY_OF_WEEK) + 7) % 7;
                 return a == 0 ? 7 : a;
+            }
+        }
+        // "ב-15 בינואר", "ב-15/1", "ב-15 לחודש": קודם נקרא כ"היום בשעה 15:00"
+        if (w[i].equals("ב") && i + 1 < w.length) {
+            Matcher m = Pattern.compile("(\\d{1,2})(?:/(\\d{1,2})|\\.(\\d))?").matcher(w[i + 1]);
+            if (m.matches()) {
+                int d = Integer.parseInt(m.group(1)), mon = m.group(2) != null ? Integer.parseInt(m.group(2)) : m.group(3) != null ? Integer.parseInt(m.group(3)) : 0;
+                words[0] = 2;
+                if (mon == 0 && i + 2 < w.length) {
+                    words[0] = 3;
+                    for (int k = 0; k < MONTHS.length; k++) if (w[i + 2].equals("ב" + MONTHS[k]) || w[i + 2].equals("ל" + MONTHS[k])) mon = k + 1;
+                    if (mon == 0 && w[i + 2].matches("[בל]חודש")) mon = -1;
+                }
+                if (mon != 0 && mon <= 12 && d >= 1 && d <= 31) {
+                    Calendar c = (Calendar) now.clone(), t = (Calendar) now.clone();
+                    if (mon > 0) c.set(Calendar.DAY_OF_MONTH, 1);
+                    if (mon > 0) c.set(Calendar.MONTH, mon - 1);
+                    c.set(Calendar.DAY_OF_MONTH, d);
+                    if (c.before(t)) c.add(mon > 0 ? Calendar.YEAR : Calendar.MONTH, 1);
+                    int n = (int) Math.round((c.getTimeInMillis() - t.getTimeInMillis()) / 86400000.0);
+                    if (n > 0) return n;
+                }
+                words[0] = 1;
             }
         }
         return 0;
@@ -265,6 +290,18 @@ final class HebNum {
             if (j >= w.length) {
                 if (!tomorrow) continue;
                 return new When(morning(now, ahead), join(w, start, start + dayWords[0]));
+            }
+            // "מחר בערב בשמונה": חלק היום לפני השעה. "מחר בערב" בלי שעה: שעה רגילה לחלק הזה
+            int before = tomorrow ? dayPart(w, j) : 0;
+            if (before != 0) {
+                String part = w[j];
+                String nx = j + 1 < w.length ? w[j + 1] : "";
+                if (!(nx.matches("ב|בשעה|שעה|ב\\d.*") || nx.length() > 2 && nx.startsWith("ב") && parse(new String[]{nx.substring(1)}, 0) != null)) {
+                    Calendar c = morning(now, ahead);
+                    c.set(Calendar.HOUR_OF_DAY, part.equals("בבוקר") ? 8 : part.equals("בצהריים") ? 13 : part.equals("בלילה") ? 21 : part.equals("בערב") ? 19 : 15);
+                    return new When(c, join(w, start, j + 1));
+                }
+                j++;
             }
             String word = w[j];
             // "בשמונה", "בשבע וחצי" - ב' צמודה למספר. רק עם "מחר", חלק יום או חצי/רבע,
@@ -333,6 +370,7 @@ final class HebNum {
             if (hour < 0 || hour > 23 || minute > 59) continue;
             int pm = dayPart(w, end);
             if (pm != 0) end++;
+            else pm = before;
             if (end < w.length && w[end].equals("אחרי") && end + 1 < w.length && w[end + 1].equals("הצהריים")) {
                 pm = 1;
                 end += 2;

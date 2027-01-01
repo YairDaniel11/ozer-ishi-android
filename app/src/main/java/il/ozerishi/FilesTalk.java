@@ -84,6 +84,7 @@ final class FilesTalk {
         if (c.op == FileCmd.Op.STOP && !FileJobs.busy()) return t.matches("^ב.*|^תב.*") ? undo(t) : null;
         if (c.op == FileCmd.Op.STATE && !FileJobs.busy()) return null;
         Files.log("קבצים: " + c.op);
+        AssistantBase.trace("file_" + c.op, c + " " + t);
         asked = t;
         if (c.op == FileCmd.Op.STOP) return FileJobs.stop();
         if (c.op == FileCmd.Op.STATE) return FileJobs.progress();

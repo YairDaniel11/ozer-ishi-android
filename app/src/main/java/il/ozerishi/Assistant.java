@@ -197,8 +197,8 @@ final class Assistant extends AssistantLinks {
         return r;
     }
 
-    Reply handle(String raw) {
-        String t = normalize(raw);
+    /** על התשובה הקודמת: לחזור עליה או להעתיק אותה. null = לא בקשה כזו. */
+    private Reply lastAgain(String t) {
         // "חזור על זה" - לפני בדיקת האישורים, כדי לא לבטל שאלה שמחכה לתשובה
         if (t.matches("^(חזור על זה|תחזור על זה|תחזור על זה שוב|תחזור שוב|חזור שוב|תגיד שוב|תגיד עוד פעם|עוד פעם|מה אמרת|לא שמעתי|תקריא שוב|הקרא שוב|תחזור על התשובה)$")) {
             if (lastReply == null) return new Reply("עוד לא אמרתי כלום בשיחה הזו.");
@@ -221,6 +221,13 @@ final class Assistant extends AssistantLinks {
             r.act(Action.Kind.COPY, null, what);
             return r;
         }
+        return null;
+    }
+
+    Reply handle(String raw) {
+        String t = normalize(raw);
+        Reply last = lastAgain(t);
+        if (last != null) return last;
         // הכתבה/רשימה שנשכחה פתוחה (10 דקות בלי דיבור): נשמרת ונסגרת, והבקשה מטופלת כרגיל
         String closed = null;
         if (listItems != null && System.currentTimeMillis() - listAt > 10 * 60 * 1000L) {
@@ -234,6 +241,7 @@ final class Assistant extends AssistantLinks {
         long artistAt = lastArtistAt;
         Reply r = handleInner(listItems == null ? polite(raw.trim()) : raw, t);
         r = Meaning.better(this, raw.trim(), t, r);
+        r = Mishear.better(this, t, r);
         Meaning.asked(this, t, r);
         Learned.after(this, t, r); // efrul-port: learned
         if (!r.notUnderstood) afterMusic = lastArtistAt != artistAt;
@@ -347,6 +355,12 @@ final class Assistant extends AssistantLinks {
         // רשימת סכומים שהודבקה: לפני הכול, כדי שלא תובן כהודעה לאיש קשר ששמו ברשימה (יומן 31.12.2026)
         Reply pasted = raw.matches("(?s).*\\d.*\\d.*") ? pastedList(raw) : null;
         if (pasted != null) return pasted;
+        if (rewording || Meaning.busy()) {
+            Reply last = lastAgain(t);
+            if (last != null) return last;
+        }
+        Reply snoozed = snooze(t);
+        if (snoozed != null) return snoozed;
         Reply ofNote = noteSum(t);
         if (ofNote != null) return ofNote;
         if (t.matches("^(?:ת?חשבי?|ת?סכ(?:ם|מי))(?: לי)?(?: את)? (?:זה|הרשימה|הסכומים)$|^כמה (?:זה )?(?:יוצא )?(?:סך הכל|סך הכול|ביחד|בסך הכל)$")) {
@@ -389,6 +403,24 @@ final class Assistant extends AssistantLinks {
         if (t.matches("^(חירום|מצב חירום|עזרה דחופה|הצילו|קריאת חירום|שיחת חירום|אני צריך עזרה דחופה|אני צריכה עזרה דחופה|תעזור לי דחוף|עזרה מהר)$")) {
             return emergency();
         }
+        Reply heard = Mishear.early(this, t);
+        if (heard != null) return heard;
+        // אותה בקשה בסדר מילים אחר ("מחר בחמש יש לי רופא, תזכיר לי"): לפני שכלל אחר תופס את תחילת המשפט
+        if (!rewording && !stepping && listItems == null) {
+            String again = Reword.early(t, this, Calendar.getInstance());
+            if (again != null && !again.equals(t)) {
+                rewording = true;
+                try {
+                    Reply r = handleInner(again, normalize(again));
+                    if (r != null && !r.notUnderstood) {
+                        r.sure = true; // הניסוח כבר הוחלף: לא מחפשים לו פירוש אחר
+                        return r;
+                    }
+                } finally {
+                    rewording = false;
+                }
+            }
+        }
         // efrul-port: rules - "כש-Y תעשה Z", "הכללים שלי", "מחק את הכלל 2"; לפני "ואז" (הפעולה של כלל יכולה לכלול "ואז").
         // "כשאני אומר..." ו"כשאתה שומע..." נשארים לפקודות שלי (Rules.parse מחזיר null)
         Reply rule = RuleSkills.handle(this, t);
@@ -402,6 +434,9 @@ final class Assistant extends AssistantLinks {
         // "פקודות שלי": שם שהמשתמש בחר גובר על הכללים הרגילים; גם ניהול הפקודות בקול
         Reply mine = commands(t);
         if (mine != null) return mine;
+        // מה שהעוזר לא יודע לעשות: תשובה ברורה, אחרי הפקודות והמאקרו שהמשתמש הגדיר
+        Reply cannot = listItems == null && !appExact(t) ? Cannot.reply(t, this) : null;
+        if (cannot != null) return cannot;
         // אפליקציות חיצוניות: "חפש ב<שם> ...", ובחירה/פתיחה/"עוד" אחרי רשימה מהן
         Reply appEarly = apps.early(t);
         if (appEarly != null) return appEarly;
@@ -680,6 +715,7 @@ final class Assistant extends AssistantLinks {
         if (Meaning.busy()) return null;
         Reply meant = Meaning.run(this, raw, t);
         if (meant != null) return meant;
+        if (Mishear.busy()) return null;
         if (stepping && commandDepth == 0) return null;
         // "תפעיל את <שם>" בלי המילה "שיר" - אם יש שיר כזה בטלפון, משמיעים אותו
         Reply song = playByNameOnly(t);
@@ -696,6 +732,9 @@ final class Assistant extends AssistantLinks {
             Reply person = bareContact(t);
             return person != null ? person : quote;
         }
+        // מילה שההכתבה שיבשה: מילה שנשמעת דומה ומתאימה למשפט
+        Reply misheard = Mishear.rescue(this, t);
+        if (misheard != null) return misheard;
         // efrul-port: nlu - המסווג הקטן: כוונה בטוחה -> אותה בקשה בניסוח שהכללים מכירים
         Reply nlu = NluHook.fallback(this, t);
         if (nlu != null) return nlu;
@@ -743,6 +782,9 @@ final class Assistant extends AssistantLinks {
         }
         return null;
     }
+
+    /** בהרצה החוזרת אחרי Reword: לא משנים שוב. */
+    private boolean rewording;
 
     Reply extra(String t, String raw) {
         Matcher m;

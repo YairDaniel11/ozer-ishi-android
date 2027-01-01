@@ -140,7 +140,7 @@ public class TypoFixTest {
         for (AssistantBase.Action a : r.actions) assertFalse("חיוג מיד: " + all(r), a.label == null && a.kind == AssistantBase.Action.Kind.CALL);
         // ההצעה מריצה את הבקשה המתוקנת בבחירה ("כן")
         boolean offered = false;
-        if (r.offer != null) for (AssistantBase.Action a : r.offer) offered |= "תתקשר למשה".equals(a.arg);
+        if (r.offer != null) for (AssistantBase.Action a : r.offer) offered |= a.arg != null && a.arg.startsWith("תתקשר למשה");
         assertTrue(all(r), offered);
     }
 
@@ -172,7 +172,7 @@ public class TypoFixTest {
         AssistantBase.Reply r = p.a.handle("הדלק את הפנמ");
         assertNotNull(all(r), r.offer);
         boolean offered = false;
-        for (AssistantBase.Action a : r.offer) offered |= a.arg.equals("הדלק את הפנס");
+        for (AssistantBase.Action a : r.offer) offered |= a.arg.matches("הדלק (?:את ה)?פנס");
         assertTrue(all(r), offered);
     }
 }

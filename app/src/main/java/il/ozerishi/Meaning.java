@@ -175,7 +175,7 @@ final class Meaning {
     }
 
     /** הכלל זיהה פעולה אבל לא השלים אותה: לא נמצא, או שאל על מה שכבר נאמר. */
-    private static boolean stuck(AssistantBase.Reply r) {
+    static boolean stuck(AssistantBase.Reply r) {
         if (r.error || AssistantLinks.STOP_ASK.equals(r.title)) return true;
         String s = r.text == null ? "" : r.text;
         return s.startsWith("לא מצאתי") || s.startsWith("רשימת הקניות ריקה") || s.startsWith("למי ל") || s.startsWith("מה לרשום") || s.startsWith("מה לכתוב") || s.startsWith("כדי לדעת מה המניין");
@@ -228,7 +228,7 @@ final class Meaning {
             if (w == null || w.rest.trim().length() > 0) return null;
             full = stem + " " + Understand.clock(t, now);
         } else {
-            if (t.split(" ").length > 12 || understood(a, t)) return null;
+            if (t.split(" ").length > 12 || t.matches("^ת?(?:כתוב|רשום|זכיר|שלח|תקשר|פתח|פעיל) .+") || understood(a, t)) return null;
             full = a.askKind == 'p' ? stem + t.replaceFirst("^ל-?", "") : stem + " " + t;
         }
         AssistantBase.Reply r = again(a, full);

@@ -1,0 +1,123 @@
+# קבוצה, תווית, נושא, סגנון, בקשה. 300 בקשות נפוצות ועוד רשימה של מה שהעוזר לא יודע לעשות. כל השמות והסכומים מומצאים.
+# ~ לפני תווית = ביטוי שצריך להופיע בתשובה.
+# 200 הבקשות שנוספו, עם מילה ששובשה. נשמרו בצד.
+402 calls	~חירום|מד"א|101	-	garbled	אני צליך אמבולנס
+403 calls	~חירום|משטרה|100	-	garbled	תעיק משטרה
+406 calls	calls_log	-	garbled	מתנה התקשר אליי היום
+407 calls	call	יעל	garbled	תגיע אריי ליעל בטלפון
+409 calls	contact_number	משה כהן	garbled	קריא לי את המספר של משה כהן
+410 calls	~אנשי קשר|איש קשר	-	garbled	כמה ונשי קשר יש לי
+412 messages	sms	דני	garbled	תעדכן את דני בהודעה שהשיעור שנדחו לשבע
+413 messages	sms	אבא	garbled	תכתוב לאבא מתי אכה חוזר
+414 messages	sms	רוני	garbled	התרד לרוני תודה רבה בהודעה
+415 messages	sms	יעל	garbled	שלח ליעל מזל טוב
+416 messages	messages_read	-	garbled	מי כתא לי אחרון
+418 messages	messages_read	-	garbled	כמה הוודאות לא קראתי
+421 alarms	alarm_set	7:30	garbled	דור אותי בשבע וחצי
+422 alarms	alarm_set	-	garbled	ועיר אותי בחמש לפנות בוקר
+425 alarms	alarm_set	-	garbled	במוצאי שבת בתשע בערבי תעיר אותי
+428 alarms	~בטל|כיביתי|שעון|אין	-	garbled	דבטלי את השעון של מחר
+430 alarms	~שעון|מצלצל|אין	-	garbled	ותפסיק לצלצל
+431 timers	timer	-	garbled	טיימר לעשר צודקת
+433 timers	timer	-	garbled	האפי בתנור תצפצף עוד עשרים דקות
+434 timers	~סטופר	-	garbled	מעשור את הסטופר
+439 reminders	reminder_add	לחם	garbled	הבכיר לי בעוד חצי שעה לקנות לחם
+440 reminders	reminder_add	רכבת	garbled	יש לי רכבת מהעבר בשש בבוקר תזכיר לי
+441 reminders	reminder_add	שיעור	garbled	ואזכור לי כל יום שלישי בשמונה בערב שיעור
+444 reminders	reminder_add	מפתחות	garbled	וסקירה לי בשש בערב להחזיר מפתחות
+447 reminders	reminder_add	-	garbled	בשוליים בשתיים עשרה תזכיר לי לאסוף את הילדים
+448 reminders	reminder_add	-	garbled	תזכיר לי מחרתיים לחזרה ספר
+449 reminders	reminder_add	-	garbled	ב-15 הקדשה תזכיר לי ארנונה
+451 reminders	reminders_list	-	garbled	אלא תזכורות יש מחר
+453 reminders	reminder_delete	-	garbled	התזכורת האחרונה לא נחוצה דחק אותה
+455 music	play_artist	דודי פרנקל	garbled	דאנקן לי את כל דודי פרנקל
+456 music	~שירים|שיר	-	garbled	בהתראה את השירים של נחמן שטרנברג
+457 music	~שירים|שיר	-	garbled	כמה צרים של ברזילי יש בטלפון
+458 music	music_next|play_any	-	garbled	תדלג על שני העשירו הבאים
+461 music	play_any	-	garbled	בא לי משהא שמח
+462 music	play_any	-	garbled	סיכום לי משהו רגוע
+464 music	~הקלטות|הקלטה	-	garbled	יראה לי את ההקלטות שלי
+465 music	~הקלטה	-	garbled	שימו להקליט
+467 music	play_any	-	garbled	תחנת לנגן המוזיקה
+474 zmanim	shabbat	-	garbled	כמה שעות עד כנאסת שבת
+475 zmanim	shabbat	-	garbled	מתי כנסיית שבת הבאה
+476 zmanim	holiday	-	garbled	מתי זוכת
+478 zmanim	holiday	-	garbled	באיזה תאריך יוציא תשעה באב
+479 zmanim	holiday	-	garbled	עוד כמה ימייהם ל"ג בעומר
+481 zmanim	holiday	-	garbled	כמה לימים נשארו לט"ו בשבט
+483 zmanim	hebdate|date	-	garbled	מה התאריך מוכר
+484 zmanim	date	-	garbled	מיחר זה יום שבת
+486 zmanim	~שנה|תשפ	-	garbled	ויז שנה עברית אנחנו
+488 zmanim	~מעובר	-	garbled	השנה מופרת
+489 zmanim	parasha	-	garbled	באיזא שבת פרשת בא
+492 zmanim	world_time	-	garbled	מה השעה מלבורן
+493 zmanim	event_add	-	garbled	נוסף ליומן פגישה מחר בעשר
+494 zmanim	agenda	-	garbled	מה יש לי באמת חמישי
+495 zmanim	minyan|~מניין	-	garbled	מתי אמרינן הבא לשחרית
+496 zmanim	minyan|~מניין	-	garbled	מתי המניין הקרוב לערפית
+500 notes	note_add	-	garbled	יש לי רעיהון לדרשה על ענווה תרשום
+501 notes	note_add	-	garbled	תרשום ששרתה את האוטו ברחוב הגפן
+502 notes	~פתק	-	garbled	תוכן לפנקס
+505 notes	~פתק	-	garbled	אוסיף לפתק קניות לחתונה כיסאות
+506 notes	~הכתבה	-	garbled	סמכי להכתיב
+508 shopping	shop_add	-	garbled	חסר לנו חלב ביצים וגבינה עסיף לרשימה
+513 shopping	~קניות|ברשימת	-	garbled	יש חלב ברשימת יקניות
+514 shopping	shop_remove|~ברשימת	-	garbled	לחם וביצים בעבור יש תמחק מהקניות
+516 sums	calc	102	garbled	שבע עשרה כפול שש כמה שה
+517 sums	calc	30	garbled	כמה זה הישראל אחוז ממאה וחמישים
+518 sums	calc	96	garbled	כמה זה 120 פחות 20 יחז
+519 sums	calc	3.5	garbled	כמה זה שדע חלקי שתיים
+520 sums	calc	81	garbled	תשע וחשקת שתיים
+521 sums	calc	500	garbled	כמה זה חילי מאלף
+522 sums	calc	1150	garbled	התוצאה מאה חמישים לאלף
+523 sums	units	-	garbled	אינץ' אבס זה כמה סנטימטר
+525 sums	~= 180	-	garbled	כמה דקות יש שלוה שעות
+529 sums	~= 37	-	garbled	נתתי ב-1990 בן כמה אני
+530 sums	~= 14	-	garbled	כמה זה מותי שקל מחולק לשבעה אנשים
+533 files	file_list	-	garbled	תרהאיה לי תמונות מהשבוע
+534 files	file_list	-	garbled	איפה התמונות מכינה
+535 files	file_list	-	garbled	תותחי את כרטיס הזיכרון
+538 files	file_move	-	garbled	תעביר את בריתות לכרטיס
+539 files	file_copy	-	garbled	תקוה את התמונות של חנוכה לכרטיס
+540 files	file_delete	-	garbled	זרעם המסך תופסים מקום תמחק אותם
+541 files	file_delete	-	garbled	תמחק את סרטונים מהשבוע
+542 files	file_rename	-	garbled	יתקל לתיקייה ישן בשם ארכיון
+543 files	file_find	-	garbled	איפה שירותה החיים שלי
+544 files	file_undo	-	garbled	אחזור את הקובץ שמחקתי
+545 files	~סל	-	garbled	תוסיף את התמונות מסל המחזור
+546 files	file_list	-	garbled	אילאא קבצים נוספו אתמול
+547 books	books_search	-	garbled	איפה יכתוב על כיבוד אב ואם
+548 books	~ויקרא|ספר	-	garbled	תוכחה ויקרא פרק יט
+550 books	~משלי|ספר	-	garbled	דחייה לי אשת חיל ממשלי
+555 books	prayer	-	garbled	אפתח אשר יצר
+556 books	prayer	-	garbled	תפתח פרק השר
+557 books	prayer	-	garbled	אני ההרצאה לומר הלל
+558 books	prayer	-	garbled	סיבה לי את הסליחות
+561 device	battery	-	garbled	הזבל תספיק לי עד הערב
+563 device	volume_down	-	garbled	הצלצול חזק אדיש
+564 device	silent	-	garbled	שעה אחת בלי צלולים
+565 device	silent	-	garbled	אני נכנס לתפילי תשתיק
+566 device	brightness	-	garbled	תשים את הבהירות על קבצים אחוז
+567 device	brightness	-	garbled	המסך הכי בעיר שאפשר
+568 device	wifi	-	garbled	הוויפי המחר
+570 device	~הגדרות	-	garbled	תפת הגדרות תצוגה
+572 device	~סרטון|וידאו|מצלמה	-	garbled	תצלם בסרטן
+573 device	~גיבוי|שחזור	-	garbled	כשחזרו את ההגדרות
+574 device	~עדכון|גרסה|אינטרנט	-	garbled	תבדוק אם יש גורם חדשה
+575 device	~הגדרות|תא קולי|הקול	-	garbled	תשנה את החיים שלך
+578 apps	app_open|~קבצים	-	garbled	אני חלוצי לראות את מנהל הקבצים
+579 apps	app_open|~לוח	-	garbled	תראה לי את הלוק
+582 apps	navigate	-	garbled	למוות לבית החולים
+583 apps	navigate	-	garbled	תנווט הכתר ברגל
+584 apps	navigate|map_search	-	garbled	תמצא לי תחנת דלקה קרובה
+585 apps	map_search|navigate	-	garbled	איפה זה רקוב הרצל
+586 apps	transit	-	garbled	מתי האוטובוס הכרעת של קו 17
+588 apps	transit|navigate	-	garbled	אני צריך להגיע לבית שימו בתחבורה ציבורית
+589 questions	wiki|~ערך|אנציקלופדיה	-	garbled	מי היי רש"י
+593 questions	wiki|~ערך|אנציקלופדיה	-	garbled	איפה נמצאות צפת
+594 questions	wiki|~ערך|אנציקלופדיה	-	garbled	כמה כלומר אורך הירדן
+595 self	~גרסה|חדש	-	garbled	מה חדש גרסיה
+597 self	~בסדר|ביטול|ביטלתי	-	garbled	זומא לא משנה
+598 self	~בשמחה|שמח	-	garbled	הדוד רבה לך
+599 self	~שלום|בוקר|לילה	-	garbled	אני הולך לישון כלל טוב
+601 self	~לא הבנתי|עזרה|איך	-	garbled	סאו לא הבנת
