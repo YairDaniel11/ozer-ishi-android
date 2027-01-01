@@ -302,7 +302,7 @@ final class Calc {
     static Sum list(String raw) {
         String s = raw.trim().replace('\u2013', '-').replace('\u2014', '-').replace('\u05BE', '-').replaceAll("[\u200e\u200f]", "");
         String first = s.replaceAll("(?s)\\n.*", "").replaceAll("[ \\t]+", " ");
-        if (REQUEST.matcher(first).matches() && !first.matches("^(?:[^\\d]{1,20}) - ?\\d.*")) return null;
+        if (REQUEST.matcher(first).matches() && !first.matches("^[^\\d\\s]+(?: [^\\d\\s]+)? - ?\\d.*")) return null;
         int at = 0;
         java.util.regex.Matcher w = java.util.regex.Pattern.compile("\\S+").matcher(s);
         while (w.find() && ASK_WORD.matcher(w.group()).matches()) {

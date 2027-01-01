@@ -49,6 +49,8 @@ public class Log31Test {
         AssistantBase.Reply r = say("סכם לי את הסכום הכולל בפתק דוגמה בפנקס");
         assertTrue(r.text, r.text.contains("350"));
         assertTrue("לא ביומן", r.secret);
+        assertEquals("האחרון", AssistantLinks.sumNoteName("מה יוצא בסך הכל בפתק האחרון"));
+        assertNull("פתק חדש, לא סכום", Calc.list("רשום פתק דוגמה אלף - 100 בית - 250 גימל - 30"));
         r = p.a.sumOf("דוגמה\n\nאלף - 100\nבית 250\nגימל - ?");
         assertTrue(r.text, r.text.contains("350") && r.text.contains("גימל"));
         assertTrue(say("מסכם את רשימת הדוגמה").text.contains("350"));

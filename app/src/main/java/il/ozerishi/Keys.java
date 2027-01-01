@@ -206,12 +206,16 @@ public class Keys extends AccessibilityService {
                     CharSequence cur = f.getText();
                     int key = Prefs.KEY_CODES[Prefs.shortcutKey(Keys.this)];
                     boolean left = digit(key) && stayed(clean, at, cur, (char) ('0' + key - KeyEvent.KEYCODE_0));
+                    if (left && ++tries < 12) { // כל עוד החלון שלנו מכסה את השדה, ב-4.4 נקרא ממנו טקסט ישן
+                        h.postDelayed(this, 1500);
+                        return;
+                    }
                     Files.log("קיצור מקש: הספרה " + (left ? "נשארה בשדה" : "הוסרה מהשדה"));
                 } catch (Throwable ignored) {
                 }
             }
         };
-        h.postDelayed(told, 1500); // פחות מזה, ב-4.4 עוד נקרא הטקסט שלפני המחיקה
+        h.postDelayed(told, 1500);
     }
 
     /** הספרה עדיין בשדה: clean = הטקסט בלעדיה, at = המקום שבו היא נכתבה. */
