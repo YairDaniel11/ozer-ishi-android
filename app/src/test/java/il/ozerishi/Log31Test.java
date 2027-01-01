@@ -94,6 +94,11 @@ public class Log31Test {
 
     @Test public void deleteKeyOfTheKeypadIsNotSwallowed() {
         assertFalse("מחיקה שהמקלדת שולחת בלי זמן לחיצה", Keys.held(0, 1600, false, 5000));
+        assertTrue(Keys.stayed("שלום", 4, "שלום9", '9'));
+        assertFalse(Keys.stayed("שלום", 4, "שלום", '9'));
+        assertFalse("היתה שם קודם", Keys.stayed("שנת 1999", 8, "שנת 1999", '9'));
+        assertEquals("התיקייה \u200E342\u00A0KB\u200E, \u200E1.5\u00A0MB\u200E (\u200E2\u00A0GB\u200E).", Downloads.sizes("התיקייה 342 קילו, 1.5 מגה (2 ג'יגה)."));
+        assertEquals("5 קילומטר, 3 מגהפיקסל", Downloads.sizes("5 קילומטר, 3 מגהפיקסל"));
         assertEquals(1, Keys.typed("שלום", 4, "שלום9", 5, '9'));
         assertEquals("כמה ספרות בזמן ההחזקה", 3, Keys.typed("שנת 1999 ", 8, "שנת 1999999 ", 11, '9'));
         assertEquals("באמצע טקסט", 1, Keys.typed("אב", 1, "א9ב", 2, '9'));

@@ -162,6 +162,7 @@ public class Keys extends AccessibilityService {
             before = cur == null ? "" : cur.subSequence(0, Math.max(0, at - n)).toString() + cur.subSequence(Math.max(0, at), cur.length());
             beforeAt = Math.max(0, at - n);
             if (n == 0) return;
+            tell(f, before, beforeAt);
             Bundle sel = new Bundle();
             boolean ok;
             if (Build.VERSION.SDK_INT >= 21) {
@@ -180,10 +181,39 @@ public class Keys extends AccessibilityService {
                 ok = f.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, sel) && f.performAction(AccessibilityNodeInfo.ACTION_CUT);
                 if (ok) cm.setPrimaryClip(old != null ? old : android.content.ClipData.newPlainText("", ""));
             }
-            Files.log("קיצור מקש: הספרה " + (ok ? "הוסרה מהשדה" : "נשארה בשדה") + (n > 1 ? " (" + n + ")" : ""));
         } catch (Throwable t) {
             Files.log("קיצור מקש: הספרה נשארה בשדה: " + t);
         }
+    }
+
+    private Runnable told;
+
+    /**
+     * שורה אחת ביומן ללחיצה, לפי מה שיש בשדה בסוף ולא לפי תשובת הפעולה: הבדיקה החוזרת נכשלת כשהספרה כבר נמחקה,
+     * והיומן אמר "הוסרה" ומיד אחריו "נשארה" (1.1.2027).
+     */
+    private void tell(final AccessibilityNodeInfo f, final CharSequence clean, final int at) {
+        if (told != null) h.removeCallbacks(told);
+        told = new Runnable() {
+            @Override public void run() {
+                told = null;
+                try {
+                    if (!f.refresh()) return;
+                    CharSequence cur = f.getText();
+                    int key = Prefs.KEY_CODES[Prefs.shortcutKey(Keys.this)];
+                    boolean left = digit(key) && stayed(clean, at, cur, (char) ('0' + key - KeyEvent.KEYCODE_0));
+                    Files.log("קיצור מקש: הספרה " + (left ? "נשארה בשדה" : "הוסרה מהשדה"));
+                } catch (Throwable ignored) {
+                }
+            }
+        };
+        h.postDelayed(told, 350);
+    }
+
+    /** הספרה עדיין בשדה: clean = הטקסט בלעדיה, at = המקום שבו היא נכתבה. */
+    static boolean stayed(CharSequence clean, int at, CharSequence cur, char digit) {
+        String b = clean == null ? "" : clean.toString(), c = cur == null ? "" : cur.toString();
+        return at <= b.length() && c.length() > b.length() && c.startsWith(b.substring(0, at) + digit) && c.endsWith(b.substring(at));
     }
 
     /**

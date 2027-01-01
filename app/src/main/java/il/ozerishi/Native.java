@@ -42,6 +42,9 @@ final class Native {
 
     static native int[] asrTokens(long handle);
 
+    /** הפריים (10ms) שבו נפלט כל טוקן, באותו סדר כמו asrTokens. */
+    static native int[] asrFrames(long handle);
+
     /**
      * {חלונות, ms encoder, ms פענוח, ms חלון מקסימלי, ms מאפיינים, דגימות, פריים הטוקן האחרון (-1 = אין),
      * פריימים שעובדו, הרצות decoder, פלטי decoder מהמטמון, גודל ה-beam (1 = greedy), ביטויים בגרף ההקשר}

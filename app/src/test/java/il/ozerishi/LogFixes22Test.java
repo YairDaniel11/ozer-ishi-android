@@ -106,8 +106,8 @@ public class LogFixes22Test {
     }
 
     @Test public void draftNumberInVersion() {
-        assertEquals("\u200Ev1.5 (38)\u200E", SettingsActivity.versionText("v1.5", 38));
-        assertEquals("\u200Ev1.5-lite (38)\u200E", SettingsActivity.versionText("v1.5-lite", 38));
+        assertEquals("\u200Ev1.5\u200E · בנייה 38", SettingsActivity.versionText("v1.5", 38));
+        assertEquals("\u200Ev1.5-lite\u200E · בנייה 38", SettingsActivity.versionText("v1.5-lite", 38));
         assertEquals("v1.5", SettingsActivity.versionText("1.5", 1));
         assertEquals("v1.5", SettingsActivity.versionText("v1.5"));
         // העדכון משווה לפי versionName ("v1.5"), שלא השתנה

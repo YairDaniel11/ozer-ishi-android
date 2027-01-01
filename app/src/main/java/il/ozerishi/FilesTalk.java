@@ -251,7 +251,7 @@ final class FilesTalk {
     private String row(int i) {
         File f = shown.get(i);
         // הסימן שאחרי השם: בלעדיו "חוזה.pdf · 31.12.26" הוצג כשהסיומת והתאריך מעורבבים
-        return (i + 1) + ". " + RTL + name(f) + RTL + (f.isDirectory() ? "  ·  תיקייה" : (sizes ? "  ·  " + Tally.size(f.length()) : "") + "  ·  " + FileScan.when(f.lastModified()));
+        return (i + 1) + ". " + RTL + name(f) + RTL + (f.isDirectory() ? "  ·  תיקייה" : (sizes ? "  ·  " + Downloads.sizes(Tally.size(f.length())) : "") + "  ·  " + FileScan.when(f.lastModified()));
     }
 
     /** שם לתיקייה שאפשר לומר ולהדפיס בבקשה, ושמצביע רק עליה. */
@@ -406,7 +406,7 @@ final class FilesTalk {
     }
 
     private Reply ask(String question, List<File> l, String yes, String note, final Go go) {
-        StringBuilder b = new StringBuilder(question);
+        StringBuilder b = new StringBuilder(l == null ? Downloads.sizes(question) : question);
         if (l != null) for (int i = 0; i < l.size() && i < 8; i++) b.append("\n• ").append(name(l.get(i)));
         if (l != null && l.size() > 8) b.append("\nועוד ").append(l.size() - 8);
         if (note != null) b.append("\n").append(note);
@@ -629,6 +629,8 @@ final class FilesTalk {
         long sum = 0;
         for (Trash.Item i : bin) sum += i.bytes;
         Reply r = new Reply("בסל המחזור " + (bin.size() == 1 ? "פריט אחד" : bin.size() + " פריטים") + " (" + Tally.size(sum) + "). בחירה מחזירה את הפריט למקומו.");
+        r.speech = r.text;
+        r.text = Downloads.sizes(r.text);
         r.title = TITLE;
         for (int i = 0; i < bin.size() && i < ROWS; i++) {
             Trash.Item t = bin.get(i);

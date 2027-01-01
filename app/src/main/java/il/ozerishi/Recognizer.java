@@ -91,6 +91,8 @@ final class Recognizer {
         volatile boolean modelEnd;
         /** הרצף הארוך ביותר של קטעים (0.1 שניה) חזקים ברציפות: דיבור נמשך, הקלדה היא נקישות קצרות. */
         volatile int maxRun;
+        /** אילו עשיריות שנייה של ההקלטה היו מעל הרעש: לבדוק אם נשמע משהו מתחת ל"תודה רבה" שבתחילת הטקסט. */
+        final boolean[] loudAt = new boolean[2 * MAX_BUFFERS_MANUAL];
     }
 
     /** מתחילת start ועד סוף ההקשבה (כולל טעינת המודל אם צריך). */
@@ -621,6 +623,7 @@ final class Recognizer {
                         // אחרי שהדיבור התחיל - סף נמוך יותר, כדי שמילים שקטות לא ייחשבו להפסקה
                         double thr = speech ? Math.max(150, noise * 1.8) : Math.max(200, noise * 2.5);
                         if (rms < noise) noise = rms;
+                        if (count <= s.loudAt.length) s.loudAt[count - 1] = rms > thr;
                         if (rms > thr) {
                             loud++;
                             if (loud > s.maxRun) s.maxRun = loud;
@@ -766,6 +769,7 @@ final class Recognizer {
                         if (s != null) s.quick = !longPause && QUICK.matcher(part.trim()).matches();
                         // "תודה רבה" מרעש (הקלדה ליד הטלפון): לא להציג בשדה עד שיש דיבור רציף (כמו בסוף - phantom)
                         if (s != null && phantom(part, s.maxRun)) part = "";
+                        else if (s != null) part = lead(tokens, part, t, Native.asrFrames(handle), s.loudAt);
                         listener.onPartial(part);
                     }
                     if (s != null && t.length > 0 && !s.modelEnd && endSilence > 0) {
@@ -797,12 +801,38 @@ final class Recognizer {
             else sink.done(text, sec);
             return;
         }
-        String text = tokens.text(Native.asrTokens(handle));
+        int[] all = Native.asrTokens(handle);
+        String text = tokens.text(all);
         if (s != null && phantom(text, s.maxRun)) {
             Files.log("\"" + text.trim() + "\" בלי דיבור נמשך (רצף " + s.maxRun + ") - כנראה רעש, לא נשלח");
             text = "";
+        } else if (s != null) {
+            String rest = lead(tokens, text, all, Native.asrFrames(handle), s.loudAt);
+            if (!rest.equals(text)) Files.log("\"תודה רבה\" בתחילת ההכתבה, בלי קול באותו רגע: הוסר");
+            text = rest;
         }
         listener.onFinal(text);
+    }
+
+    private static final java.util.regex.Pattern THANKS = java.util.regex.Pattern.compile("^\\s*(?:תודה רבה(?: לך| לכם)?[.,!?]*|תודה[.,!?]+)(?=\\s+\\S)");
+
+    /**
+     * "תודה רבה. מה השעה" כשרק "מה השעה" נאמר: המודל המציא את ההתחלה מהשקט שלפני הדיבור (1.1.2027). מורידים אותה רק
+     * כשלא נשמע קול בזמן שלה: הטוקן הראשון נפלט עד חצי שנייה אחרי תחילת המילה, ו"תודה רבה" אמיתי נמשך לפחות 0.4 שנייה.
+     */
+    static String lead(Tokens tokens, String text, int[] t, int[] frames, boolean[] loud) {
+        java.util.regex.Matcher m = THANKS.matcher(text);
+        if (!m.find() || frames.length != t.length) return text;
+        int n = 1;
+        while (n < t.length && tokens.text(java.util.Arrays.copyOf(t, n)).trim().length() < m.group().trim().length()) n++;
+        return heardUnder(frames[0], frames[n - 1], loud) ? text : text.substring(m.end()).trim();
+    }
+
+    /** frames של 10ms, loud בעשיריות שנייה. */
+    static boolean heardUnder(int first, int last, boolean[] loud) {
+        int c = 0;
+        for (int i = Math.max(0, first / 10 - 8); i <= last / 10 && i < loud.length; i++) if (loud[i]) c++;
+        return c >= 3;
     }
 
     /** "NaN" מהמנוע (asr_jni.cpp): החישוב עצמו לא תקין במכשיר הזה. */
